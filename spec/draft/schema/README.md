@@ -148,6 +148,17 @@ of specification constraints.
 The [C# SDK README](../../../sdk/csharp/README.md)
 describes the generated API.
 
+## TypeScript contract generation
+
+The `emitters/typescript` TypeSpec emitter package uses Alloy JSX and the
+TypeSpec emitter framework. `spec/draft/main.tsp` imports this source, and
+`spec/draft/tspconfig.yaml` directs generated contracts to
+`sdk/typescript/packages/contracts/src/generated/draft/index.ts`. Run
+`pnpm generate` from the repository root to regenerate schemas and contracts.
+The separate `@responsibleai/agent-hooks-contracts/draft` package entry point
+exposes these types without native code, compatibility aliases or copied schemas.
+Runtime design and integration remain separate.
+
 ## Logical operations
 
 `src/operations.tsp` describes the request/response pairings from the
