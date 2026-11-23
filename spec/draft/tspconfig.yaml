@@ -11,4 +11,4 @@ options:
     emitter-output-dir: "{project-root}/schema/generated"
     file-type: json
   "@agent-hooks/python-emitter":
-    emitter-output-dir: "{project-root}/../../sdk/python/packages/agent-hooks-contracts/src/agent_hooks_contract/generated/draft"
+    emitter-output-dir: "{project-root}/../../sdk/python/packages/agent-hooks-contracts/src/agent_hooks_contracts/generated/draft"
