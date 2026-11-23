@@ -5,7 +5,10 @@
 # via `pnpm generate` (or `pnpm --filter @agent-hooks/sdk-csharp run generate`).
 emit:
   - "@typespec/json-schema"
+  - "@agent-hooks/python-emitter"
 options:
   "@typespec/json-schema":
     emitter-output-dir: "{project-root}/schema/generated"
     file-type: json
+  "@agent-hooks/python-emitter":
+    emitter-output-dir: "{project-root}/../../sdk/python/packages/agent-hooks-contracts/src/agent_hooks_contract/generated/draft"
