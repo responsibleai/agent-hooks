@@ -24,14 +24,30 @@ export function hookInterfaceName(
  * authors implement only the points they care about; the full interceptor
  * composes them.
  */
-export function PointHookInterfaces(props: { name: string; operations: [Operation, string][] }): Children {
+export function PointHookInterfaces(props: {
+  name: string;
+  operations: [Operation, string][];
+  points: readonly PointMetadataEntry[];
+}): Children {
   const policy = cs.useCSharpNamePolicy();
-  const hooks = props.operations.map(([operation, method]) => ({
-    operation,
-    method,
-    name: hookInterfaceName(operation, policy),
-    key: refkey(operation, "hook-interface"),
-  }));
+  const pointByRequest = new Map(props.points.map((entry) => [entry.requestModel, entry]));
+  const hooks = props.operations.map(([operation, method]) => {
+    const [requestParam] = operation.parameters.properties.values();
+    const requestModel = requestParam ? unwrap(requestParam.type) : undefined;
+    const entry = requestModel?.kind === "Model" ? pointByRequest.get(requestModel) : undefined;
+    const doc = entry
+      ? <cs.DocSummary>
+          {code`Typed hook interface for the <see cref="InterceptionPoint.${policy.getName(entry.member.name, "enum-member")}" /> (<c>${entry.wireName}</c>) interception point.`}
+        </cs.DocSummary>
+      : <cs.DocSummary>{code`Typed hook interface for the <c>${operation.name}</c> interception point.`}</cs.DocSummary>;
+    return {
+      operation,
+      method,
+      name: hookInterfaceName(operation, policy),
+      key: refkey(operation, "hook-interface"),
+      doc,
+    };
+  });
   // @alloy-js/csharp InterfaceDeclaration does not expose base interfaces yet,
   // so register the symbol directly and render the base interface list inline.
   const compositeSymbol = cs.createNamedTypeSymbol(props.name, "interface", {
@@ -41,12 +57,18 @@ export function PointHookInterfaces(props: { name: string; operations: [Operatio
     <List doubleHardline>
       <For each={hooks} doubleHardline>
         {(hook) => (
-          <cs.InterfaceDeclaration public name={hook.name} refkey={hook.key}>
+          <cs.InterfaceDeclaration public name={hook.name} refkey={hook.key} doc={hook.doc}>
             <OperationHandler type={hook.operation} name={hook.method} />
           </cs.InterfaceDeclaration>
         )}
       </For>
       <Declaration symbol={compositeSymbol}>
+        <cs.DocComment>
+          <cs.DocSummary>
+            Composite hook interface combining all per-point hook interfaces for interceptors that handle every interception point.
+          </cs.DocSummary>
+        </cs.DocComment>
+        <hbr />
         {code`public interface ${<Name />} : ${<For each={hooks} joiner=", ">{(hook) => hook.key}</For>};`}
       </Declaration>
     </List>
@@ -70,7 +92,12 @@ function verdictVariants(response: Model): [VerdictKind, Model][] {
   });
 }
 
-function ResponseFactoryMethod(props: { response: Model; kind: VerdictKind; verdict: Model }): Children {
+function ResponseFactoryMethod(props: {
+  response: Model;
+  responseName: string;
+  kind: VerdictKind;
+  verdict: Model;
+}): Children {
   const policy = cs.useCSharpNamePolicy();
   const self = <ef.TypeExpression type={props.response} />;
   const verdict = <ef.TypeExpression type={props.verdict} />;
@@ -83,7 +110,12 @@ function ResponseFactoryMethod(props: { response: Model; kind: VerdictKind; verd
         name="Allow"
         returns={self}
         expression
-        doc={<cs.DocSummary>Creates a response that allows the action.</cs.DocSummary>}
+        doc={
+          <List hardline>
+            <cs.DocSummary>Creates a response that allows the action.</cs.DocSummary>
+            <cs.DocReturns>{code`A new <see cref="${props.responseName}" /> carrying an <see cref="AllowVerdict" />.`}</cs.DocReturns>
+          </List>
+        }
       >
         {code`new() { Verdict = new ${verdict}() }`}
       </cs.Method>
@@ -104,11 +136,13 @@ function ResponseFactoryMethod(props: { response: Model; kind: VerdictKind; verd
           { name: "message", type: "string", optional: true, default: "null", refkey: messageKey },
         ]}
         doc={
-          <>
+          <List hardline>
             <cs.DocSummary>Creates a response that denies the action.</cs.DocSummary>
             <cs.DocParam name="reason">Machine-readable reason identifier.</cs.DocParam>
             <cs.DocParam name="message">Optional human-readable text for the caller.</cs.DocParam>
-          </>
+            <cs.DocReturns>{code`A new <see cref="${props.responseName}" /> carrying a <see cref="DenyVerdict" />.`}</cs.DocReturns>
+            {code`<exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>`}
+          </List>
         }
       >
         {code`
@@ -126,6 +160,18 @@ function ResponseFactoryMethod(props: { response: Model; kind: VerdictKind; verd
   const paramName = policy.getName(member.name, "parameter");
   const paramKey = refkey();
   const element = memberType.kind === "Intrinsic" && memberType.name === "unknown";
+  const docItems: Children[] = [
+    <cs.DocSummary>
+      {code`Creates a response that proceeds with <paramref name="${paramName}" /> replacing the whole <c>${member.name}</c> target.`}
+    </cs.DocSummary>,
+    <cs.DocParam name={paramName}>{code`The replacement value for the <c>${member.name}</c> target.`}</cs.DocParam>,
+    <cs.DocReturns>{code`A new <see cref="${props.responseName}" /> carrying a transform verdict.`}</cs.DocReturns>,
+  ];
+  if (!element) {
+    docItems.push(
+      code`<exception cref="ArgumentNullException"><paramref name="${paramName}" /> is <see langword="null" />.</exception>`,
+    );
+  }
   return (
     <cs.Method
       public
@@ -134,15 +180,7 @@ function ResponseFactoryMethod(props: { response: Model; kind: VerdictKind; verd
       returns={self}
       parameters={[{ name: member.name, type: <ef.TypeExpression type={memberType} />, refkey: paramKey }]}
       expression={element}
-      doc={
-        <cs.DocSummary>
-          Creates a response that proceeds with
-          <br />
-          <cs.DocParamRef name={paramName} />
-          <br />
-          {`replacing the whole ${member.name} target.`}
-        </cs.DocSummary>
-      }
+      doc={<List hardline>{docItems}</List>}
     >
       {element
         ? code`new() { Verdict = new ${verdict} { Transform = new() { ${memberName} = ${paramKey}.Clone() } } }`
@@ -173,7 +211,12 @@ export function ResponseFactories(props: {
           >
             <For each={verdictVariants(entry.responseModel)} doubleHardline>
               {([kind, verdict]) => (
-                <ResponseFactoryMethod response={entry.responseModel} kind={kind} verdict={verdict} />
+                <ResponseFactoryMethod
+                  response={entry.responseModel}
+                  responseName={responseName}
+                  kind={kind}
+                  verdict={verdict}
+                />
               )}
             </For>
           </cs.ClassDeclaration>
