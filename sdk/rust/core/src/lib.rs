@@ -93,7 +93,9 @@ pub use emitter::{
 };
 pub use enforce::{apply_transform_to_ctx, finalize, validate_transform, FinalizeMeta};
 pub use path::{apply as apply_transform_path, parse as parse_transform_path, resolve, Segment};
-pub use response::{InterceptorResponse, RESPONSE_METADATA_MAX_BYTES};
+pub use response::{
+    draft_pre_tool_verdict_from_json, InterceptorResponse, RESPONSE_METADATA_MAX_BYTES,
+};
 pub use types::{
     AgentContext, ApprovalOutcome, ApprovalRequest, ApprovalResolution, ApprovalResolver,
     ControlFailureNotice, ControlFailureNotifier, Decision, EnforcementMode, Evidence, HostError,

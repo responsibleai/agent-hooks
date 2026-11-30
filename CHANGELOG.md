@@ -18,6 +18,10 @@ strict per-point check, the identity rules, the reserved reasons
 declaration contracts a loader accepts (1.0 under 0.1; 1.0 and 1.1
 under the draft). An unknown version is refused as before.
 
+- Rust: `draft_pre_tool_verdict_from_json` decodes the draft's
+  `PreToolHookResponse` envelope for an in-process interceptor. A transform
+  replaces the complete arguments object. The 0.1 wire format is unchanged.
+
 - Breaking SDK API change: the context builder requires the spec
   version; hosts pass `agent-hooks/0.1` or `agent-hooks/draft`. The
   emitter takes the same required first argument, or runs the version
