@@ -13,7 +13,9 @@ import * as ef from "@typespec/emitter-framework/csharp";
 import { getJsonSchema } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
-import { hookInterfaceName, PointHookInterfaces, ResponseFactories } from "./hook-authoring.js";
+import {
+  ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
+} from "./hook-authoring.js";
 import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
@@ -320,7 +322,12 @@ function GeneratedContracts(): Children {
   const points = resolvePointMetadata(program);
   const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
-  const responses = new Set<Type>(points.entries.map((entry) => entry.responseModel));
+  const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
+  const approvalRequest = approvalOperation
+    ? unwrap([...approvalOperation.parameters.properties.values()][0].type)
+    : undefined;
+  const partialModels = new Set<Type>(points.entries.map((entry) => entry.responseModel));
+  if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
   const overrides = new Experimental_ComponentOverridesConfig()
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} /> })
     .forTypeKind("Intrinsic", {
@@ -359,7 +366,7 @@ function GeneratedContracts(): Children {
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
             ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
-            : <ModelContract type={type} name={name} unions={unions} partial={responses.has(type)} />}
+            : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)} />}
         </For>
       </cs.SourceFile>
       <cs.SourceFile path="Hooks.g.cs" header={header}
@@ -381,6 +388,7 @@ function GeneratedContracts(): Children {
         <List doubleHardline>
           <>#nullable enable</>
           <ResponseFactories entries={points.entries} names={names} />
+          {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={names} />}
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Points.g.cs" header={header}

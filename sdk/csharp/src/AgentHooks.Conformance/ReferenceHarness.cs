@@ -99,7 +99,7 @@ public sealed class ReferenceHarness : IHarness
             var toolCall = (JsonObject)identity.DeepClone();
             toolCall["args"] = call["args"]!.DeepClone();
             var pre = await Emit(Draft.InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall });
-            if (!pre.Proceeds) return $"blocked: {pre.Verdict["reason"]}";
+            if (!pre.Proceeds) return $"blocked: {pre.Verdict.Reason}";
 
             var args = pre.Request["tool_call"]!["args"]!.DeepClone().AsObject();
             var (value, isError) = scenario.Tools[name].Invoke(args);
@@ -112,7 +112,7 @@ public sealed class ReferenceHarness : IHarness
                 ["tool_call"] = executed,
                 ["tool_result"] = new JsonObject { ["value"] = value?.DeepClone(), ["is_error"] = isError },
             });
-            return post.Proceeds ? post.Request["tool_result"]!["value"]?.DeepClone() : $"blocked: {post.Verdict["reason"]}";
+            return post.Proceeds ? post.Request["tool_result"]!["value"]?.DeepClone() : $"blocked: {post.Verdict.Reason}";
         }
     }
 
@@ -127,7 +127,7 @@ public sealed class ReferenceHarness : IHarness
         {
             var request = new JsonObject
             {
-                ["spec"] = "agent-hooks/draft",
+                ["spec"] = HookEmitter.SpecVersion,
                 ["interception_point"] = point.ToWire(),
                 ["timestamp"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
                 ["sequence"] = Interlocked.Increment(ref _sequence),

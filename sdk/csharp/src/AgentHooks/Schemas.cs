@@ -35,13 +35,21 @@ internal static class Schemas
         Errors(ContractSerializer.Element(value), schema);
 
     /// <summary>The failing instance locations and messages of <paramref name="value"/>.</summary>
-    internal static IReadOnlyList<(string Pointer, string Message)> Errors(JsonElement value, string schema)
+    internal static IReadOnlyList<(string Pointer, string Message)> Errors(JsonElement value, string schema) =>
+        DetailedErrors(value, schema).Select(e => (e.Pointer, e.Message)).Distinct().ToList();
+
+    /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
+    internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonNode? value, string schema) =>
+        DetailedErrors(ContractSerializer.Element(value), schema);
+
+    /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
+    internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonElement value, string schema)
     {
         var result = Load(schema).Evaluate(value, List);
         if (result.IsValid) return [];
         return (result.Details ?? [])
             .Where(d => d.Errors is { Count: > 0 })
-            .SelectMany(d => d.Errors!.Values.Select(message => (d.InstanceLocation.ToString(), message)))
+            .SelectMany(d => d.Errors!.Select(kvp => (d.InstanceLocation.ToString(), kvp.Key, kvp.Value)))
             .Distinct()
             .ToList();
     }

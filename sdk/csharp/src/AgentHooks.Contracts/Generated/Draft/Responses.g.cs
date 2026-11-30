@@ -34,6 +34,22 @@ public sealed partial class AgentStartupHookResponse
         ArgumentNullException.ThrowIfNull(reason);
         return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
+
+    /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="AgentStartupHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static AgentStartupHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
+    }
 }
 
 public sealed partial class InputHookResponse
@@ -59,6 +75,22 @@ public sealed partial class InputHookResponse
     {
         ArgumentNullException.ThrowIfNull(reason);
         return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
+    }
+
+    /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="InputHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static InputHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
@@ -102,6 +134,22 @@ public sealed partial class PreModelHookResponse
     }
 
     /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="PreModelHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static PreModelHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
+    }
+
+    /// <summary>
     /// Creates a response that proceeds with <paramref name="messages" /> replacing the whole <c>messages</c> target.
     /// </summary>
     /// <param name="messages">The replacement value for the <c>messages</c> target.</param>
@@ -139,6 +187,22 @@ public sealed partial class PostModelHookResponse
     {
         ArgumentNullException.ThrowIfNull(reason);
         return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
+    }
+
+    /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="PostModelHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static PostModelHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
@@ -182,6 +246,22 @@ public sealed partial class PreToolHookResponse
     }
 
     /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="PreToolHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static PreToolHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
+    }
+
+    /// <summary>
     /// Creates a response that proceeds with <paramref name="args" /> replacing the whole <c>args</c> target.
     /// </summary>
     /// <param name="args">The replacement value for the <c>args</c> target.</param>
@@ -222,6 +302,22 @@ public sealed partial class PostToolHookResponse
     }
 
     /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="PostToolHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static PostToolHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
+    }
+
+    /// <summary>
     /// Creates a response that proceeds with <paramref name="value" /> replacing the whole <c>value</c> target.
     /// </summary>
     /// <param name="value">The replacement value for the <c>value</c> target.</param>
@@ -255,6 +351,22 @@ public sealed partial class OutputHookResponse
     {
         ArgumentNullException.ThrowIfNull(reason);
         return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
+    }
+
+    /// <summary>
+    /// Creates a response that denies the action as liftable by the approval seam (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
+    /// <returns>
+    /// A new <see cref="OutputHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public static OutputHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
@@ -296,4 +408,41 @@ public sealed partial class AgentShutdownHookResponse
         ArgumentNullException.ThrowIfNull(reason);
         return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
+}
+
+public sealed partial class ApprovalRequest
+{
+    /// <summary>
+    /// Creates an approval resolution that lifts the deny, echoing <see cref="ContextIdentity" /> (§9).
+    /// </summary>
+    /// <param name="reason">Optional machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <returns>
+    /// A new <see cref="ApproveResolution" /> carrying an <see cref="AllowVerdict" />.
+    /// </returns>
+    public ApprovalResolution Approve(string? reason = null, string? message = null) =>
+        new ApproveResolution { ContextIdentity = ContextIdentity, Verdict = new AllowVerdict { Reason = reason, Message = message } };
+
+    /// <summary>
+    /// Creates a rejection resolution that upholds the deny, echoing <see cref="ContextIdentity" /> (§9).
+    /// </summary>
+    /// <param name="reason">Machine-readable reason identifier.</param>
+    /// <param name="message">Optional human-readable text for the caller.</param>
+    /// <returns>
+    /// A new <see cref="RejectResolution" /> carrying a <see cref="DenyVerdict" />.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
+    public ApprovalResolution Reject(string reason, string? message = null)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new RejectResolution { ContextIdentity = ContextIdentity, Verdict = new DenyVerdict { Reason = reason, Message = message } };
+    }
+
+    /// <summary>
+    /// Creates an unresolved resolution when no approval decision was reached, echoing <see cref="ContextIdentity" /> (§9).
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="UnresolvedResolution" />.
+    /// </returns>
+    public ApprovalResolution Unresolved() => new UnresolvedResolution { ContextIdentity = ContextIdentity };
 }

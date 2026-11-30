@@ -31,7 +31,7 @@ var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
     Session = new() { Id = "s-001" },
     ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") } },
 });
-if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict["reason"]}");
+if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
 ```
 
 Output:
@@ -52,8 +52,7 @@ Things to notice:
 
 ## Returning a transform
 
-Every generated response type has `Allow()` and `Deny(reason)` factories. Transformable points
-also expose whole-target helpers, for example:
+Every generated response type has `Allow()` and `Deny(reason, message?)` factories; all points except `agent_shutdown` also expose `Escalate(reason, message?, approval?)` for liftable denies. Transformable points also expose whole-target helpers, for example:
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
