@@ -1,0 +1,18 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/draft/DeclarationErrorCode.json",
+    "type": "string",
+    "enum": [
+        "declaration_error:unreadable",
+        "declaration_error:malformed",
+        "declaration_error:spec_unsupported",
+        "declaration_error:unknown_field",
+        "declaration_error:invalid_field",
+        "declaration_error:inconsistent",
+        "declaration_error:surface_unsupported",
+        "declaration_error:reference_unresolved",
+        "declaration_error:kind_unknown",
+        "declaration_error:binding_rejected"
+    ],
+    "description": "Closed vocabulary for host-declaration refusals (§7.7.6)."
+}

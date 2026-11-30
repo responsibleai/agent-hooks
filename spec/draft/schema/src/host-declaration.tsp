@@ -46,6 +46,21 @@ enum OnError {
   Continue: "continue",
 }
 
+/** Closed vocabulary for host-declaration refusals (§7.7.6). */
+@jsonSchema
+enum DeclarationErrorCode {
+  Unreadable: "declaration_error:unreadable",
+  Malformed: "declaration_error:malformed",
+  SpecUnsupported: "declaration_error:spec_unsupported",
+  UnknownField: "declaration_error:unknown_field",
+  InvalidField: "declaration_error:invalid_field",
+  Inconsistent: "declaration_error:inconsistent",
+  SurfaceUnsupported: "declaration_error:surface_unsupported",
+  ReferenceUnresolved: "declaration_error:reference_unresolved",
+  KindUnknown: "declaration_error:kind_unknown",
+  BindingRejected: "declaration_error:binding_rejected",
+}
+
 /** OPTIONAL and informative; never checked against code. */
 model Host {
   ...Record<never>;

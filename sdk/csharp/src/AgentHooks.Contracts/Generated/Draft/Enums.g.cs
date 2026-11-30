@@ -12,6 +12,80 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
+/// Host-synthesized deny reasons (§11).
+/// </summary>
+[JsonConverter(typeof(HostErrorReasonJsonConverter))]
+public enum HostErrorReason
+{
+    ContextInvalid,
+    InterceptorFailed,
+    InterceptorTimeout,
+    VerdictInvalid,
+    TransformInvalid,
+    TransformConflict,
+    CompositionDisagreement,
+    ApprovalResolverFailed,
+    ApprovalUnresolved,
+    ApprovalIdentityMismatch,
+    AdapterUnsupported,
+    NoInterceptor,
+    StreamingUnsupported
+}
+
+public static class HostErrorReasonExtensions
+{
+    public static string ToWire(this HostErrorReason value) =>
+        value switch
+        {
+            HostErrorReason.ContextInvalid => "host_error:context_invalid",
+            HostErrorReason.InterceptorFailed => "host_error:interceptor_failed",
+            HostErrorReason.InterceptorTimeout => "host_error:interceptor_timeout",
+            HostErrorReason.VerdictInvalid => "host_error:verdict_invalid",
+            HostErrorReason.TransformInvalid => "host_error:transform_invalid",
+            HostErrorReason.TransformConflict => "host_error:transform_conflict",
+            HostErrorReason.CompositionDisagreement => "host_error:composition_disagreement",
+            HostErrorReason.ApprovalResolverFailed => "host_error:approval_resolver_failed",
+            HostErrorReason.ApprovalUnresolved => "host_error:approval_unresolved",
+            HostErrorReason.ApprovalIdentityMismatch => "host_error:approval_identity_mismatch",
+            HostErrorReason.AdapterUnsupported => "host_error:adapter_unsupported",
+            HostErrorReason.NoInterceptor => "host_error:no_interceptor",
+            HostErrorReason.StreamingUnsupported => "host_error:streaming_unsupported",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    public static bool TryParseWire(string? wire, out HostErrorReason value)
+    {
+        HostErrorReason? parsed = wire switch
+        {
+            "host_error:context_invalid" => HostErrorReason.ContextInvalid,
+            "host_error:interceptor_failed" => HostErrorReason.InterceptorFailed,
+            "host_error:interceptor_timeout" => HostErrorReason.InterceptorTimeout,
+            "host_error:verdict_invalid" => HostErrorReason.VerdictInvalid,
+            "host_error:transform_invalid" => HostErrorReason.TransformInvalid,
+            "host_error:transform_conflict" => HostErrorReason.TransformConflict,
+            "host_error:composition_disagreement" => HostErrorReason.CompositionDisagreement,
+            "host_error:approval_resolver_failed" => HostErrorReason.ApprovalResolverFailed,
+            "host_error:approval_unresolved" => HostErrorReason.ApprovalUnresolved,
+            "host_error:approval_identity_mismatch" => HostErrorReason.ApprovalIdentityMismatch,
+            "host_error:adapter_unsupported" => HostErrorReason.AdapterUnsupported,
+            "host_error:no_interceptor" => HostErrorReason.NoInterceptor,
+            "host_error:streaming_unsupported" => HostErrorReason.StreamingUnsupported,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+internal sealed class HostErrorReasonJsonConverter : StringEnumJsonConverter<HostErrorReason>
+{
+    public HostErrorReasonJsonConverter() : base(
+        HostErrorReasonExtensions.ToWire,
+        HostErrorReasonExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
 /// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
 /// </summary>
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
@@ -67,6 +141,71 @@ internal sealed class InterceptionPointJsonConverter : StringEnumJsonConverter<I
     public InterceptionPointJsonConverter() : base(
         InterceptionPointExtensions.ToWire,
         InterceptionPointExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
+/// Closed vocabulary for host-declaration refusals (§7.7.6).
+/// </summary>
+[JsonConverter(typeof(DeclarationErrorCodeJsonConverter))]
+public enum DeclarationErrorCode
+{
+    Unreadable,
+    Malformed,
+    SpecUnsupported,
+    UnknownField,
+    InvalidField,
+    Inconsistent,
+    SurfaceUnsupported,
+    ReferenceUnresolved,
+    KindUnknown,
+    BindingRejected
+}
+
+public static class DeclarationErrorCodeExtensions
+{
+    public static string ToWire(this DeclarationErrorCode value) =>
+        value switch
+        {
+            DeclarationErrorCode.Unreadable => "declaration_error:unreadable",
+            DeclarationErrorCode.Malformed => "declaration_error:malformed",
+            DeclarationErrorCode.SpecUnsupported => "declaration_error:spec_unsupported",
+            DeclarationErrorCode.UnknownField => "declaration_error:unknown_field",
+            DeclarationErrorCode.InvalidField => "declaration_error:invalid_field",
+            DeclarationErrorCode.Inconsistent => "declaration_error:inconsistent",
+            DeclarationErrorCode.SurfaceUnsupported => "declaration_error:surface_unsupported",
+            DeclarationErrorCode.ReferenceUnresolved => "declaration_error:reference_unresolved",
+            DeclarationErrorCode.KindUnknown => "declaration_error:kind_unknown",
+            DeclarationErrorCode.BindingRejected => "declaration_error:binding_rejected",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    public static bool TryParseWire(string? wire, out DeclarationErrorCode value)
+    {
+        DeclarationErrorCode? parsed = wire switch
+        {
+            "declaration_error:unreadable" => DeclarationErrorCode.Unreadable,
+            "declaration_error:malformed" => DeclarationErrorCode.Malformed,
+            "declaration_error:spec_unsupported" => DeclarationErrorCode.SpecUnsupported,
+            "declaration_error:unknown_field" => DeclarationErrorCode.UnknownField,
+            "declaration_error:invalid_field" => DeclarationErrorCode.InvalidField,
+            "declaration_error:inconsistent" => DeclarationErrorCode.Inconsistent,
+            "declaration_error:surface_unsupported" => DeclarationErrorCode.SurfaceUnsupported,
+            "declaration_error:reference_unresolved" => DeclarationErrorCode.ReferenceUnresolved,
+            "declaration_error:kind_unknown" => DeclarationErrorCode.KindUnknown,
+            "declaration_error:binding_rejected" => DeclarationErrorCode.BindingRejected,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+internal sealed class DeclarationErrorCodeJsonConverter : StringEnumJsonConverter<DeclarationErrorCode>
+{
+    public DeclarationErrorCodeJsonConverter() : base(
+        DeclarationErrorCodeExtensions.ToWire,
+        DeclarationErrorCodeExtensions.TryParseWire
     ) {}
 }
 

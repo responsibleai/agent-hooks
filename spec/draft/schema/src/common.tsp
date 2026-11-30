@@ -30,6 +30,24 @@ enum ConflictResolution {
   Approval: "approval",
 }
 
+/** Host-synthesized deny reasons (§11). */
+@jsonSchema
+enum HostErrorReason {
+  ContextInvalid: "host_error:context_invalid",
+  InterceptorFailed: "host_error:interceptor_failed",
+  InterceptorTimeout: "host_error:interceptor_timeout",
+  VerdictInvalid: "host_error:verdict_invalid",
+  TransformInvalid: "host_error:transform_invalid",
+  TransformConflict: "host_error:transform_conflict",
+  CompositionDisagreement: "host_error:composition_disagreement",
+  ApprovalResolverFailed: "host_error:approval_resolver_failed",
+  ApprovalUnresolved: "host_error:approval_unresolved",
+  ApprovalIdentityMismatch: "host_error:approval_identity_mismatch",
+  AdapterUnsupported: "host_error:adapter_unsupported",
+  NoInterceptor: "host_error:no_interceptor",
+  StreamingUnsupported: "host_error:streaming_unsupported",
+}
+
 /**
  * Namespaced extensions (§4.6): any value under a key that follows the
  * namespace rule.

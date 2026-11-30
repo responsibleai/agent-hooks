@@ -76,7 +76,8 @@ public interface IApprovalResolver
     /// <summary>
     /// Resolve a liftable deny, echoing the request's context_identity.
     /// The host consults this seam only as prescribed by §7.4–§7.6 and §9,
-    /// never at agent_shutdown or in evaluate_only mode.
+    /// never at agent_shutdown or in evaluate_only mode. The host validates the
+    /// resolution; invalid resolutions yield host_error:verdict_invalid (§9).
     /// </summary>
     Task<ApprovalResolution> OnResolveAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
 }
