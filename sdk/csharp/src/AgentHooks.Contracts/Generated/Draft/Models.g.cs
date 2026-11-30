@@ -1886,7 +1886,7 @@ public sealed partial class AgentShutdownHookResponse
 /// What the host hands the resolver (§9).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class ApprovalRequest
+public sealed partial class ApprovalRequest
 {
     [JsonPropertyName("context_identity")]
     public required string? ContextIdentity { get; set; }

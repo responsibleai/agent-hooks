@@ -24,8 +24,8 @@ managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Transform*` factories) and transforms, verdicts, approval requests/resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
-| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `IHookInterceptor`, `IApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
+| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
+| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
 `AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
 the repository and is not packaged.
@@ -54,13 +54,16 @@ var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
     Session = new() { Id = "s-001" },
     ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") } },
 });
-if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict["reason"]}");
+if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
 ```
 
 - `EmitAsync<TRequest>` returns `Proceeds`, the effective `Request` (with any
   enforced whole-target transform applied — act on this, not the original), the
-  wire `Verdict`, and the projected `InterceptionRecord`. `EmitAsync(JsonObject)`
-  provides the same flow at the wire JSON level.
+  typed in-process `HookVerdict` (`Decision`, `Reason`, untruncated `Message`,
+  `Warnings`, `ResultLabels`, `Evidence`, `IsLiftable`, and `Raw`), and the
+  projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
+  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
+  `"agent-hooks/draft"`.
 - `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so
@@ -73,13 +76,13 @@ policies. Each generated response type has static factories:
 
 | Point | Factories |
 | --- | --- |
-| Agent startup | `Draft.AgentStartupHookResponse.Allow()`, `.Deny(reason, message?)` |
-| Input | `Draft.InputHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformInput(input)` |
-| Pre-model call | `Draft.PreModelHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformMessages(messages)` |
-| Post-model call | `Draft.PostModelHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformResponse(response)` |
-| Pre-tool call | `Draft.PreToolHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformArgs(args)` |
-| Post-tool call | `Draft.PostToolHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformValue(value)` |
-| Output | `Draft.OutputHookResponse.Allow()`, `.Deny(reason, message?)`, `.TransformOutput(output)` |
+| Agent startup | `Draft.AgentStartupHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)` |
+| Input | `Draft.InputHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformInput(input)` |
+| Pre-model call | `Draft.PreModelHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformMessages(messages)` |
+| Post-model call | `Draft.PostModelHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformResponse(response)` |
+| Pre-tool call | `Draft.PreToolHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformArgs(args)` |
+| Post-tool call | `Draft.PostToolHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformValue(value)` |
+| Output | `Draft.OutputHookResponse.Allow()`, `.Deny(reason, message?)`, `.Escalate(reason, message?, approval?)`, `.TransformOutput(output)` |
 | Agent shutdown | `Draft.AgentShutdownHookResponse.Allow()`, `.Deny(reason, message?)` |
 
 Transforms replace the **whole target member**, not individual keys or paths.
@@ -124,9 +127,11 @@ sealed class EgressGuard : Draft.IPreToolCallHook, Draft.IPostToolCallHook
 }
 ```
 
-For untyped or multi-point interceptors, implement `IHookInterceptor` (or pass
-a delegate to `Use`): it receives a `HookCall` (point, isolated `JsonObject`
-copy, timeout) and returns a `HookOutcome` (a wire response `JsonObject`,
+For untyped, HTTP-bridged, or multi-point interceptors, implement
+`IHookInterceptor` (or pass a delegate to `Use`): it receives a `HookCall`
+(point, isolated `JsonObject` copy, timeout, plus `TryGetTarget(out JsonNode?)`)
+and returns a `HookOutcome` (a wire response `JsonObject`,
+`HookOutcome.FromJson(rawJson)` for strict `Jcs.Parse` parsing,
 `HookOutcome.Timeout`, `HookOutcome.Cancellation`, or `HookOutcome.Failed`).
 Hook classes can be unit-tested directly with constructible generated requests
 without special test factories.
@@ -145,27 +150,37 @@ without special test factories.
   `HostErrors.ControlFailedWarning` only when `OnControlFailure` is registered
   and succeeds (caller cancellation is never continuable). `WithToolSeamPosture`
   sets `Draft.ToolSeamHostError.Continue` or `Terminate`.
-- **Approval & identity:** `WithApprovalResolver` (typed delegate or wire
-  `IApprovalResolver`) and `WithApprovalRedactor` handle liftable denies under
-  the echo rule. `WithIdentityProvider` selects `IdentityProvider.JcsSha256`
-  (default, backed by `Jcs`), a custom provider, or `null` (identity-unbound).
+- **Approval & identity:** Return `Escalate(reason, message?, approval?)` for
+  liftable denies, and register a resolver via `WithApprovalResolver` (accepting
+  `Draft.IApprovalResolver`, a typed delegate using `request.Approve(...)` /
+  `request.Reject(...)` / `request.Unresolved()`, or `IRawApprovalResolver`) and
+  optionally `WithApprovalRedactor`. `WithIdentityProvider` selects
+  `IdentityProvider.JcsSha256` (default, backed by `Jcs` including `Jcs.Parse`),
+  a custom provider, or `null` (identity-unbound).
 
 ## Host declarations
 
 ```csharp
 var registry = new HostRegistry()
-    .AddKind("example.document_policy", binding => new DocumentPolicy(binding.Config))
+    .AddHookKind("example.document_policy", binding => new DocumentPolicy(binding.Config))
     .AddApprovalResolver("operator", new OperatorResolver())
     .WithRecordSink(audit.Write);
 
-var emitter = HookEmitter.FromDeclarationFile("agent-hooks.json", registry);
+Draft.HostDeclaration resolved = HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
+HookEmitter emitter = HookEmitter.FromDeclarationFile("agent-hooks.json", registry);
 ```
 
-`HookEmitter.FromDeclaration` also accepts JSON text or a generated
-`Draft.HostDeclaration`, and `HostRegistry` also accepts a custom `HostSurface`,
-`AddIdentityProvider`, `AddApprovalRedactor`, and `OnControlFailure`. A refused
-document throws `DeclarationException` with `Code` (`declaration_error:<class>`)
-and RFC 6901 JSON-pointer `Findings`.
+`HookEmitter.ValidateDeclaration` / `ValidateDeclarationFile` validates and
+resolves defaults (including optional `validateConfig` callbacks) without
+invoking factories, and `emitter.Declaration` exposes the resolved typed
+`Draft.HostDeclaration`. `HookEmitter.FromDeclaration` / `FromDeclarationAsync`
+also accept JSON text, file paths, or a generated `Draft.HostDeclaration`, and
+`HostRegistry` supports `AddKind`, `AddHookKind`, `AddKindAsync`,
+`AddHookKindAsync`, a custom `HostSurface`, `AddIdentityProvider`,
+`AddApprovalResolver` (`Draft.IApprovalResolver`, delegate, or
+`IRawApprovalResolver`), `AddApprovalRedactor`, and `OnControlFailure`. A
+refused document throws `DeclarationException` with `Code`
+(`declaration_error:<class>`) and RFC 6901 JSON-pointer `Findings`.
 
 ## Development
 

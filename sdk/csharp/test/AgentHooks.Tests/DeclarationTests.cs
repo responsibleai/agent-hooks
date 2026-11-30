@@ -211,7 +211,7 @@ public sealed class DeclarationTests
         Assert.IsType<JsonObject>(configs[1]);
         Assert.Empty(configs[1]!.AsObject());
 
-        var resolved = emitter.Declaration!;
+        var resolved = emitter.ResolvedDeclaration!;
         Assert.Equal("ops-host", (string?)resolved["id"]);
         Assert.Equal("example-host", (string?)resolved["host"]!["name"]);
         Assert.Equal("1.2.3", (string?)resolved["host"]!["version"]);
@@ -221,6 +221,13 @@ public sealed class DeclarationTests
         Assert.True(resolved["bindings"]![0]!.AsObject().ContainsKey("config"));
         Assert.Null(resolved["bindings"]![0]!["config"]);
         Assert.IsType<JsonObject>(resolved["bindings"]![1]!["config"]);
+
+        var typed = emitter.Declaration!;
+        Assert.Equal("ops-host", typed.Id);
+        Assert.Equal("example-host", typed.Host!.Name);
+        Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
+        var unbuffered = Assert.IsType<Draft.UnbufferedSurface>(typed.Surface);
+        Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
     }
 
     [Fact]
@@ -265,6 +272,113 @@ public sealed class DeclarationTests
         Assert.Equal(1, calls);
     }
 
+    [Fact]
+    public void ValidateDeclarationResolvesDefaultsAndRunsConfigValidationWithoutInstantiatingFactories()
+    {
+        var factoryCalls = 0;
+        var validatorCalls = 0;
+        var registry = new HostRegistry()
+            .AddKind(
+                "example.document_policy",
+                _ => { factoryCalls++; return new Deny(); },
+                validateConfig: binding =>
+                {
+                    validatorCalls++;
+                    if ((string?)binding.Config?["permitted_collection"] is not { Length: > 0 })
+                        throw new InvalidOperationException("missing permitted_collection");
+                })
+            .AddApprovalResolver("operator", new TypedApprove());
+
+        var resolved = HookEmitter.ValidateDeclaration(Document, registry);
+
+        Assert.Equal(0, factoryCalls);
+        Assert.Equal(1, validatorCalls);
+        Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
+        Assert.Equal(Draft.Mode.Enforce, resolved.Configuration!.Mode);
+        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
+        Assert.Equal(Draft.OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
+        Assert.Equal(5000, resolved.Configuration.Timeouts!.InterceptorMs.Value);
+        Assert.Single(resolved.Bindings);
+        Assert.Equal(Draft.OnError.Deny, resolved.Bindings[0].OnError);
+
+        var bad = JsonNode.Parse(Document)!.AsObject();
+        bad["bindings"]![0]!["config"] = new JsonObject();
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(bad.ToJsonString(), registry));
+        Assert.Equal("declaration_error:binding_rejected", error.Code);
+        Assert.Equal("/bindings/0", Assert.Single(error.Findings).Pointer);
+        Assert.Equal(0, factoryCalls);
+    }
+
+    [Fact]
+    public async Task TypedHookKindsAsyncFactoriesAndTypedApprovalResolverWorkEndToEnd()
+    {
+        var json = """
+        {
+          "spec": "agent-hooks/draft",
+          "configuration": {
+            "approval": { "resolver": "operator" }
+          },
+          "bindings": [
+            { "id": "sync-guard", "kind": "example.typed_sync", "at": ["pre_tool_call"] },
+            { "id": "async-guard", "kind": "example.typed_async" },
+            { "id": "async-raw", "kind": "example.raw_async", "at": ["pre_tool_call"] }
+          ]
+        }
+        """;
+
+        var registry = new HostRegistry()
+            .AddHookKind("example.typed_sync", _ => new EscalatingToolHook())
+            .AddHookKindAsync("example.typed_async", async (_, ct) =>
+            {
+                await Task.Yield();
+                return new AllowPostToolHook();
+            })
+            .AddKindAsync("example.raw_async", async (_, ct) =>
+            {
+                await Task.Yield();
+                return new AllowRaw();
+            })
+            .AddApprovalResolver("operator", new TypedApprove());
+
+        Assert.NotNull(HookEmitter.ValidateDeclaration(json, registry));
+        Assert.Throws<InvalidOperationException>(() => HookEmitter.FromDeclaration(json, registry));
+
+        var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
+        Assert.NotNull(emitter.Declaration);
+
+        var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.True(result.Proceeds);
+        Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
+        Assert.Equal("operator_approved", result.Verdict.Reason);
+    }
+
+    [Fact]
+    public void TypedHookKindRefusesInvalidHooksAndUnimplementedExplicitPoints()
+    {
+        var noInterface = """
+        {
+          "spec": "agent-hooks/draft",
+          "bindings": [{ "id": "bad", "kind": "example.hook" }]
+        }
+        """;
+        var missingPoint = """
+        {
+          "spec": "agent-hooks/draft",
+          "bindings": [{ "id": "bad", "kind": "example.hook", "at": ["pre_tool_call", "input"] }]
+        }
+        """;
+
+        var emptyRegistry = new HostRegistry().AddHookKind("example.hook", _ => new object());
+        var err1 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(noInterface, emptyRegistry));
+        Assert.Equal("declaration_error:binding_rejected", err1.Code);
+        Assert.Equal("/bindings/0", Assert.Single(err1.Findings).Pointer);
+
+        var toolOnlyRegistry = new HostRegistry().AddHookKind("example.hook", _ => new EscalatingToolHook());
+        var err2 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(missingPoint, toolOnlyRegistry));
+        Assert.Equal("declaration_error:binding_rejected", err2.Code);
+        Assert.Equal("/bindings/0", Assert.Single(err2.Findings).Pointer);
+    }
+
     private sealed class Deny : IHookInterceptor
     {
         public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) =>
@@ -274,7 +388,34 @@ public sealed class DeclarationTests
             });
     }
 
-    private sealed class Approve : IApprovalResolver
+    private sealed class AllowRaw : IHookInterceptor
+    {
+        public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) =>
+            Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject { ["decision"] = "allow" },
+            });
+    }
+
+    private sealed class EscalatingToolHook : Draft.IPreToolCallHook
+    {
+        public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(Draft.PreToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(Draft.PreToolHookResponse.Escalate("needs_review"));
+    }
+
+    private sealed class AllowPostToolHook : Draft.IPostToolCallHook
+    {
+        public Task<Draft.PostToolHookResponse> OnPostToolCallAsync(Draft.PostToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(Draft.PostToolHookResponse.Allow());
+    }
+
+    private sealed class TypedApprove : Draft.IApprovalResolver
+    {
+        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(request.Approve("operator_approved"));
+    }
+
+    private sealed class Approve : IRawApprovalResolver
     {
         public Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
             Task.FromResult(new JsonObject
