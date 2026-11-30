@@ -4,6 +4,109 @@ use agent_hooks::{ffi_surface, HostError, InterceptorResponse};
 use agent_hooks::{SpecVersion, SPEC_VERSION_0_1};
 use serde_json::{json, Value};
 
+const PRE_TOOL_TRANSFORM: &str =
+    include_str!("../../../../spec/draft/schema/examples/PreToolHookResponse/transform.json");
+
+#[tokio::test]
+async fn draft_pre_tool_replacement_goes_through_the_emitter() {
+    use agent_hooks::{
+        draft_pre_tool_verdict_from_json, AgentContext, AgentContextBuilder, EnforcementMode,
+        InterceptionEmitter, InterceptionPoint, Interceptor, Verdict,
+    };
+
+    struct Control;
+    #[async_trait::async_trait]
+    impl Interceptor for Control {
+        async fn intercept(&self, ctx: &AgentContext) -> Verdict {
+            draft_pre_tool_verdict_from_json(ctx, PRE_TOOL_TRANSFORM).unwrap()
+        }
+    }
+
+    let original = json!({"query":"original", "not_preserved":true});
+    let replacement = json!({"query":"document retention policy", "collection":"public"});
+    for (mode, expected) in [
+        (EnforcementMode::Enforce, &replacement),
+        (EnforcementMode::EvaluateOnly, &original),
+    ] {
+        let mut emitter = InterceptionEmitter::new(SpecVersion::Draft, mode, None);
+        emitter.register_at(
+            Box::new(Control),
+            None,
+            Some([InterceptionPoint::PreToolCall].into()),
+        );
+        let mut ctx = AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+            .pre_tool_call("call", "search", original.clone());
+        let outcome = emitter.emit(&mut ctx).await.unwrap();
+        assert_eq!(
+            outcome.record.verdict.decision,
+            agent_hooks::Decision::Transform
+        );
+        assert_eq!(&outcome.target, expected);
+        assert_eq!(
+            ctx["tool_call"],
+            json!({"id":"call","name":"search","args":expected})
+        );
+    }
+}
+
+#[test]
+fn draft_pre_tool_decoder_is_bound_to_its_contract() {
+    use agent_hooks::{draft_pre_tool_verdict_from_json, AgentContextBuilder, Decision};
+
+    let mut builder = AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session");
+    let ctx = builder.pre_tool_call("call", "search", json!({}));
+    for (raw, decision) in [
+        (
+            include_str!("../../../../spec/draft/schema/examples/PreToolHookResponse/allow.json"),
+            Decision::Allow,
+        ),
+        (
+            include_str!("../../../../spec/draft/schema/examples/PreToolHookResponse/deny.json"),
+            Decision::Deny,
+        ),
+    ] {
+        assert_eq!(
+            draft_pre_tool_verdict_from_json(&ctx, raw)
+                .unwrap()
+                .decision,
+            decision
+        );
+    }
+    for raw in [
+        include_str!("../../../../spec/draft/schema/examples/PreModelHookResponse/transform.json"),
+        r#"{"decision":"allow"}"#,
+        r#"{"verdict":{"decision":"transform","transform":{"path":"$target","value":{}}}}"#,
+        r#"{"verdict":{"decision":"transform","transform":{"args":[]}}}"#,
+        r#"{"verdict":{"decision":"transform","transform":{"args":{},"id":"new"}}}"#,
+        r#"{"verdict":{"decision":"transform","transform":{"args":{},"args":{"x":1}}}}"#,
+        r#"{"verdict":{"decision":"allow","warnings":null}}"#,
+        r#"{"verdict":{"decision":"allow","warnings":[{"message":null}]}}"#,
+        r#"{"verdict":{"decision":"allow","evidence":{"artefact":null}}}"#,
+        r#"{"verdict":{"decision":"allow"},"extensions":{"Bad-Name":{}}}"#,
+    ] {
+        assert_eq!(
+            draft_pre_tool_verdict_from_json(&ctx, raw).unwrap_err().0,
+            HostError::VerdictInvalid,
+            "{raw}"
+        );
+    }
+    for other in [
+        builder.output(json!("text")),
+        AgentContextBuilder::new(SpecVersion::V0_1, "agent", "test", "session").pre_tool_call(
+            "call",
+            "search",
+            json!({}),
+        ),
+    ] {
+        assert_eq!(
+            draft_pre_tool_verdict_from_json(&other, PRE_TOOL_TRANSFORM)
+                .unwrap_err()
+                .0,
+            HostError::ContextInvalid
+        );
+    }
+}
+
 #[test]
 fn shared_interceptor_response_fixtures() {
     let fixture: Value = serde_json::from_str(include_str!(

@@ -37,11 +37,45 @@ fn require_members(
 /// per §5. Any violation yields `HostError::VerdictInvalid` with a detail
 /// message; the caller synthesizes the `deny` verdict.
 pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Verdict, (HostError, String)> {
+    parse_verdict(raw, WireFormat::Path(spec))
+}
+
+pub(crate) fn from_draft_pre_tool_wire(raw: &Value) -> Result<Verdict, (HostError, String)> {
+    parse_verdict(raw, WireFormat::DraftPreTool)
+}
+
+enum WireFormat {
+    Path(SpecVersion),
+    DraftPreTool,
+}
+
+fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError, String)> {
+    let spec = match format {
+        WireFormat::Path(spec) => spec,
+        WireFormat::DraftPreTool => SpecVersion::Draft,
+    };
     check_json_domain(raw)?;
     let obj = raw.as_object().ok_or((
         HostError::VerdictInvalid,
         "verdict must be a JSON object".into(),
     ))?;
+    // The draft response schemas distinguish omitted metadata from null.
+    // Do not descend into opaque application data (args, approval, etc.).
+    if matches!(format, WireFormat::DraftPreTool) {
+        let has_null_member = |v: &Value| {
+            v.as_object()
+                .is_some_and(|o| o.values().any(Value::is_null))
+        };
+        if obj.values().any(Value::is_null)
+            || obj.get("evidence").is_some_and(has_null_member)
+            || obj
+                .get("warnings")
+                .and_then(Value::as_array)
+                .is_some_and(|ws| ws.iter().any(has_null_member))
+        {
+            return Err((HostError::VerdictInvalid, "null verdict metadata".into()));
+        }
+    }
     require_members(
         obj,
         &[
@@ -155,6 +189,18 @@ pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Verdict, (HostError, 
 
     let transform = match obj.get("transform") {
         None | Some(Value::Null) => None,
+        Some(Value::Object(t)) if matches!(format, WireFormat::DraftPreTool) => {
+            require_members(t, &["args"])?;
+            let args = t.get("args").filter(|args| args.is_object()).ok_or((
+                HostError::VerdictInvalid,
+                "pre_tool_call transform requires an args object".into(),
+            ))?;
+            // The emitter's whole-target operation writes back to tool_call.args.
+            Some(Transform {
+                path: "$target".into(),
+                value: args.clone(),
+            })
+        }
         Some(Value::Object(t)) => {
             require_members(t, &["path", "value"])?;
             let path = t
@@ -186,7 +232,11 @@ pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Verdict, (HostError, 
         Some(_) => {
             return Err((
                 HostError::VerdictInvalid,
-                "verdict.transform must be {path, value}".into(),
+                match format {
+                    WireFormat::Path(_) => "verdict.transform must be {path, value}",
+                    WireFormat::DraftPreTool => "pre_tool_call transform must be {args}",
+                }
+                .into(),
             ))
         }
     };

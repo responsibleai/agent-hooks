@@ -2,7 +2,7 @@
 
 //! Optional hosted/cross-process interceptor response envelope (§5.5).
 
-use crate::types::{HostError, SpecVersion, Verdict};
+use crate::types::{AgentContext, HostError, SpecVersion, Verdict};
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -25,6 +25,13 @@ impl InterceptorResponse {
     /// Parse a JSON value. Use [`from_json`] when duplicate-member rejection
     /// must be enforced on raw transport text.
     pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Self, (HostError, String)> {
+        Self::decode(raw, |v| crate::verdict::from_wire(v, spec))
+    }
+
+    fn decode(
+        raw: &Value,
+        verdict_from_wire: impl Fn(&Value) -> Result<Verdict, (HostError, String)>,
+    ) -> Result<Self, (HostError, String)> {
         crate::verdict::check_json_domain(raw)?;
         let Some(obj) = raw.as_object() else {
             return Err((
@@ -34,7 +41,7 @@ impl InterceptorResponse {
         };
         if !obj.contains_key("verdict") {
             return Ok(Self {
-                verdict: crate::verdict::from_wire(raw, spec)?,
+                verdict: verdict_from_wire(raw)?,
                 extensions: BTreeMap::new(),
             });
         }
@@ -47,7 +54,7 @@ impl InterceptorResponse {
                 ));
             }
         }
-        let verdict = crate::verdict::from_wire(&obj["verdict"], spec)?;
+        let verdict = verdict_from_wire(&obj["verdict"])?;
         let extensions = match obj.get("extensions") {
             None => None,
             Some(value @ Value::Object(object)) => {
@@ -102,6 +109,10 @@ impl InterceptorResponse {
     /// Reject duplicates during JSON parsing and unsafe metadata integer tokens
     /// before `from_wire` checks depth, metadata I-JSON, Verdict semantics and size.
     pub fn from_json(text: &str, spec: SpecVersion) -> Result<Self, (HostError, String)> {
+        Self::from_wire(&Self::parse_json(text)?, spec)
+    }
+
+    fn parse_json(text: &str) -> Result<Value, (HostError, String)> {
         let raw = parse_checked(text)?;
         if raw.get("verdict").is_some() {
             let members: BTreeMap<String, &serde_json::value::RawValue> =
@@ -118,7 +129,7 @@ impl InterceptorResponse {
                     .map_err(|(_, detail)| (HostError::VerdictInvalid, detail))?;
             }
         }
-        Self::from_wire(&raw, spec)
+        Ok(raw)
     }
 
     /// Always serialize the normalized envelope shape.
@@ -145,6 +156,34 @@ impl InterceptorResponse {
             self.to_envelope_value()
         }
     }
+}
+
+/// Decode a draft `PreToolHookResponse` for a Rust interceptor bound at
+/// `pre_tool_call` (draft §5.2.5). A transform replaces all arguments.
+/// The returned in-process verdict is not the draft wire representation. Extensions are
+/// validated as transport metadata and do not enter the verdict.
+///
+/// Pass the actual, schema-validated request supplied to the interceptor.
+/// For a valid pre-tool request the sole writable member is an open JSON
+/// object: replacing it with another object preserves the strict request
+/// shape. Use the emitter's effective arguments, not a pre-emission copy.
+pub fn draft_pre_tool_verdict_from_json(
+    ctx: &AgentContext,
+    text: &str,
+) -> Result<Verdict, (HostError, String)> {
+    if SpecVersion::of_context(ctx) != Some(SpecVersion::Draft)
+        || ctx.get("interception_point").and_then(Value::as_str) != Some("pre_tool_call")
+    {
+        return Err((
+            HostError::ContextInvalid,
+            "expected a draft pre_tool_call context".into(),
+        ));
+    }
+    let raw = InterceptorResponse::parse_json(text)?;
+    if raw.get("verdict").is_none() {
+        return Err((HostError::VerdictInvalid, "missing verdict envelope".into()));
+    }
+    Ok(InterceptorResponse::decode(&raw, crate::verdict::from_draft_pre_tool_wire)?.verdict)
 }
 
 impl Serialize for InterceptorResponse {
