@@ -1428,7 +1428,7 @@ public sealed class InterceptionEmitter
             (bool?)r["fold_truncated"],
             (string?)r["resolved_by"],
             (int?)r["interceptors_registered"] ?? 0,
-            (string?)r["timestamp"],
+            r["timestamp"]?.GetValue<DateTimeOffset>(),
             r["trace"] is JsonObject t ? TraceContext.FromWire(t) : null,
             (string?)r["declaration"]);
     }

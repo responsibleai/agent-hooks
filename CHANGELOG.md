@@ -21,8 +21,7 @@ under the draft). An unknown version is refused as before.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain
-  serialized with `Z`; the legacy string constructor and deconstruction
-  overloads remain available.
+  serialized with `Z`.
 - Breaking SDK API change: the context builder requires the spec
   version; hosts pass `agent-hooks/0.1` or `agent-hooks/draft`. The
   emitter takes the same required first argument, or runs the version

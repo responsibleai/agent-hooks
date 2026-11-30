@@ -45,7 +45,7 @@ public sealed class EmitterCompositionTests
         {
           "spec": "agent-hooks/draft",
           "interception_point": "pre_tool_call",
-          "timestamp": "t", "sequence": 0,
+          "timestamp": "2026-01-01T00:00:00Z", "sequence": 0,
           "agent": {"id": "a", "framework": "x"}, "session": {"id": "s"},
           "target": {"url": "evil"},
           "tool_call": {"id": "tc", "name": "t", "args": {"url": "evil"}}

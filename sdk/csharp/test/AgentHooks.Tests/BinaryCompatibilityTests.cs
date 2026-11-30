@@ -66,41 +66,4 @@ public sealed class BinaryCompatibilityTests
             [typeof(IInterceptor), typeof(string), typeof(IReadOnlySet<InterceptionPoint>)]);
         Assert.NotNull(method);
     }
-
-    // 0.1.0-alpha.5: the sixteen-component primary constructor, before
-    // Declaration was added as a seventeenth component.
-    private static readonly Type[] RecordAlpha5 =
-    [
-        typeof(InterceptionPoint), typeof(EnforcementMode), typeof(Verdict),
-        typeof(string), typeof(string), typeof(string), typeof(string), typeof(long),
-        typeof(int?), typeof(CompositionConfig), typeof(IReadOnlyList<VerdictSummary>),
-        typeof(bool?), typeof(string), typeof(int), typeof(string), typeof(TraceContext),
-    ];
-
-    [Fact]
-    public void InterceptionRecordResolvesByTheAlpha5ConstructorAndDeconstruct()
-    {
-        var ctor = typeof(InterceptionRecord).GetConstructor(RecordAlpha5);
-        Assert.NotNull(ctor);
-        var record = (InterceptionRecord)ctor.Invoke(
-        [
-            InterceptionPoint.PreToolCall, EnforcementMode.Enforce, Verdict.Allow,
-            null, null, null, "s", 0L, null, CompositionConfig.Default,
-            Array.Empty<VerdictSummary>(), null, null, 1, "2026-01-01T00:00:00Z", null,
-        ]);
-        Assert.Null(record.Declaration);
-        Assert.Equal("s", record.SessionId);
-        Assert.Equal(1, record.InterceptorsRegistered);
-        Assert.False(record.ToWire().ContainsKey("declaration"));
-
-        var deconstruct = typeof(InterceptionRecord).GetMethod(
-            "Deconstruct", BindingFlags.Public | BindingFlags.Instance,
-            RecordAlpha5.Select(t => t.MakeByRefType()).ToArray());
-        Assert.NotNull(deconstruct);
-        var slots = new object?[RecordAlpha5.Length];
-        deconstruct.Invoke(record, slots);
-        Assert.Equal(InterceptionPoint.PreToolCall, slots[0]);
-        Assert.Equal("s", slots[6]);
-        Assert.Equal("2026-01-01T00:00:00Z", slots[14]);
-    }
 }
