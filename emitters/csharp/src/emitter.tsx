@@ -185,8 +185,11 @@ function ContractProperty(props: { type: ModelProperty }): Children {
       attributes.push(<cs.Attribute name="JsonRequired" />);
     }
     const scalar = nullableInner(type) ?? type;
-    if (scalar.kind === "Scalar" && $.scalar.getStdBase(scalar)?.name === "integer") {
+    const base = scalar.kind === "Scalar" ? $.scalar.getStdBase(scalar)?.name : undefined;
+    if (base === "integer") {
       attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
+    } else if (base === "utcDateTime" || base === "offsetDateTime") {
+      attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
   const expression = <ef.TypeExpression type={type} />;

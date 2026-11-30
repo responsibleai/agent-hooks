@@ -370,11 +370,13 @@ static class InterceptionPointExtensions
     static string ToWireName(this InterceptionPoint hp)
 sealed record class InterceptionRecord : IEquatable<InterceptionRecord>
     CompositionConfig Composition { get; init; }
+    DateTimeOffset? Timestamp { get; init; }
     EnforcementMode Mode { get; init; }
     IReadOnlyList<VerdictSummary> Verdicts { get; init; }
     InterceptionPoint InterceptionPoint { get; init; }
-    InterceptionRecord(InterceptionPoint InterceptionPoint, EnforcementMode Mode, Verdict Verdict, string? InputIdentity, string? EnforcedIdentity, string? IdentityProvider, string SessionId, long Sequence, int? DecidedBy, CompositionConfig Composition, IReadOnlyList<VerdictSummary> Verdicts, bool? FoldTruncated, string? ResolvedBy, int InterceptorsRegistered = 0, string? Timestamp = null, TraceContext? Trace = null, string? Declaration = null)
+    InterceptionRecord(InterceptionPoint InterceptionPoint, EnforcementMode Mode, Verdict Verdict, string? InputIdentity, string? EnforcedIdentity, string? IdentityProvider, string SessionId, long Sequence, int? DecidedBy, CompositionConfig Composition, IReadOnlyList<VerdictSummary> Verdicts, bool? FoldTruncated, string? ResolvedBy, int InterceptorsRegistered = 0, DateTimeOffset? Timestamp = null, TraceContext? Trace = null, string? Declaration = null)
     InterceptionRecord(InterceptionPoint interceptionPoint, EnforcementMode mode, Verdict verdict, string? inputIdentity, string? enforcedIdentity, string? identityProvider, string sessionId, long sequence, int? decidedBy, CompositionConfig composition, IReadOnlyList<VerdictSummary> verdicts, bool? foldTruncated, string? resolvedBy, int interceptorsRegistered, string? timestamp, TraceContext? trace)
+    InterceptionRecord(InterceptionPoint interceptionPoint, EnforcementMode mode, Verdict verdict, string? inputIdentity, string? enforcedIdentity, string? identityProvider, string sessionId, long sequence, int? decidedBy, CompositionConfig composition, IReadOnlyList<VerdictSummary> verdicts, bool? foldTruncated, string? resolvedBy, int interceptorsRegistered, string? timestamp, TraceContext? trace, string? declaration)
     JsonObject ToWire()
     TraceContext? Trace { get; init; }
     Verdict Verdict { get; init; }
@@ -395,9 +397,9 @@ sealed record class InterceptionRecord : IEquatable<InterceptionRecord>
     string? IdentityProvider { get; init; }
     string? InputIdentity { get; init; }
     string? ResolvedBy { get; init; }
-    string? Timestamp { get; init; }
-    void Deconstruct(out InterceptionPoint InterceptionPoint, out EnforcementMode Mode, out Verdict Verdict, out string? InputIdentity, out string? EnforcedIdentity, out string? IdentityProvider, out string SessionId, out long Sequence, out int? DecidedBy, out CompositionConfig Composition, out IReadOnlyList<VerdictSummary> Verdicts, out bool? FoldTruncated, out string? ResolvedBy, out int InterceptorsRegistered, out string? Timestamp, out TraceContext? Trace, out string? Declaration)
+    void Deconstruct(out InterceptionPoint InterceptionPoint, out EnforcementMode Mode, out Verdict Verdict, out string? InputIdentity, out string? EnforcedIdentity, out string? IdentityProvider, out string SessionId, out long Sequence, out int? DecidedBy, out CompositionConfig Composition, out IReadOnlyList<VerdictSummary> Verdicts, out bool? FoldTruncated, out string? ResolvedBy, out int InterceptorsRegistered, out DateTimeOffset? Timestamp, out TraceContext? Trace, out string? Declaration)
     void Deconstruct(out InterceptionPoint interceptionPoint, out EnforcementMode mode, out Verdict verdict, out string? inputIdentity, out string? enforcedIdentity, out string? identityProvider, out string sessionId, out long sequence, out int? decidedBy, out CompositionConfig composition, out IReadOnlyList<VerdictSummary> verdicts, out bool? foldTruncated, out string? resolvedBy, out int interceptorsRegistered, out string? timestamp, out TraceContext? trace)
+    void Deconstruct(out InterceptionPoint interceptionPoint, out EnforcementMode mode, out Verdict verdict, out string? inputIdentity, out string? enforcedIdentity, out string? identityProvider, out string sessionId, out long sequence, out int? decidedBy, out CompositionConfig composition, out IReadOnlyList<VerdictSummary> verdicts, out bool? foldTruncated, out string? resolvedBy, out int interceptorsRegistered, out string? timestamp, out TraceContext? trace, out string? declaration)
 sealed record class InterceptorResponse : IEquatable<InterceptorResponse>
     InterceptorResponse(Verdict Verdict, JsonObject? Extensions = null)
     JsonNode ToWire()

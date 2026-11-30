@@ -6,6 +6,7 @@
 using System.Text.Json;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Globalization;
 
 namespace AgentHooks;
 
@@ -676,7 +677,7 @@ public sealed record InterceptionRecord(
     bool? FoldTruncated,
     string? ResolvedBy,
     int InterceptorsRegistered = 0,
-    string? Timestamp = null,
+    DateTimeOffset? Timestamp = null,
     TraceContext? Trace = null,
     string? Declaration = null)
 {
@@ -706,8 +707,35 @@ public sealed record InterceptionRecord(
         : this(
             interceptionPoint, mode, verdict, inputIdentity, enforcedIdentity,
             identityProvider, sessionId, sequence, decidedBy, composition, verdicts,
-            foldTruncated, resolvedBy, interceptorsRegistered, timestamp, trace,
+            foldTruncated, resolvedBy, interceptorsRegistered, ParseTimestamp(timestamp), trace,
             Declaration: null)
+    {
+    }
+
+    /// <summary>String-timestamp constructor retained for binary compatibility.</summary>
+    public InterceptionRecord(
+        InterceptionPoint interceptionPoint,
+        EnforcementMode mode,
+        Verdict verdict,
+        string? inputIdentity,
+        string? enforcedIdentity,
+        string? identityProvider,
+        string sessionId,
+        long sequence,
+        int? decidedBy,
+        CompositionConfig composition,
+        IReadOnlyList<VerdictSummary> verdicts,
+        bool? foldTruncated,
+        string? resolvedBy,
+        int interceptorsRegistered,
+        string? timestamp,
+        TraceContext? trace,
+        string? declaration)
+        : this(
+            interceptionPoint, mode, verdict, inputIdentity, enforcedIdentity,
+            identityProvider, sessionId, sequence, decidedBy, composition, verdicts,
+            foldTruncated, resolvedBy, interceptorsRegistered, ParseTimestamp(timestamp), trace,
+            declaration)
     {
     }
 
@@ -746,8 +774,47 @@ public sealed record InterceptionRecord(
         foldTruncated = FoldTruncated;
         resolvedBy = ResolvedBy;
         interceptorsRegistered = InterceptorsRegistered;
-        timestamp = Timestamp;
+        timestamp = Timestamp is null ? null : FormatTimestamp(Timestamp.Value);
         trace = Trace;
+    }
+
+    /// <summary>The string-timestamp deconstruction retained for binary compatibility.</summary>
+    public void Deconstruct(
+        out InterceptionPoint interceptionPoint,
+        out EnforcementMode mode,
+        out Verdict verdict,
+        out string? inputIdentity,
+        out string? enforcedIdentity,
+        out string? identityProvider,
+        out string sessionId,
+        out long sequence,
+        out int? decidedBy,
+        out CompositionConfig composition,
+        out IReadOnlyList<VerdictSummary> verdicts,
+        out bool? foldTruncated,
+        out string? resolvedBy,
+        out int interceptorsRegistered,
+        out string? timestamp,
+        out TraceContext? trace,
+        out string? declaration)
+    {
+        interceptionPoint = InterceptionPoint;
+        mode = Mode;
+        verdict = Verdict;
+        inputIdentity = InputIdentity;
+        enforcedIdentity = EnforcedIdentity;
+        identityProvider = IdentityProvider;
+        sessionId = SessionId;
+        sequence = Sequence;
+        decidedBy = DecidedBy;
+        composition = Composition;
+        verdicts = Verdicts;
+        foldTruncated = FoldTruncated;
+        resolvedBy = ResolvedBy;
+        interceptorsRegistered = InterceptorsRegistered;
+        timestamp = Timestamp is null ? null : FormatTimestamp(Timestamp.Value);
+        trace = Trace;
+        declaration = Declaration;
     }
 
     /// <summary>Whether the guarded action executes (§6, §8).</summary>
@@ -775,13 +842,21 @@ public sealed record InterceptionRecord(
         if (Declaration is not null) o["declaration"] = Declaration;
         if (Verdicts.Count > 0)
             o["verdicts"] = new JsonArray(Verdicts.Select(v => (JsonNode)v.ToWire()).ToArray());
-        if (Timestamp is not null) o["timestamp"] = Timestamp;
+        if (Timestamp is not null) o["timestamp"] = FormatTimestamp(Timestamp.Value);
         if (Trace is not null) o["trace"] = Trace.ToWire();
         if (FoldTruncated is not null) o["fold_truncated"] = FoldTruncated;
         if (ResolvedBy is not null) o["resolved_by"] = ResolvedBy;
         o["interceptors_registered"] = InterceptorsRegistered;
         return o;
     }
+
+    private static DateTimeOffset? ParseTimestamp(string? value) =>
+        value is null
+            ? null
+            : DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+    private static string FormatTimestamp(DateTimeOffset value) =>
+        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
 }
 
 /// <summary>Interceptor protocol (§7).</summary>

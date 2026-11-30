@@ -8,6 +8,30 @@ using Xunit;
 
 public class RecordSemanticsTests
 {
+    [Fact]
+    public void RecordTimestampIsTypedAndUsesUtcWireFormat()
+    {
+        var timestamp = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var record = new InterceptionRecord(
+            InterceptionPoint.Output,
+            EnforcementMode.Enforce,
+            Verdict.Allow,
+            null,
+            null,
+            null,
+            "s",
+            0,
+            null,
+            CompositionConfig.Default,
+            [],
+            null,
+            null,
+            Timestamp: timestamp);
+
+        Assert.Equal(timestamp, record.Timestamp);
+        Assert.Equal("2026-01-01T00:00:00Z", (string?)record.ToWire()["timestamp"]);
+    }
+
     private static AgentContext Ctx() => new((JsonObject)JsonNode.Parse("""
         {
           "spec": "agent-hooks/draft",
@@ -120,7 +144,8 @@ public class HostFailureTests
         // Envelope facts the host supplied.
         Assert.Equal("s", r.SessionId);
         Assert.Equal(7, r.Sequence);
-        Assert.Equal("2026-01-01T00:00:00Z", r.Timestamp);
+        Assert.Equal(DateTimeOffset.Parse("2026-01-01T00:00:00Z"), r.Timestamp);
+        Assert.Equal("2026-01-01T00:00:00Z", (string?)r.ToWire()["timestamp"]);
         // The record entered the emitter's stream like any emission.
         Assert.Single(em.Records);
     }
