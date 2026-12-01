@@ -74,6 +74,7 @@ interface ContextMetadata {
     trace_id?: string;
     span_id?: string;
   };
+
 }
 ```
 
