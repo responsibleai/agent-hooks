@@ -63,6 +63,7 @@ public sealed partial class HookEmitter
     private readonly TimeSpan _resolverTimeout;
     private readonly Action<ControlFailureNotice>? _notifier;
     private readonly Action<Draft.InterceptionRecord>? _sink;
+    private readonly string? _resolvedDeclarationJson;
 
     internal HookEmitter(HookEmitterBuilder builder)
     {
@@ -80,7 +81,7 @@ public sealed partial class HookEmitter
         _notifier = builder.Notifier;
         _sink = builder.Sink;
         ResolvedDeclaration = (JsonObject?)builder.ResolvedDeclaration?.DeepClone();
-        Declaration = ResolvedDeclaration is null ? null : ContractSerializer.Deserialize<Draft.HostDeclaration>(ResolvedDeclaration);
+        _resolvedDeclarationJson = ResolvedDeclaration?.ToJsonString();
     }
 
     /// <summary>Creates a new builder for configuring a <see cref="HookEmitter" />.</summary>
@@ -206,9 +207,10 @@ public sealed partial class HookEmitter
         if (primary.Message is null) primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
         if (primary.Message is null) primary = errors.FirstOrDefault(e => !ContainerKeywords.Contains(e.Keyword));
         if (primary.Message is null && errors.Count > 0) primary = errors[0];
-        var pointer = primary.Pointer ?? "";
+        var rawPointer = primary.Pointer ?? "";
+        var pointer = Schemas.SanitizePointer(rawPointer, schema);
         var detail = primary.Message is { Length: > 0 }
-            ? SanitizeSchemaError(primary.Keyword, primary.Message, pointer.Length > 0)
+            ? SanitizeSchemaError(primary.Keyword, primary.Message, rawPointer.Length > 0)
             : $"does not satisfy the {schema} request schema";
         return Jcs.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
     }

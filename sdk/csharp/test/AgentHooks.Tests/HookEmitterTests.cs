@@ -512,6 +512,13 @@ public sealed class HookEmitterTests
         Assert.False(badSeq.Proceeds);
         Assert.Contains("$.sequence:", badSeq.Verdict.Message);
         Assert.DoesNotContain("-42", badSeq.Verdict.Message);
+
+        var extraKey = ContractSerializer.Serialize(PreToolCall());
+        extraKey["tool_call"]!.AsObject()["secret-token"] = "x";
+        var unexpectedProp = await emitter.EmitAsync(extraKey);
+        Assert.False(unexpectedProp.Proceeds);
+        Assert.Contains("$.tool_call:", unexpectedProp.Verdict.Message);
+        Assert.DoesNotContain("secret-token", unexpectedProp.Verdict.Message);
     }
 
     [Theory]

@@ -228,6 +228,9 @@ public sealed class DeclarationTests
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
         var unbuffered = Assert.IsType<Draft.UnbufferedSurface>(typed.Surface);
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
+
+        typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
+        Assert.Equal(Draft.Mode.Enforce, emitter.Declaration!.Configuration!.Mode);
     }
 
     [Fact]
@@ -328,14 +331,15 @@ public sealed class DeclarationTests
           },
           "bindings": [
             { "id": "sync-guard", "kind": "example.typed_sync", "at": ["pre_tool_call"] },
-            { "id": "async-guard", "kind": "example.typed_async" },
+            { "id": "async-guard", "kind": "example.typed_async", "at": ["post_tool_call"] },
             { "id": "async-raw", "kind": "example.raw_async", "at": ["pre_tool_call"] }
           ]
         }
         """;
 
+        var syncFactoryCalls = 0;
         var registry = new HostRegistry()
-            .AddHookKind("example.typed_sync", _ => new EscalatingToolHook())
+            .AddHookKind("example.typed_sync", _ => { syncFactoryCalls++; return new EscalatingToolHook(); })
             .AddHookKindAsync("example.typed_async", async (_, ct) =>
             {
                 await Task.Yield();
@@ -350,9 +354,12 @@ public sealed class DeclarationTests
 
         Assert.NotNull(HookEmitter.ValidateDeclaration(json, registry));
         Assert.Throws<InvalidOperationException>(() => HookEmitter.FromDeclaration(json, registry));
+        Assert.Equal(0, syncFactoryCalls);
 
         var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
+        Assert.Equal(1, syncFactoryCalls);
         Assert.NotNull(emitter.Declaration);
+        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.Declaration!, registry));
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);
@@ -361,9 +368,9 @@ public sealed class DeclarationTests
     }
 
     [Fact]
-    public void TypedHookKindRefusesInvalidHooksAndUnimplementedExplicitPoints()
+    public void TypedHookKindRefusesInvalidHooksAndUnimplementedPoints()
     {
-        var noInterface = """
+        var omittedAt = """
         {
           "spec": "agent-hooks/draft",
           "bindings": [{ "id": "bad", "kind": "example.hook" }]
@@ -377,7 +384,7 @@ public sealed class DeclarationTests
         """;
 
         var emptyRegistry = new HostRegistry().AddHookKind("example.hook", _ => new object());
-        var err1 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(noInterface, emptyRegistry));
+        var err1 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(omittedAt, emptyRegistry));
         Assert.Equal("declaration_error:binding_rejected", err1.Code);
         Assert.Equal("/bindings/0", Assert.Single(err1.Findings).Pointer);
 
@@ -385,6 +392,10 @@ public sealed class DeclarationTests
         var err2 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(missingPoint, toolOnlyRegistry));
         Assert.Equal("declaration_error:binding_rejected", err2.Code);
         Assert.Equal("/bindings/0", Assert.Single(err2.Findings).Pointer);
+
+        var err3 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(omittedAt, toolOnlyRegistry));
+        Assert.Equal("declaration_error:binding_rejected", err3.Code);
+        Assert.Equal("/bindings/0", Assert.Single(err3.Findings).Pointer);
     }
 
     private sealed class Deny : IHookInterceptor

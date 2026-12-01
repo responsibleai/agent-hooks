@@ -70,6 +70,14 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
     /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
     /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddKind(string kind, Func<BindingDefinition, IHookInterceptor> factory) =>
+        AddKind(kind, factory, null);
+
+    /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
     /// <param name="validateConfig">
     /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
     /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
@@ -79,7 +87,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     public HostRegistry AddKind(
         string kind,
         Func<BindingDefinition, IHookInterceptor> factory,
-        Action<BindingDefinition>? validateConfig = null)
+        Action<BindingDefinition>? validateConfig)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(factory);
@@ -426,8 +434,14 @@ public sealed partial class HookEmitter
         return FromDeclarationAsync(Declarations.SerializeDeclaration(declaration), registry, cancellationToken);
     }
 
-    /// <summary>Gets the resolved typed declaration (every default filled), or <see langword="null" /> when built programmatically.</summary>
-    public Draft.HostDeclaration? Declaration { get; private init; }
+    /// <summary>
+    /// Gets a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
+    /// when built programmatically.
+    /// </summary>
+    public Draft.HostDeclaration? Declaration =>
+        _resolvedDeclarationJson is null
+            ? null
+            : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
 
     /// <summary>The resolved wire JSON declaration (every default filled), for exact JCS equivalence checks.</summary>
     internal JsonObject? ResolvedDeclaration { get; private init; }
@@ -512,17 +526,21 @@ internal static class Declarations
     internal static HookEmitterBuilder Load(string text, HostRegistry registry)
     {
         var prepared = Prepare(text, registry);
+        foreach (var binding in prepared.Bindings)
+        {
+            var kind = Str(binding["kind"])!;
+            if (registry.Kinds[kind].IsAsync)
+            {
+                throw new InvalidOperationException(
+                    $"Binding kind '{kind}' is registered with an async factory; call HookEmitter.FromDeclarationAsync instead.");
+            }
+        }
         for (var i = 0; i < prepared.Bindings.Count; i++)
         {
             var binding = prepared.Bindings[i];
             var kind = Str(binding["kind"])!;
             var registration = registry.Kinds[kind];
             ValidateConfig(i, binding, registration);
-            if (registration.IsAsync)
-            {
-                throw new InvalidOperationException(
-                    $"Binding kind '{kind}' is registered with an async factory; call HookEmitter.FromDeclarationAsync instead.");
-            }
             var definition = CreateDefinition(binding);
             if (registration.SyncInterceptorFactory is { } interceptorFactory)
             {
@@ -668,19 +686,13 @@ internal static class Declarations
         if (implemented.Count == 0)
             throw RejectBinding(index, $"the {definition.Kind} hook implements no per-point hook interface");
         var implementedSet = implemented.ToHashSet();
-        var explicitAt = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire);
-        if (explicitAt is not null)
+        var targetPoints = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
+        var boundPoints = Points.All.Where(targetPoints.Contains).ToArray();
+        foreach (var requiredPoint in boundPoints)
         {
-            foreach (var requiredPoint in Points.All.Where(explicitAt.Contains))
-            {
-                if (!implementedSet.Contains(requiredPoint))
-                    throw RejectBinding(index, $"the {definition.Kind} hook does not implement {Points.Wire(requiredPoint)}");
-            }
+            if (!implementedSet.Contains(requiredPoint))
+                throw RejectBinding(index, $"the {definition.Kind} hook does not implement {Points.Wire(requiredPoint)}");
         }
-        var targetPoints = explicitAt ?? surfacePoints;
-        var boundPoints = Points.All.Where(p => targetPoints.Contains(p) && implementedSet.Contains(p)).ToArray();
-        if (boundPoints.Length == 0)
-            throw RejectBinding(index, $"the {definition.Kind} hook implements no interception point in the declared surface");
         builder.Use(HookEmitterBuilder.WrapTypedHook(hook), CreateBindingOptions(binding, definition, interceptorTimeout), boundPoints);
     }
 
