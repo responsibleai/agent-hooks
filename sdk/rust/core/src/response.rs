@@ -282,6 +282,30 @@ impl<'de> Visitor<'de> for Checked {
 }
 
 pub(crate) fn parse_checked(text: &str) -> Result<Value, (HostError, String)> {
+    // RawValue locates the end of a subtree before invoking Checked. Bound
+    // that initial scan without allocating a stack; serde checks the grammar.
+    let mut depth = 0usize;
+    let mut quoted = false;
+    let mut bytes = text.bytes();
+    while let Some(b) = bytes.next() {
+        match b {
+            b'\\' if quoted => {
+                bytes.next();
+            }
+            b'"' => quoted = !quoted,
+            b'[' | b'{' if !quoted => {
+                depth += 1;
+                if depth > crate::canonical::MAX_DEPTH {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "response exceeds the JSON nesting limit".into(),
+                    ));
+                }
+            }
+            b']' | b'}' if !quoted => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
     let mut deserializer = serde_json::Deserializer::from_str(text);
     let value = Checked(0).deserialize(&mut deserializer).map_err(|e| {
         (
@@ -303,6 +327,24 @@ mod tests {
     use super::*;
     use crate::types::SpecVersion;
     use serde_json::json;
+
+    #[test]
+    fn raw_nesting_limit_precedes_subtree_parsing() {
+        let depth = crate::canonical::MAX_DEPTH;
+        // The last container is empty, so the deepest value is at the limit.
+        let at_limit = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert!(parse_checked(&at_limit).is_ok());
+
+        // Even an incomplete subtree must hit the limit before a raw-value
+        // deserializer tries to find its end.
+        let too_deep = "[".repeat(depth + 1);
+        let (error, detail) = parse_checked(&too_deep).unwrap_err();
+        assert_eq!(error, HostError::VerdictInvalid);
+        assert!(detail.contains("nesting limit"), "{detail}");
+
+        let quoted = json!({"data": format!("\\\"{}\\", "[{".repeat(depth))});
+        assert_eq!(parse_checked(&quoted.to_string()).unwrap(), quoted);
+    }
 
     #[test]
     fn bare_verdict_normalizes() {
