@@ -240,6 +240,9 @@ jobs:
       # Both draft_only_* and draft_suite* tests run in draft-tests.
       - run: cargo test --locked --workspace --all-features -- --skip draft_
         working-directory: sdk/rust
+      # A downstream crate can enable this serde_json feature for the SDK.
+      - run: cargo test --locked -p agent-hooks-sdk --features serde_json/arbitrary_precision --test interceptor_response
+        working-directory: sdk/rust
 
   dotnet:
     runs-on: ubuntu-latest
