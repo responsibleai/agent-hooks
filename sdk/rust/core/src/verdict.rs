@@ -276,9 +276,14 @@ fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError,
     if let Some(e) = &evidence {
         // §5.3 size cap: UTF-8 bytes of the canonical serialization of
         // the evidence member (as it propagates to the record).
-        let v = serde_json::to_value(e)
-            .map_err(|e| (HostError::VerdictInvalid, format!("evidence: {e}")))?;
-        let n = crate::canonical::canonical_json(&v).len();
+        let n = match format {
+            WireFormat::DraftPreTool => crate::canonical::canonical_json(&obj["evidence"]).len(),
+            WireFormat::Path(_) => {
+                let v = serde_json::to_value(e)
+                    .map_err(|e| (HostError::VerdictInvalid, format!("evidence: {e}")))?;
+                crate::canonical::canonical_json(&v).len()
+            }
+        };
         if n > crate::types::EVIDENCE_MAX_BYTES {
             return Err((
                 HostError::VerdictInvalid,
