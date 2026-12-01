@@ -32,7 +32,7 @@ internal sealed class Scripts
 
     public IEnumerable<IHookInterceptor> Interceptors() => Enumerable.Range(0, _interceptors.Count).Select(Interceptor);
 
-    public IApprovalResolver? Resolver => _approval.Count == 0 ? null : new ScriptedResolver(_approval);
+    public IRawApprovalResolver? Resolver => _approval.Count == 0 ? null : new ScriptedResolver(_approval);
 
     public Func<JsonObject, JsonObject>? Redactor => _redact.Count == 0 ? null : Redact;
 
@@ -95,7 +95,7 @@ internal sealed class Scripts
         private static HookOutcome Respond(JsonObject verdict) => new JsonObject { ["verdict"] = verdict };
     }
 
-    private sealed class ScriptedResolver(JsonArray rules) : IApprovalResolver
+    private sealed class ScriptedResolver(JsonArray rules) : IRawApprovalResolver
     {
         public Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken)
         {

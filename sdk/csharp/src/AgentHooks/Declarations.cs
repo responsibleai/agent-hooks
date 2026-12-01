@@ -47,9 +47,19 @@ public sealed record BindingDefinition(string Id, string Kind, JsonNode? Config)
 /// <param name="surface">The surface the host runtime can honor; defaults to <see cref="HostSurface.Default" /> when <see langword="null" />.</param>
 public sealed class HostRegistry(HostSurface? surface = null)
 {
-    internal readonly Dictionary<string, Func<BindingDefinition, IHookInterceptor>> Kinds = new(StringComparer.Ordinal);
+    internal sealed record KindRegistration(
+        Func<BindingDefinition, IHookInterceptor>? SyncInterceptorFactory,
+        Func<BindingDefinition, object>? SyncHookFactory,
+        Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>>? AsyncInterceptorFactory,
+        Func<BindingDefinition, CancellationToken, Task<object>>? AsyncHookFactory,
+        Action<BindingDefinition>? ValidateConfig)
+    {
+        internal bool IsAsync => AsyncInterceptorFactory is not null || AsyncHookFactory is not null;
+    }
+
+    internal readonly Dictionary<string, KindRegistration> Kinds = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, IdentityProvider> IdentityProviders = new(StringComparer.Ordinal);
-    internal readonly Dictionary<string, IApprovalResolver> Resolvers = new(StringComparer.Ordinal);
+    internal readonly Dictionary<string, IRawApprovalResolver> Resolvers = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, Func<JsonObject, JsonObject>> Redactors = new(StringComparer.Ordinal);
     internal Action<ControlFailureNotice>? Notifier;
     internal Action<Draft.InterceptionRecord>? Sink;
@@ -57,12 +67,103 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Gets the surface the host runtime can honor.</summary>
     public HostSurface Surface { get; } = surface ?? HostSurface.Default;
 
-    /// <summary>Registers a factory that instantiates interceptors for bindings of <paramref name="kind" />.</summary>
+    /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
     /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
     /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddKind(string kind, Func<BindingDefinition, IHookInterceptor> factory) => Add(Kinds, kind, factory);
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddKind(string kind, Func<BindingDefinition, IHookInterceptor> factory) =>
+        AddKind(kind, factory, null);
+
+    /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
+    /// <param name="validateConfig">
+    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
+    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
+    /// </param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddKind(
+        string kind,
+        Func<BindingDefinition, IHookInterceptor> factory,
+        Action<BindingDefinition>? validateConfig)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(factory);
+        Kinds[kind] = new(factory, null, null, null, validateConfig);
+        return this;
+    }
+
+    /// <summary>
+    /// Registers a factory that instantiates typed hook objects (implementing one or more generated per-point hook
+    /// interfaces such as <see cref="Draft.IPreToolCallHook" />) for bindings of <paramref name="kind" />.
+    /// </summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Factory creating a typed hook instance from a <see cref="BindingDefinition" />.</param>
+    /// <param name="validateConfig">
+    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
+    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
+    /// </param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddHookKind(
+        string kind,
+        Func<BindingDefinition, object> factory,
+        Action<BindingDefinition>? validateConfig = null)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(factory);
+        Kinds[kind] = new(null, factory, null, null, validateConfig);
+        return this;
+    }
+
+    /// <summary>
+    /// Registers an asynchronous factory that instantiates low-level interceptors for bindings of
+    /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
+    /// </summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Asynchronous factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
+    /// <param name="validateConfig">
+    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
+    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
+    /// </param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddKindAsync(
+        string kind,
+        Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> factory,
+        Action<BindingDefinition>? validateConfig = null)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(factory);
+        Kinds[kind] = new(null, null, factory, null, validateConfig);
+        return this;
+    }
+
+    /// <summary>
+    /// Registers an asynchronous factory that instantiates typed hook objects (implementing one or more generated
+    /// per-point hook interfaces such as <see cref="Draft.IPreToolCallHook" />) for bindings of
+    /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
+    /// </summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Asynchronous factory creating a typed hook instance from a <see cref="BindingDefinition" />.</param>
+    /// <param name="validateConfig">
+    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
+    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
+    /// </param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddHookKindAsync(
+        string kind,
+        Func<BindingDefinition, CancellationToken, Task<object>> factory,
+        Action<BindingDefinition>? validateConfig = null)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(factory);
+        Kinds[kind] = new(null, null, null, factory, validateConfig);
+        return this;
+    }
 
     /// <summary>Registers a named custom context identity provider.</summary>
     /// <param name="provider">The identity provider, indexed by <see cref="IdentityProvider.Name" />.</param>
@@ -74,19 +175,53 @@ public sealed class HostRegistry(HostSurface? surface = null)
         return Add(IdentityProviders, provider.Name, provider);
     }
 
-    /// <summary>Registers a named approval resolver referenced by <c>configuration.approval.resolver</c>.</summary>
+    /// <summary>Registers a named typed approval resolver referenced by <c>configuration.approval.resolver</c>.</summary>
     /// <param name="name">The resolver name referenced in the declaration.</param>
-    /// <param name="resolver">The approval resolver implementation.</param>
+    /// <param name="resolver">The typed approval resolver implementation.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="resolver" /> is <see langword="null" />.</exception>
-    public HostRegistry AddApprovalResolver(string name, IApprovalResolver resolver) => Add(Resolvers, name, resolver);
+    /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
+    public HostRegistry AddApprovalResolver(string name, Draft.IApprovalResolver resolver)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(resolver);
+        return Add(Resolvers, name, new HookEmitterBuilder.TypedResolver(resolver.OnResolveAsync));
+    }
+
+    /// <summary>Registers a named raw wire-JSON approval resolver referenced by <c>configuration.approval.resolver</c>.</summary>
+    /// <param name="name">The resolver name referenced in the declaration.</param>
+    /// <param name="resolver">The raw wire-JSON approval resolver implementation.</param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
+    public HostRegistry AddApprovalResolver(string name, IRawApprovalResolver resolver)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Add(Resolvers, name, resolver);
+    }
+
+    /// <summary>Registers a named typed approval resolver delegate referenced by <c>configuration.approval.resolver</c>.</summary>
+    /// <param name="name">The resolver name referenced in the declaration.</param>
+    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.ApprovalResolution" />.</param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
+    public HostRegistry AddApprovalResolver(
+        string name,
+        Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> resolver)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(resolver);
+        return Add(Resolvers, name, new HookEmitterBuilder.TypedResolver(resolver));
+    }
 
     /// <summary>Registers a named approval redactor referenced by <c>configuration.approval.redactor</c>.</summary>
     /// <param name="name">The redactor name referenced in the declaration.</param>
     /// <param name="redactor">Function producing the redacted request presented to the approval resolver.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="redactor" /> is <see langword="null" />.</exception>
-    public HostRegistry AddApprovalRedactor(string name, Func<JsonObject, JsonObject> redactor) => Add(Redactors, name, redactor);
+    /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="redactor" /> is <see langword="null" />.</exception>
+    public HostRegistry AddApprovalRedactor(string name, Func<JsonObject, JsonObject> redactor)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Add(Redactors, name, redactor);
+    }
 
     /// <summary>Sets the notifier invoked before an <c>on_error: continue</c> substitution takes effect.</summary>
     /// <param name="notifier">Callback invoked with each <see cref="ControlFailureNotice" />.</param>
@@ -134,65 +269,209 @@ public sealed class DeclarationException(string code, IReadOnlyList<DeclarationF
 
 public sealed partial class HookEmitter
 {
+    /// <summary>
+    /// Validates and resolves a draft host declaration JSON document (§7.7.6) without instantiating interceptors.
+    /// </summary>
+    /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
+    /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
+    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">The declaration is refused by one of the §7.7.6 validation stages or a registered config validator.</exception>
+    public static Draft.HostDeclaration ValidateDeclaration(string json, HostRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(registry);
+        return Declarations.Validate(json, registry);
+    }
+
+    /// <summary>
+    /// Validates and resolves a draft host declaration file on disk (§7.7.6) without instantiating interceptors.
+    /// </summary>
+    /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
+    /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
+    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">
+    /// The file cannot be read, exceeds 1 MiB, starts with a UTF-8 BOM, or is invalid UTF-8
+    /// (<c>declaration_error:unreadable</c>), or the document fails a subsequent §7.7.6 validation stage or config validator.
+    /// </exception>
+    public static Draft.HostDeclaration ValidateDeclarationFile(string path, HostRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(registry);
+        return ValidateDeclaration(Declarations.ReadDocument(path), registry);
+    }
+
+    /// <summary>
+    /// Validates and resolves a typed draft <see cref="Draft.HostDeclaration" /> (§7.7.6) without instantiating interceptors.
+    /// </summary>
+    /// <param name="declaration">The typed host declaration contract instance.</param>
+    /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
+    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="declaration" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">
+    /// <paramref name="declaration" /> cannot be serialized to valid I-JSON (<c>declaration_error:malformed</c>) or
+    /// fails a subsequent §7.7.6 validation stage or config validator.
+    /// </exception>
+    public static Draft.HostDeclaration ValidateDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(declaration);
+        ArgumentNullException.ThrowIfNull(registry);
+        return ValidateDeclaration(Declarations.SerializeDeclaration(declaration), registry);
+    }
+
     /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7).</summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">The declaration is refused by one of the §7.7.6 validation stages.</exception>
+    /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(string, HostRegistry, CancellationToken)" /> instead.</exception>
     /// <remarks>
     /// Validation runs strictly in §7.7.6 stage order, refusing at the first failing stage:
     /// <c>declaration_error:malformed</c>, <c>spec_unsupported</c>, <c>unknown_field</c>, <c>invalid_field</c>,
     /// <c>inconsistent</c>, <c>surface_unsupported</c>, <c>reference_unresolved</c>, <c>kind_unknown</c>, and
     /// <c>binding_rejected</c>.
     /// </remarks>
-    public static HookEmitter FromDeclaration(string json, HostRegistry registry) => Declarations.Load(json, registry).Build();
+    public static HookEmitter FromDeclaration(string json, HostRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(registry);
+        return Declarations.Load(json, registry).Build();
+    }
 
     /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7).</summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
     /// The file cannot be read, exceeds 1 MiB, starts with a UTF-8 BOM, or is invalid UTF-8
     /// (<c>declaration_error:unreadable</c>), or the document fails a subsequent §7.7.6 validation stage.
     /// </exception>
-    public static HookEmitter FromDeclarationFile(string path, HostRegistry registry) =>
-        FromDeclaration(Declarations.ReadDocument(path), registry);
+    /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationFileAsync(string, HostRegistry, CancellationToken)" /> instead.</exception>
+    public static HookEmitter FromDeclarationFile(string path, HostRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(registry);
+        return FromDeclaration(Declarations.ReadDocument(path), registry);
+    }
 
     /// <summary>Builds a <see cref="HookEmitter" /> from a typed draft <see cref="Draft.HostDeclaration" /> (§7.7).</summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="declaration" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="declaration" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
     /// <paramref name="declaration" /> cannot be serialized to valid I-JSON (<c>declaration_error:malformed</c>) or
     /// fails a subsequent §7.7.6 validation stage.
     /// </exception>
+    /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(Draft.HostDeclaration, HostRegistry, CancellationToken)" /> instead.</exception>
     public static HookEmitter FromDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(declaration);
-        JsonObject wire;
-        try { wire = ContractSerializer.Serialize(declaration); }
-        catch (JsonException)
-        {
-            throw new DeclarationException("declaration_error:malformed", [new("", "not a valid I-JSON document")]);
-        }
-        return FromDeclaration(wire.ToJsonString(), registry);
+        ArgumentNullException.ThrowIfNull(registry);
+        return FromDeclaration(Declarations.SerializeDeclaration(declaration), registry);
     }
 
-    /// <summary>The resolved declaration (every default filled), when built from one.</summary>
-    internal JsonObject? Declaration { get; private init; }
+    /// <summary>
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7),
+    /// supporting both synchronous and asynchronous kind factories.
+    /// </summary>
+    /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
+    /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
+    /// <param name="cancellationToken">A token that cancels asynchronous kind factory invocations.</param>
+    /// <returns>A task resolving to an immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">The declaration is refused by one of the §7.7.6 validation stages.</exception>
+    public static async Task<HookEmitter> FromDeclarationAsync(
+        string json, HostRegistry registry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(registry);
+        return (await Declarations.LoadAsync(json, registry, cancellationToken)).Build();
+    }
+
+    /// <summary>
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7),
+    /// supporting both synchronous and asynchronous kind factories.
+    /// </summary>
+    /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
+    /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
+    /// <param name="cancellationToken">A token that cancels asynchronous kind factory invocations.</param>
+    /// <returns>A task resolving to an immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">
+    /// The file cannot be read, exceeds 1 MiB, starts with a UTF-8 BOM, or is invalid UTF-8
+    /// (<c>declaration_error:unreadable</c>), or the document fails a subsequent §7.7.6 validation stage.
+    /// </exception>
+    public static Task<HookEmitter> FromDeclarationFileAsync(
+        string path, HostRegistry registry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(registry);
+        return FromDeclarationAsync(Declarations.ReadDocument(path), registry, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed draft <see cref="Draft.HostDeclaration" /> (§7.7),
+    /// supporting both synchronous and asynchronous kind factories.
+    /// </summary>
+    /// <param name="declaration">The typed host declaration contract instance.</param>
+    /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
+    /// <param name="cancellationToken">A token that cancels asynchronous kind factory invocations.</param>
+    /// <returns>A task resolving to an immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="declaration" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
+    /// <exception cref="DeclarationException">
+    /// <paramref name="declaration" /> cannot be serialized to valid I-JSON (<c>declaration_error:malformed</c>) or
+    /// fails a subsequent §7.7.6 validation stage.
+    /// </exception>
+    public static Task<HookEmitter> FromDeclarationAsync(
+        Draft.HostDeclaration declaration, HostRegistry registry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(declaration);
+        ArgumentNullException.ThrowIfNull(registry);
+        return FromDeclarationAsync(Declarations.SerializeDeclaration(declaration), registry, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
+    /// when built programmatically.
+    /// </summary>
+    public Draft.HostDeclaration? Declaration =>
+        _resolvedDeclarationJson is null
+            ? null
+            : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
+
+    /// <summary>The resolved wire JSON declaration (every default filled), for exact JCS equivalence checks.</summary>
+    internal JsonObject? ResolvedDeclaration { get; private init; }
 }
 
 /// <summary>The staged §7.7.6 declaration loader: each stage refuses with one error class before the next runs.</summary>
 internal static class Declarations
 {
     internal const int MaxDocumentBytes = 1 << 20;
-    private const string Spec = "agent-hooks/draft";
     private static readonly Draft.InterceptionPoint[] Floor =
         [Draft.InterceptionPoint.AgentStartup, Draft.InterceptionPoint.Input, Draft.InterceptionPoint.Output, Draft.InterceptionPoint.AgentShutdown];
     private static readonly string[] Knobs = ["on_approval", "on_transform_conflict", "on_disagreement"];
     private static readonly JsonObject Schema = Schemas.Document(nameof(Draft.HostDeclaration));
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private sealed record Prepared(
+        HookEmitterBuilder Builder,
+        HashSet<Draft.InterceptionPoint> Points,
+        List<JsonObject> Bindings,
+        TimeSpan InterceptorTimeout,
+        JsonObject ResolvedJson);
+
+    internal static string SerializeDeclaration(Draft.HostDeclaration declaration)
+    {
+        try { return ContractSerializer.Serialize(declaration).ToJsonString(); }
+        catch (JsonException)
+        {
+            throw new DeclarationException("declaration_error:malformed", [new("", "not a valid I-JSON document")]);
+        }
+    }
 
     /// <summary>Reads a declaration file as BOM-less UTF-8 of at most <see cref="MaxDocumentBytes"/> bytes (§7.7.6).</summary>
     internal static string ReadDocument(string path)
@@ -232,11 +511,196 @@ internal static class Declarations
         }
     }
 
+    internal static Draft.HostDeclaration Validate(string text, HostRegistry registry)
+    {
+        var prepared = Prepare(text, registry);
+        for (var i = 0; i < prepared.Bindings.Count; i++)
+        {
+            var binding = prepared.Bindings[i];
+            var registration = registry.Kinds[Str(binding["kind"])!];
+            ValidateConfig(i, binding, registration);
+        }
+        return ContractSerializer.Deserialize<Draft.HostDeclaration>(prepared.ResolvedJson);
+    }
+
     internal static HookEmitterBuilder Load(string text, HostRegistry registry)
+    {
+        var prepared = Prepare(text, registry);
+        foreach (var binding in prepared.Bindings)
+        {
+            var kind = Str(binding["kind"])!;
+            if (registry.Kinds[kind].IsAsync)
+            {
+                throw new InvalidOperationException(
+                    $"Binding kind '{kind}' is registered with an async factory; call HookEmitter.FromDeclarationAsync instead.");
+            }
+        }
+        for (var i = 0; i < prepared.Bindings.Count; i++)
+        {
+            var binding = prepared.Bindings[i];
+            var kind = Str(binding["kind"])!;
+            var registration = registry.Kinds[kind];
+            ValidateConfig(i, binding, registration);
+            var definition = CreateDefinition(binding);
+            if (registration.SyncInterceptorFactory is { } interceptorFactory)
+            {
+                IHookInterceptor? interceptor;
+                try { interceptor = interceptorFactory(definition); }
+                catch (Exception e)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (interceptor is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no interceptor");
+                BindInterceptor(binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, interceptor);
+            }
+            else
+            {
+                object? hook;
+                try { hook = registration.SyncHookFactory!(definition); }
+                catch (Exception e)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (hook is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no hook");
+                BindTypedHook(i, binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, hook);
+            }
+        }
+
+        return FinalizeBuilder(prepared, registry);
+    }
+
+    internal static async Task<HookEmitterBuilder> LoadAsync(string text, HostRegistry registry, CancellationToken cancellationToken)
+    {
+        var prepared = Prepare(text, registry);
+        for (var i = 0; i < prepared.Bindings.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var binding = prepared.Bindings[i];
+            var kind = Str(binding["kind"])!;
+            var registration = registry.Kinds[kind];
+            ValidateConfig(i, binding, registration);
+            var definition = CreateDefinition(binding);
+            if (registration.SyncInterceptorFactory is { } syncInterceptor)
+            {
+                IHookInterceptor? interceptor;
+                try { interceptor = syncInterceptor(definition); }
+                catch (Exception e)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (interceptor is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no interceptor");
+                BindInterceptor(binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, interceptor);
+            }
+            else if (registration.AsyncInterceptorFactory is { } asyncInterceptor)
+            {
+                IHookInterceptor? interceptor;
+                try { interceptor = await asyncInterceptor(definition, cancellationToken); }
+                catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (interceptor is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no interceptor");
+                BindInterceptor(binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, interceptor);
+            }
+            else if (registration.SyncHookFactory is { } syncHook)
+            {
+                object? hook;
+                try { hook = syncHook(definition); }
+                catch (Exception e)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (hook is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no hook");
+                BindTypedHook(i, binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, hook);
+            }
+            else
+            {
+                object? hook;
+                try { hook = await registration.AsyncHookFactory!(definition, cancellationToken); }
+                catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
+                }
+                if (hook is null)
+                    throw RejectBinding(i, $"the {definition.Kind} factory returned no hook");
+                BindTypedHook(i, binding, definition, prepared.Points, prepared.InterceptorTimeout, prepared.Builder, hook);
+            }
+        }
+
+        return FinalizeBuilder(prepared, registry);
+    }
+
+    private static HookEmitterBuilder FinalizeBuilder(Prepared prepared, HostRegistry registry)
+    {
+        if (registry.Notifier is { } notifier) prepared.Builder.OnControlFailure(notifier);
+        if (registry.Sink is { } sink) prepared.Builder.WithRecordSink(sink);
+        prepared.Builder.ResolvedDeclaration = prepared.ResolvedJson;
+        return prepared.Builder;
+    }
+
+    private static BindingDefinition CreateDefinition(JsonObject binding)
+    {
+        var config = binding.ContainsKey("config") ? binding["config"]?.DeepClone() : new JsonObject();
+        return new BindingDefinition(Str(binding["id"])!, Str(binding["kind"])!, config);
+    }
+
+    private static void ValidateConfig(int index, JsonObject binding, HostRegistry.KindRegistration registration)
+    {
+        if (registration.ValidateConfig is not { } validate) return;
+        var definition = CreateDefinition(binding);
+        try { validate(definition); }
+        catch (Exception e)
+        {
+            throw RejectBinding(index, $"the {definition.Kind} validator rejected the binding: {e.GetType().Name}");
+        }
+    }
+
+    private static DeclarationException RejectBinding(int index, string detail) =>
+        new("declaration_error:binding_rejected", [new($"/bindings/{index}", detail)]);
+
+    private static BindingOptions CreateBindingOptions(JsonObject binding, BindingDefinition definition, TimeSpan interceptorTimeout) => new()
+    {
+        Name = definition.Id,
+        OnError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire),
+        Timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : null,
+    };
+
+    private static void BindInterceptor(
+        JsonObject binding, BindingDefinition definition, HashSet<Draft.InterceptionPoint> surfacePoints,
+        TimeSpan interceptorTimeout, HookEmitterBuilder builder, IHookInterceptor interceptor)
+    {
+        var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
+        builder.Use(interceptor, CreateBindingOptions(binding, definition, interceptorTimeout), [.. Points.All.Where(at.Contains)]);
+    }
+
+    private static void BindTypedHook(
+        int index, JsonObject binding, BindingDefinition definition, HashSet<Draft.InterceptionPoint> surfacePoints,
+        TimeSpan interceptorTimeout, HookEmitterBuilder builder, object hook)
+    {
+        var implemented = HookEmitterBuilder.ImplementedPoints(hook);
+        if (implemented.Count == 0)
+            throw RejectBinding(index, $"the {definition.Kind} hook implements no per-point hook interface");
+        var implementedSet = implemented.ToHashSet();
+        var targetPoints = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
+        var boundPoints = Points.All.Where(targetPoints.Contains).ToArray();
+        foreach (var requiredPoint in boundPoints)
+        {
+            if (!implementedSet.Contains(requiredPoint))
+                throw RejectBinding(index, $"the {definition.Kind} hook does not implement {Points.Wire(requiredPoint)}");
+        }
+        builder.Use(HookEmitterBuilder.WrapTypedHook(hook), CreateBindingOptions(binding, definition, interceptorTimeout), boundPoints);
+    }
+
+    private static Prepared Prepare(string text, HostRegistry registry)
     {
         var doc = Parse(text);
         var f = new Findings();
-        if (Str(doc["spec"]) != Spec) f.Bad("/spec", $"must be \"{Spec}\"");
+        if (Str(doc["spec"]) != HookEmitter.SpecVersion) f.Bad("/spec", $"must be \"{HookEmitter.SpecVersion}\"");
         f.Refuse("spec_unsupported");
 
         Unknown(doc, Schema, "", f);
@@ -328,32 +792,8 @@ internal static class Declarations
                 f.Bad($"/bindings/{i}/kind", $"no factory is registered for kind {Str(bindings[i]["kind"])}");
         f.Refuse("kind_unknown");
 
-        for (var i = 0; i < bindings.Count; i++)
-        {
-            var binding = bindings[i];
-            var config = binding.ContainsKey("config") ? binding["config"]?.DeepClone() : new JsonObject();
-            var definition = new BindingDefinition(Str(binding["id"])!, Str(binding["kind"])!, config);
-            IHookInterceptor? interceptor;
-            try { interceptor = registry.Kinds[definition.Kind](definition); }
-            catch (Exception e)
-            {
-                throw new DeclarationException("declaration_error:binding_rejected", [new($"/bindings/{i}", $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}")]);
-            }
-            if (interceptor is null)
-                throw new DeclarationException("declaration_error:binding_rejected", [new($"/bindings/{i}", $"the {definition.Kind} factory returned no interceptor")]);
-            var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? points;
-            builder.Use(interceptor, new BindingOptions
-            {
-                Name = definition.Id,
-                OnError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire),
-                Timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : null,
-            }, [.. Points.All.Where(at.Contains)]);
-        }
-
-        if (registry.Notifier is { } notifier) builder.OnControlFailure(notifier);
-        if (registry.Sink is { } sink) builder.WithRecordSink(sink);
-        builder.Declaration = Resolved(doc, points, caps, buffered, builder);
-        return builder;
+        var resolved = Resolved(doc, points, caps, buffered, builder, bindings, interceptorTimeout);
+        return new(builder, points, bindings, interceptorTimeout, resolved);
     }
 
     private static JsonObject Parse(string text)
@@ -506,7 +946,8 @@ internal static class Declarations
             : throw new DeclarationException("declaration_error:invalid_field", [new("", $"{key} must be an integer without a fraction or exponent (see spec §7.7.3)")]);
 
     private static JsonObject Resolved(
-        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered, HookEmitterBuilder b)
+        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered,
+        HookEmitterBuilder b, List<JsonObject> bindings, TimeSpan interceptorTimeout)
     {
         static JsonNode? Ms(TimeSpan t) => t == System.Threading.Timeout.InfiniteTimeSpan ? null : (long)t.TotalMilliseconds;
         var composition = new JsonObject { ["profile"] = b.Profile.ToWire() };
@@ -538,7 +979,7 @@ internal static class Declarations
         if (!buffered && Str(doc["surface"]?["exposure_bound"]) is { } exposureBound)
             resolvedSurface["exposure_bound"] = exposureBound;
 
-        var resolved = new JsonObject { ["spec"] = Spec };
+        var resolved = new JsonObject { ["spec"] = HookEmitter.SpecVersion };
         if (Str(doc["id"]) is { } id) resolved["id"] = id;
         if (doc["host"] is JsonObject host) resolved["host"] = host.DeepClone();
         resolved["configuration"] = new JsonObject
@@ -564,18 +1005,19 @@ internal static class Declarations
             },
         };
         resolved["surface"] = resolvedSurface;
-        resolved["bindings"] = new JsonArray(((JsonArray)doc["bindings"]!).Select((n, i) =>
+        resolved["bindings"] = new JsonArray(bindings.Select(binding =>
         {
-            var binding = (JsonObject)n!;
-            var bound = b.Bindings[i];
+            var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? points;
+            var timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : interceptorTimeout;
+            var onError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire) ?? b.DefaultOnError;
             return (JsonNode)new JsonObject
             {
                 ["id"] = Str(binding["id"]),
                 ["kind"] = Str(binding["kind"]),
                 ["config"] = binding.ContainsKey("config") ? binding["config"]?.DeepClone() : new JsonObject(),
-                ["at"] = new JsonArray(Points.All.Where(bound.Points!.Contains).Select(p => (JsonNode)Points.Wire(p)).ToArray()),
-                ["timeout_ms"] = Ms(bound.Timeout ?? b.InterceptorTimeout),
-                ["on_error"] = (bound.OnError ?? b.DefaultOnError).ToWire(),
+                ["at"] = new JsonArray(Points.All.Where(at.Contains).Select(p => (JsonNode)Points.Wire(p)).ToArray()),
+                ["timeout_ms"] = Ms(timeout),
+                ["on_error"] = onError.ToWire(),
             };
         }).ToArray());
         resolved["extensions"] = doc["extensions"]?.DeepClone() ?? new JsonObject();

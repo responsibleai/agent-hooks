@@ -25,7 +25,7 @@ public sealed partial class HookEmitterBuilder
     internal Draft.ConflictResolution OnTransformConflict = Draft.ConflictResolution.Deny;
     internal Draft.ConflictResolution OnDisagreement = Draft.ConflictResolution.Deny;
     internal IdentityProvider? Identity = IdentityProvider.JcsSha256;
-    internal IApprovalResolver? Resolver;
+    internal IRawApprovalResolver? Resolver;
     internal Func<JsonObject, JsonObject>? Redactor;
     internal TimeSpan InterceptorTimeout = TimeSpan.FromMilliseconds(5000);
     internal TimeSpan? ResolverTimeout;
@@ -33,7 +33,7 @@ public sealed partial class HookEmitterBuilder
     internal Draft.ToolSeamHostError ToolSeamPosture = Draft.ToolSeamHostError.Continue;
     internal Action<ControlFailureNotice>? Notifier;
     internal Action<Draft.InterceptionRecord>? Sink;
-    internal JsonObject? Declaration;
+    internal JsonObject? ResolvedDeclaration;
 
     /// <summary>Binds an interceptor at <paramref name="points" />, or at every point when none are specified.</summary>
     /// <param name="interceptor">The interceptor to invoke.</param>
@@ -193,11 +193,21 @@ public sealed partial class HookEmitterBuilder
         return this;
     }
 
-    /// <summary>Sets the wire-level approval resolver consulted for liftable denies (§9).</summary>
-    /// <param name="resolver">The approval resolver implementation.</param>
+    /// <summary>Sets the typed approval resolver consulted for liftable denies (§9).</summary>
+    /// <param name="resolver">The typed approval resolver implementation.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="resolver" /> is <see langword="null" />.</exception>
-    public HookEmitterBuilder WithApprovalResolver(IApprovalResolver resolver)
+    public HookEmitterBuilder WithApprovalResolver(Draft.IApprovalResolver resolver)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        return WithApprovalResolver(new TypedResolver(resolver.OnResolveAsync));
+    }
+
+    /// <summary>Sets the wire-level approval resolver consulted for liftable denies (§9).</summary>
+    /// <param name="resolver">The raw wire-JSON approval resolver implementation.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="resolver" /> is <see langword="null" />.</exception>
+    public HookEmitterBuilder WithApprovalResolver(IRawApprovalResolver resolver)
     {
         Resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
         return this;
@@ -312,7 +322,7 @@ public sealed partial class HookEmitterBuilder
         public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) => fn(call, cancellationToken);
     }
 
-    private sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> handler) : IApprovalResolver
+    internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> handler) : IRawApprovalResolver
     {
         public async Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
             ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));

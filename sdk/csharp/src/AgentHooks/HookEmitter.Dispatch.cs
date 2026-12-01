@@ -163,14 +163,37 @@ public sealed partial class HookEmitter
         }
         return outcome switch
         {
-            HookOutcome.Responded { Body: var body } => Verdicts.Gate(point, body) is { } detail
-                ? (null, new(HostErrors.VerdictInvalid, detail, true))
-                : ((JsonObject)body["verdict"]!.DeepClone(), null),
+            HookOutcome.Responded { Body: var body } => GateResponse(point, body),
+            HookOutcome.RawJson { Json: var rawJson } => ParseAndGateResponse(point, rawJson),
             HookOutcome.TimedOut => (null, new(HostErrors.InterceptorTimeout, "timeout", true)),
             HookOutcome.Cancelled => (null, new(HostErrors.InterceptorFailed, "the interceptor was cancelled (see spec §6.3)", false)),
             HookOutcome.Failed { Detail: var detail } => (null, new(HostErrors.InterceptorFailed, detail, true)),
             _ => (null, new(HostErrors.InterceptorFailed, outcome.GetType().Name, true)),
         };
+    }
+
+    private static (JsonObject? Verdict, Failure? Failure) GateResponse(Draft.InterceptionPoint point, JsonObject? body)
+    {
+        if (body is null)
+            return (null, new(HostErrors.VerdictInvalid, "the response body is null (see spec §5)", true));
+        return Verdicts.Gate(point, body) is { } detail
+            ? (null, new(HostErrors.VerdictInvalid, detail, true))
+            : ((JsonObject)body["verdict"]!.DeepClone(), null);
+    }
+
+    private static (JsonObject? Verdict, Failure? Failure) ParseAndGateResponse(Draft.InterceptionPoint point, string? rawJson)
+    {
+        if (rawJson is null)
+            return (null, new(HostErrors.VerdictInvalid, "the response JSON is null (see spec §5)", true));
+        JsonNode? parsed;
+        try { parsed = Jcs.Parse(rawJson); }
+        catch (Exception e) when (e is JsonException or HookException)
+        {
+            return (null, new(HostErrors.VerdictInvalid, "the response is not valid I-JSON (see spec §4.4)", true));
+        }
+        return parsed is JsonObject body
+            ? GateResponse(point, body)
+            : (null, new(HostErrors.VerdictInvalid, "the response root is not a JSON object (see spec §5)", true));
     }
 
     /// <summary>Applies <c>on_error</c> (§6.3.1): a deny, or the notified allow substitute under <c>continue</c>.</summary>

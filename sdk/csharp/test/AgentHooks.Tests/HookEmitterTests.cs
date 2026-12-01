@@ -53,13 +53,13 @@ public sealed class HookEmitterTests
 
         var unbound = await emitter.EmitAsync(PreToolCall());
         Assert.False(unbound.Proceeds);
-        Assert.Equal(HostErrors.NoInterceptor, (string?)unbound.Verdict["reason"]);
+        Assert.Equal(HostErrors.NoInterceptor, unbound.Verdict.Reason);
 
         var invalid = ContractSerializer.Serialize(PreToolCall());
         invalid["interception_point"] = "input";
         var refused = await emitter.EmitAsync(invalid);
         Assert.False(refused.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, (string?)refused.Verdict["reason"]);
+        Assert.Equal(HostErrors.ContextInvalid, refused.Verdict.Reason);
         Assert.Null(refused.Record.InputIdentity);
         Assert.Equal(0, calls);
     }
@@ -78,8 +78,8 @@ public sealed class HookEmitterTests
         Assert.True(result.Proceeds);
         var notice = Assert.Single(notices);
         Assert.Equal(("guard", HostErrors.InterceptorTimeout), (notice.Binding, notice.Reason));
-        Assert.Equal("guard: host_error:interceptor_timeout; host continued", (string?)result.Verdict["warnings"]![0]!["message"]);
-        Assert.Equal(HostErrors.ControlFailedWarning, (string?)result.Verdict["warnings"]![0]!["reason"]);
+        Assert.Equal("guard: host_error:interceptor_timeout; host continued", Assert.Single(result.Verdict.Warnings).Message);
+        Assert.Equal(HostErrors.ControlFailedWarning, result.Verdict.Warnings[0].Reason);
         Assert.Equal(HostErrors.InterceptorTimeout, result.Record.Verdicts![0].SubstitutedFor!.Value.ToWire());
     }
 
@@ -94,7 +94,7 @@ public sealed class HookEmitterTests
             .Build();
         var result = await hang.EmitAsync(PreToolCall(), cancelled.Token);
         Assert.False(result.Proceeds);
-        Assert.Equal(HostErrors.InterceptorFailed, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.InterceptorFailed, result.Verdict.Reason);
 
         var malformed = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject { ["verdict"] = new JsonObject { ["decision"] = "transform" } }), Continue)
@@ -133,7 +133,7 @@ public sealed class HookEmitterTests
         Assert.Equal(proceeds, result.Proceeds);
         Assert.Equal(resolvedBy, result.Record.ResolvedBy);
         Assert.Empty(ContractSerializer.Serialize(seen!)["context"]!["tool_call"]!["args"]!.AsObject());
-        if (!echo) Assert.Equal(HostErrors.ApprovalIdentityMismatch, (string?)result.Verdict["reason"]);
+        if (!echo) Assert.Equal(HostErrors.ApprovalIdentityMismatch, result.Verdict.Reason);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.False(result.Proceeds);
-        Assert.Equal(HostErrors.TransformConflict, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.TransformConflict, result.Verdict.Reason);
         Assert.Equal(2, result.Record.Verdicts!.Length);
     }
 
@@ -173,7 +173,7 @@ public sealed class HookEmitterTests
         Assert.EndsWith("\u2026", result.Record.Verdict.Message!);
         Assert.Equal(126 + 1, result.Record.Verdict.Message!.Length);
         Assert.Equal(255, System.Text.Encoding.UTF8.GetByteCount(result.Record.Verdict.Message!));
-        Assert.Equal(new string('é', 200), (string?)result.Verdict["message"]);
+        Assert.Equal(new string('é', 200), result.Verdict.Message);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall(), caller.Token).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.False(result.Proceeds);
-        Assert.Equal(HostErrors.InterceptorFailed, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.InterceptorFailed, result.Verdict.Reason);
     }
 
     [Theory]
@@ -259,7 +259,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.False(result.Proceeds);
-        Assert.Equal(reason, (string?)result.Verdict["reason"]);
+        Assert.Equal(reason, result.Verdict.Reason);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.Equal(Draft.ResolvedBy.Rejection, result.Record.ResolvedBy);
-        Assert.Equal(["w0", "w1"], result.Verdict["warnings"]!.AsArray().Select(w => (string?)w!["reason"]));
+        Assert.Equal(["w0", "w1"], result.Verdict.Warnings.Select(w => w.Reason));
     }
 
     [Theory]
@@ -312,7 +312,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.False(result.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
         Assert.Null(ContractSerializer.Serialize(result.Record)["decided_by"]);
         Assert.Null(result.Record.EnforcedIdentity);
         Assert.Equal(expectedCalls, calls);
@@ -332,7 +332,7 @@ public sealed class HookEmitterTests
 
         var badRequest = await requestEmitter.EmitAsync(rawRequest);
         Assert.False(badRequest.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, (string?)badRequest.Verdict["reason"]);
+        Assert.Equal(HostErrors.ContextInvalid, badRequest.Verdict.Reason);
         Assert.Equal("", badRequest.Record.SessionId);
         Assert.Null(badRequest.Record.InputIdentity);
         Assert.Equal(0, calls);
@@ -345,7 +345,7 @@ public sealed class HookEmitterTests
             .Build();
         var deniedResponse = await badMessage.EmitAsync(PreToolCall());
         Assert.False(deniedResponse.Proceeds);
-        Assert.Equal(HostErrors.VerdictInvalid, (string?)deniedResponse.Verdict["reason"]);
+        Assert.Equal(HostErrors.VerdictInvalid, deniedResponse.Verdict.Reason);
 
         var badWarningUnderContinue = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
@@ -373,7 +373,7 @@ public sealed class HookEmitterTests
             .Build();
         var badResolution = await badResolutionEmitter.EmitAsync(PreToolCall());
         Assert.False(badResolution.Proceeds);
-        Assert.Equal(HostErrors.VerdictInvalid, (string?)badResolution.Verdict["reason"]);
+        Assert.Equal(HostErrors.VerdictInvalid, badResolution.Verdict.Reason);
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public sealed class HookEmitterTests
             .Build();
         var redactorResult = await redactorEmitter.EmitAsync(PreToolCall());
         Assert.False(redactorResult.Proceeds);
-        Assert.Equal(HostErrors.ApprovalResolverFailed, (string?)redactorResult.Verdict["reason"]);
+        Assert.Equal(HostErrors.ApprovalResolverFailed, redactorResult.Verdict.Reason);
         Assert.False(resolverCalled);
 
         var postTool = JsonNode.Parse(File.ReadAllText(Example("AgentContext/post-tool-call.json")))!.AsObject();
@@ -424,8 +424,132 @@ public sealed class HookEmitterTests
         badSession["session"] = "not-an-object";
         var bad = await emitter.EmitAsync(badSession);
         Assert.False(bad.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, (string?)bad.Verdict["reason"]);
+        Assert.Equal(HostErrors.ContextInvalid, bad.Verdict.Reason);
         Assert.Equal("", bad.Record.SessionId);
+    }
+
+    [Fact]
+    public async Task HookOutcomeFromJsonStrictlyParsesAndSupportsContinueOnInvalidJson()
+    {
+        Assert.Throws<ArgumentNullException>(() => HookOutcome.FromJson(null!));
+
+        var okEmitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(HookOutcome.FromJson("""{"verdict":{"decision":"allow","result_labels":["checked"]}}""")))
+            .Build();
+        var ok = await okEmitter.EmitAsync(PreToolCall());
+        Assert.True(ok.Proceeds);
+        Assert.Equal(Draft.Decision.Allow, ok.Verdict.Decision);
+        Assert.Equal(["checked"], ok.Verdict.ResultLabels);
+
+        var denyEmitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(HookOutcome.FromJson("""{"verdict":{"decision":"deny","reason":"http_denied","message":"Blocked remotely"}}""")))
+            .Build();
+        var denied = await denyEmitter.EmitAsync(PreToolCall());
+        Assert.False(denied.Proceeds);
+        Assert.Equal(Draft.Decision.Deny, denied.Verdict.Decision);
+        Assert.Equal("http_denied", denied.Verdict.Reason);
+        Assert.Equal("Blocked remotely", denied.Verdict.Message);
+
+        var duplicateKey = """{"verdict":{"decision":"allow","decision":"deny"}}""";
+        var strictEmitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(HookOutcome.FromJson(duplicateKey)))
+            .Build();
+        var rejected = await strictEmitter.EmitAsync(PreToolCall());
+        Assert.False(rejected.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, rejected.Verdict.Reason);
+
+        var continueEmitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(HookOutcome.FromJson(duplicateKey)), Continue)
+            .OnControlFailure(_ => { })
+            .Build();
+        var continued = await continueEmitter.EmitAsync(PreToolCall());
+        Assert.True(continued.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, continued.Record.Verdicts![0].SubstitutedFor!.Value.ToWire());
+
+        var arrayRoot = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(HookOutcome.FromJson("[1,2,3]")))
+            .Build();
+        var nonObject = await arrayRoot.EmitAsync(PreToolCall());
+        Assert.False(nonObject.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, nonObject.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task RequestProblemReportsActionablePayloadFreeSchemaDetails()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(Allow()))
+            .Build();
+
+        var postModel = new JsonObject
+        {
+            ["spec"] = HookEmitter.SpecVersion,
+            ["interception_point"] = "post_model_call",
+            ["timestamp"] = "2026-01-01T00:00:00Z",
+            ["sequence"] = 0,
+            ["agent"] = new JsonObject { ["id"] = "a", ["framework"] = "test" },
+            ["session"] = new JsonObject { ["id"] = "s" },
+            ["model"] = new JsonObject { ["id"] = "gpt-5" },
+            ["response"] = new JsonObject { ["content"] = "hi" },
+        };
+        var missingFields = await emitter.EmitAsync(postModel);
+        Assert.False(missingFields.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, missingFields.Verdict.Reason);
+        Assert.Contains("$.response:", missingFields.Verdict.Message);
+        Assert.Contains("tool_calls", missingFields.Verdict.Message);
+        Assert.Contains("finish_reason", missingFields.Verdict.Message);
+
+        var badFormatAndNumber = ContractSerializer.Serialize(PreToolCall());
+        badFormatAndNumber["timestamp"] = "secret-token-value";
+        var badTimestamp = await emitter.EmitAsync(badFormatAndNumber);
+        Assert.False(badTimestamp.Proceeds);
+        Assert.Contains("$.timestamp:", badTimestamp.Verdict.Message);
+        Assert.DoesNotContain("secret-token-value", badTimestamp.Verdict.Message);
+
+        var negativeSeq = ContractSerializer.Serialize(PreToolCall());
+        negativeSeq["sequence"] = -42;
+        var badSeq = await emitter.EmitAsync(negativeSeq);
+        Assert.False(badSeq.Proceeds);
+        Assert.Contains("$.sequence:", badSeq.Verdict.Message);
+        Assert.DoesNotContain("-42", badSeq.Verdict.Message);
+
+        var extraKey = ContractSerializer.Serialize(PreToolCall());
+        extraKey["tool_call"]!.AsObject()["secret-token"] = "x";
+        var unexpectedProp = await emitter.EmitAsync(extraKey);
+        Assert.False(unexpectedProp.Proceeds);
+        Assert.Contains("$.tool_call:", unexpectedProp.Verdict.Message);
+        Assert.DoesNotContain("secret-token", unexpectedProp.Verdict.Message);
+    }
+
+    [Theory]
+    [InlineData("agent-startup", Draft.InterceptionPoint.AgentStartup)]
+    [InlineData("input", Draft.InterceptionPoint.Input)]
+    [InlineData("pre-model-call", Draft.InterceptionPoint.PreModelCall)]
+    [InlineData("post-model-call", Draft.InterceptionPoint.PostModelCall)]
+    [InlineData("pre-tool-call", Draft.InterceptionPoint.PreToolCall)]
+    [InlineData("post-tool-call", Draft.InterceptionPoint.PostToolCall)]
+    [InlineData("output", Draft.InterceptionPoint.Output)]
+    [InlineData("agent-shutdown", Draft.InterceptionPoint.AgentShutdown)]
+    public void HookCallTryGetTargetResolvesAllEightPoints(string example, Draft.InterceptionPoint point)
+    {
+        var request = JsonNode.Parse(File.ReadAllText(Example($"AgentContext/{example}.json")))!.AsObject();
+        var call = new HookCall(point, request, TimeSpan.FromSeconds(5));
+
+        Assert.True(call.TryGetTarget(out var target));
+        Assert.NotNull(target);
+    }
+
+    [Fact]
+    public void HookCallTryGetTargetDistinguishesExplicitNullFromMissing()
+    {
+        var withNull = new JsonObject { ["tool_result"] = new JsonObject { ["value"] = null } };
+        var nullCall = new HookCall(Draft.InterceptionPoint.PostToolCall, withNull, TimeSpan.FromSeconds(5));
+        Assert.True(nullCall.TryGetTarget(out var nullTarget));
+        Assert.Null(nullTarget);
+
+        var missing = new JsonObject { ["tool_result"] = new JsonObject() };
+        var missingCall = new HookCall(Draft.InterceptionPoint.PostToolCall, missing, TimeSpan.FromSeconds(5));
+        Assert.False(missingCall.TryGetTarget(out _));
     }
 
     internal static Draft.PreToolCallRequest PreToolCall() =>
@@ -441,7 +565,7 @@ public sealed class HookEmitterTests
         ["verdict"] = new JsonObject { ["decision"] = "deny", ["reason"] = "needs_review", ["approval"] = new JsonObject() },
     };
 
-    private sealed class Resolver(Func<JsonObject, JsonObject> resolve) : IApprovalResolver
+    private sealed class Resolver(Func<JsonObject, JsonObject> resolve) : IRawApprovalResolver
     {
         public Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) => Task.FromResult(resolve(request));
     }

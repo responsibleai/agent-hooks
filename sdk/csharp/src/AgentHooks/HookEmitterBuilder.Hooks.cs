@@ -43,4 +43,44 @@ public sealed partial class HookEmitterBuilder
         if (hook is Draft.IAgentShutdownHook shutdown) OnAgentShutdown(shutdown.OnAgentShutdownAsync, options);
         return this;
     }
+
+    internal static IReadOnlyList<Draft.InterceptionPoint> ImplementedPoints(object hook)
+    {
+        var points = new List<Draft.InterceptionPoint>(8);
+        if (hook is Draft.IAgentStartupHook) points.Add(Draft.InterceptionPoint.AgentStartup);
+        if (hook is Draft.IInputHook) points.Add(Draft.InterceptionPoint.Input);
+        if (hook is Draft.IPreModelCallHook) points.Add(Draft.InterceptionPoint.PreModelCall);
+        if (hook is Draft.IPostModelCallHook) points.Add(Draft.InterceptionPoint.PostModelCall);
+        if (hook is Draft.IPreToolCallHook) points.Add(Draft.InterceptionPoint.PreToolCall);
+        if (hook is Draft.IPostToolCallHook) points.Add(Draft.InterceptionPoint.PostToolCall);
+        if (hook is Draft.IOutputHook) points.Add(Draft.InterceptionPoint.Output);
+        if (hook is Draft.IAgentShutdownHook) points.Add(Draft.InterceptionPoint.AgentShutdown);
+        return points;
+    }
+
+    internal static IHookInterceptor WrapTypedHook(object hook) => new TypedHookInterceptor(hook);
+
+    private sealed class TypedHookInterceptor(object hook) : IHookInterceptor
+    {
+        public async Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) => call.Point switch
+        {
+            Draft.InterceptionPoint.AgentStartup when hook is Draft.IAgentStartupHook h =>
+                ContractSerializer.Serialize(await h.OnAgentStartupAsync(ContractSerializer.Deserialize<Draft.AgentStartupRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.Input when hook is Draft.IInputHook h =>
+                ContractSerializer.Serialize(await h.OnInputAsync(ContractSerializer.Deserialize<Draft.InputRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.PreModelCall when hook is Draft.IPreModelCallHook h =>
+                ContractSerializer.Serialize(await h.OnPreModelCallAsync(ContractSerializer.Deserialize<Draft.PreModelCallRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.PostModelCall when hook is Draft.IPostModelCallHook h =>
+                ContractSerializer.Serialize(await h.OnPostModelCallAsync(ContractSerializer.Deserialize<Draft.PostModelCallRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.PreToolCall when hook is Draft.IPreToolCallHook h =>
+                ContractSerializer.Serialize(await h.OnPreToolCallAsync(ContractSerializer.Deserialize<Draft.PreToolCallRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.PostToolCall when hook is Draft.IPostToolCallHook h =>
+                ContractSerializer.Serialize(await h.OnPostToolCallAsync(ContractSerializer.Deserialize<Draft.PostToolCallRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.Output when hook is Draft.IOutputHook h =>
+                ContractSerializer.Serialize(await h.OnOutputAsync(ContractSerializer.Deserialize<Draft.OutputRequest>(call.Request), cancellationToken)),
+            Draft.InterceptionPoint.AgentShutdown when hook is Draft.IAgentShutdownHook h =>
+                ContractSerializer.Serialize(await h.OnAgentShutdownAsync(ContractSerializer.Deserialize<Draft.AgentShutdownRequest>(call.Request), cancellationToken)),
+            _ => throw new InvalidOperationException($"Hook does not implement an interface for {call.Point}."),
+        };
+    }
 }
