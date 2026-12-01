@@ -4,7 +4,8 @@
 
 use crate::types::{AgentContext, HostError, SpecVersion, Verdict};
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -222,12 +223,35 @@ fn valid_namespace(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-struct Checked;
+struct Checked(usize);
 
 impl<'de> DeserializeSeed<'de> for Checked {
     type Value = Value;
     fn deserialize<D: de::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
-        d.deserialize_any(self)
+        if self.0 >= crate::canonical::MAX_DEPTH {
+            return Err(de::Error::custom("response exceeds the JSON nesting limit"));
+        }
+        let text = <&RawValue>::deserialize(d)?.get();
+        let mut input = serde_json::Deserializer::from_str(text);
+        // With serde_json/arbitrary_precision, deserialize_any presents some
+        // numbers as synthetic maps. Dispatch on the actual wire token so a
+        // decimal can't become an object (or a real object become a number).
+        match text.as_bytes()[0] {
+            b'{' => input.deserialize_map(self),
+            b'[' => input.deserialize_seq(self),
+            b'-' | b'0'..=b'9' => text.parse::<serde_json::Number>().and_then(|n| {
+                if n.is_u64() || n.is_i64() {
+                    Ok(Value::Number(n))
+                } else {
+                    n.as_f64()
+                        .and_then(serde_json::Number::from_f64)
+                        .map(Value::Number)
+                        .ok_or_else(|| de::Error::custom("non-finite number"))
+                }
+            }),
+            _ => Value::deserialize(&mut input),
+        }
+        .map_err(de::Error::custom)
     }
 }
 
@@ -237,38 +261,9 @@ impl<'de> Visitor<'de> for Checked {
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a JSON value")
     }
-    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
-        Ok(Value::Bool(v))
-    }
-    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
-        Ok(Value::from(v))
-    }
-    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
-        Ok(Value::from(v))
-    }
-    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
-        serde_json::Number::from_f64(v)
-            .map(Value::Number)
-            .ok_or_else(|| de::Error::custom("non-finite number"))
-    }
-    fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
-        Ok(Value::String(v.to_owned()))
-    }
-    fn visit_string<E: de::Error>(self, v: String) -> Result<Value, E> {
-        Ok(Value::String(v))
-    }
-    fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
-        Ok(Value::Null)
-    }
-    fn visit_none<E: de::Error>(self) -> Result<Value, E> {
-        Ok(Value::Null)
-    }
-    fn visit_some<D: de::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
-        d.deserialize_any(self)
-    }
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
         let mut out = Vec::new();
-        while let Some(value) = seq.next_element_seed(Checked)? {
+        while let Some(value) = seq.next_element_seed(Checked(self.0 + 1))? {
             out.push(value);
         }
         Ok(Value::Array(out))
@@ -279,7 +274,7 @@ impl<'de> Visitor<'de> for Checked {
             if out.contains_key(&key) {
                 return Err(de::Error::custom("duplicate object member"));
             }
-            let value = map.next_value_seed(Checked)?;
+            let value = map.next_value_seed(Checked(self.0 + 1))?;
             out.insert(key, value);
         }
         Ok(Value::Object(out))
@@ -288,7 +283,7 @@ impl<'de> Visitor<'de> for Checked {
 
 pub(crate) fn parse_checked(text: &str) -> Result<Value, (HostError, String)> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
-    let value = Checked.deserialize(&mut deserializer).map_err(|e| {
+    let value = Checked(0).deserialize(&mut deserializer).map_err(|e| {
         (
             HostError::VerdictInvalid,
             format!("invalid result JSON: {e}"),

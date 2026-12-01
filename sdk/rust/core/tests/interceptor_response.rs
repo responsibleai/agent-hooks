@@ -147,6 +147,26 @@ fn draft_pre_tool_checks_the_received_evidence_size() {
 }
 
 #[test]
+fn draft_pre_tool_distinguishes_numbers_from_objects() {
+    let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+        .pre_tool_call("call", "search", json!({}));
+    let decode = |args: &str| {
+        let text =
+            format!(r#"{{"verdict":{{"decision":"transform","transform":{{"args":{args}}}}}}}"#);
+        agent_hooks::draft_pre_tool_verdict_from_json(&ctx, &text)
+    };
+    assert_eq!(decode("1.5").unwrap_err().0, HostError::VerdictInvalid);
+    let args = decode(r#"{"rate":1.5,"data":{"$serde_json::private::Number":"42"}}"#)
+        .unwrap()
+        .transform
+        .unwrap()
+        .value;
+    assert_eq!(args["rate"].as_f64(), Some(1.5));
+    assert_eq!(args["data"]["$serde_json::private::Number"], "42");
+    assert!(decode(r#"{"rate":1e400}"#).is_err());
+}
+
+#[test]
 fn draft_pre_tool_never_rounds_integer_tokens() {
     let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
         .pre_tool_call("call", "search", json!({}));
