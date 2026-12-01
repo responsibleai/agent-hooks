@@ -25,6 +25,12 @@ including the native `@typespec/json-schema` emitter that writes
   roots, replacing the former `approval.schema.json` fragments.
 - `InterceptionPoint.json`, `InterceptionRecord.json` and
   `HostDeclaration.json` complete the public schema graph.
+- `HostErrorReason.json`, `HostWarningReason.json` and
+  `DeclarationErrorCode.json` are the machine-readable inventories of
+  host-synthesized failures (§11), warnings (§11.1) and declaration refusals
+  (§7.7.6, in pipeline order). Each member's cause is its TypeSpec doc
+  comment, carried into the generated C#. `VerdictProjection.reason` remains
+  an open string because interceptors may supply their own reasons.
 
 Public roots reference each other by schema identity; private dependencies
 are emitted in `$defs`. Consumers must register the entire generated set
@@ -77,7 +83,7 @@ Rust-independent `sdk/csharp/src/AgentHooks.Contracts/` assembly. From the repos
 `Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
 before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
 and untracked generated files. Do not edit the generated C# by hand.
-This targets the draft only, not the frozen 0.1 bundle or the existing Rust-backed .NET SDK.
+This targets the draft only, not the frozen 0.1 bundle; the managed .NET SDK in `sdk/csharp` builds on these contracts.
 
 `spec/draft/tspconfig.yaml` loads the `@agent-hooks/emitter-csharp` workspace
 package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework` for
@@ -110,6 +116,8 @@ contract types, and transform target path, failing generation on missing,
 duplicate, or ambiguous mappings.
 These types preserve wire shapes; they do not replace JSON Schema validation
 of specification constraints.
+The [C# SDK README](../../../sdk/csharp/README.md)
+describes the generated API.
 
 ## Logical operations
 

@@ -115,7 +115,7 @@ export const HostError = Object.freeze({
 export type HostError = (typeof HostError)[keyof typeof HostError];
 
 /** Reserved `host_warning:*` reasons a host synthesizes (§11.1,
- * `spec/draft/reserved-warnings.json`). Under the draft interceptors MUST
+ * `spec/draft/schema/generated/HostWarningReason.json`). Under the draft interceptors MUST
  * NOT emit them; the §5 gate refuses such a verdict as
  * `host_error:verdict_invalid`. 0.1 reserves `host_error:*` only. */
 export const HostWarning = Object.freeze({

@@ -6,6 +6,10 @@ namespace AgentHooks;
  * Host-to-interceptor calls (§7), paired by interception_point.
  * These logical operations do not prescribe a transport or require separate
  * runtime methods; an interceptor remains a callable dispatched by the host.
+ * The host validates each request before dispatch. An invalid request is not
+ * sent to an interceptor and yields host_error:context_invalid; an invalid
+ * response yields host_error:verdict_invalid and follows the registration's
+ * on_error policy (§6.3).
  */
 interface Interceptor {
   /** Evaluate agent_startup before the session's first input (§3, §4.2). */
@@ -38,7 +42,8 @@ interface ApprovalResolver {
   /**
    * Resolve a liftable deny, echoing the request's context_identity.
    * The host consults this seam only as prescribed by §7.4–§7.6 and §9,
-   * never at agent_shutdown or in evaluate_only mode.
+   * never at agent_shutdown or in evaluate_only mode. The host validates the
+   * resolution; invalid resolutions yield host_error:verdict_invalid (§9).
    */
   resolve(request: ApprovalRequest): ApprovalResolution;
 }

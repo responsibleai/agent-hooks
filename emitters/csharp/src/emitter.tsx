@@ -3,7 +3,7 @@
 import { code, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
-  type EmitContext, type Enum, type Model, type ModelProperty, type Operation, type Program, type Type,
+  type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
   type Union, createTypeSpecLibrary, isNeverType, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
@@ -13,6 +13,9 @@ import * as ef from "@typespec/emitter-framework/csharp";
 import { getJsonSchema } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
+import {
+  ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
+} from "./hook-authoring.js";
 import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
@@ -124,7 +127,7 @@ function contracts(program: Program) {
     if (!type.name) throw new Error("Unsupported unnamed JSON Schema contract root.");
     visit(type, type.name);
   }
-  const handlers = new Map<string, [Operation, string][]>();
+  const handlers = new Map<string, { iface: Interface; operations: [Operation, string][] }>();
   for (const iface of namespace.interfaces.values()) {
     const interfaceName = `I${policy.getName(iface.name, "class")}`;
     if (usedNames.has(interfaceName)) throw new Error(`Duplicate C# contract name: ${interfaceName}`);
@@ -133,6 +136,11 @@ function contracts(program: Program) {
     const methodNames = new Set<string>();
     for (const operation of iface.operations.values()) {
       if (isTemplateDeclaration(operation)) continue;
+      if (iface.name === "Interceptor") {
+        const hookName = hookInterfaceName(operation, policy);
+        if (usedNames.has(hookName)) throw new Error(`Duplicate C# contract name: ${hookName}`);
+        usedNames.add(hookName);
+      }
       const name = `On${policy.getName(operation.name, "class")}Async`;
       if (methodNames.has(name)) throw new Error(`Duplicate C# hook method: ${interfaceName}.${name}`);
       methodNames.add(name);
@@ -142,7 +150,7 @@ function contracts(program: Program) {
       visit(operation.returnType, `${name}Response`);
       operations.push([operation, name]);
     }
-    handlers.set(interfaceName, operations);
+    handlers.set(interfaceName, { iface, operations });
   }
   return { names, aliases, handlers };
 }
@@ -159,6 +167,17 @@ function unionInfo(type: Union) {
   });
   if (!discriminator) throw new Error(`No unique literal discriminator for union ${type.name}`);
   return { type, models, discriminator };
+}
+
+function escapeXmlDoc(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function xmlDocComments(type: Type): Children | undefined {
+  const { $ } = useTsp();
+  const doc = $.type.getDoc(type);
+  if (!doc) return undefined;
+  return <cs.DocSummary><cs.DocFromMarkdown markdown={escapeXmlDoc(doc)} /></cs.DocSummary>;
 }
 
 function ContractProperty(props: { type: ModelProperty }): Children {
@@ -205,6 +224,19 @@ function ContractProperty(props: { type: ModelProperty }): Children {
       ? code`if (value is not null && value != ${initializer}) throw new JsonException(${JSON.stringify(`Expected ${property.name} = ${String(value)}.`)}); ${backingField} = value;`
       : code`if (value != ${initializer}) throw new JsonException(${JSON.stringify(`Expected ${property.name} = ${String(value)}.`)});`
     : true;
+  const propertyDoc = xmlDocComments(property);
+  const doc = constant
+    ? <List hardline>
+        {propertyDoc ?? <cs.DocSummary>
+          {optionalConstant
+            ? code`Gets or sets the fixed wire literal <c>${property.name}</c> value (<c>${String(value)}</c>) when present.`
+            : code`Gets or sets the fixed wire literal <c>${property.name}</c> value (<c>${String(value)}</c>).`}
+        </cs.DocSummary>}
+        {optionalConstant
+          ? code`<exception cref="JsonException">The assigned non-null value does not equal <c>${String(value)}</c>.</exception>`
+          : code`<exception cref="JsonException">The assigned value does not equal <c>${String(value)}</c>.</exception>`}
+      </List>
+    : propertyDoc;
   return <>
     {optionalConstant && <>
       <cs.Field private name={backingField} type={code`${expression}?`} />
@@ -218,7 +250,7 @@ function ContractProperty(props: { type: ModelProperty }): Children {
         : constant ? code`return ${initializer};` : true}
       set={setter}
       attributes={attributes}
-      doc={ef.getDocComments($, property)}
+      doc={doc}
     />
   </>;
 }
@@ -229,12 +261,18 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
   const reference = <cs.Reference refkey={ef.efRefkey(props.type)} />;
   const defaultModel = models.find((model) => model.properties.get(discriminator)!.optional);
   const defaultType = defaultModel ? code`typeof(${<ef.TypeExpression type={defaultModel} />})` : "null";
+  const doc = xmlDocComments(props.type) ?? (
+    <cs.DocSummary>
+      {code`Discriminated union selected by the <c>${discriminator}</c> property.`}
+    </cs.DocSummary>
+  );
   return <>
     <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
-      attributes={[<JsonConverterAttribute name={name} />]} />
+      attributes={[<JsonConverterAttribute name={name} />]} doc={doc} />
     <hbr /><hbr />
     <JsonConverterDeclaration name={name}
       baseType={code`DiscriminatedUnionJsonConverter<${reference}>`}
+      doc={<cs.DocSummary>{code`JSON converter for the <see cref="${props.name}" /> discriminated union.`}</cs.DocSummary>}
       baseArguments={[
         JSON.stringify(discriminator),
         <DictionaryInitializer keyType="(JsonValueKind, string)" valueType="Type"
@@ -252,14 +290,13 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
   </>;
 }
 
-function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[] }): Children {
-  const { $ } = useTsp();
+function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
   const interfaces = props.unions.filter((union) => union.models.includes(props.type))
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
   // The framework owns ordinary model declarations. Alloy supplies dictionaries
   // and extension-data members, which the C# framework does not yet expose.
   if (closed(props.type)) {
-    return <ef.ClassDeclaration public sealed type={props.type} name={props.name}
+    return <ef.ClassDeclaration public sealed partial={props.partial} type={props.type} name={props.name}
       jsonAttributes interfaceTypes={interfaces}
       attributes={[<cs.Attribute name="JsonUnmappedMemberHandling" args={["JsonUnmappedMemberHandling.Disallow"]} />]} />;
   }
@@ -267,14 +304,15 @@ function ModelContract(props: { type: Model; name: string; unions: UnionContract
   return <cs.ClassDeclaration public sealed name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
-    doc={ef.getDocComments($, props.type)}>
+    doc={xmlDocComments(props.type)}>
     <For each={[...props.type.properties.values()]} doubleHardline>
       {(property) => <ef.Property type={property} jsonAttributes />}
     </For>
     {!dictionary && <>
       <hbr /><hbr />
       <cs.Property public name="AdditionalProperties" type="Dictionary<string, JsonElement>"
-        get set initializer="new()" attributes={[<cs.Attribute name="JsonExtensionData" />]} />
+        get set initializer="new()" attributes={[<cs.Attribute name="JsonExtensionData" />]}
+        doc={<cs.DocSummary>Unmapped JSON extension members captured during deserialization and re-emitted on serialization.</cs.DocSummary>} />
     </>}
   </cs.ClassDeclaration>;
 }
@@ -287,6 +325,12 @@ function GeneratedContracts(): Children {
   const points = resolvePointMetadata(program);
   const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
+  const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
+  const approvalRequest = approvalOperation
+    ? unwrap([...approvalOperation.parameters.properties.values()][0].type)
+    : undefined;
+  const partialModels = new Set<Type>(points.entries.map((entry) => entry.responseModel));
+  if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
   const overrides = new Experimental_ComponentOverridesConfig()
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} /> })
     .forTypeKind("Intrinsic", {
@@ -325,19 +369,30 @@ function GeneratedContracts(): Children {
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
             ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
-            : <ModelContract type={type} name={name} unions={unions} />}
+            : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)} />}
         </For>
       </cs.SourceFile>
       <cs.SourceFile path="Hooks.g.cs" header={header}
         using={["System.Threading", "System.Threading.Tasks"]}>
-        {"#nullable enable"}<hbr /><hbr />
-        <For each={[...handlers.entries()]} doubleHardline>
-          {([name, operations]) => <cs.InterfaceDeclaration public name={name}>
-            <For each={operations} doubleHardline>
-              {([type, methodName]) => <OperationHandler type={type} name={methodName} />}
-            </For>
-          </cs.InterfaceDeclaration>}
-        </For>
+        <List doubleHardline>
+          <>#nullable enable</>
+          <For each={[...handlers.entries()]} doubleHardline>
+            {([name, { iface, operations }]) => name === "IInterceptor"
+              ? <PointHookInterfaces name={name} operations={operations} points={points.entries} />
+              : <cs.InterfaceDeclaration public name={name} doc={xmlDocComments(iface)}>
+              <For each={operations} doubleHardline>
+                {([type, methodName]) => <OperationHandler type={type} name={methodName} />}
+              </For>
+            </cs.InterfaceDeclaration>}
+          </For>
+        </List>
+      </cs.SourceFile>
+      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json"]}>
+        <List doubleHardline>
+          <>#nullable enable</>
+          <ResponseFactories entries={points.entries} names={names} />
+          {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={names} />}
+        </List>
       </cs.SourceFile>
       <cs.SourceFile path="Points.g.cs" header={header}
         using={["System", "System.Collections.Immutable", "System.Diagnostics.CodeAnalysis"]}>

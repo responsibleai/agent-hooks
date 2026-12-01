@@ -10,8 +10,9 @@ using Draft = AgentHooks.Contracts.Draft;
 namespace AgentHooks;
 
 /// <summary>RFC 8785 canonical JSON and the §10 <c>jcs-sha256</c> context identity.</summary>
-internal static class Jcs
+public static class Jcs
 {
+    /// <summary>The wire identifier of the built-in canonical JSON SHA-256 identity provider.</summary>
     public const string ProviderName = "jcs-sha256";
 
     private const int DefaultMaxDepth = 128;
@@ -46,7 +47,14 @@ internal static class Jcs
             ? schema["$defs"]?[reference["#/$defs/".Length..]]
             : property;
 
-    /// <summary>The RFC 8785 form of <paramref name="value"/>; integers must fit ±(2^53−1).</summary>
+    /// <summary>Serializes <paramref name="value" /> to its RFC 8785 canonical JSON form.</summary>
+    /// <param name="value">The JSON node to canonicalize.</param>
+    /// <returns>The canonical JSON string with sorted object keys and ECMAScript number formatting.</returns>
+    /// <exception cref="HookException">
+    /// Thrown with <see cref="HostErrors.ContextInvalid" /> if <paramref name="value" /> contains lone UTF-16
+    /// surrogates, duplicate object keys, non-finite numbers, nesting deeper than 128 levels, or integer tokens
+    /// outside <c>±(2^53−1)</c>.
+    /// </exception>
     public static string Canonicalize(JsonNode? value)
     {
         var element = ToElement(value);
@@ -54,7 +62,18 @@ internal static class Jcs
         return Write(element);
     }
 
-    /// <summary>The <c>jcs-sha256</c> identity of a request (§10.1): <c>sha256:</c> + hex over the canonical projection.</summary>
+    /// <summary>Computes the <c>jcs-sha256</c> context identity of a wire request (§10.1).</summary>
+    /// <param name="request">The wire request object to identify.</param>
+    /// <returns>The identity string formatted as <c>sha256:&lt;lowercase-hex&gt;</c>.</returns>
+    /// <exception cref="HookException">
+    /// Thrown with <see cref="HostErrors.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
+    /// point's request schema, has an invalid <c>interception_point</c> or <c>sequence</c>, or falls outside the
+    /// I-JSON / <c>±(2^53−1)</c> integer domain.
+    /// </exception>
+    /// <remarks>
+    /// Per spec §10.2, only the required top-level members of the point's request schema (and the required subfields
+    /// of required object members) enter the canonical preimage before SHA-256 hashing.
+    /// </remarks>
     public static string ContextIdentity(JsonObject request)
     {
         var context = ToElement(request);
@@ -110,9 +129,23 @@ internal static class Jcs
         return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()))).ToLowerInvariant();
     }
 
-    /// <summary>Parses untrusted JSON text: rejects duplicate members, lone surrogates, non-finite numbers and excess depth.</summary>
-    internal static JsonNode? Parse(string json, int maxDepth = DefaultMaxDepth)
+    /// <summary>
+    /// Parses untrusted JSON text strictly, rejecting duplicate object members, lone UTF-16 surrogates, non-finite
+    /// numbers, and nesting deeper than <paramref name="maxDepth" />.
+    /// </summary>
+    /// <param name="json">The raw JSON text to parse.</param>
+    /// <param name="maxDepth">Maximum permitted container nesting depth (default 128).</param>
+    /// <returns>The parsed <see cref="JsonNode" />, or <see langword="null" /> for the JSON literal <c>null</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDepth" /> is less than or equal to zero.</exception>
+    /// <exception cref="JsonException">
+    /// <paramref name="json" /> is malformed, contains duplicate object keys, lone UTF-16 surrogates, non-finite
+    /// numbers, or exceeds <paramref name="maxDepth" /> nesting levels.
+    /// </exception>
+    public static JsonNode? Parse(string json, int maxDepth = DefaultMaxDepth)
     {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxDepth);
         UnicodeValidation.CheckString(json);
         try
         {
@@ -157,7 +190,7 @@ internal static class Jcs
             CheckIntegerDomain(document.RootElement);
             return true;
         }
-        catch (Exception e) when (e is AgentHooksCoreException or JsonException)
+        catch (Exception e) when (e is HookException or JsonException)
         {
             return false;
         }
@@ -351,5 +384,5 @@ internal static class Jcs
         return number;
     }
 
-    private static AgentHooksCoreException Invalid(string detail) => new(HostError.ContextInvalid, detail);
+    private static HookException Invalid(string detail) => new(HostErrors.ContextInvalid, detail);
 }

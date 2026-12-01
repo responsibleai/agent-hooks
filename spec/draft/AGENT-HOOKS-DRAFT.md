@@ -1523,7 +1523,9 @@ validator in a settings pipeline and the loader cannot disagree on
 which value loaded. The value path cannot see them; the host's parser
 already collapsed them.
 
-The machine-readable inventory is `spec/draft/declaration-errors.json`.
+The machine-readable inventory is the `DeclarationErrorCode` schema
+(`spec/draft/schema/generated/DeclarationErrorCode.json`), listed in
+pipeline order.
 
 #### 7.7.7 Equivalence and sealing
 
@@ -1936,7 +1938,8 @@ Removed relative to earlier drafts: `host_error:approval_resolver_missing`
 `host_error:approval_action_mismatch` (renamed to
 `approval_identity_mismatch`).
 
-The machine-readable inventory is `spec/draft/reserved-reasons.json`.
+The machine-readable inventory is the `HostErrorReason` schema
+(`spec/draft/schema/generated/HostErrorReason.json`).
 
 ### 11.1 Reserved warnings
 
@@ -1950,7 +1953,8 @@ interceptor MUST NOT emit a warning `reason` beginning with
 | --- | --- |
 | `host_warning:control_failed` | A registration whose `on_error` is `continue` failed (raised, timed out or returned an invalid verdict); the host substituted an allow in its slot and continued (§6.3.1). The message names the binding and the `host_error:*` reason. |
 
-The machine-readable inventory is `spec/draft/reserved-warnings.json`.
+The machine-readable inventory is the `HostWarningReason` schema
+(`spec/draft/schema/generated/HostWarningReason.json`).
 
 ---
 

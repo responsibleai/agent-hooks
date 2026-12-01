@@ -12,6 +12,221 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
+/// Reserved host_error reasons (§11). A host MUST use these values, and only
+/// these, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.
+/// Interceptors MUST NOT emit a reason with the host_error: prefix.
+/// </summary>
+[JsonConverter(typeof(HostErrorReasonJsonConverter))]
+public enum HostErrorReason
+{
+    /// <summary>
+    /// The host could not construct a schema-valid request, or the jcs-sha256
+    /// identity provider rejected its value domain (§10.2).
+    /// </summary>
+    ContextInvalid,
+    /// <summary>
+    /// An interceptor raised or returned a non-JSON value.
+    /// </summary>
+    InterceptorFailed,
+    /// <summary>
+    /// An interceptor exceeded the host timeout.
+    /// </summary>
+    InterceptorTimeout,
+    /// <summary>
+    /// An interceptor returned a value that fails the matching hook response
+    /// schema (§5).
+    /// </summary>
+    VerdictInvalid,
+    /// <summary>
+    /// A validated whole-member replacement could not be applied (§5.1.2.4).
+    /// </summary>
+    TransformInvalid,
+    /// <summary>
+    /// Two or more transforms against the same snapshot in a parallel profile
+    /// (§7.5).
+    /// </summary>
+    TransformConflict,
+    /// <summary>
+    /// Non-unanimous outcome under parallel/unanimous (§7.5).
+    /// </summary>
+    CompositionDisagreement,
+    /// <summary>
+    /// The approval resolver raised or timed out.
+    /// </summary>
+    ApprovalResolverFailed,
+    /// <summary>
+    /// The approval resolver returned outcome: unresolved.
+    /// </summary>
+    ApprovalUnresolved,
+    /// <summary>
+    /// The resolution's context_identity violated the echo rule (§9).
+    /// </summary>
+    ApprovalIdentityMismatch,
+    /// <summary>
+    /// The host adapter cannot emit this interception point.
+    /// </summary>
+    AdapterUnsupported,
+    /// <summary>
+    /// An enforce-mode emission with zero registered interceptors (§7).
+    /// </summary>
+    NoInterceptor,
+    /// <summary>
+    /// The host cannot satisfy §12 for a streaming response.
+    /// </summary>
+    StreamingUnsupported
+}
+
+/// <summary>
+/// Wire-format conversion helpers for <see cref="HostErrorReason" />.
+/// </summary>
+public static class HostErrorReasonExtensions
+{
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="HostErrorReason" /> value.</exception>
+    public static string ToWire(this HostErrorReason value) =>
+        value switch
+        {
+            HostErrorReason.ContextInvalid => "host_error:context_invalid",
+            HostErrorReason.InterceptorFailed => "host_error:interceptor_failed",
+            HostErrorReason.InterceptorTimeout => "host_error:interceptor_timeout",
+            HostErrorReason.VerdictInvalid => "host_error:verdict_invalid",
+            HostErrorReason.TransformInvalid => "host_error:transform_invalid",
+            HostErrorReason.TransformConflict => "host_error:transform_conflict",
+            HostErrorReason.CompositionDisagreement => "host_error:composition_disagreement",
+            HostErrorReason.ApprovalResolverFailed => "host_error:approval_resolver_failed",
+            HostErrorReason.ApprovalUnresolved => "host_error:approval_unresolved",
+            HostErrorReason.ApprovalIdentityMismatch => "host_error:approval_identity_mismatch",
+            HostErrorReason.AdapterUnsupported => "host_error:adapter_unsupported",
+            HostErrorReason.NoInterceptor => "host_error:no_interceptor",
+            HostErrorReason.StreamingUnsupported => "host_error:streaming_unsupported",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="HostErrorReason" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="HostErrorReason" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
+    public static bool TryParseWire(string? wire, out HostErrorReason value)
+    {
+        HostErrorReason? parsed = wire switch
+        {
+            "host_error:context_invalid" => HostErrorReason.ContextInvalid,
+            "host_error:interceptor_failed" => HostErrorReason.InterceptorFailed,
+            "host_error:interceptor_timeout" => HostErrorReason.InterceptorTimeout,
+            "host_error:verdict_invalid" => HostErrorReason.VerdictInvalid,
+            "host_error:transform_invalid" => HostErrorReason.TransformInvalid,
+            "host_error:transform_conflict" => HostErrorReason.TransformConflict,
+            "host_error:composition_disagreement" => HostErrorReason.CompositionDisagreement,
+            "host_error:approval_resolver_failed" => HostErrorReason.ApprovalResolverFailed,
+            "host_error:approval_unresolved" => HostErrorReason.ApprovalUnresolved,
+            "host_error:approval_identity_mismatch" => HostErrorReason.ApprovalIdentityMismatch,
+            "host_error:adapter_unsupported" => HostErrorReason.AdapterUnsupported,
+            "host_error:no_interceptor" => HostErrorReason.NoInterceptor,
+            "host_error:streaming_unsupported" => HostErrorReason.StreamingUnsupported,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+/// <summary>
+/// JSON converter that serializes <see cref="HostErrorReason" /> values using their specification wire strings.
+/// </summary>
+internal sealed class HostErrorReasonJsonConverter : StringEnumJsonConverter<HostErrorReason>
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="HostErrorReasonJsonConverter" /> class.
+    /// </summary>
+    public HostErrorReasonJsonConverter() : base(
+        HostErrorReasonExtensions.ToWire,
+        HostErrorReasonExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
+/// Reserved host_warning reasons (§11.1), placed on the allow a host
+/// substitutes under on_error: continue (§6.3.1). Interceptors MUST NOT emit a
+/// warning reason with the host_warning: prefix; a host treats such a verdict
+/// as host_error:verdict_invalid (§5).
+/// </summary>
+[JsonConverter(typeof(HostWarningReasonJsonConverter))]
+public enum HostWarningReason
+{
+    /// <summary>
+    /// A registration whose on_error is continue failed (raised, timed out or
+    /// returned an invalid verdict); the host substituted an allow in its slot and
+    /// continued (§6.3.1). The message names the binding and the host_error
+    /// reason.
+    /// </summary>
+    ControlFailed
+}
+
+/// <summary>
+/// Wire-format conversion helpers for <see cref="HostWarningReason" />.
+/// </summary>
+public static class HostWarningReasonExtensions
+{
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="HostWarningReason" /> value.</exception>
+    public static string ToWire(this HostWarningReason value) =>
+        value switch
+        {
+            HostWarningReason.ControlFailed => "host_warning:control_failed",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="HostWarningReason" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="HostWarningReason" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
+    public static bool TryParseWire(string? wire, out HostWarningReason value)
+    {
+        HostWarningReason? parsed = wire switch
+        {
+            "host_warning:control_failed" => HostWarningReason.ControlFailed,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+/// <summary>
+/// JSON converter that serializes <see cref="HostWarningReason" /> values using their specification wire strings.
+/// </summary>
+internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<HostWarningReason>
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="HostWarningReasonJsonConverter" /> class.
+    /// </summary>
+    public HostWarningReasonJsonConverter() : base(
+        HostWarningReasonExtensions.ToWire,
+        HostWarningReasonExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
 /// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
 /// </summary>
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
@@ -27,8 +242,19 @@ public enum InterceptionPoint
     AgentShutdown
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="InterceptionPoint" />.
+/// </summary>
 public static class InterceptionPointExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="InterceptionPoint" /> value.</exception>
     public static string ToWire(this InterceptionPoint value) =>
         value switch
         {
@@ -43,6 +269,14 @@ public static class InterceptionPointExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="InterceptionPoint" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="InterceptionPoint" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out InterceptionPoint value)
     {
         InterceptionPoint? parsed = wire switch
@@ -62,11 +296,157 @@ public static class InterceptionPointExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="InterceptionPoint" /> values using their specification wire strings.
+/// </summary>
 internal sealed class InterceptionPointJsonConverter : StringEnumJsonConverter<InterceptionPoint>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InterceptionPointJsonConverter" /> class.
+    /// </summary>
     public InterceptionPointJsonConverter() : base(
         InterceptionPointExtensions.ToWire,
         InterceptionPointExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
+/// The closed set of declaration_error classes a loader reports when it refuses
+/// a host declaration document (§7.7.6). A refusal is a construction error,
+/// never a verdict: no emitter exists yet, so there is no record or §11 reason
+/// to carry it. Members are listed in pipeline order; a loader reports exactly
+/// one class per document, the first step that fails.
+/// </summary>
+[JsonConverter(typeof(DeclarationErrorCodeJsonConverter))]
+public enum DeclarationErrorCode
+{
+    /// <summary>
+    /// Step 1. The path is not a regular file, exceeds 1 MiB, is not strict UTF-8,
+    /// starts with a byte-order mark, or an I/O error occurred.
+    /// </summary>
+    Unreadable,
+    /// <summary>
+    /// Step 2. The text is not one JSON object, holds a duplicate key, nests
+    /// deeper than 32 levels, exceeds 1 MiB, or (value path) carries a non-finite
+    /// number.
+    /// </summary>
+    Malformed,
+    /// <summary>
+    /// Step 3. spec is missing, names no specification version the loader
+    /// supports, or is a malformed value. The error names the supported set.
+    /// </summary>
+    SpecUnsupported,
+    /// <summary>
+    /// Step 4. An unknown member at any closed level of the document.
+    /// </summary>
+    UnknownField,
+    /// <summary>
+    /// Step 5. A member has the wrong type, a value outside its closed set, a
+    /// pattern or range violation, or breaks a required-iff rule; or an integer
+    /// token anywhere in the document, config values included, lies outside the
+    /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
+    /// not canonicalise.
+    /// </summary>
+    InvalidField,
+    /// <summary>
+    /// Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+    /// pairs, a knob the profile does not consult, a composition outside the
+    /// declared surface, incremental_output without buffered_output: false or
+    /// model_calls, a binding at a point outside the surface, or a duplicate
+    /// binding id.
+    /// </summary>
+    Inconsistent,
+    /// <summary>
+    /// Step 7. The surface or configuration names a point, capability, profile,
+    /// knob value, posture, unbuffered output or numeric timeout the host's code
+    /// cannot honour.
+    /// </summary>
+    SurfaceUnsupported,
+    /// <summary>
+    /// Step 8. The identity provider, approval resolver or approval redactor the
+    /// document names is not registered.
+    /// </summary>
+    ReferenceUnresolved,
+    /// <summary>
+    /// Step 9. A binding names a kind with no registered resolver.
+    /// </summary>
+    KindUnknown,
+    /// <summary>
+    /// Step 10. A kind resolver returned an error, raised, panicked, or returned
+    /// something that is not an interceptor.
+    /// </summary>
+    BindingRejected
+}
+
+/// <summary>
+/// Wire-format conversion helpers for <see cref="DeclarationErrorCode" />.
+/// </summary>
+public static class DeclarationErrorCodeExtensions
+{
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="DeclarationErrorCode" /> value.</exception>
+    public static string ToWire(this DeclarationErrorCode value) =>
+        value switch
+        {
+            DeclarationErrorCode.Unreadable => "declaration_error:unreadable",
+            DeclarationErrorCode.Malformed => "declaration_error:malformed",
+            DeclarationErrorCode.SpecUnsupported => "declaration_error:spec_unsupported",
+            DeclarationErrorCode.UnknownField => "declaration_error:unknown_field",
+            DeclarationErrorCode.InvalidField => "declaration_error:invalid_field",
+            DeclarationErrorCode.Inconsistent => "declaration_error:inconsistent",
+            DeclarationErrorCode.SurfaceUnsupported => "declaration_error:surface_unsupported",
+            DeclarationErrorCode.ReferenceUnresolved => "declaration_error:reference_unresolved",
+            DeclarationErrorCode.KindUnknown => "declaration_error:kind_unknown",
+            DeclarationErrorCode.BindingRejected => "declaration_error:binding_rejected",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="DeclarationErrorCode" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="DeclarationErrorCode" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
+    public static bool TryParseWire(string? wire, out DeclarationErrorCode value)
+    {
+        DeclarationErrorCode? parsed = wire switch
+        {
+            "declaration_error:unreadable" => DeclarationErrorCode.Unreadable,
+            "declaration_error:malformed" => DeclarationErrorCode.Malformed,
+            "declaration_error:spec_unsupported" => DeclarationErrorCode.SpecUnsupported,
+            "declaration_error:unknown_field" => DeclarationErrorCode.UnknownField,
+            "declaration_error:invalid_field" => DeclarationErrorCode.InvalidField,
+            "declaration_error:inconsistent" => DeclarationErrorCode.Inconsistent,
+            "declaration_error:surface_unsupported" => DeclarationErrorCode.SurfaceUnsupported,
+            "declaration_error:reference_unresolved" => DeclarationErrorCode.ReferenceUnresolved,
+            "declaration_error:kind_unknown" => DeclarationErrorCode.KindUnknown,
+            "declaration_error:binding_rejected" => DeclarationErrorCode.BindingRejected,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+/// <summary>
+/// JSON converter that serializes <see cref="DeclarationErrorCode" /> values using their specification wire strings.
+/// </summary>
+internal sealed class DeclarationErrorCodeJsonConverter : StringEnumJsonConverter<DeclarationErrorCode>
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeclarationErrorCodeJsonConverter" /> class.
+    /// </summary>
+    public DeclarationErrorCodeJsonConverter() : base(
+        DeclarationErrorCodeExtensions.ToWire,
+        DeclarationErrorCodeExtensions.TryParseWire
     ) {}
 }
 
@@ -81,8 +461,19 @@ public enum ActorKind
     Agent
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="ActorKind" />.
+/// </summary>
 public static class ActorKindExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="ActorKind" /> value.</exception>
     public static string ToWire(this ActorKind value) =>
         value switch
         {
@@ -92,6 +483,14 @@ public static class ActorKindExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="ActorKind" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="ActorKind" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out ActorKind value)
     {
         ActorKind? parsed = wire switch
@@ -106,8 +505,14 @@ public static class ActorKindExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="ActorKind" /> values using their specification wire strings.
+/// </summary>
 internal sealed class ActorKindJsonConverter : StringEnumJsonConverter<ActorKind>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ActorKindJsonConverter" /> class.
+    /// </summary>
     public ActorKindJsonConverter() : base(ActorKindExtensions.ToWire, ActorKindExtensions.TryParseWire) {}
 }
 
@@ -122,8 +527,19 @@ public enum InputRole
     External
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="InputRole" />.
+/// </summary>
 public static class InputRoleExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="InputRole" /> value.</exception>
     public static string ToWire(this InputRole value) =>
         value switch
         {
@@ -133,6 +549,14 @@ public static class InputRoleExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="InputRole" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="InputRole" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out InputRole value)
     {
         InputRole? parsed = wire switch
@@ -147,8 +571,14 @@ public static class InputRoleExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="InputRole" /> values using their specification wire strings.
+/// </summary>
 internal sealed class InputRoleJsonConverter : StringEnumJsonConverter<InputRole>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InputRoleJsonConverter" /> class.
+    /// </summary>
     public InputRoleJsonConverter() : base(InputRoleExtensions.ToWire, InputRoleExtensions.TryParseWire) {}
 }
 
@@ -163,8 +593,19 @@ public enum SummaryReason
     Cancelled
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="SummaryReason" />.
+/// </summary>
 public static class SummaryReasonExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="SummaryReason" /> value.</exception>
     public static string ToWire(this SummaryReason value) =>
         value switch
         {
@@ -174,6 +615,14 @@ public static class SummaryReasonExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="SummaryReason" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="SummaryReason" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out SummaryReason value)
     {
         SummaryReason? parsed = wire switch
@@ -188,8 +637,14 @@ public static class SummaryReasonExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="SummaryReason" /> values using their specification wire strings.
+/// </summary>
 internal sealed class SummaryReasonJsonConverter : StringEnumJsonConverter<SummaryReason>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SummaryReasonJsonConverter" /> class.
+    /// </summary>
     public SummaryReasonJsonConverter() : base(SummaryReasonExtensions.ToWire, SummaryReasonExtensions.TryParseWire) {}
 }
 
@@ -204,8 +659,19 @@ public enum Decision
     Transform
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="Decision" />.
+/// </summary>
 public static class DecisionExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Decision" /> value.</exception>
     public static string ToWire(this Decision value) =>
         value switch
         {
@@ -215,6 +681,14 @@ public static class DecisionExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="Decision" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Decision" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out Decision value)
     {
         Decision? parsed = wire switch
@@ -229,8 +703,14 @@ public static class DecisionExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="Decision" /> values using their specification wire strings.
+/// </summary>
 internal sealed class DecisionJsonConverter : StringEnumJsonConverter<Decision>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DecisionJsonConverter" /> class.
+    /// </summary>
     public DecisionJsonConverter() : base(DecisionExtensions.ToWire, DecisionExtensions.TryParseWire) {}
 }
 
@@ -244,8 +724,19 @@ public enum Mode
     EvaluateOnly
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="Mode" />.
+/// </summary>
 public static class ModeExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Mode" /> value.</exception>
     public static string ToWire(this Mode value) =>
         value switch
         {
@@ -254,6 +745,14 @@ public static class ModeExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="Mode" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Mode" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out Mode value)
     {
         Mode? parsed = wire switch
@@ -267,8 +766,14 @@ public static class ModeExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="Mode" /> values using their specification wire strings.
+/// </summary>
 internal sealed class ModeJsonConverter : StringEnumJsonConverter<Mode>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModeJsonConverter" /> class.
+    /// </summary>
     public ModeJsonConverter() : base(ModeExtensions.ToWire, ModeExtensions.TryParseWire) {}
 }
 
@@ -284,8 +789,19 @@ public enum CompositionProfile
     ParallelUnanimous
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="CompositionProfile" />.
+/// </summary>
 public static class CompositionProfileExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="CompositionProfile" /> value.</exception>
     public static string ToWire(this CompositionProfile value) =>
         value switch
         {
@@ -296,6 +812,14 @@ public static class CompositionProfileExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="CompositionProfile" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="CompositionProfile" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out CompositionProfile value)
     {
         CompositionProfile? parsed = wire switch
@@ -311,8 +835,14 @@ public static class CompositionProfileExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="CompositionProfile" /> values using their specification wire strings.
+/// </summary>
 internal sealed class CompositionProfileJsonConverter : StringEnumJsonConverter<CompositionProfile>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CompositionProfileJsonConverter" /> class.
+    /// </summary>
     public CompositionProfileJsonConverter() : base(
         CompositionProfileExtensions.ToWire,
         CompositionProfileExtensions.TryParseWire
@@ -329,8 +859,19 @@ public enum OnApproval
     Resume
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="OnApproval" />.
+/// </summary>
 public static class OnApprovalExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="OnApproval" /> value.</exception>
     public static string ToWire(this OnApproval value) =>
         value switch
         {
@@ -339,6 +880,14 @@ public static class OnApprovalExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="OnApproval" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="OnApproval" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out OnApproval value)
     {
         OnApproval? parsed = wire switch
@@ -352,8 +901,14 @@ public static class OnApprovalExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="OnApproval" /> values using their specification wire strings.
+/// </summary>
 internal sealed class OnApprovalJsonConverter : StringEnumJsonConverter<OnApproval>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OnApprovalJsonConverter" /> class.
+    /// </summary>
     public OnApprovalJsonConverter() : base(OnApprovalExtensions.ToWire, OnApprovalExtensions.TryParseWire) {}
 }
 
@@ -367,8 +922,19 @@ public enum ConflictResolution
     Approval
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="ConflictResolution" />.
+/// </summary>
 public static class ConflictResolutionExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="ConflictResolution" /> value.</exception>
     public static string ToWire(this ConflictResolution value) =>
         value switch
         {
@@ -377,6 +943,14 @@ public static class ConflictResolutionExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="ConflictResolution" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="ConflictResolution" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out ConflictResolution value)
     {
         ConflictResolution? parsed = wire switch
@@ -390,8 +964,14 @@ public static class ConflictResolutionExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="ConflictResolution" /> values using their specification wire strings.
+/// </summary>
 internal sealed class ConflictResolutionJsonConverter : StringEnumJsonConverter<ConflictResolution>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ConflictResolutionJsonConverter" /> class.
+    /// </summary>
     public ConflictResolutionJsonConverter() : base(
         ConflictResolutionExtensions.ToWire,
         ConflictResolutionExtensions.TryParseWire
@@ -409,8 +989,19 @@ public enum SubstitutedFor
     VerdictInvalid
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="SubstitutedFor" />.
+/// </summary>
 public static class SubstitutedForExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="SubstitutedFor" /> value.</exception>
     public static string ToWire(this SubstitutedFor value) =>
         value switch
         {
@@ -420,6 +1011,14 @@ public static class SubstitutedForExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="SubstitutedFor" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="SubstitutedFor" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out SubstitutedFor value)
     {
         SubstitutedFor? parsed = wire switch
@@ -434,8 +1033,14 @@ public static class SubstitutedForExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="SubstitutedFor" /> values using their specification wire strings.
+/// </summary>
 internal sealed class SubstitutedForJsonConverter : StringEnumJsonConverter<SubstitutedFor>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SubstitutedForJsonConverter" /> class.
+    /// </summary>
     public SubstitutedForJsonConverter() : base(
         SubstitutedForExtensions.ToWire,
         SubstitutedForExtensions.TryParseWire
@@ -452,8 +1057,19 @@ public enum ResolvedBy
     Rejection
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="ResolvedBy" />.
+/// </summary>
 public static class ResolvedByExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="ResolvedBy" /> value.</exception>
     public static string ToWire(this ResolvedBy value) =>
         value switch
         {
@@ -462,6 +1078,14 @@ public static class ResolvedByExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="ResolvedBy" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="ResolvedBy" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out ResolvedBy value)
     {
         ResolvedBy? parsed = wire switch
@@ -475,8 +1099,14 @@ public static class ResolvedByExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="ResolvedBy" /> values using their specification wire strings.
+/// </summary>
 internal sealed class ResolvedByJsonConverter : StringEnumJsonConverter<ResolvedBy>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResolvedByJsonConverter" /> class.
+    /// </summary>
     public ResolvedByJsonConverter() : base(ResolvedByExtensions.ToWire, ResolvedByExtensions.TryParseWire) {}
 }
 
@@ -490,8 +1120,19 @@ public enum ToolSeamHostError
     Terminate
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="ToolSeamHostError" />.
+/// </summary>
 public static class ToolSeamHostErrorExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="ToolSeamHostError" /> value.</exception>
     public static string ToWire(this ToolSeamHostError value) =>
         value switch
         {
@@ -500,6 +1141,14 @@ public static class ToolSeamHostErrorExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="ToolSeamHostError" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="ToolSeamHostError" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out ToolSeamHostError value)
     {
         ToolSeamHostError? parsed = wire switch
@@ -513,8 +1162,14 @@ public static class ToolSeamHostErrorExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="ToolSeamHostError" /> values using their specification wire strings.
+/// </summary>
 internal sealed class ToolSeamHostErrorJsonConverter : StringEnumJsonConverter<ToolSeamHostError>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ToolSeamHostErrorJsonConverter" /> class.
+    /// </summary>
     public ToolSeamHostErrorJsonConverter() : base(
         ToolSeamHostErrorExtensions.ToWire,
         ToolSeamHostErrorExtensions.TryParseWire
@@ -531,8 +1186,19 @@ public enum OnError
     Continue
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="OnError" />.
+/// </summary>
 public static class OnErrorExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="OnError" /> value.</exception>
     public static string ToWire(this OnError value) =>
         value switch
         {
@@ -541,6 +1207,14 @@ public static class OnErrorExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="OnError" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="OnError" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out OnError value)
     {
         OnError? parsed = wire switch
@@ -554,8 +1228,14 @@ public static class OnErrorExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="OnError" /> values using their specification wire strings.
+/// </summary>
 internal sealed class OnErrorJsonConverter : StringEnumJsonConverter<OnError>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OnErrorJsonConverter" /> class.
+    /// </summary>
     public OnErrorJsonConverter() : base(OnErrorExtensions.ToWire, OnErrorExtensions.TryParseWire) {}
 }
 
@@ -578,8 +1258,19 @@ public enum Capability
     HostDeclaration
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="Capability" />.
+/// </summary>
 public static class CapabilityExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Capability" /> value.</exception>
     public static string ToWire(this Capability value) =>
         value switch
         {
@@ -595,6 +1286,14 @@ public static class CapabilityExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="Capability" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Capability" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out Capability value)
     {
         Capability? parsed = wire switch
@@ -615,8 +1314,14 @@ public static class CapabilityExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="Capability" /> values using their specification wire strings.
+/// </summary>
 internal sealed class CapabilityJsonConverter : StringEnumJsonConverter<Capability>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CapabilityJsonConverter" /> class.
+    /// </summary>
     public CapabilityJsonConverter() : base(CapabilityExtensions.ToWire, CapabilityExtensions.TryParseWire) {}
 }
 
@@ -631,8 +1336,19 @@ public enum Outcome
     Unresolved
 }
 
+/// <summary>
+/// Wire-format conversion helpers for <see cref="Outcome" />.
+/// </summary>
 public static class OutcomeExtensions
 {
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Outcome" /> value.</exception>
     public static string ToWire(this Outcome value) =>
         value switch
         {
@@ -642,6 +1358,14 @@ public static class OutcomeExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="Outcome" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Outcome" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
     public static bool TryParseWire(string? wire, out Outcome value)
     {
         Outcome? parsed = wire switch
@@ -656,7 +1380,13 @@ public static class OutcomeExtensions
     }
 }
 
+/// <summary>
+/// JSON converter that serializes <see cref="Outcome" /> values using their specification wire strings.
+/// </summary>
 internal sealed class OutcomeJsonConverter : StringEnumJsonConverter<Outcome>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OutcomeJsonConverter" /> class.
+    /// </summary>
     public OutcomeJsonConverter() : base(OutcomeExtensions.ToWire, OutcomeExtensions.TryParseWire) {}
 }
