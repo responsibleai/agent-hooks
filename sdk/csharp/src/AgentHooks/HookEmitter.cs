@@ -97,6 +97,11 @@ public sealed partial class HookEmitter
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
     /// <exception cref="JsonException"><paramref name="request" /> fails strict wire-JSON serialization (for example, lone UTF-16 surrogates).</exception>
+    /// <remarks>
+    /// Serializes <paramref name="request" /> via <see cref="ContractSerializer.Serialize{T}" /> and delegates to
+    /// <see cref="EmitAsync(JsonObject, CancellationToken)" />, preserving its validation, pre- and post-dispatch
+    /// identity-provider failure, and cancellation semantics.
+    /// </remarks>
     public async Task<EmitResult<TRequest>> EmitAsync<TRequest>(TRequest request, CancellationToken cancellationToken = default)
         where TRequest : class
     {
@@ -115,10 +120,25 @@ public sealed partial class HookEmitter
     /// <returns>A task resolving to the emission outcome, effective request, combined verdict, and projected record.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
     /// <remarks>
-    /// Invalid requests and identity-provider failures fail closed with <see cref="HostErrors.ContextInvalid" />
-    /// before any interceptor is invoked. If <paramref name="cancellationToken" /> is canceled during dispatch, the
-    /// emission does not throw; it fails closed with a non-continuable <see cref="HostErrors.InterceptorFailed" />
-    /// deny and still emits an interception record.
+    /// <para>
+    /// Invalid requests fail closed with <see cref="HostErrors.ContextInvalid" /> before any interceptor is invoked.
+    /// Before dispatch, the configured <see cref="IdentityProvider" /> computes the candidate <c>input_identity</c>;
+    /// if it throws <see cref="HookException" />, emission fails closed before dispatch preserving
+    /// <see cref="HookException.Reason" /> (and <see cref="HookException.Detail" />); any other provider exception
+    /// fails closed with <see cref="HostErrors.ContextInvalid" />.
+    /// </para>
+    /// <para>
+    /// After dispatch, the identity provider is invoked a second time over the effective request to compute
+    /// <c>enforced_identity</c>. If this post-dispatch computation fails on a permitting verdict, the verdict is
+    /// replaced with a fail-closed deny with <c>decided_by</c> set to <see langword="null" /> (preserving
+    /// <see cref="HookException.Reason" /> or falling back to <see cref="HostErrors.ContextInvalid" />); on an
+    /// already-denying verdict, the failure leaves <c>enforced_identity</c> as <see langword="null" />.
+    /// </para>
+    /// <para>
+    /// If <paramref name="cancellationToken" /> is canceled during dispatch, the emission does not throw; it fails
+    /// closed with a non-continuable <see cref="HostErrors.InterceptorFailed" /> deny and still emits an
+    /// interception record.
+    /// </para>
     /// </remarks>
     public async Task<EmitResult> EmitAsync(JsonObject request, CancellationToken cancellationToken = default)
     {

@@ -68,7 +68,11 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <param name="provider">The identity provider, indexed by <see cref="IdentityProvider.Name" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="provider" /> is <see langword="null" />.</exception>
-    public HostRegistry AddIdentityProvider(IdentityProvider provider) => Add(IdentityProviders, provider.Name, provider);
+    public HostRegistry AddIdentityProvider(IdentityProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        return Add(IdentityProviders, provider.Name, provider);
+    }
 
     /// <summary>Registers a named approval resolver referenced by <c>configuration.approval.resolver</c>.</summary>
     /// <param name="name">The resolver name referenced in the declaration.</param>

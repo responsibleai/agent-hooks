@@ -265,6 +265,14 @@ public sealed class DeclarationTests
         Assert.Equal(1, calls);
     }
 
+    [Fact]
+    public void AddIdentityProviderRejectsNullProvider()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => new HostRegistry().AddIdentityProvider(null!));
+
+        Assert.Equal("provider", error.ParamName);
+    }
+
     private sealed class Deny : IHookInterceptor
     {
         public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) =>
