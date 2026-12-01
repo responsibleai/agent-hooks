@@ -29,13 +29,20 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 
 2. Regenerate the copy's schemas under their own id path,
    `https://responsibleai.github.io/agent-hooks/schema/vX.Y/`. The
-   generator sets the base from `--spec`; a published path is
+   version cut sets the TypeSpec `@baseUri`.
+   A published path is
    immutable, so the staging of the site fails when two bundles bring
    different bytes to one path.
 
    ```bash
-   cd sdk/typescript && npx tsx scripts/generate-schemas.mts --spec X.Y
+   pnpm install && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema
    ```
+
+   Only the JSON Schema emitter runs for a released bundle. Whether language
+   emitters also generate contracts for released versions is still open
+   (#225); the copy's `tspconfig.yaml` is the draft's, unchanged. The cut
+   leaves out the draft's `package.json`: a released bundle is not a
+   workspace package and compiles with the repository root's TypeSpec.
 
 3. In `spec/draft/AGENT-HOOKS-DRAFT.md`, point the banner at the new
    version: `The latest released version is [X.Y](../X.Y/AGENT-HOOKS-X.Y.md).`
@@ -58,26 +65,28 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    the draft.
 7. Run the checks that read the new folder; the `lint`,
    `schema-lint`, `typescript`, `change-class` and `pages` jobs run
-   the same commands (`ajv` is `ajv-cli`, installed as in `ci.yml`):
+   the same commands (install the root pnpm workspace first):
 
    ```bash
+   pnpm install
    python3 scripts/check-spec-versions.py
    python3 scripts/check-released-specs-immutable.py origin/main HEAD
    python3 scripts/check-version-consistency.py
    python3 scripts/check-file-headers.py
    python3 -m unittest discover -s scripts -p "test_*.py"
-   python3 scripts/stage-docs-site.py
+   pnpm --filter @agent-hooks/docs test
+   pnpm --filter @agent-hooks/docs build
    for version in 0.1 draft; do
      root="spec/$version/schema/generated"
-     mapfile -t refs < <(find "$root" -name '*.schema.json' | sed 's/^/-r=/')
-     ajv validate --spec=draft2020 -c ajv-formats \
+     mapfile -t refs < <(find "$root" -name '*.json' | sed 's/^/-r=/')
+     pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
        -s "conformance/$version/vectors.schema.json" "${refs[@]}" \
        -d "conformance/$version/vectors/*.json"
    done
-   cd sdk/typescript && npm ci
-   node scripts/check-schema-examples.mjs
-   npx tsc -p ../../spec/X.Y/schema/src/tsconfig.json
-   npx tsx scripts/generate-schemas.mts --check --spec X.Y
+   cd spec/scripts
+   node check-schema-examples.mjs
+   cd ../..
+   git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"
    ```
 
    Each suite validates only against its matching schema bundle. SDK
@@ -95,7 +104,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    ```bash
    git worktree add /tmp/cut-check origin/main
    (cd /tmp/cut-check && python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD \
-     && cd sdk/typescript && npm ci && npx tsx scripts/generate-schemas.mts --spec X.Y)
+     && pnpm install && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
    diff -r /tmp/cut-check/spec/X.Y spec/X.Y && echo reproducible
    ```
 
@@ -107,8 +116,10 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    git diff --stat v0.1.0-beta.3:spec/AGENT-HOOKS-0.1.md HEAD:spec/0.1/AGENT-HOOKS-0.1.md
    ```
 
-   The schemas are generated from `spec/0.1/schema/src/`, the draft
-   source with everything after 0.1 removed, and are instance-equivalent
+   The schemas were generated from `spec/0.1/schema/src/`, the draft
+   source with everything after 0.1 removed. The committed artifacts are
+   frozen and no longer regenerated; their bytes and URLs must remain unchanged.
+   They are instance-equivalent
    to the tag's hand-written schemas: the equivalence tool reports 0
    disagreements for every schema both sides have, and
    host-declaration-1.1 on neither side.
@@ -118,11 +129,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    for f in $(git ls-tree -r --name-only v0.1.0-beta.3 spec/schema | grep '\.schema\.json$'); do
      git show "v0.1.0-beta.3:$f" > "/tmp/beta3/${f#spec/schema/}"
    done
-   cd sdk/typescript && npm run check:schema:equivalence -- --old /tmp/beta3 --new ../../spec/0.1/schema/generated
+   pnpm --dir spec/scripts run check:schema:equivalence --old /tmp/beta3 --new ../0.1/schema/generated
    ```
 
    The examples are the draft's that validate against those schemas
-   (`node scripts/check-schema-examples.mjs 0.1`). From 0.2 on, the
+   (`node check-schema-examples.mjs 0.1` from `spec/scripts`). From 0.2 on, the
    byte proof above is the only one.
 
 9. After the merge, tag the merge commit. The tag starts no workflow;
@@ -147,24 +158,28 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    - `sdk/python/Cargo.toml`, `sdk/python/Cargo.lock`,
      `sdk/python/pyproject.toml`
    - `sdk/typescript/Cargo.toml`, `sdk/typescript/Cargo.lock`,
-     `sdk/typescript/package.json`, `sdk/typescript/package-lock.json`,
+     `sdk/typescript/package.json`,
      `sdk/typescript/npm/*/package.json`
-   - `sdk/dotnet/Directory.Build.props` and
-     `sdk/dotnet/test/AgentHooks.Tests/packages.lock.json`
+   - `sdk/csharp/Directory.Build.props`
    - install pins in `README.md` and the per-SDK READMEs
+
+   Run `pnpm install` from the repository root to refresh `pnpm-lock.yaml`
+   after manifest changes.
 
    The draft's header says Status Draft and Version DRAFT with the date
    of its last change; no SDK tag edits it.
 
    An SDK release does not cut a specification version.
-   `SUPPORTED_SPEC_VERSIONS` in the five cores names the `spec/<entry>/`
+   `SUPPORTED_SPEC_VERSIONS` in the Rust, TypeScript, Python and Go
+   cores names the `spec/<entry>/`
    folders whose contexts the SDK accepts, released versions and the
    draft (`["0.1", "draft"]` today). The draft entry is how an SDK
    carries text no released version holds; a host that wants it names
-   `agent-hooks/draft`. Add or drop an entry in all five cores together,
-   with its rules in the Rust core's `SpecVersion`.
+   `agent-hooks/draft`. Add or drop an entry in all four cores together,
+   with its rules in the Rust core's `SpecVersion`. The C# SDK compiles
+   against the generated draft contracts and has no such list.
 
-   Regenerate `sdk/typescript/binding.js` after the bump (`npm run
+   Regenerate `sdk/typescript/binding.js` after the bump (`pnpm run
    build:native` in `sdk/typescript`); the napi version strings it
    embeds come from `package.json`, and the CI `typescript` job fails
    on drift.
@@ -196,30 +211,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 
 3. Dry run: Actions, `release`, Run workflow with `dry_run: true` on
    `main`. This builds every artifact (five Python wheels and the
-   sdist, the crate package, five napi bindings, four FFI libraries and
-   the nupkg, and the Go build and tests). It uploads the build
+   sdist, the crate package, five napi bindings, the nupkg, and the Go
+   build and tests). It uploads the build
    artifacts to the run, publishes nothing and attests nothing.
-
-#### Windows FFI hardening
-
-The Windows x64 FFI leg uses
-[the shared Windows build action](.github/actions/windows-ffi/action.yml):
-pinned nightly Rust `nightly-2026-10-21`, rebuilt `std`/`panic_unwind`,
-strong stack protection and CFG. Other release legs keep their existing
-toolchains. Do not replace this leg with a plain stable Cargo build.
-
-Before native upload, the full matching-PDB BinSkim scan must complete,
-match the DLL hash, pass BA2014 and BA2008 without suppression, and have
-no error findings. The `windows-ffi-hardening` artifact retains the DLL,
-PDB, SARIF and scanner log for 14 days. Existing warnings remain reported,
-not waived. The NuGet job then verifies exact identity between the scanned
-Windows DLL and the bundled payload. These checks do not establish a
-downstream consumer's security-policy acceptance.
-
-For local builds and checks, see the
-[Windows source-build instructions](sdk/dotnet/README.md#windows-x64-source-builds-and-release-checks).
-Changing the nightly pin requires rerunning the native scan, gate regressions,
-Rust tests, .NET tests, package-consumer smoke and latency comparison.
 
 ### Tag
 
@@ -232,6 +226,11 @@ git tag -s v<version> -m "agent-hooks <version>"
 git push origin v<version>
 ```
 
+The release gate requires this tag to be exactly `v` followed by the
+shared SDK version in its SemVer spelling. A mismatch stops the workflow
+before artifact builds or publication. This also applies to manual runs
+on tags, including dry runs; manual branch dry runs do not require a tag.
+
 ### What the tag run publishes
 
 - crates.io `agent-hooks-sdk`
@@ -243,7 +242,8 @@ git push origin v<version>
   channel tag from its label: `alpha` for `-alpha.N`, `beta` for
   `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
   versions carry only `latest`.
-- NuGet `ResponsibleAI.AgentHooks`, bundling four native runtimes
+- NuGet `ResponsibleAI.AgentHooks`, managed-only. It bundles the generated
+  `AgentHooks.Contracts` assembly, so there is no separate contracts package.
 - Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
   would see it. See the next section.
 

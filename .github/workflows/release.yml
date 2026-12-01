@@ -66,8 +66,9 @@ env:
 
 jobs:
   # Runs first, on the tag and on every dry run: the SDKs' version
-  # surfaces agree, every supported specification version has a
-  # spec/<version>/ folder and every released one its tag, the
+  # surfaces agree with each other and the SDK tag (when run on a tag),
+  # every supported specification version has a spec/<version>/ folder
+  # and every released one its tag, the
   # conformance vectors validate against their matching schemas, and examples of
   # every bundle validate against that bundle's schemas. Every build job
   # depends on it.
@@ -82,17 +83,20 @@ jobs:
           # The tag check below needs the history and the spec/<X.Y> tags.
           fetch-depth: 0
           fetch-tags: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
-      # The same pinned ajv-cli ci.yml uses; no vendored copy exists, so
-      # the gate fetches it from npm by version.
-      - run: npm install -g ajv-cli@5.0.0 ajv-formats@3.0.1
+      - uses: ./.github/actions/setup
       - name: SDK version surfaces, supported specification versions and their tags agree
         # Every released version the SDKs support must carry the tag
         # spec/<X.Y> on an ancestor of this commit, so an SDK tag cannot
         # claim a specification version that was never released. The
         # draft is supported too and has no tag.
-        run: python3 scripts/check-version-consistency.py --require-spec-tags
+        # A tag-triggered run must also match the SDK manifest version;
+        # branch dispatches still rehearse the release without an SDK tag.
+        run: |
+          args=(--require-spec-tags)
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            args+=(--release-tag "$GITHUB_REF_NAME")
+          fi
+          python3 scripts/check-version-consistency.py "${args[@]}"
       - name: Specification folders are complete and references current
         run: python3 scripts/check-spec-versions.py
       - name: Released conformance suites validate against matching schemas
@@ -115,8 +119,8 @@ jobs:
               echo "::error::$suite/vectors contains no vectors"
               exit 1
             fi
-            mapfile -t refs < <(find "$root" -name '*.schema.json' -not -path '*/src/*' | sort | sed 's/^/-r=/')
-            ajv validate --spec=draft2020 -c ajv-formats \
+            mapfile -t refs < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort | sed 's/^/-r=/')
+            pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
               -s "$suite/vectors.schema.json" "${refs[@]}" \
               -d "$suite/vectors/*.json"
             validated=$((validated + 1))
@@ -126,20 +130,19 @@ jobs:
         # Draft validation stays in CI, not in the release gate.
         run: |
           set -eu
-          npm ci
           version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
           checked=0
-          for dir in ../../spec/*/; do
+          for dir in ../*/; do
             version=$(basename "$dir")
             [[ $version =~ $version_pattern ]] || continue
-            node scripts/check-schema-examples.mjs "$version"
+            node check-schema-examples.mjs "$version"
             checked=$((checked + 1))
           done
           if [ "$checked" -eq 0 ]; then
             echo "::error::no released spec/<MAJOR.MINOR>/ folder"
             exit 1
           fi
-        working-directory: sdk/typescript
+        working-directory: spec/scripts
 
   python-wheels:
     name: Python wheel (${{ matrix.platform }})
@@ -237,7 +240,7 @@ jobs:
             compgen -G "$pattern" >/dev/null || { echo "::error::missing artifact matching $pattern"; exit 1; }
           done
       - name: SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: sdk/python
           artifact-name: sbom-python.spdx.json
@@ -271,7 +274,7 @@ jobs:
         run: cargo package --locked -p agent-hooks-sdk
         working-directory: sdk/rust
       - name: SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: sdk/rust
           artifact-name: sbom-rust.spdx.json
@@ -318,14 +321,12 @@ jobs:
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
+      - uses: ./.github/actions/setup
       - name: Build native binding for ${{ matrix.target }}
         shell: bash
         run: |
-          npm ci
           cargo fetch --locked
-          npx napi build --release --platform --target ${{ matrix.target }} \
+          pnpm exec napi build --release --platform --target ${{ matrix.target }} \
             --js binding.js --dts binding.d.ts
         working-directory: sdk/typescript
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -344,8 +345,9 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22", registry-url: "https://registry.npmjs.org" }
+      - uses: ./.github/actions/setup
+        with:
+          registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: sdk/typescript/artifacts
@@ -353,9 +355,8 @@ jobs:
         # napi artifacts copies each downloaded *.node into the matching
         # committed npm/<platform>/ package dir (napi create-npm-dirs).
         run: |
-          npm ci
-          npx napi artifacts -d artifacts
-          npx tsc
+          pnpm exec napi artifacts -d artifacts
+          pnpm exec tsc
           npm pack
         working-directory: sdk/typescript
       - name: Compute the npm dist-tags and rehearse the publish
@@ -383,7 +384,7 @@ jobs:
           done
         working-directory: sdk/typescript
       - name: SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: sdk/typescript
           artifact-name: sbom-typescript.spdx.json
@@ -411,9 +412,9 @@ jobs:
           # The committed loader manifest carries NO optionalDependencies:
           # pinning platform packages that only exist after this run makes
           # main unbuildable between a version-bump merge and its publish.
-          # npx napi version syncs the platform dirs; the block is injected
+          # pnpm exec napi version syncs the platform dirs; the block is injected
           # here from the loader version, so it cannot mismatch.
-          npx napi version
+          pnpm exec napi version
           node -e '
             const fs = require("fs");
             const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -455,56 +456,8 @@ jobs:
           fi
         working-directory: sdk/typescript
 
-  ffi-build:
-    timeout-minutes: 25
-    needs: spec-gate
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu, rid: linux-x64, lib: libagent_hooks_ffi.so }
-          - { os: macos-latest,   target: aarch64-apple-darwin,     rid: osx-arm64, lib: libagent_hooks_ffi.dylib }
-          - { os: macos-latest,   target: x86_64-apple-darwin,      rid: osx-x64,   lib: libagent_hooks_ffi.dylib }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc,   rid: win-x64,   lib: agent_hooks_ffi.dll }
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
-        if: runner.os != 'Windows'
-        with:
-          toolchain: stable
-          targets: ${{ matrix.target }}
-      - name: Install ${{ matrix.target }} for the pinned toolchain
-        if: runner.os != 'Windows'
-        # rust-toolchain.toml pins the toolchain inside sdk/rust; the
-        # setup action installs targets for `stable` only, so cross
-        # targets must be added in the pinned context.
-        shell: bash
-        run: rustup target add ${{ matrix.target }}
-        working-directory: sdk/rust
-      - name: Build FFI cdylib for ${{ matrix.target }}
-        if: runner.os != 'Windows'
-        shell: bash
-        run: cargo build --locked --release -p agent-hooks-ffi --target ${{ matrix.target }}
-        working-directory: sdk/rust
-      - name: Build and scan protected Windows FFI
-        if: runner.os == 'Windows'
-        timeout-minutes: 15
-        uses: ./.github/actions/windows-ffi
-      - name: Check Windows release DLL CFG
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/check-windows-cfg.ps1 -Dll sdk/rust/target/${{ matrix.target }}/release/${{ matrix.lib }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ffi-${{ matrix.rid }}
-          path: sdk/rust/target/${{ matrix.target }}/release/${{ matrix.lib }}
-          if-no-files-found: error
-
   dotnet:
-    needs: ffi-build
+    needs: spec-gate
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -513,49 +466,38 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ffi-*
-          path: sdk/dotnet/ffi-artifacts
-      - name: Stage native runtimes into the pack layout
-        shell: bash
-        run: |
-          for rid in linux-x64 osx-x64 osx-arm64 win-x64; do
-            mkdir -p "src/AgentHooks/runtimes/$rid/native"
-            cp ffi-artifacts/ffi-"$rid"/* "src/AgentHooks/runtimes/$rid/native/"
-          done
-          find src/AgentHooks/runtimes -type f | sort
-          test "$(find src/AgentHooks/runtimes -type f | wc -l)" -eq 4
-        working-directory: sdk/dotnet
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
-      - run: dotnet restore --locked-mode && dotnet pack src/AgentHooks -c Release -o dist
-        working-directory: sdk/dotnet
-      - name: Assert the nupkg bundles all four native runtimes
+      - run: |
+          dotnet restore
+          dotnet pack src/AgentHooks --no-restore -c Release -o dist
+        working-directory: sdk/csharp
+      - name: Assert the single NuGet package is managed-only and bundles contracts, README, and XML docs
         shell: bash
         run: |
-          pkg=$(ls dist/*.nupkg)
-          for rid in linux-x64 osx-x64 osx-arm64 win-x64; do
-            unzip -l "$pkg" | grep -q "runtimes/$rid/native/" || { echo "::error::$rid native library missing from $pkg"; exit 1; }
+          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
+          pkg=$(find dist -name '*.nupkg')
+          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
+            echo "::error::unexpected native runtime in $pkg"
+            exit 1
+          fi
+          for required in README.md lib/net8.0/AgentHooks.xml lib/net8.0/AgentHooks.Contracts.dll lib/net8.0/AgentHooks.Contracts.xml; do
+            unzip -Z1 "$pkg" | grep -qx "$required" ||
+              { echo "::error::$pkg is missing $required"; exit 1; }
           done
-        working-directory: sdk/dotnet
-      - name: Check bundled Windows DLL CFG and release-asset identity
-        shell: pwsh
-        run: |
-          $packages = @(Get-ChildItem sdk/dotnet/dist/*.nupkg)
-          if ($packages.Count -ne 1) { throw 'Expected exactly one NuGet package.' }
-          ./scripts/check-windows-cfg.ps1 -Package $packages[0].FullName `
-            -ExpectedDll sdk/dotnet/src/AgentHooks/runtimes/win-x64/native/agent_hooks_ffi.dll
+          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
+            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
+        working-directory: sdk/csharp
       - name: SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          path: sdk/dotnet
+          path: sdk/csharp
           artifact-name: sbom-dotnet.spdx.json
       - name: Attest build provenance
         if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
-          subject-path: sdk/dotnet/dist/*.nupkg
+          subject-path: sdk/csharp/dist/*.nupkg
       - name: Authenticate to NuGet (trusted publishing)
         if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
         id: nuget-login
@@ -564,8 +506,9 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish to NuGet
         if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
-        run: dotnet nuget push dist/*.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-        working-directory: sdk/dotnet
+        run: |
+          dotnet nuget push dist/ResponsibleAI.AgentHooks.[0-9]*.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        working-directory: sdk/csharp
 
   # Go has no upload: the module proxy serves the tag. This job proves
   # the tagged tree builds as a module consumer would see it.
@@ -578,7 +521,7 @@ jobs:
         with: { toolchain: stable }
       - run: cargo build --locked -p agent-hooks-ffi --release
         working-directory: sdk/rust
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - run: go build ./... && go test ./... -skip 'DraftOnly'
         working-directory: sdk/go

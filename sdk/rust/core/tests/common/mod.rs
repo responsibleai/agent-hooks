@@ -22,3 +22,30 @@ pub fn spec_file(spec: SpecVersion, name: &str) -> String {
     let path = spec_path(spec, name);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
+
+/// The codes of a reserved vocabulary of `spec`, in inventory order. A
+/// TypeSpec bundle generates the vocabulary as the `enum` of
+/// `schema/generated/<root>.json`; the frozen 0.1 bundle keeps a
+/// hand-maintained `legacy` inventory whose `key` array holds `{id}`
+/// entries.
+pub fn vocabulary(spec: SpecVersion, root: &str, legacy: &str, key: &str) -> Vec<String> {
+    let generated = format!("schema/generated/{root}.json");
+    let (name, ids) = if spec_path(spec, &generated).exists() {
+        (generated, "enum")
+    } else {
+        (legacy.to_owned(), key)
+    };
+    let document: serde_json::Value =
+        serde_json::from_str(&spec_file(spec, &name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+    document[ids]
+        .as_array()
+        .unwrap_or_else(|| panic!("{name}: no {ids} array"))
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .or_else(|| v["id"].as_str())
+                .unwrap_or_else(|| panic!("{name}: entry is not a code"))
+                .to_owned()
+        })
+        .collect()
+}

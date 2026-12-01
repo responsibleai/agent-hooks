@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputRequest.json",
+    "type": "object",
+    "properties": {
+        "spec": {
+            "type": "string",
+            "const": "agent-hooks/draft",
+            "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
+        },
+        "timestamp": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "agent": {
+            "type": "object",
+            "properties": {
+                "framework": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_-]+$"
+                },
+                "version": {
+                    "type": "string",
+                    "description": "Version of the invoking runtime."
+                }
+            },
+            "required": [
+                "framework"
+            ],
+            "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
+        },
+        "trace": {
+            "type": "object",
+            "properties": {
+                "trace_id": {
+                    "type": "string"
+                },
+                "span_id": {
+                    "type": "string"
+                }
+            },
+            "description": "Correlation identifiers; not authentication or authorization evidence."
+        },
+        "interception_point": {
+            "type": "string",
+            "const": "output"
+        },
+        "extensions": {
+            "$ref": "#/$defs/Extensions"
+        },
+        "output": {
+            "type": "object",
+            "properties": {
+                "content": {}
+            },
+            "required": [
+                "content"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "agent",
+        "interception_point",
+        "output"
+    ],
+    "description": "Candidate request at output, with a closed required payload.",
+    "title": "Agent Hooks output request",
+    "$defs": {
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        }
+    }
+}

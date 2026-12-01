@@ -26,19 +26,25 @@ Each folder is a complete specification bundle with the same layout:
   date for the draft. Alpha and beta never appear in a header.
 - `DECLARATION-VERSIONS.md` (released bundles only): host declaration
   contract versions; the draft versions its declaration by `spec`
-- `declaration-errors.json`, `reserved-reasons.json` and, from the
-  draft on, `reserved-warnings.json`: machine-readable inventories
-- `schema/`: the normative JSON Schemas, generated from TypeScript
-  source: `src/`, `generated/` with the per-point context schemas in
-  `strict-contexts/`, standalone examples under
+- `declaration-errors.json` and `reserved-reasons.json` (frozen 0.1
+  only): hand-maintained inventories. The draft defines these
+  vocabularies as TypeSpec enums instead, generated to
+  `schema/generated/DeclarationErrorCode.json`, `HostErrorReason.json`
+  and `HostWarningReason.json`
+- `schema/`: the normative JSON Schemas, generated from TypeSpec in the
+  draft and the original TypeScript in the frozen 0.1 bundle. Both keep
+  source under `src/` and output under `generated/`. The draft uses native
+  `<Type>.json` documents, including per-hook `*Request.json` roots;
+  0.1 retains its derived `strict-contexts/` schemas. Both keep examples under
   `examples/<Type>/<example>.json`, and the path grammar. See
   [`draft/schema/README.md`](draft/schema/README.md) for how to edit,
-  generate and check them. 0.1's source is the draft's with everything
-  after 0.1 removed; its schemas are instance-equivalent to the ones
+  generate and check TypeSpec bundles. 0.1 retains its original TypeScript source
+  for historical reference, but its committed schemas are no longer regenerated;
+  its schemas are instance-equivalent to the ones
   the tag shipped ([RELEASING.md](../RELEASING.md)).
 
-From `sdk/typescript` after `npm ci`, run
-`node scripts/check-schema-examples.mjs` to validate the examples of
+After `pnpm install` at the repository root, from `spec/scripts` run
+`node check-schema-examples.mjs` to validate the examples of
 every bundle, or name one bundle to limit the run. CI runs the full
 check; a symbolic link under `examples/` fails.
 
@@ -46,17 +52,18 @@ check; a symbolic link under `examples/` fails.
 
 Make normative changes in `draft/`. Edit schema shapes in
 `draft/schema/src/` and regenerate `draft/schema/generated/` with
-`npm run generate:schema` in `sdk/typescript`; the generator and its
+`pnpm generate` at the repository root; the generator and its
 drift check target `draft/` by default.
 
 Released folders are immutable records of a release. The `change-class`
-CI check fails a pull request that changes any `MAJOR.MINOR` folder
+fails a pull request that changes any `MAJOR.MINOR` folder
 that already exists on its base branch, with one exception: a new
 regular `.json` file under `<version>/schema/examples/<Type>/` may be
 added, because an example illustrates a schema without changing it. A
 modified or deleted file anywhere in a released folder, and any other
 new file, fail the check, as does a symbolic link, a submodule or a
-hidden file anywhere under `spec/`. Make other changes in `draft/` and
+hidden file anywhere under a bundle. `spec/scripts/` holds tooling, not a
+bundle. Make other changes in `draft/` and
 release a new version ([RELEASING.md](../RELEASING.md)); adding a new
 version folder is allowed. The check reports on every pull request but
 is not yet in the required set, so a red result still needs a reviewer

@@ -32,12 +32,9 @@
   "scripts": {
     "build:native": "napi build --release --platform --js binding.js --dts binding.d.ts",
     "build:native:debug": "napi build --platform --js binding.js --dts binding.d.ts",
-    "build": "npm run build:native && tsc",
-    "test": "npm run build && node --test test/*.mjs",
-    "test:draft": "node --test test/draft/*.mjs",
-    "generate:schema": "tsx scripts/generate-schemas.mts",
-    "check:schema": "tsc -p ../../spec/draft/schema/src/tsconfig.json && tsx scripts/generate-schemas.mts --check",
-    "check:schema:equivalence": "tsx scripts/schema-equivalence.mts"
+    "build": "pnpm run build:native && tsc",
+    "test": "pnpm run build && node --test test/*.mjs",
+    "test:draft": "node --test test/draft/*.mjs"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.7.2",
@@ -45,14 +42,9 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "tsx": "4.23.15",
-    "typescript": "^7.0.2",
-    "typescript-json-schema": "0.68.0"
+    "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=20"
-  },
-  "overrides": {
-    "minimatch": "^11.0.1",
-    "glob": "^14.0.2"
   }
 }

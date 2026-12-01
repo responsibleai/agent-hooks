@@ -7,7 +7,7 @@ Released specifications live in spec/<MAJOR.MINOR>/, each holding one
 AGENT-HOOKS-<MAJOR.MINOR>.md whose header says Released and names the
 folder as its version. The working text lives in spec/draft/ as
 AGENT-HOOKS-DRAFT.md with Status Draft and Version DRAFT. Every bundle
-has a schema/ folder with at least one *.schema.json outside src/ and
+has a schema/ folder with at least one JSON Schema file outside src/ and
 examples/; which files a bundle's generator produces is the bundle's
 own business, so no other file name is required here. spec/README.md
 links every folder. Every $id in a bundle sits under that bundle's
@@ -55,8 +55,8 @@ HEADER = re.compile(
 ID_ORIGIN = "https://responsibleai.github.io/agent-hooks/schema/"
 WIRE = re.compile(r"agent-hooks/((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)|draft)")
 DRAFT_WIRE = "agent-hooks/draft"
-TEXT_SUFFIXES = {".md", ".json", ".ts", ".abnf", ".txt"}
-# Folders under schema/ that hold no schema: TypeScript source and instances.
+TEXT_SUFFIXES = {".md", ".json", ".ts", ".tsp", ".abnf", ".txt"}
+# Folders under schema/ that hold no schema: source and instances.
 NOT_SCHEMAS = ("src", "examples")
 
 # References the rest of the repository must not make.
@@ -74,6 +74,7 @@ SCAN_SUFFIXES = {
     ".mjs",
     ".mts",
     ".ts",
+    ".tsp",
     ".rs",
     ".cs",
     ".go",
@@ -93,7 +94,6 @@ SKIP_DIRS = {
     "target",
     "dist",
     "site",
-    ".mkdocs-venv",
     "bin",
     "obj",
 }
@@ -108,6 +108,15 @@ def walk(root: Path) -> list[Path]:
     """Every entry below root, without following symbolic links."""
     entries: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        # spec/scripts and spec/draft are workspace packages; pnpm installs
+        # their dependencies in place.
+        folder = Path(dirpath)
+        if (
+            folder.parent.name == "spec"
+            and folder.name in ("scripts", "draft")
+            and "node_modules" in dirnames
+        ):
+            dirnames.remove("node_modules")
         for name in sorted(dirnames) + sorted(filenames):
             entries.append(Path(dirpath) / name)
     return entries
@@ -207,7 +216,7 @@ def check_bundle(root: Path, folder: Path) -> list[str]:
         schemas = {
             p
             for p in walk(schema_dir)
-            if p.name.endswith(".schema.json")
+            if p.name.endswith(".json")
             and p.is_file()
             and not any(
                 part in NOT_SCHEMAS for part in p.relative_to(schema_dir).parts[:-1]
@@ -215,7 +224,7 @@ def check_bundle(root: Path, folder: Path) -> list[str]:
         }
         if not schemas:
             errors.append(
-                f"{rel}/schema has no *.schema.json files outside src/ and examples/"
+                f"{rel}/schema has no JSON Schema files outside src/ and examples/"
             )
     id_base = ID_ORIGIN + ("draft/" if folder.name == "draft" else f"v{folder.name}/")
     wire = f"agent-hooks/{folder.name}"
@@ -454,6 +463,8 @@ def check(root: Path) -> list[str]:
         errors.append("spec/ has no released MAJOR.MINOR folder")
 
     for folder in folders:
+        if folder.name == "scripts":
+            continue
         if folder.name != "draft" and not VERSION.fullmatch(folder.name):
             errors.append(f"spec/{folder.name}/ is not draft or a MAJOR.MINOR version")
             continue

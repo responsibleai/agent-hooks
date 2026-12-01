@@ -1,0 +1,22 @@
+{
+  "name": "@agent-hooks/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "catalog:",
+    "@astrojs/starlight": "catalog:",
+    "astro": "catalog:",
+    "astro-mermaid": "catalog:",
+    "astro-rehype-relative-markdown-links": "catalog:",
+    "mermaid": "catalog:"
+  },
+  "devDependencies": {
+    "@agent-hooks/spec-draft": "workspace:*"
+  }
+}

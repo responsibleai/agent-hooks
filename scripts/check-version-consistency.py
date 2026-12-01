@@ -9,7 +9,7 @@ MUST carry the same version at all times:
   sdk/rust/Cargo.toml            [workspace.package] version  (SemVer)
   sdk/python/pyproject.toml      [project] version            (PEP 440)
   sdk/typescript/package.json    version                      (SemVer)
-  sdk/dotnet/Directory.Build.props <Version>                  (SemVer)
+  sdk/csharp/Directory.Build.props <Version>                  (SemVer)
 
 Go carries no manifest version: the module version is the git tag.
 PEP 440 spells SemVer pre-releases differently (0.1.0-alpha.2 ->
@@ -22,21 +22,24 @@ the schema for its current contract, which the SDK must support. Draft
 declarations are selected by spec alone and have no contract table.
 
 It also checks the specification versions the SDKs support
-(VERSIONING.md): the five cores carry the same SUPPORTED_SPEC_VERSIONS,
+(VERSIONING.md): the four cores carry the same SUPPORTED_SPEC_VERSIONS,
 every entry is a released MAJOR.MINOR version or draft and has a
 spec/<entry>/ folder, at least one entry is released, and the
 VERSIONING.md row for the current SDK version lists the same entries.
 With --require-spec-tags, as the release workflow runs it, every
 released entry must also carry the tag spec/<X.Y> on an ancestor of
 HEAD, so an SDK tag cannot claim a specification version that was
-never released; the draft is cut, never tagged. With --print-supported
-the script prints the entries one per line, for workflows that loop
+never released; the draft is cut, never tagged. With --release-tag TAG,
+the SDK tag must match the shared manifest version, using its SemVer
+spelling. With --print-supported the script prints the entries one
+per line, for workflows that loop
 over them. Finally, sdk/typescript/package.json must not commit
 platform pins.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -58,9 +61,6 @@ SUPPORTED_CONSTANTS = {
     ),
     "sdk/python/python/agent_hooks/_types.py": (
         r"SUPPORTED_SPEC_VERSIONS: Final\[tuple\[str, \.\.\.\]\] = \(([^)]*)\)"
-    ),
-    "sdk/dotnet/src/AgentHooks/Types.cs": (
-        r"public static readonly IReadOnlyList<string> SupportedVersions = \[([^\]]*)\];"
     ),
     "sdk/go/agenthooks/types.go": (
         r"var SupportedSpecVersions = \[\]string\{([^}]*)\}"
@@ -107,10 +107,10 @@ def read_versions(root: Path = ROOT) -> dict[str, str]:
     pkg = json.loads((root / "sdk/typescript/package.json").read_text(encoding="utf-8"))
     versions["sdk/typescript/package.json"] = pkg["version"]
 
-    props = (root / "sdk/dotnet/Directory.Build.props").read_text(encoding="utf-8")
+    props = (root / "sdk/csharp/Directory.Build.props").read_text(encoding="utf-8")
     m = re.search(r"<Version>([^<]+)</Version>", props)
-    assert m, "no <Version> in sdk/dotnet/Directory.Build.props"
-    versions["sdk/dotnet/Directory.Build.props"] = m.group(1)
+    assert m, "no <Version> in sdk/csharp/Directory.Build.props"
+    versions["sdk/csharp/Directory.Build.props"] = m.group(1)
     return versions
 
 
@@ -189,7 +189,7 @@ def check_declaration_versions(root: Path = ROOT) -> int:
 
 def check_spec_versions(root: Path = ROOT, sdk_version: str | None = None) -> int:
     """The specification versions the SDKs support (VERSIONING.md): the
-    five cores agree, every entry is a released MAJOR.MINOR version or
+    four cores agree, every entry is a released MAJOR.MINOR version or
     draft and has a spec/<entry>/ folder, at least one entry is
     released, and the VERSIONING.md row for the current SDK version
     lists the same entries. `sdk_version` defaults to the Rust
@@ -331,14 +331,17 @@ def check_no_committed_platform_pins(
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = [] if argv is None else argv
-    if argv not in ([], ["--require-spec-tags"], ["--print-supported"]):
-        print(
-            "usage: check-version-consistency.py [--require-spec-tags | --print-supported]",
-            file=sys.stderr,
-        )
-        return 2
-    if argv == ["--print-supported"]:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--require-spec-tags", action="store_true")
+    mode.add_argument("--print-supported", action="store_true")
+    parser.add_argument(
+        "--release-tag", help="SDK tag to compare with the manifest version"
+    )
+    args = parser.parse_args([] if argv is None else argv)
+    if args.print_supported and args.release_tag is not None:
+        parser.error("--print-supported cannot be combined with --release-tag")
+    if args.print_supported:
         for version in supported_spec_versions():
             print(version)
         return 0
@@ -348,11 +351,18 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if check_spec_versions() != 0:
         return 1
-    if argv == ["--require-spec-tags"] and check_spec_tags() != 0:
+    if args.require_spec_tags and check_spec_tags() != 0:
         return 1
     versions = read_versions()
     normalized = {path: normalize(v) for path, v in versions.items()}
     if len(set(normalized.values())) == 1:
+        expected_tag = f"v{versions['sdk/rust/Cargo.toml']}"
+        if args.release_tag is not None and args.release_tag != expected_tag:
+            error(
+                f"SDK release tag {args.release_tag!r} does not match "
+                f"manifest version; expected {expected_tag}"
+            )
+            return 1
         print(f"version surfaces agree: {next(iter(normalized.values()))}")
         return 0
     error("SDK version surfaces disagree (VERSIONING.md):")

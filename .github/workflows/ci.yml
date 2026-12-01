@@ -18,9 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
-      - run: npm install -g ajv-cli@5.0.0 ajv-formats@3.0.1
+      - uses: ./.github/actions/setup
       - name: Validate schemas are well-formed
         run: |
           set -e
@@ -32,9 +30,9 @@ jobs:
             [ -d "${spec_dir}schema" ] || continue
             root="${spec_dir}schema/generated"
             [ -d "$root" ] || root="${spec_dir}schema"
-            mapfile -t schemas < <(find "$root" -name '*.schema.json' -not -path '*/src/*' | sort)
+            mapfile -t schemas < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort)
             if [ "${#schemas[@]}" -eq 0 ]; then
-              echo "::error::$root holds no *.schema.json files"
+              echo "::error::$root holds no JSON Schema files"
               exit 1
             fi
             version=$(basename "$spec_dir")
@@ -48,7 +46,7 @@ jobs:
               for r in "${schemas[@]}"; do
                 [ "$r" = "$f" ] || refs+=(-r "$r")
               done
-              ajv compile --spec=draft2020 -c ajv-formats -s "$f" "${refs[@]}"
+              pnpm exec ajv compile --spec=draft2020 -c ajv-formats -s "$f" "${refs[@]}"
             done
             validated=$((validated + 1))
           done
@@ -77,9 +75,9 @@ jobs:
               echo "::error::$suite/vectors contains no vectors"
               exit 1
             fi
-            mapfile -t refs < <(find "$root" -name '*.schema.json' -not -path '*/src/*' | sort | sed 's/^/-r=/')
+            mapfile -t refs < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort | sed 's/^/-r=/')
             echo "Validating $suite/vectors against $root"
-            ajv validate --spec=draft2020 -c ajv-formats \
+            pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
               -s "$suite/vectors.schema.json" "${refs[@]}" \
               -d "$suite/vectors/*.json"
             validated=$((validated + 1))
@@ -98,7 +96,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Install locked dependencies, then the package itself
         # requirements-dev.lock pins every transitive dep including the
         # maturin build backend (uv pip compile); --no-build-isolation
@@ -118,13 +116,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
-      - run: npm ci
-        working-directory: sdk/typescript
+      - uses: ./.github/actions/setup
       - name: Schema examples match their JSON Schemas (every bundle)
-        run: node scripts/check-schema-examples.mjs
-        working-directory: sdk/typescript
+        run: node check-schema-examples.mjs
+        working-directory: spec/scripts
       - name: Compare the latest release schemas with the draft
         # Differential validation (the tool exits 1 when the two sets
         # judge an instance differently) and a structural diff of the
@@ -143,22 +138,22 @@ jobs:
         run: |
           set -u
           version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
-          version=$(for dir in ../../spec/*/; do basename "$dir"; done | grep -E "$version_pattern" | sort -V | tail -1)
+          version=$(for dir in ../*/; do basename "$dir"; done | grep -E "$version_pattern" | sort -V | tail -1)
           if [ -z "$version" ]; then
             echo "::error::no released spec/<MAJOR.MINOR>/ folder to compare with the draft"
             exit 1
           fi
           # The tool reads schema/generated/ when a bundle has it, else schema/.
-          old="../../spec/$version/schema"
-          new="../../spec/draft/schema/generated"
+          old="../$version/schema"
+          new="../draft/schema/generated"
           wires=(--wire-old "agent-hooks/$version" --wire-new agent-hooks/draft)
           validation="$RUNNER_TEMP/schema-drift-validation.txt"
           structure="$RUNNER_TEMP/schema-drift-structure.txt"
           validation_status=0
-          npm run --silent check:schema:equivalence -- --old "$old" --new "$new" "${wires[@]}" \
+          pnpm --silent run check:schema:equivalence --old "$old" --new "$new" "${wires[@]}" \
             > "$validation" 2>&1 || validation_status=$?
           structure_status=0
-          npm run --silent check:schema:equivalence -- --old "$old" --new "$new" "${wires[@]}" --structural-diff \
+          pnpm --silent run check:schema:equivalence --old "$old" --new "$new" "${wires[@]}" --structural-diff \
             > "$structure" 2>&1 || structure_status=$?
           cat "$validation" "$structure"
           disagreements=$(sed -nE 's/^total: .* ([0-9]+) disagreements .*$/\1/p' "$validation" | tail -1)
@@ -196,7 +191,7 @@ jobs:
             cat "$validation" "$structure"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-        working-directory: sdk/typescript
+        working-directory: spec/scripts
       - name: Report schema drift between the latest release and the draft (advisory)
         # The draft is allowed to move away from the release, so this
         # step continues on error; its red result is the signal, and
@@ -219,12 +214,12 @@ jobs:
         # napi-cli does not forward --locked; fetching first pins the
         # graph, and the build below resolves offline-consistent.
         working-directory: sdk/typescript
-      - run: npm run build:native:debug
+      - run: pnpm run build:native:debug
         working-directory: sdk/typescript
       - name: Generated-binding drift (mirrors schema-drift)
         run: git diff --exit-code -- binding.js binding.d.ts
         working-directory: sdk/typescript
-      - run: npx tsc
+      - run: pnpm exec tsc
         working-directory: sdk/typescript
       # All test files, never an allowlist: the emitter suite shipped
       # ~100 tests before first running in CI because this line named
@@ -250,25 +245,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with: { toolchain: stable }
-      - name: Build ffi cdylib
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
-      - run: dotnet restore --locked-mode
-        working-directory: sdk/dotnet
+      - run: dotnet restore
+        working-directory: sdk/csharp
       - run: dotnet format --no-restore --verify-no-changes
-        working-directory: sdk/dotnet
+        working-directory: sdk/csharp
       - run: dotnet build --no-restore -warnaserror
-        working-directory: sdk/dotnet
-      - name: Test (golden identity)
+        working-directory: sdk/csharp
+      - name: Test
         # The required set: the Category=draft tests run in draft-tests.
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
-        working-directory: sdk/dotnet
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
+        working-directory: sdk/csharp
+      - name: Verify NuGet package shape
+        shell: bash
+        run: |
+          dotnet pack src/AgentHooks --no-restore -c Release -o dist -warnaserror
+          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
+          pkg=$(find dist -name '*.nupkg')
+          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
+            echo "::error::unexpected native runtime in $pkg"
+            exit 1
+          fi
+          for required in README.md lib/net8.0/AgentHooks.xml lib/net8.0/AgentHooks.Contracts.dll lib/net8.0/AgentHooks.Contracts.xml; do
+            unzip -Z1 "$pkg" | grep -qx "$required" ||
+              { echo "::error::$pkg is missing $required"; exit 1; }
+          done
+          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
+            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
+          rm -rf dist
+        working-directory: sdk/csharp
 
   go:
     runs-on: ubuntu-latest
@@ -279,7 +285,7 @@ jobs:
       - name: Build ffi cdylib
         run: cargo build --locked -p agent-hooks-ffi --release
         working-directory: sdk/rust
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Build and test
         run: |
@@ -316,42 +322,15 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      FFI_NATIVE_DIR: ${{ matrix.os == 'windows-latest' && 'sdk/rust/target/x86_64-pc-windows-msvc/release' || 'sdk/rust/target/release' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        if: runner.os != 'Windows'
-        with: { toolchain: stable }
-      - name: Build ffi cdylib
-        if: runner.os != 'Windows'
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
-      - name: Build and scan protected Windows FFI
-        if: runner.os == 'Windows'
-        timeout-minutes: 15
-        uses: ./.github/actions/windows-ffi
-      - name: Check Windows release DLL CFG and regression gate
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/test-windows-cfg.ps1 -Dll ${{ env.FFI_NATIVE_DIR }}/agent_hooks_ffi.dll
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: runner.os != 'Windows'
         with: { dotnet-version: "8.0.x" }
-      - run: dotnet restore --locked-mode
-        working-directory: sdk/dotnet
-      - name: Expose native library to the per-OS loader
-        # GITHUB_PATH covers the Windows DLL search path; the *_LIBRARY_PATH
-        # vars cover the ELF/Mach-O loaders. Native.cs has no custom
-        # resolver, so these are the only search knobs.
-        shell: bash
-        run: echo "${{ github.workspace }}/${{ env.FFI_NATIVE_DIR }}" >> "$GITHUB_PATH"
+      - run: dotnet restore
+        working-directory: sdk/csharp
       - name: Test
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
-        working-directory: sdk/dotnet
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/${{ env.FFI_NATIVE_DIR }}
-          DYLD_LIBRARY_PATH: ${{ github.workspace }}/${{ env.FFI_NATIVE_DIR }}
+        working-directory: sdk/csharp
 
   # The advisory `draft-tests` job runs every vector in
   # `conformance/draft/` under the draft, including IDs also present in
@@ -364,28 +343,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
+      - uses: ./.github/actions/setup
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Draft suite vectors validate against the draft schemas
         id: vectors
         continue-on-error: true
         run: |
           set -eu
-          npm install -g ajv-cli@5.0.0 ajv-formats@3.0.1
           mapfile -t vectors < <(python3 scripts/vectors-for-bundle.py list draft)
-          mapfile -t refs < <(find spec/draft/schema/generated -name '*.schema.json' -not -path '*/src/*' | sort | sed 's/^/-r=/')
+          mapfile -t refs < <(find spec/draft/schema/generated -name '*.json' | sort | sed 's/^/-r=/')
           data=()
           for v in "${vectors[@]}"; do data+=(-d "$v"); done
-          ajv validate --spec=draft2020 -c ajv-formats -s conformance/draft/vectors.schema.json "${refs[@]}" "${data[@]}"
+          pnpm exec ajv validate --spec=draft2020 -c ajv-formats -s conformance/draft/vectors.schema.json "${refs[@]}" "${data[@]}"
           echo "validated ${#vectors[@]} draft vectors against spec/draft"
       - name: Rust draft suite tests
         id: rust
@@ -408,21 +385,18 @@ jobs:
         id: typescript
         continue-on-error: true
         run: |
-          npm ci
           cargo fetch --locked
-          npm run build:native:debug
-          npx tsc
+          pnpm run build:native:debug
+          pnpm exec tsc
           node --test test/draft/*.mjs
         working-directory: sdk/typescript
       - name: .NET draft suite tests
         id: dotnet
         continue-on-error: true
         run: |
-          dotnet restore --locked-mode
+          dotnet restore
           dotnet test test/AgentHooks.Tests/ --nologo --filter "Category=draft"
-        working-directory: sdk/dotnet
-        env:
-          LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
+        working-directory: sdk/csharp
       - name: Go draft suite tests
         id: go
         continue-on-error: true
@@ -449,7 +423,7 @@ jobs:
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
             echo "| Rust draft_* tests | $RUST |"
-            echo "| FFI build for .NET and Go | $FFI |"
+            echo "| FFI build for Go | $FFI |"
             echo "| Python draft tests | $PYTHON |"
             echo "| TypeScript test/draft | $TYPESCRIPT |"
             echo "| .NET Category=draft tests | $DOTNET |"
@@ -470,8 +444,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
+      - uses: ./.github/actions/setup
       - name: actionlint (pinned, checksum-verified)
         run: |
           curl -sSfL -o actionlint.tgz \
@@ -485,34 +458,31 @@ jobs:
         run: python3 scripts/check-spec-versions.py
       - name: Repository script regression tests
         run: python3 -m unittest discover -s scripts -p "test_*.py" -v
-      - run: npm ci
-        working-directory: sdk/typescript
-      - name: Committed JSON Schemas match their TypeScript source
-        # Type-checks spec/draft/schema/src, regenerates to memory and compares
-        # with the committed files (sdk/typescript/scripts/generate-schemas.mts).
-        run: npm run check:schema
-        working-directory: sdk/typescript
-      - name: Released schema bundles match their TypeScript source
-        # The same check for every spec/<MAJOR.MINOR>/ bundle: the frozen
-        # source must still generate the frozen output.
+      - name: Released TypeSpec schema bundles match their source
+        # The draft's outputs are checked by schema-drift.yml.
+        # Legacy 0.1 schemas stay committed and are never regenerated.
+        # Future TypeSpec releases must reproduce their frozen schemas. Only the
+        # JSON Schema emitter runs; whether language emitters generate released
+        # versions is open (#225).
         run: |
           set -eu
           version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
-          checked=0
-          for dir in ../../spec/*/; do
+          for dir in spec/*/; do
             version=$(basename "$dir")
             [[ $version =~ $version_pattern ]] || continue
-            echo "Checking spec/$version/schema"
-            npx tsc -p "${dir}schema/src/tsconfig.json"
-            npx tsx scripts/generate-schemas.mts --check --spec "$version"
-            checked=$((checked + 1))
+            if [ ! -f "${dir}main.tsp" ]; then
+              echo "Keeping frozen spec/$version/schema artifacts; no TypeSpec source"
+              continue
+            fi
+            rm -rf "${dir}schema/generated"
+            pnpm exec tsp compile "$dir" --emit @typespec/json-schema
           done
-          if [ "$checked" -eq 0 ]; then
-            echo "::error::no released spec/<MAJOR.MINOR>/ folder found"
+          if [ -n "$(git status --porcelain -- spec)" ]; then
+            git status -- spec
+            git --no-pager diff -- spec
+            echo "::error::a released TypeSpec bundle no longer reproduces its committed schemas"
             exit 1
           fi
-          echo "checked $checked released bundle(s)"
-        working-directory: sdk/typescript
       - name: Source files carry the standard file header
         run: python3 scripts/check-file-headers.py
 
@@ -524,7 +494,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-deny@0.20.2
       - name: cargo deny (all three cargo roots)
@@ -547,7 +517,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Install and test
         # requirements-dev.lock is compiled on Linux and is not portable;
         # this advisory job installs the package (Rust side still pinned
@@ -567,18 +537,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: "22" }
+      - uses: ./.github/actions/setup
       - name: Build native binding and test
         # Mirrors the Linux typescript job minus the drift gate: napi
         # writes the host-platform .node next to binding.js, tsc emits
         # dist/ (the tests import dist/index.js), then the full suite runs.
         shell: bash
         run: |
-          npm ci
           cargo fetch --locked
-          npm run build:native:debug
-          npx tsc
+          pnpm run build:native:debug
+          pnpm exec tsc
           node --test test/*.mjs
         working-directory: sdk/typescript
 
@@ -608,7 +576,7 @@ jobs:
       - name: Install ${{ matrix.target }} for the pinned toolchain
         # rust-toolchain.toml pins the toolchain inside sdk/rust; the
         # setup action installs targets for `stable` only, so the target
-        # must be added in the pinned context (as in release.yml ffi-build).
+        # must be added in the pinned context.
         shell: bash
         run: rustup target add ${{ matrix.target }}
         working-directory: sdk/rust
@@ -616,11 +584,11 @@ jobs:
         shell: bash
         run: cargo build --locked -p agent-hooks-ffi --release --target ${{ matrix.target }}
         working-directory: sdk/rust
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Expose native library to the per-OS loader
-        # GITHUB_PATH covers the Windows DLL search path (mirrors
-        # dotnet-xplat); DYLD_LIBRARY_PATH below covers the Mach-O loader.
+        # GITHUB_PATH covers the Windows DLL search path;
+        # DYLD_LIBRARY_PATH below covers the Mach-O loader.
         shell: bash
         run: echo "${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release" >> "$GITHUB_PATH"
       - name: Build and test

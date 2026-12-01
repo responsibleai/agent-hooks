@@ -31,7 +31,8 @@
 //! Refusals are construction errors ([`DeclarationError`]), never
 //! verdicts: no emitter exists yet, so there is no record to carry a
 //! §11 reason. The eleven classes are inventoried in
-//! `declaration-errors.json` of each specification bundle.
+//! each specification bundle: the generated `DeclarationErrorCode.json`
+//! of a TypeSpec bundle, `declaration-errors.json` of frozen 0.1.
 //!
 //! Nothing in the pipeline drops, clears or defaults a member the
 //! document stated. Defaults fill absent members only, and a document

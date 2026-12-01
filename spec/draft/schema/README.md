@@ -1,81 +1,158 @@
 # Schema source and generated output
 
-This is the draft specification's schema folder, and this file is the
-one to follow for editing, generating and checking schemas. Edit `src/`
-here; `npm run generate:schema` and `npm run check:schema` target this
-folder by default. A bundle cut from the draft keeps the copy of this
-file that stood at its cut; that copy describes a frozen folder and is
-never edited. 0.1 predates the source layout and has no copy. SDK
-development and the Python mirror read this folder; an SDK release
-names the specification versions it supports in
-`SUPPORTED_SPEC_VERSIONS` (VERSIONING.md).
+Edit the TypeSpec files in `src/` and commit them together with their
+generated JSON Schemas in `generated/`. JSON Schema Draft 2020-12 remains
+the normative artifact; do not edit generated JSON by hand. Frozen
+`spec/0.1/` sources and artifacts are unchanged.
 
-The TypeScript files in `src/` are the editable schema source.
-`generated/` contains the committed draft JSON Schemas. Do not edit generated JSON by hand.
+`src/main.tsp` imports the sources, whose public roots use `@jsonSchema`.
+`@baseUri` in `common.tsp` defines the draft identity base,
+and source summaries supply titles. `spec/draft/main.tsp` and
+`spec/draft/tspconfig.yaml` compile this source once for every draft output,
+including the native `@typespec/json-schema` emitter that writes
+`generated/`. One compilation emits all public roots:
 
-- Root schemas are written to `generated/*.schema.json`.
-- `generated/strict-contexts/*.schema.json` contains closed per-interception-point
-  request schemas derived from the `agent-context` union. Each interception
-  point is explicitly defined by its `HookRequest` and `HookResponse` pair below.
-- Draft response validation uses the eight hook-specific response schemas;
-  there is no generic draft verdict schema because transform payloads depend
-  on the interception point. The released `0.1` bundle retains its
-  `verdict.schema.json`.
-- Every hook response is a closed envelope with required `verdict` and optional
-  namespaced `extensions`. Bare verdicts and flat verdict/extension responses
-  are not accepted. The nested verdict is closed and validated for its hook;
-  startup and shutdown permit only allow or deny. P-006's metadata limits and
-  enforcement separation still apply, including rules enforced by parsers
-  rather than JSON Schema.
-- `src/host-declaration.ts` generates the draft declaration schema.
-- The P-193 draft declaration format is not yet implemented by SDK loaders or
-  CTK fixtures; released 0.1 retains its existing declaration schema.
-- `path-grammar.abnf` remains a hand-maintained grammar, not generated output.
+- `AgentContext.json` describes the context union.
+- Eight `*Request.json` roots validate candidate requests at their hooks.
+  Their required object payloads are explicitly closed in TypeSpec with
+  `...Record<never>`. Request envelopes, metadata, optional payloads and
+  array elements remain open. The context union and response replacement
+  payloads remain open as before; candidate validation is a separate step.
+- Eight `*HookResponse.json` roots validate closed response envelopes with
+  required hook-specific `verdict` and optional namespaced `extensions`.
+  Startup and shutdown forbid transforms.
+- `ApprovalRequest.json` and `ApprovalResolution.json` are ordinary public
+  roots, replacing the former `approval.schema.json` fragments.
+- `InterceptionPoint.json`, `InterceptionRecord.json` and
+  `HostDeclaration.json` complete the public schema graph.
+- `HostErrorReason.json`, `HostWarningReason.json` and
+  `DeclarationErrorCode.json` are the machine-readable inventories of
+  host-synthesized failures (§11), warnings (§11.1) and declaration refusals
+  (§7.7.6, in pipeline order). Each member's cause is its TypeSpec doc
+  comment, carried into the generated C#. `VerdictProjection.reason` remains
+  an open string because interceptors may supply their own reasons.
 
-## Edit, generate and check
+Public roots reference each other by schema identity; private dependencies
+are emitted in `$defs`. Consumers must register the entire generated set
+before resolving roots, rather than expecting self-contained documents.
+There is no per-root compilation, synthetic approval model, JSON reordering,
+reference rewriting or strict-schema derivation.
 
-From the repository root:
+## Generate and check
 
-```bash
-cd sdk/typescript
-npm ci
-npm run generate:schema
-npm run check:schema
-npm run check:schema:equivalence -- --old <git-ref> --structural-diff
-```
-
-Edit the relevant file in `src/`, regenerate, and commit source and output
-together. `check:schema` type-checks the source and rejects missing, changed
-or unexpected generated schemas. Equivalence checks accept Git revisions
-before and after this layout change, a schema output directory, or a
-a `schema/` directory containing `generated/`. They compare schemas by
-their stable published identities, not checkout paths.
-
-Refresh the Python mirror as in
-[`schema-drift.yml`](../../../.github/workflows/schema-drift.yml):
+Use Node.js 22 or later. From the repository root:
 
 ```bash
-cp spec/draft/schema/generated/*.schema.json sdk/python/python/agent_hooks/schema/
-cp spec/draft/schema/generated/strict-contexts/*.schema.json sdk/python/python/agent_hooks/schema/agent-context/
+pnpm install
+pnpm generate
+node spec/scripts/check-schema-examples.mjs
+pnpm run check:schema:equivalence --old <git-ref>
+pnpm run check:schema:equivalence --old <git-ref> --structural-diff
 ```
 
-Run these copy commands from the repository root after generation.
-Vendoring copies only generated JSON; the Python package keeps its existing
-`schema/agent-context/` resource paths. Run the schema-lint CI checks when
-changing schema shapes. See [Contributing](../../../CONTRIBUTING.md#schema-source)
-for source annotations and the broader SDK test matrix.
+`pnpm generate` builds every package under `emitters/`, then the `build`
+script of `spec/draft/package.json`: it clears `generated/` (the JSON Schema
+emitter never deletes stale files), then runs the native CLI, `tsp compile .`;
+nothing parses or transforms emitted JSON.
+`tsp compile spec/X.Y --emit @typespec/json-schema` regenerates a released
+TypeSpec bundle. The `drift` check runs `pnpm generate`, then
+`pnpm check-for-changed-files`, which fails if the working tree has any
+changes. Legacy 0.1 artifacts stay committed and are
+not regenerated; that bundle has no `main.tsp` to compile.
+Equivalence checks map old and native public roots for comparison and include
+the draft's actual examples among their mutation seeds.
 
-## Filesystem paths are not public schema identities
+Use `integer` for integer-valued fields, `float64` for fractional fields,
+`JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
+JSON. Close only the objects the contract closes with `...Record<never>`.
+Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
+validators do not insert defaults unless configured to do so. `@extension`
+expresses conditional `allOf` and extension-key `propertyNames` rules that
+the type system cannot express.
 
-This layout does not change validation semantics. The draft's schemas
-carry `$id` values under
-`https://responsibleai.github.io/agent-hooks/schema/draft/`, with per-point
-schemas at `agent-context/<interception_point>.schema.json`; that path is
-mutable and changes with the draft. A released version X.Y publishes under
-`schema/vX.Y/`, which never changes once published. The generator sets the
-base from the bundle it targets (`--spec`), and the Pages workflow publishes
-each file at the path its own `$id` names, generated JSON only, never `src/`
-or this README.
+`path-grammar.abnf` remains hand-maintained. SDK implementations and their
+experimental draft mirrors do not change automatically with the spec.
+Update draft mirrors only alongside matching SDK behavior changes; mirror
+drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-source).
 
-References resolve relative to `$id`, not to the renamed checkout directory.
-Keep published identities and references unchanged when moving artifacts.
+## C# contract generation
+
+`spec/draft/main.tsp` imports this source and drives the experimental,
+Rust-independent `sdk/csharp/src/AgentHooks.Contracts/` assembly. From the repository root, run
+`pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
+`Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
+before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
+and untracked generated files. Do not edit the generated C# by hand.
+This targets the draft only, not the frozen 0.1 bundle; the managed .NET SDK in `sdk/csharp` builds on these contracts.
+
+`spec/draft/tspconfig.yaml` loads the `@agent-hooks/emitter-csharp` workspace
+package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework` for
+TypeSpec context, model/enum declarations, properties, documentation and type
+references. Only declarations reachable from `@jsonSchema` roots or hook
+operations are emitted; spread-only helpers do not become standalone contracts.
+Optional properties map to C# nullable types and are omitted when
+null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses
+`Optional<JsonElement>`, so an absent member stays distinct from explicit JSON
+null where the wire contract permits it. Optional literal properties validate
+their value when present while remaining omittable. Component overrides also
+preserve literal wire values, arbitrary JSON, and unbounded integers. Raw
+`@alloy-js/csharp` components supply discriminated-union interfaces/converters,
+dictionary models and extension-data members not covered by the framework.
+`enum-contract.tsx` emits all contract enums, their `{Enum}Extensions` wire helpers
+(`ToWire` / `TryParseWire`), and their `{Enum}JsonConverter` types into `Enums.g.cs`,
+keeping `Models.g.cs` focused on models and discriminated unions.
+`json-components.tsx` shares converter declarations, converter attributes and
+dictionary initializers between enum and union emission.
+`operation-handler.tsx` maps the logical operations below to methods on
+`IInterceptor` and `IApprovalResolver`, named `On<Operation>Async` (for example,
+`OnPreToolCallAsync` and `OnResolveAsync`). Each accepts its typed request and
+an optional cancellation token and returns a `Task` of the declared response.
+The pairings come from TypeSpec operations; no runtime dispatcher is generated.
+`point-metadata.tsx` derives per-point metadata (`InterceptionPoints`,
+`InterceptionPointMetadata`, and `TransformTarget` in `Points.g.cs`) from
+`InterceptionPoint`, `Interceptor`, and each hook's request and response models
+by convention—mapping each point to its wire name, request/response schemas and
+contract types, and transform target path, failing generation on missing,
+duplicate, or ambiguous mappings.
+These types preserve wire shapes; they do not replace JSON Schema validation
+of specification constraints.
+The [C# SDK README](../../../sdk/csharp/README.md)
+describes the generated API.
+
+## Logical operations
+
+`src/operations.tsp` describes the request/response pairings from the
+[interceptor contract (§7) and approval seam (§9)](../AGENT-HOOKS-DRAFT.md)
+as transport-neutral TypeSpec interfaces:
+
+- `Interceptor` has one operation per interception point: `agentStartup`,
+  `input`, `preModelCall`, `postModelCall`, `preToolCall`, `postToolCall`,
+  `output`, and `agentShutdown`. Each takes its hook-specific request and
+  returns the matching hook response envelope.
+- `ApprovalResolver.resolve` takes `ApprovalRequest` and returns
+  `ApprovalResolution`, including approve, reject, and unresolved outcomes.
+
+These are logical calls from the host, not HTTP endpoints. The generated
+interfaces expose the logical calls without changing wire
+`interception_point` values.
+Transport, authentication, and remote service bindings remain implementation
+concerns. The operations add no streaming protocol and do not change the
+generated JSON Schemas. Timing, composition, enforcement, approval echo
+validation, and failure handling remain governed by the specification.
+
+## Schema identities and releases
+
+Draft identities use
+`https://responsibleai.github.io/agent-hooks/schema/draft/<Type>.json`.
+These mutable identities intentionally replace the old kebab-case
+`.schema.json` paths and approval fragments. Consumers should select native
+root names, not rewrite documents to retain the old pointers.
+
+A version cut rewrites the TypeSpec base URI and wire strings along with
+the JSON to `schema/vX.Y/` and `agent-hooks/X.Y`. Published release artifacts
+are immutable. Pages publishes each JSON file at its `$id`, independently
+of its physical filename.
+
+The identity hash's required+conditional projection remains a separate
+normative whitelist (§10.1), implemented explicitly in the runtime. Neither
+open metadata nor the request schemas' optional fields widen that projection.

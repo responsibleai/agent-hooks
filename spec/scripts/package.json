@@ -1,0 +1,17 @@
+{
+  "name": "agent-hooks-spec-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:schema:equivalence": "tsx schema-equivalence.ts"
+  },
+  "devDependencies": {
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

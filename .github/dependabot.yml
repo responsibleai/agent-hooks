@@ -26,12 +26,12 @@ updates:
     groups:
       python: { patterns: ["*"] }
   - package-ecosystem: npm
-    directory: /sdk/typescript
+    directory: /
     schedule: { interval: weekly }
     groups:
       node: { patterns: ["*"] }
   - package-ecosystem: nuget
-    directory: /sdk/dotnet
+    directory: /sdk/csharp
     schedule: { interval: weekly }
     groups:
       dotnet: { patterns: ["*"] }
