@@ -31,6 +31,79 @@ enum ConflictResolution {
 }
 
 /**
+ * Reserved host_error reasons (§11). A host MUST use these values, and only
+ * these, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.
+ * Interceptors MUST NOT emit a reason with the host_error: prefix.
+ */
+@jsonSchema
+enum HostErrorReason {
+  /**
+   * The host could not construct a schema-valid request, or the jcs-sha256
+   * identity provider rejected its value domain (§10.2).
+   */
+  ContextInvalid: "host_error:context_invalid",
+
+  /** An interceptor raised or returned a non-JSON value. */
+  InterceptorFailed: "host_error:interceptor_failed",
+
+  /** An interceptor exceeded the host timeout. */
+  InterceptorTimeout: "host_error:interceptor_timeout",
+
+  /**
+   * An interceptor returned a value that fails the matching hook response
+   * schema (§5).
+   */
+  VerdictInvalid: "host_error:verdict_invalid",
+
+  /** A validated whole-member replacement could not be applied (§5.1.2.4). */
+  TransformInvalid: "host_error:transform_invalid",
+
+  /**
+   * Two or more transforms against the same snapshot in a parallel profile
+   * (§7.5).
+   */
+  TransformConflict: "host_error:transform_conflict",
+
+  /** Non-unanimous outcome under parallel/unanimous (§7.5). */
+  CompositionDisagreement: "host_error:composition_disagreement",
+
+  /** The approval resolver raised or timed out. */
+  ApprovalResolverFailed: "host_error:approval_resolver_failed",
+
+  /** The approval resolver returned outcome: unresolved. */
+  ApprovalUnresolved: "host_error:approval_unresolved",
+
+  /** The resolution's context_identity violated the echo rule (§9). */
+  ApprovalIdentityMismatch: "host_error:approval_identity_mismatch",
+
+  /** The host adapter cannot emit this interception point. */
+  AdapterUnsupported: "host_error:adapter_unsupported",
+
+  /** An enforce-mode emission with zero registered interceptors (§7). */
+  NoInterceptor: "host_error:no_interceptor",
+
+  /** The host cannot satisfy §12 for a streaming response. */
+  StreamingUnsupported: "host_error:streaming_unsupported",
+}
+
+/**
+ * Reserved host_warning reasons (§11.1), placed on the allow a host
+ * substitutes under on_error: continue (§6.3.1). Interceptors MUST NOT emit a
+ * warning reason with the host_warning: prefix; a host treats such a verdict
+ * as host_error:verdict_invalid (§5).
+ */
+@jsonSchema
+enum HostWarningReason {
+  /**
+   * A registration whose on_error is continue failed (raised, timed out or
+   * returned an invalid verdict); the host substituted an allow in its slot and
+   * continued (§6.3.1). The message names the binding and the host_error
+   * reason.
+   */
+  ControlFailed: "host_warning:control_failed",
+}
+
+/**
  * Namespaced extensions (§4.6): any value under a key that follows the
  * namespace rule.
  */

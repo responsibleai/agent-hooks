@@ -29,7 +29,7 @@ public sealed class HookAuthorTests
         var result = await emitter.EmitAsync(Request(example));
 
         Assert.False(result.Proceeds);
-        Assert.Equal("policy_blocked", (string?)result.Verdict["reason"]);
+        Assert.Equal("policy_blocked", result.Verdict.Reason);
         Assert.Equal(point, Assert.Single(hook.Calls));
         var slot = Assert.Single(result.Record.Verdicts!);
         Assert.Equal("policy", slot.Name);
@@ -136,7 +136,7 @@ public sealed class HookAuthorTests
         Assert.Equal([HostErrors.InterceptorTimeout, HostErrors.InterceptorFailed], notices.Select(n => n.Reason));
         Assert.All(notices, notice => Assert.Equal("tool-policy", notice.Binding));
         Assert.False(input.Proceeds);
-        Assert.Equal(HostErrors.NoInterceptor, (string?)input.Verdict["reason"]);
+        Assert.Equal(HostErrors.NoInterceptor, input.Verdict.Reason);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class HookAuthorTests
         Assert.Throws<ArgumentNullException>(() => Draft.PreToolHookResponse.Deny(null!));
 
         var result = await builder.Build().EmitAsync(HookEmitterTests.PreToolCall());
-        Assert.Equal(HostErrors.NoInterceptor, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.NoInterceptor, result.Verdict.Reason);
     }
 
     [Fact]
@@ -208,7 +208,64 @@ public sealed class HookAuthorTests
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
 
         Assert.False(result.Proceeds);
-        Assert.Equal(HostErrors.VerdictInvalid, (string?)result.Verdict["reason"]);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task GeneratedEscalateAndApprovalRequestHelpersWorkWithTypedResolver()
+    {
+        var approvalMeta = new Draft.JsonObject { ["scope"] = JsonSerializer.SerializeToElement("egress") };
+        var escalated = Draft.PreToolHookResponse.Escalate("needs_review", "Check recipient", approvalMeta);
+        var deny = Assert.IsType<Draft.DenyVerdict>(escalated.Verdict);
+        Assert.Equal("needs_review", deny.Reason);
+        Assert.Equal("Check recipient", deny.Message);
+        Assert.Same(approvalMeta, deny.Approval);
+
+        var defaultApproval = Assert.IsType<Draft.DenyVerdict>(Draft.InputHookResponse.Escalate("needs_review").Verdict);
+        Assert.NotNull(defaultApproval.Approval);
+        Assert.Empty(defaultApproval.Approval);
+        Assert.Null(typeof(Draft.AgentShutdownHookResponse).GetMethod("Escalate"));
+
+        var approvedEmitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .WithApprovalResolver(new DecisionResolver(r => r.Approve("ok", "approved by operator")))
+            .Build();
+        var approved = await approvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.True(approved.Proceeds);
+        Assert.Equal(Draft.Decision.Allow, approved.Verdict.Decision);
+        Assert.Equal("ok", approved.Verdict.Reason);
+        Assert.Equal("approved by operator", approved.Verdict.Message);
+        Assert.False(approved.Verdict.IsLiftable);
+
+        var rejectedEmitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .WithApprovalResolver(new DecisionResolver(r => r.Reject("denied_by_operator", "Too risky")))
+            .Build();
+        var rejected = await rejectedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.False(rejected.Proceeds);
+        Assert.Equal("denied_by_operator", rejected.Verdict.Reason);
+        Assert.Equal("Too risky", rejected.Verdict.Message);
+
+        var unresolvedEmitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .WithApprovalResolver(new DecisionResolver(r => r.Unresolved()))
+            .Build();
+        var unresolved = await unresolvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.False(unresolved.Proceeds);
+        Assert.Equal(HostErrors.ApprovalUnresolved, unresolved.Verdict.Reason);
+
+        var noResolverEmitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .Build();
+        var liftable = await noResolverEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.False(liftable.Proceeds);
+        Assert.True(liftable.Verdict.IsLiftable);
+    }
+
+    private sealed class DecisionResolver(Func<Draft.ApprovalRequest, Draft.ApprovalResolution> decide) : Draft.IApprovalResolver
+    {
+        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(decide(request));
     }
 
     private static JsonObject Request(string example) =>

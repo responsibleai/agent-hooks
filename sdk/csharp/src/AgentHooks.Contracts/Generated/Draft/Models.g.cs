@@ -1886,7 +1886,7 @@ public sealed partial class AgentShutdownHookResponse
 /// What the host hands the resolver (§9).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class ApprovalRequest
+public sealed partial class ApprovalRequest
 {
     [JsonPropertyName("context_identity")]
     public required string? ContextIdentity { get; set; }
@@ -2722,6 +2722,10 @@ public sealed class VerdictProjection
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
 
+    /// <summary>
+    /// Known host-synthesized values are listed by HostErrorReason (§11);
+    /// interceptor-defined reasons remain open strings.
+    /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }

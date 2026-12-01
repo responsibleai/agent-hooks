@@ -40,35 +40,37 @@ Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespace
 
 2. **Register the host-owned factory.**
 
-   `BindingDefinition` supplies `Id`, `Kind`, and an isolated `Config` JSON value.
-   The factory validates its own config and returns an `IHookInterceptor`:
+   `BindingDefinition` supplies `Id`, `Kind`, and an isolated `Config` JSON
+   value. Register a typed hook factory and a config validator:
 
    ```csharp
-   var registry = new HostRegistry()
-       .AddKind("example.block_tool", binding =>
-       {
-           if (binding.Config is not JsonObject config ||
-               config["tool"] is not JsonValue toolValue ||
-               !toolValue.TryGetValue<string>(out var tool) ||
-               string.IsNullOrWhiteSpace(tool))
-               throw new ArgumentException("config.tool must be a non-empty string.");
+   static string RequiredTool(BindingDefinition binding)
+   {
+       if (binding.Config is not JsonObject config ||
+           config["tool"] is not JsonValue toolValue ||
+           !toolValue.TryGetValue<string>(out var tool) ||
+           string.IsNullOrWhiteSpace(tool))
+           throw new ArgumentException("config.tool must be a non-empty string.");
+       return tool;
+   }
 
-           return new BlockTool(tool);
-       })
+   var registry = new HostRegistry()
+       .AddHookKind(
+           "example.block_tool",
+           binding => new BlockTool(RequiredTool(binding)),
+           validateConfig: binding => { _ = RequiredTool(binding); })
        .WithRecordSink(record =>
            Console.WriteLine(ContractSerializer.Serialize(record).ToJsonString()));
    ```
 
    ```csharp title="BlockTool.cs"
-   sealed class BlockTool(string blockedTool) : IHookInterceptor
+   sealed class BlockTool(string blockedTool) : Draft.IPreToolCallHook
    {
-       public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken ct)
-       {
-           var response = call.Request["tool_call"]?["name"]?.GetValue<string>() == blockedTool
+       public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(
+           Draft.PreToolCallRequest request, CancellationToken ct = default) =>
+           Task.FromResult(request.ToolCall.Name == blockedTool
                ? Draft.PreToolHookResponse.Deny("egress_blocked")
-               : Draft.PreToolHookResponse.Allow();
-           return Task.FromResult<HookOutcome>(ContractSerializer.Serialize(response));
-       }
+               : Draft.PreToolHookResponse.Allow());
    }
    ```
 
@@ -94,6 +96,46 @@ Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespace
 
 </Steps>
 
+:::caution[Match a typed hook's points]
+Omitting `at` targets every point in the effective surface, not just the
+interfaces the hook implements. Specify `at` for a partial hook like
+`BlockTool`; otherwise loading fails with `declaration_error:binding_rejected`.
+:::
+
+### Validate without building
+
+```csharp
+Draft.HostDeclaration resolved =
+    HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
+```
+
+`ValidateDeclaration` also accepts JSON text or a typed declaration. Validation
+resolves defaults and runs registered `validateConfig` callbacks without
+invoking factories. It cannot check whether a factory succeeds or whether its
+typed hook implements every selected point; building the emitter does that.
+
+An emitter built from a declaration exposes a defensive copy of its resolved
+configuration through `emitter.Declaration`. Changing that copy does not
+reconfigure the emitter; programmatically built emitters return null.
+
+### Load asynchronous factories
+
+Use the asynchronous loader if any referenced kind uses `AddKindAsync` or
+`AddHookKindAsync`:
+
+```csharp
+static Task<HookEmitter> LoadRemotePolicyAsync(
+    string path,
+    Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> connect,
+    CancellationToken ct) =>
+    HookEmitter.FromDeclarationFileAsync(
+        path, new HostRegistry().AddKindAsync("example.remote_policy", connect), ct);
+```
+
+Async loaders support both synchronous and asynchronous kinds. The synchronous
+loader rejects an async kind with `InvalidOperationException` before running
+any validators or factories.
+
 ## Other declaration inputs
 
 <Tabs syncKey="dotnet-declaration">
@@ -104,7 +146,7 @@ string json = File.ReadAllText("agent-hooks.json");
 HookEmitter emitter = HookEmitter.FromDeclaration(json, registry);
 ```
 
-Both methods enforce the 1 MiB size and depth limits. Use
+Both methods enforce a 1 MiB size limit and a maximum depth of 32. Use
 `FromDeclarationFile` when you also need the SDK's file-specific BOM, UTF-8,
 and regular-file checks.
 
@@ -183,17 +225,19 @@ floor points; model/tool pairs follow the declared capabilities.
 
 | Registry method | Declaration reference |
 | --- | --- |
-| `AddKind(kind, factory)` | `bindings[].kind` |
+| `AddHookKind(kind, factory)` / `AddHookKindAsync` | `bindings[].kind` for a typed hook |
+| `AddKind(kind, factory)` / `AddKindAsync` | `bindings[].kind` for an `IHookInterceptor` |
 | `AddIdentityProvider(provider)` | `configuration.identity_provider` uses `provider.Name` |
 | `AddApprovalResolver(name, resolver)` | `configuration.approval.resolver` |
 | `AddApprovalRedactor(name, redactor)` | `configuration.approval.redactor` |
 | `OnControlFailure(callback)` | Required for effective `on_error: continue` |
 | `WithRecordSink(callback)` | Receives every emission's projected record |
 
-Registry approval resolvers implement the JSON-level
-`AgentHooks.IApprovalResolver`. The built-in `jcs-sha256` identity provider
-needs no registration. An omitted binding `config` becomes an empty JSON
-object; explicit null stays null, so validate the shape your factory expects.
+Registry approval resolvers can be typed delegates, `Draft.IApprovalResolver`
+instances, or JSON-level `IRawApprovalResolver` instances. The built-in
+`jcs-sha256` identity provider needs no registration. An omitted binding
+`config` becomes an empty JSON object; explicit null stays null, so validate
+the shape your factory expects.
 
 ## Diagnose refused declarations
 

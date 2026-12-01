@@ -129,9 +129,23 @@ public static class Jcs
         return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()))).ToLowerInvariant();
     }
 
-    /// <summary>Parses untrusted JSON text: rejects duplicate members, lone surrogates, non-finite numbers and excess depth.</summary>
-    internal static JsonNode? Parse(string json, int maxDepth = DefaultMaxDepth)
+    /// <summary>
+    /// Parses untrusted JSON text strictly, rejecting duplicate object members, lone UTF-16 surrogates, non-finite
+    /// numbers, and nesting deeper than <paramref name="maxDepth" />.
+    /// </summary>
+    /// <param name="json">The raw JSON text to parse.</param>
+    /// <param name="maxDepth">Maximum permitted container nesting depth (default 128).</param>
+    /// <returns>The parsed <see cref="JsonNode" />, or <see langword="null" /> for the JSON literal <c>null</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="json" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxDepth" /> is less than or equal to zero.</exception>
+    /// <exception cref="JsonException">
+    /// <paramref name="json" /> is malformed, contains duplicate object keys, lone UTF-16 surrogates, non-finite
+    /// numbers, or exceeds <paramref name="maxDepth" /> nesting levels.
+    /// </exception>
+    public static JsonNode? Parse(string json, int maxDepth = DefaultMaxDepth)
     {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxDepth);
         UnicodeValidation.CheckString(json);
         try
         {

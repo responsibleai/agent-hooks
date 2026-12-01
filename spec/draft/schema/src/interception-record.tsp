@@ -24,6 +24,10 @@ model WarningProjection {
 model VerdictProjection {
   ...Record<never>;
   decision: Decision;
+  /**
+   * Known host-synthesized values are listed by HostErrorReason (§11);
+   * interceptor-defined reasons remain open strings.
+   */
   reason?: string;
   message?: string;
   warnings?: WarningProjection[];

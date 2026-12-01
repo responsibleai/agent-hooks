@@ -19,17 +19,12 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
    var builder = HookEmitter.CreateBuilder()
        .OnPreToolCall((request, _) => Task.FromResult(
            request.ToolCall.Name == "wire_transfer"
-               ? new Draft.PreToolHookResponse
-               {
-                   Verdict = new Draft.DenyVerdict
+               ? Draft.PreToolHookResponse.Escalate(
+                   "transfer_requires_approval",
+                   approval: new Draft.JsonObject
                    {
-                       Reason = "transfer_requires_approval",
-                       Approval = new Draft.JsonObject
-                       {
-                           ["queue"] = JsonSerializer.SerializeToElement("finance"),
-                       },
-                   },
-               }
+                       ["queue"] = JsonSerializer.SerializeToElement("finance"),
+                   })
                : Draft.PreToolHookResponse.Allow()));
    ```
 
@@ -48,24 +43,20 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
            {
                bool approved = await askOperator(request, ct);
                return approved
-                   ? (Draft.ApprovalResolution)new Draft.ApproveResolution
-                   {
-                       ContextIdentity = request.ContextIdentity,
-                       Verdict = new Draft.AllowVerdict { Reason = "operator_approved" },
-                   }
-                   : new Draft.RejectResolution
-                   {
-                       ContextIdentity = request.ContextIdentity,
-                       Verdict = new Draft.DenyVerdict { Reason = "operator_rejected" },
-                   };
+                   ? request.Approve("operator_approved")
+                   : request.Reject("operator_rejected");
            })
            .Build();
    ```
 
    Invoke `BuildWithApproval(builder, yourApprovalCallback)` with the builder
    from step 1. This is an integration seam, not an auto-approving resolver.
-   Return `new Draft.UnresolvedResolution { ContextIdentity = request.ContextIdentity }`
-   when no decision is available.
+   Return `request.Unresolved()` when no decision is available. The typed
+   `request.Context` is an `AgentContext` union: for a tool call, match
+   `Draft.PreToolCallContext` (not `PreToolCallRequest`) to inspect the
+   potentially redacted `ToolCall`. When present, the escalation reason is a
+   `JsonElement` in `request.Verdict.AdditionalProperties`; use
+   `TryGetValue("reason", out var reason)` to read it.
 
 3. **Honor the normal emission result.**
 
@@ -76,12 +67,14 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
 
 </Steps>
 
-:::caution[Echo the identity exactly]
-Every resolution must echo `request.ContextIdentity` verbatim, **including
-null** for an identity-unbound host. A mismatch fails closed with
-`HostErrors.ApprovalIdentityMismatch`; unresolved decisions fail closed with
-`HostErrors.ApprovalUnresolved`. Timeouts, exceptions, and malformed resolutions
-also fail closed.
+:::caution[Bind the decision to the reviewed context]
+`request.Approve`, `Reject`, and `Unresolved` echo `ContextIdentity`
+automatically, **including null**. Manually constructed and raw resolutions
+must echo it exactly. A mismatch fails closed with
+`HostErrors.ApprovalIdentityMismatch`; unresolved decisions fail with
+`HostErrors.ApprovalUnresolved`. A resolver timeout or malformed outcome fails
+with `HostErrors.ApprovalResolverFailed`, while an invalid carried verdict
+fails with `HostErrors.VerdictInvalid`.
 :::
 
 Approval runs only in `Draft.Mode.Enforce`, never at `AgentShutdown`.
@@ -90,8 +83,8 @@ Under `SequentialFirstDeny`, approval stops the fold by default; use
 later policies must still run.
 
 For a reusable typed resolver, implement `Draft.IApprovalResolver` and pass
-`resolver.OnResolveAsync` to `WithApprovalResolver`. JSON-level resolvers use
-`AgentHooks.IApprovalResolver.ResolveAsync(JsonObject, CancellationToken)`.
+the instance to `WithApprovalResolver`. JSON-level resolvers implement
+`AgentHooks.IRawApprovalResolver.ResolveAsync(JsonObject, CancellationToken)`.
 
 ## Redact what the approver sees
 
@@ -136,7 +129,8 @@ string identity = Jcs.ContextIdentity(ContractSerializer.Serialize(request));
 ```
 
 Here `request` is a generated request, such as the quickstart's pre-tool call.
-`Jcs.Canonicalize(JsonNode?)` is also available for standalone canonical JSON.
+`Jcs.Parse` strictly parses untrusted JSON text, and
+`Jcs.Canonicalize(JsonNode?)` produces standalone canonical JSON.
 
 </TabItem>
 <TabItem label="Custom">
@@ -152,10 +146,11 @@ static HookEmitterBuilder WithHostIdentity(
 ```
 
 Custom names match `^[a-z][a-z0-9_-]*$` and must not start with `jcs`.
-Throwing `HookException` preserves its `Reason` and `Detail` in the
-fail-closed result. During emission, other exceptions map to
-`HostErrors.ContextInvalid`; during approval consultation, they map to
-`HostErrors.ApprovalResolverFailed`.
+Before dispatch or after a permitting verdict, `HookException` produces a
+deny with its `Reason` and `Detail`; other exceptions map to
+`HostErrors.ContextInvalid`. If post-dispatch identity computation fails after
+a deny, the original deny remains and `EnforcedIdentity` is null. During
+approval consultation, other exceptions map to `HostErrors.ApprovalResolverFailed`.
 
 </TabItem>
 <TabItem label="Identity-unbound">

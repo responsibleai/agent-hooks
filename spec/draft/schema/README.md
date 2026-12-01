@@ -25,6 +25,12 @@ including the native `@typespec/json-schema` emitter that writes
   roots, replacing the former `approval.schema.json` fragments.
 - `InterceptionPoint.json`, `InterceptionRecord.json` and
   `HostDeclaration.json` complete the public schema graph.
+- `HostErrorReason.json`, `HostWarningReason.json` and
+  `DeclarationErrorCode.json` are the machine-readable inventories of
+  host-synthesized failures (§11), warnings (§11.1) and declaration refusals
+  (§7.7.6, in pipeline order). Each member's cause is its TypeSpec doc
+  comment, carried into the generated C#. `VerdictProjection.reason` remains
+  an open string because interceptors may supply their own reasons.
 
 Public roots reference each other by schema identity; private dependencies
 are emitted in `$defs`. Consumers must register the entire generated set

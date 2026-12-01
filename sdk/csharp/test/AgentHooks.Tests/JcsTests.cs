@@ -76,6 +76,13 @@ public sealed class JcsTests
         Assert.Throws<JsonException>(() => Jcs.Parse(json));
 
     [Fact]
+    public void ParseValidatesArguments()
+    {
+        Assert.Throws<ArgumentNullException>(() => Jcs.Parse(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Jcs.Parse("{}", 0));
+    }
+
+    [Fact]
     public void DepthLimitIsConsistentAcrossParseAndCanonicalize()
     {
         static string Nest(int depth) => new string('[', depth) + "0" + new string(']', depth);

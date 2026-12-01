@@ -11,7 +11,7 @@ enforce policies, transform payloads, request approval, and emit audit records.
 No native libraries are required.
 
 <CardGrid>
-  <LinkCard title="Start here" description="Install the package and run your first policy." href="/agent-hooks/quickstart/dotnet/" />
+  <LinkCard title="Start here" description="Use the SDK from source and run your first policy." href="/agent-hooks/quickstart/dotnet/" />
   <LinkCard title="Write hooks" description="Recipes for all eight points, reusable policies, and tests." href="/agent-hooks/sdk/dotnet/hooks/" />
   <LinkCard title="Configure execution" description="Composition, evaluation mode, timeouts, and failures." href="/agent-hooks/sdk/dotnet/execution/" />
   <LinkCard title="Request approval" description="Resolvers, redaction, and context identity." href="/agent-hooks/sdk/dotnet/approval/" />
@@ -27,11 +27,11 @@ See the [trust model](../../spec/draft/#14-trust-model-and-non-goals).
 
 ## Packages and namespaces
 
-```sh
-dotnet add package ResponsibleAI.AgentHooks --prerelease
-```
+The managed draft SDK is not yet published on NuGet.org. Follow the
+[quickstart](../quickstart/dotnet.mdx) to reference the current source instead.
 
-One NuGet package supplies two assemblies:
+The managed SDK consists of two assemblies; the source quickstart references
+both projects, while the managed NuGet package bundles them together:
 
 | Namespace | Use |
 | --- | --- |
@@ -41,6 +41,7 @@ One NuGet package supplies two assemblies:
 Use this prelude for the C# snippets throughout these guides:
 
 ```csharp
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentHooks;
@@ -61,7 +62,7 @@ be safe for concurrent use.
 ### Emit, check, consume
 
 <Tabs syncKey="dotnet-emission">
-<TabItem label="Typed requests">
+<TabItem label="Tool calls">
 
 This adapter function accepts your framework's tool executor. It checks the
 pre-call policy before invoking the tool, then checks the result before
@@ -77,7 +78,7 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
 {
     var before = await emitter.EmitAsync(request, ct);
     if (!before.Proceeds)
-        throw new InvalidOperationException($"Tool blocked: {before.Verdict["reason"]}");
+        throw new InvalidOperationException($"Tool blocked: {before.Verdict.Reason}");
 
     var toolResult = await execute(before.Request.ToolCall, ct);
     var after = await emitter.EmitAsync(new Draft.PostToolCallRequest
@@ -90,7 +91,7 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
         ToolResult = toolResult,
     }, ct);
     if (!after.Proceeds)
-        throw new InvalidOperationException($"Result blocked: {after.Verdict["reason"]}");
+        throw new InvalidOperationException($"Result blocked: {after.Verdict.Reason}");
 
     return after.Request.ToolResult;
 }
@@ -101,6 +102,58 @@ results to your framework's error path. `nextSequence` must allocate from the
 same per-session counter used for every other point.
 The `execute` callback should represent tool failures as a `ToolResult` with
 `IsError = true` so they also pass through the post-call check.
+
+</TabItem>
+<TabItem label="Model calls">
+
+Pass the effective request to your model, then check its response before
+dispatching any tool calls:
+
+```csharp
+static Draft.PreModelCallRequest CreateModelRequest(Func<long> nextSequence) => new()
+{
+    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
+    Sequence = nextSequence(),
+    Agent = new() { Id = "support-agent", Framework = "my-host" },
+    Session = new() { Id = "s-001" },
+    Model = new() { Id = "my-model" },
+    Messages =
+    [
+        new() { Role = "user", Content = JsonSerializer.SerializeToElement("Summarize my order.") },
+    ],
+};
+
+static async Task<Draft.Response> InvokeModelAsync(
+    HookEmitter emitter,
+    Draft.PreModelCallRequest request,
+    Func<Draft.PreModelCallRequest, CancellationToken, Task<Draft.Response>> execute,
+    Func<long> nextSequence,
+    CancellationToken ct)
+{
+    var before = await emitter.EmitAsync(request, ct);
+    if (!before.Proceeds)
+        throw new InvalidOperationException($"Model call blocked: {before.Verdict.Reason}");
+
+    var response = await execute(before.Request, ct);
+    var after = await emitter.EmitAsync(new Draft.PostModelCallRequest
+    {
+        Timestamp = DateTimeOffset.UtcNow.ToString("O"),
+        Sequence = nextSequence(),
+        Agent = before.Request.Agent,
+        Session = before.Request.Session,
+        Model = before.Request.Model,
+        Response = response,
+    }, ct);
+    if (!after.Proceeds)
+        throw new InvalidOperationException($"Model response blocked: {after.Verdict.Reason}");
+
+    return after.Request.Response;
+}
+```
+
+The initial request needs `Model` and `Messages`; a response needs `Content`,
+`ToolCalls`, and `FinishReason`. Use the returned response's effective
+`ToolCalls`, not the original model response.
 
 </TabItem>
 <TabItem label="Wire JSON">
@@ -114,7 +167,7 @@ EmitResult result = await emitter.EmitAsync(wire);
 
 if (!result.Proceeds)
 {
-    Console.Error.WriteLine($"blocked: {result.Verdict["reason"]}");
+    Console.Error.WriteLine($"blocked: {result.Verdict.Reason}");
     return;
 }
 
@@ -141,6 +194,7 @@ Likewise, buffer output until its output hook permits delivery.
 Every request needs `Timestamp` (RFC 3339), an increasing per-session
 `Sequence`, `Agent` (`Id`, `Framework`), and `Session` (`Id`). The generated
 types supply `Spec` and `InterceptionPoint` automatically.
+`HookEmitter.SpecVersion` exposes the wire version (`agent-hooks/draft`).
 
 | When to emit | Request | Additional required payload |
 | --- | --- | --- |
@@ -168,8 +222,13 @@ If startup denies, do not process input; still emit shutdown with
 | --- | --- |
 | `Proceeds` | Whether the guarded action may proceed; always `true` in evaluation mode. |
 | `Request` | Effective request, including enforced transforms. Use this, not the original. |
-| `Verdict` | Combined wire verdict, including any transform payload. |
+| `Verdict` | Combined `HookVerdict` before record projection. |
 | `Record` | Payload-free audit projection; not a copy of the full verdict or request. |
+
+`HookVerdict` exposes `Decision`, `Reason`, `Message`, `Warnings`,
+`ResultLabels`, `Evidence`, and `IsLiftable`. Its `Raw` property contains the
+full wire verdict, including any approval or transform payload; unlike the
+record, it is not payload-free.
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()

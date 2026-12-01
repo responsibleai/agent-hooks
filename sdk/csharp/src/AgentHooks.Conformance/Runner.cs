@@ -162,7 +162,7 @@ public static class Runner
 
         static string Outcome(Func<HookEmitter> build)
         {
-            try { return "ok:" + Jcs.Canonicalize(build().Declaration!); }
+            try { return "ok:" + Jcs.Canonicalize(build().ResolvedDeclaration!); }
             catch (DeclarationException e) { return "err:" + e.Code; }
         }
     }

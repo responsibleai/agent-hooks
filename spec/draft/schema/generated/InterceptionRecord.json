@@ -197,7 +197,8 @@
                     "$ref": "#/$defs/Decision"
                 },
                 "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Known host-synthesized values are listed by HostErrorReason (§11);\ninterceptor-defined reasons remain open strings."
                 },
                 "message": {
                     "type": "string"

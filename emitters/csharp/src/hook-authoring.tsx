@@ -95,6 +95,7 @@ function verdictVariants(response: Model): [VerdictKind, Model][] {
 function ResponseFactoryMethod(props: {
   response: Model;
   responseName: string;
+  wireName: string;
   kind: VerdictKind;
   verdict: Model;
 }): Children {
@@ -125,7 +126,7 @@ function ResponseFactoryMethod(props: {
   if (props.kind === "deny") {
     const reasonKey = refkey();
     const messageKey = refkey();
-    return (
+    const denyMethod = (
       <cs.Method
         public
         static
@@ -150,6 +151,47 @@ function ResponseFactoryMethod(props: {
           return new() { Verdict = new ${verdict} { Reason = ${reasonKey}, Message = ${messageKey} } };
         `}
       </cs.Method>
+    );
+    // §9: approval is never consulted at agent_shutdown, so omit Escalate there.
+    const approvalProperty = props.verdict.properties.get("approval");
+    if (props.wireName === "agent_shutdown" || !approvalProperty) {
+      return denyMethod;
+    }
+    const approvalType = unwrap(approvalProperty.type);
+    const approvalRef = <ef.TypeExpression type={approvalType} />;
+    const escalateReasonKey = refkey();
+    const escalateMessageKey = refkey();
+    const escalateApprovalKey = refkey();
+    return (
+      <List doubleHardline>
+        {denyMethod}
+        <cs.Method
+          public
+          static
+          name="Escalate"
+          returns={self}
+          parameters={[
+            { name: "reason", type: "string", refkey: escalateReasonKey },
+            { name: "message", type: "string", optional: true, default: "null", refkey: escalateMessageKey },
+            { name: "approval", type: approvalRef, optional: true, default: "null", refkey: escalateApprovalKey },
+          ]}
+          doc={
+            <List hardline>
+              <cs.DocSummary>Creates a response that denies the action as liftable by the approval seam (§9).</cs.DocSummary>
+              <cs.DocParam name="reason">Machine-readable reason identifier.</cs.DocParam>
+              <cs.DocParam name="message">Optional human-readable text for the caller.</cs.DocParam>
+              <cs.DocParam name="approval">{code`Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.`}</cs.DocParam>
+              <cs.DocReturns>{code`A new <see cref="${props.responseName}" /> carrying a liftable <see cref="DenyVerdict" />.`}</cs.DocReturns>
+              {code`<exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>`}
+            </List>
+          }
+        >
+          {code`
+            ArgumentNullException.ThrowIfNull(${escalateReasonKey});
+            return new() { Verdict = new ${verdict} { Reason = ${escalateReasonKey}, Message = ${escalateMessageKey}, Approval = ${escalateApprovalKey} ?? new ${approvalRef}() } };
+          `}
+        </cs.Method>
+      </List>
     );
   }
 
@@ -192,7 +234,7 @@ function ResponseFactoryMethod(props: {
   );
 }
 
-/** Static Allow/Deny/Transform{Member} factories on each point's generated response type. */
+/** Static Allow/Deny/Escalate/Transform{Member} factories on each point's generated response type. */
 export function ResponseFactories(props: {
   entries: readonly PointMetadataEntry[];
   names: ReadonlyMap<Type, string>;
@@ -214,6 +256,7 @@ export function ResponseFactories(props: {
                 <ResponseFactoryMethod
                   response={entry.responseModel}
                   responseName={responseName}
+                  wireName={entry.wireName}
                   kind={kind}
                   verdict={verdict}
                 />
@@ -223,5 +266,114 @@ export function ResponseFactories(props: {
         );
       }}
     </For>
+  );
+}
+
+/** Approve/Reject/Unresolved helpers on ApprovalRequest that echo ContextIdentity automatically (§9). */
+export function ApprovalRequestHelpers(props: {
+  operation: Operation;
+  names: ReadonlyMap<Type, string>;
+}): Children {
+  const policy = cs.useCSharpNamePolicy();
+  const [requestParam] = props.operation.parameters.properties.values();
+  const requestModel = requestParam ? unwrap(requestParam.type) : undefined;
+  const resolutionUnion = unwrap(props.operation.returnType);
+  if (requestModel?.kind !== "Model" || resolutionUnion.kind !== "Union") {
+    throw new Error("Approval resolver operation must map ApprovalRequest to ApprovalResolution.");
+  }
+
+  const variants = new Map<string, Model>();
+  for (const variant of resolutionUnion.variants.values()) {
+    const model = unwrap(variant.type);
+    if (model.kind !== "Model") continue;
+    const outcome = model.properties.get("outcome") ? unwrap(model.properties.get("outcome")!.type) : undefined;
+    const value = outcome?.kind === "String" ? outcome.value
+      : outcome?.kind === "EnumMember" ? outcome.value ?? outcome.name : undefined;
+    if (typeof value === "string") variants.set(value, model);
+  }
+
+  const approveModel = variants.get("approve");
+  const rejectModel = variants.get("reject");
+  const unresolvedModel = variants.get("unresolved");
+  if (!approveModel || !rejectModel || !unresolvedModel) {
+    throw new Error("ApprovalResolution must define approve, reject, and unresolved variants.");
+  }
+
+  const approveVerdict = unwrap(approveModel.properties.get("verdict")!.type);
+  const rejectVerdict = unwrap(rejectModel.properties.get("verdict")!.type);
+  const requestName = props.names.get(requestModel) ?? policy.getName(requestModel.name, "class");
+  const resolutionRef = <ef.TypeExpression type={resolutionUnion} />;
+  const approveReasonKey = refkey();
+  const approveMessageKey = refkey();
+  const rejectReasonKey = refkey();
+  const rejectMessageKey = refkey();
+
+  return (
+    <cs.ClassDeclaration
+      public
+      sealed
+      partial
+      name={namekey(requestName, { ignoreNameConflict: true })}
+    >
+      <List doubleHardline>
+        <cs.Method
+          public
+          name="Approve"
+          returns={resolutionRef}
+          expression
+          parameters={[
+            { name: "reason", type: "string", optional: true, default: "null", refkey: approveReasonKey },
+            { name: "message", type: "string", optional: true, default: "null", refkey: approveMessageKey },
+          ]}
+          doc={
+            <List hardline>
+              <cs.DocSummary>{code`Creates an approval resolution that lifts the deny, echoing <see cref="ContextIdentity" /> (§9).`}</cs.DocSummary>
+              <cs.DocParam name="reason">Optional machine-readable reason identifier.</cs.DocParam>
+              <cs.DocParam name="message">Optional human-readable text for the caller.</cs.DocParam>
+              <cs.DocReturns>{code`A new <see cref="${props.names.get(approveModel) ?? "ApproveResolution"}" /> carrying an <see cref="${props.names.get(approveVerdict) ?? "AllowVerdict"}" />.`}</cs.DocReturns>
+            </List>
+          }
+        >
+          {code`new ${<ef.TypeExpression type={approveModel} />} { ContextIdentity = ContextIdentity, Verdict = new ${<ef.TypeExpression type={approveVerdict} />} { Reason = ${approveReasonKey}, Message = ${approveMessageKey} } }`}
+        </cs.Method>
+        <cs.Method
+          public
+          name="Reject"
+          returns={resolutionRef}
+          parameters={[
+            { name: "reason", type: "string", refkey: rejectReasonKey },
+            { name: "message", type: "string", optional: true, default: "null", refkey: rejectMessageKey },
+          ]}
+          doc={
+            <List hardline>
+              <cs.DocSummary>{code`Creates a rejection resolution that upholds the deny, echoing <see cref="ContextIdentity" /> (§9).`}</cs.DocSummary>
+              <cs.DocParam name="reason">Machine-readable reason identifier.</cs.DocParam>
+              <cs.DocParam name="message">Optional human-readable text for the caller.</cs.DocParam>
+              <cs.DocReturns>{code`A new <see cref="${props.names.get(rejectModel) ?? "RejectResolution"}" /> carrying a <see cref="${props.names.get(rejectVerdict) ?? "DenyVerdict"}" />.`}</cs.DocReturns>
+              {code`<exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>`}
+            </List>
+          }
+        >
+          {code`
+            ArgumentNullException.ThrowIfNull(${rejectReasonKey});
+            return new ${<ef.TypeExpression type={rejectModel} />} { ContextIdentity = ContextIdentity, Verdict = new ${<ef.TypeExpression type={rejectVerdict} />} { Reason = ${rejectReasonKey}, Message = ${rejectMessageKey} } };
+          `}
+        </cs.Method>
+        <cs.Method
+          public
+          name="Unresolved"
+          returns={resolutionRef}
+          expression
+          doc={
+            <List hardline>
+              <cs.DocSummary>{code`Creates an unresolved resolution when no approval decision was reached, echoing <see cref="ContextIdentity" /> (§9).`}</cs.DocSummary>
+              <cs.DocReturns>{code`A new <see cref="${props.names.get(unresolvedModel) ?? "UnresolvedResolution"}" />.`}</cs.DocReturns>
+            </List>
+          }
+        >
+          {code`new ${<ef.TypeExpression type={unresolvedModel} />} { ContextIdentity = ContextIdentity }`}
+        </cs.Method>
+      </List>
+    </cs.ClassDeclaration>
   );
 }

@@ -5,18 +5,27 @@ description: Run a typed C# policy that blocks a tool call in a .NET 8 console a
 
 import { Steps, LinkCard } from '@astrojs/starlight/components';
 
-Use **.NET 8 or later**. The managed SDK targets the **draft** specification
-and ships as the prerelease `ResponsibleAI.AgentHooks` NuGet package.
+Use **.NET 8 or later**. The managed SDK targets the **draft** specification.
+
+:::note[Draft SDK availability]
+The latest [NuGet.org package](https://www.nuget.org/packages/ResponsibleAI.AgentHooks)
+(`0.1.0-beta.3`) uses the older native-backed API. The managed draft SDK is not
+published there yet, so use the source projects below.
+:::
 
 <Steps>
 
 1. **Create a console app.**
 
    ```sh
+   git clone https://github.com/responsibleai/agent-hooks.git
    dotnet new console -n HookDemo --framework net8.0
+   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks/AgentHooks.csproj
+   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks.Contracts/AgentHooks.Contracts.csproj
    cd HookDemo
-   dotnet add package ResponsibleAI.AgentHooks --prerelease
    ```
+
+   Both project references are needed when using the source SDK.
 
 2. **Replace `Program.cs`.**
 
@@ -54,7 +63,7 @@ and ships as the prerelease `ResponsibleAI.AgentHooks` NuGet package.
    var result = await emitter.EmitAsync(request);
    if (!result.Proceeds)
    {
-       Console.WriteLine($"denied: {result.Verdict["reason"]}");
+       Console.WriteLine($"denied: {result.Verdict.Reason}");
        return;
    }
 

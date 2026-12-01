@@ -11,8 +11,10 @@ return `Task<TResponse>`. Examples use the [shared namespace imports](../dotnet.
 
 ## Recipes for every point
 
-Every response has `Allow()` and `Deny(reason, message?)` factories. Six points
-also have a transform factory; startup and shutdown cannot transform.
+Every response has `Allow()` and `Deny(reason, message?)` factories.
+`Escalate(reason, message?, approval?)` requests approval at every point except
+shutdown. Six points also have a transform factory; startup and shutdown
+cannot transform.
 These independent examples show policy registration, not a complete host.
 
 <Tabs syncKey="dotnet-hook-point">
@@ -250,7 +252,8 @@ var advisory = new Draft.PreToolHookResponse
 ```
 
 Keep metadata payload-free. Evidence has a 10,240-byte canonical size cap;
-policy reasons must not use reserved `host_error:` or `host_warning:` prefixes.
+policy verdict reasons must not start with `host_error:`, and warning reasons
+must not start with `host_error:` or `host_warning:`.
 All factory-created and manually constructed responses still undergo runtime
 validation. See [Verdicts](../../concepts/verdicts.md) and
 [approval recipes](approval.mdx) for liftable denies.
@@ -258,16 +261,19 @@ validation. See [Verdicts](../../concepts/verdicts.md) and
 ## Bridge a JSON-level interceptor
 
 Use `IHookInterceptor` for remote bridges or policies spanning multiple points.
-This adapter accepts your transport function and limits the binding to tool points:
+This HTTP adapter limits the binding to tool points:
 
 ```csharp
-static HookEmitter CreateBridge(
-    Func<JsonObject, CancellationToken, Task<JsonObject>> send) =>
+static HookEmitter CreateHttpBridge(HttpClient client, Uri endpoint) =>
     HookEmitter.CreateBuilder()
         .Use(async (call, ct) =>
         {
-            JsonObject response = await send(call.Request, ct);
-            return new HookOutcome.Responded(response);
+            using var content = new StringContent(
+                call.Request.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+            using var response = await client.PostAsync(endpoint, content, ct);
+            if (!response.IsSuccessStatusCode)
+                return new HookOutcome.Failed($"HTTP {(int)response.StatusCode}");
+            return HookOutcome.FromJson(await response.Content.ReadAsStringAsync(ct));
         },
         new BindingOptions { Name = "policy-bridge" },
         Draft.InterceptionPoint.PreToolCall,
@@ -276,9 +282,17 @@ static HookEmitter CreateBridge(
 ```
 
 The transport must return a hook response such as
-`{"verdict":{"decision":"allow"}}`, not a bare verdict. `HookCall` exposes
-`Point`, an isolated `Request`, and `Timeout`. Omitting the point list binds
-all eight points.
+`{"verdict":{"decision":"allow"}}`, not a bare verdict. The emitter strictly
+parses and validates the text returned by `HookOutcome.FromJson`; malformed
+JSON, duplicate keys, and non-object roots become `HostErrors.VerdictInvalid`.
+For an already parsed `JsonObject`, return `new HookOutcome.Responded(response)`.
+Use `FromJson` for untrusted response text so parsing failures are classified
+as invalid verdicts rather than transport exceptions.
+
+`HookCall` exposes `Point`, an isolated `Request`, and `Timeout`.
+`call.TryGetTarget(out var target)` finds the current point's target without
+a switch; a successful lookup may still return null for an explicit JSON null.
+Omitting the point list binds all eight points.
 
 Instead of a response, a bridge can report `HookOutcome.Timeout`,
 `HookOutcome.Cancellation`, or `new HookOutcome.Failed("payload-free detail")`.

@@ -33,6 +33,14 @@ namespace AgentHooks;
 /// </remarks>
 public sealed partial class HookEmitter
 {
+    /// <summary>The specification wire version string emitted and accepted by this SDK (<c>agent-hooks/draft</c>).</summary>
+    public const string SpecVersion = "agent-hooks/draft";
+
+    private static readonly HashSet<string> ContainerKeywords = new(StringComparer.Ordinal)
+    {
+        "allOf", "anyOf", "oneOf", "properties", "items", "prefixItems", "additionalProperties", "unevaluatedProperties",
+    };
+
     private sealed record Binding(
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<Draft.InterceptionPoint>? Points, TimeSpan Timeout, Draft.OnError OnError);
 
@@ -50,11 +58,12 @@ public sealed partial class HookEmitter
     private readonly Draft.ConflictResolution _onTransformConflict;
     private readonly Draft.ConflictResolution _onDisagreement;
     private readonly IdentityProvider? _identity;
-    private readonly IApprovalResolver? _resolver;
+    private readonly IRawApprovalResolver? _resolver;
     private readonly Func<JsonObject, JsonObject>? _redactor;
     private readonly TimeSpan _resolverTimeout;
     private readonly Action<ControlFailureNotice>? _notifier;
     private readonly Action<Draft.InterceptionRecord>? _sink;
+    private readonly string? _resolvedDeclarationJson;
 
     internal HookEmitter(HookEmitterBuilder builder)
     {
@@ -71,7 +80,8 @@ public sealed partial class HookEmitter
         _resolverTimeout = builder.ResolverTimeout ?? builder.InterceptorTimeout;
         _notifier = builder.Notifier;
         _sink = builder.Sink;
-        Declaration = (JsonObject?)builder.Declaration?.DeepClone();
+        ResolvedDeclaration = (JsonObject?)builder.ResolvedDeclaration?.DeepClone();
+        _resolvedDeclarationJson = ResolvedDeclaration?.ToJsonString();
     }
 
     /// <summary>Creates a new builder for configuring a <see cref="HookEmitter" />.</summary>
@@ -160,7 +170,7 @@ public sealed partial class HookEmitter
         }
         outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken);
         var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, active.Length);
-        return new(Mode == Draft.Mode.EvaluateOnly || Verdicts.Permits(verdict), state, verdict, record);
+        return new(Mode == Draft.Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
     }
 
     /// <summary>
@@ -192,8 +202,37 @@ public sealed partial class HookEmitter
         catch (JsonException) { return "$: contains a lone UTF-16 surrogate (see spec §4.4)"; }
         var schema = Points.RequestSchema(point);
         if (Schemas.IsValid(request, schema)) return null;
-        var pointer = Schemas.Errors(request, schema).Select(e => e.Pointer).FirstOrDefault(p => p.Length > 0) ?? "";
-        return $"${pointer.Replace('/', '.')}: does not satisfy the {schema} request schema (see spec §4)";
+        var errors = Schemas.DetailedErrors(request, schema);
+        var primary = errors.FirstOrDefault(e => e.Pointer.Length > 0 && !ContainerKeywords.Contains(e.Keyword));
+        if (primary.Message is null) primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
+        if (primary.Message is null) primary = errors.FirstOrDefault(e => !ContainerKeywords.Contains(e.Keyword));
+        if (primary.Message is null && errors.Count > 0) primary = errors[0];
+        var rawPointer = primary.Pointer ?? "";
+        var pointer = Schemas.SanitizePointer(rawPointer, schema);
+        var detail = primary.Message is { Length: > 0 }
+            ? SanitizeSchemaError(primary.Keyword, primary.Message, rawPointer.Length > 0)
+            : $"does not satisfy the {schema} request schema";
+        return Jcs.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
+    }
+
+    private static string SanitizeSchemaError(string keyword, string message, bool hasPointer)
+    {
+        switch (keyword)
+        {
+            case "minimum" or "maximum" or "exclusiveMinimum" or "exclusiveMaximum" or "multipleOf":
+                var shouldBe = message.IndexOf(" should be ", StringComparison.Ordinal);
+                return shouldBe >= 0 ? "Value" + message[shouldBe..] : $"violates {keyword} constraint";
+            case "format":
+                var colon = message.IndexOf(": ", StringComparison.Ordinal);
+                return colon >= 0 ? message[..colon] : message;
+            case "not" or "false":
+                return hasPointer ? "unexpected property" : "value is not allowed";
+            case "additionalProperties" or "unevaluatedProperties" or "propertyNames" or "patternProperties":
+                var listColon = message.IndexOf(": ", StringComparison.Ordinal);
+                return listColon >= 0 ? message[..listColon] : message;
+            default:
+                return message;
+        }
     }
 
     private (JsonObject Verdict, Draft.InterceptionRecord Record) Finalize(
