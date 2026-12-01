@@ -2722,6 +2722,10 @@ public sealed class VerdictProjection
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
 
+    /// <summary>
+    /// Known host-synthesized values are listed by HostErrorReason (§11);
+    /// interceptor-defined reasons remain open strings.
+    /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }

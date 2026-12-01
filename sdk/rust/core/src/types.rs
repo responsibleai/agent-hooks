@@ -338,7 +338,7 @@ impl HostError {
 }
 
 /// Reserved `host_warning:*` reasons a host synthesizes (§6.3,
-/// `spec/draft/reserved-warnings.json`). Interceptors MUST NOT emit them;
+/// `spec/draft/schema/generated/HostWarningReason.json`). Interceptors MUST NOT emit them;
 /// the §5 gate refuses such a verdict as `verdict_invalid`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum HostWarning {

@@ -165,7 +165,7 @@ class HostError(str, Enum):
 
 class HostWarning(str, Enum):
     """Reserved ``host_warning:*`` reasons a host synthesizes (§11.1,
-    ``spec/draft/reserved-warnings.json``). Interceptors MUST NOT emit them;
+    ``spec/draft/schema/generated/HostWarningReason.json``). Interceptors MUST NOT emit them;
     the §5 gate refuses such a verdict as ``verdict_invalid``."""
 
     #: A registration whose ``on_error`` is ``continue`` failed and the

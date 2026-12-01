@@ -173,9 +173,9 @@ func (e HostError) IsControlFailure() bool {
 
 // HostWarningControlFailed is the reserved host_warning:* reason of the
 // allow the host substitutes for a failing registration whose on_error
-// is continue (§6.3.1, spec/draft/reserved-warnings.json). Interceptors MUST
-// NOT emit host_warning:* reasons; the §5 gate refuses such a verdict
-// as host_error:verdict_invalid.
+// is continue (§6.3.1, spec/draft/schema/generated/HostWarningReason.json).
+// Interceptors MUST NOT emit host_warning:* reasons; the §5 gate refuses
+// such a verdict as host_error:verdict_invalid.
 const HostWarningControlFailed = "host_warning:control_failed"
 
 // OnError is what a registration does when its interceptor fails

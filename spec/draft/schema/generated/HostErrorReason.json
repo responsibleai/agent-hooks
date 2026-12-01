@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/draft/HostErrorReason.json",
+    "type": "string",
+    "enum": [
+        "host_error:context_invalid",
+        "host_error:interceptor_failed",
+        "host_error:interceptor_timeout",
+        "host_error:verdict_invalid",
+        "host_error:transform_invalid",
+        "host_error:transform_conflict",
+        "host_error:composition_disagreement",
+        "host_error:approval_resolver_failed",
+        "host_error:approval_unresolved",
+        "host_error:approval_identity_mismatch",
+        "host_error:adapter_unsupported",
+        "host_error:no_interceptor",
+        "host_error:streaming_unsupported"
+    ],
+    "description": "Reserved host_error reasons (§11). A host MUST use these values, and only\nthese, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.\nInterceptors MUST NOT emit a reason with the host_error: prefix."
+}
