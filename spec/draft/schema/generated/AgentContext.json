@@ -42,52 +42,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -98,46 +68,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -153,9 +85,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "agent_init"
             ],
@@ -173,52 +103,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -229,46 +129,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -284,9 +146,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "input"
             ],
@@ -304,52 +164,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -360,46 +190,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -430,9 +222,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "model",
                 "messages"
@@ -451,52 +241,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -507,46 +267,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -571,9 +293,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "model",
                 "response"
@@ -592,52 +312,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -648,46 +338,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -703,9 +355,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "tool_call"
             ],
@@ -723,52 +373,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -779,46 +399,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -837,9 +419,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "tool_call",
                 "tool_result"
@@ -858,52 +438,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -914,46 +464,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -969,9 +481,7 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "output"
             ],
@@ -989,52 +499,22 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
                 "agent": {
                     "type": "object",
                     "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
                         "framework": {
                             "type": "string",
                             "pattern": "^[a-z0-9_-]+$"
                         },
-                        "name": {
-                            "type": "string"
-                        },
                         "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Version of the invoking runtime."
                         }
                     },
                     "required": [
-                        "id",
                         "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    ],
+                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -1045,46 +525,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -1100,22 +542,11 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
                 "agent",
-                "session",
                 "interception_point",
                 "summary"
             ],
             "description": "The request at agent_shutdown: summary is required (§4.2)."
-        },
-        "ActorKind": {
-            "type": "string",
-            "enum": [
-                "human",
-                "service",
-                "agent"
-            ],
-            "description": "Who acts (§4.5)."
         },
         "Extensions": {
             "type": "object",

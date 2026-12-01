@@ -2,13 +2,8 @@
   "spec": "agent-hooks/draft",
   "interception_point": "agent_shutdown",
   "timestamp": "2026-10-30T16:00:07Z",
-  "sequence": 7,
   "agent": {
-    "id": "policy-assistant",
     "framework": "example_host"
-  },
-  "session": {
-    "id": "policy-search-001"
   },
   "summary": {
     "reason": "completed",
