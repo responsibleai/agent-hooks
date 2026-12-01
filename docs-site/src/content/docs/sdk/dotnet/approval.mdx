@@ -1,0 +1,175 @@
+---
+title: Approval and identity
+description: Request operator approval, redact context, and bind resolutions to the reviewed request.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+An approval request starts as a **liftable deny**: a `Draft.DenyVerdict` with
+a non-null `Approval` object. Without a resolver it remains a deny. Examples
+use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
+
+## Wire an approval flow
+
+<Steps>
+
+1. **Escalate only the actions needing approval.**
+
+   ```csharp
+   var builder = HookEmitter.CreateBuilder()
+       .OnPreToolCall((request, _) => Task.FromResult(
+           request.ToolCall.Name == "wire_transfer"
+               ? new Draft.PreToolHookResponse
+               {
+                   Verdict = new Draft.DenyVerdict
+                   {
+                       Reason = "transfer_requires_approval",
+                       Approval = new Draft.JsonObject
+                       {
+                           ["queue"] = JsonSerializer.SerializeToElement("finance"),
+                       },
+                   },
+               }
+               : Draft.PreToolHookResponse.Allow()));
+   ```
+
+2. **Register your approval workflow.**
+
+   This factory accepts your UI or approval service callback. It must return
+   `true` only after an authorized operator approves the presented request.
+
+   ```csharp
+   static HookEmitter BuildWithApproval(
+       HookEmitterBuilder builder,
+       Func<Draft.ApprovalRequest, CancellationToken, Task<bool>> askOperator) =>
+       builder
+           .WithTimeouts(TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(2))
+           .WithApprovalResolver(async (request, ct) =>
+           {
+               bool approved = await askOperator(request, ct);
+               return approved
+                   ? (Draft.ApprovalResolution)new Draft.ApproveResolution
+                   {
+                       ContextIdentity = request.ContextIdentity,
+                       Verdict = new Draft.AllowVerdict { Reason = "operator_approved" },
+                   }
+                   : new Draft.RejectResolution
+                   {
+                       ContextIdentity = request.ContextIdentity,
+                       Verdict = new Draft.DenyVerdict { Reason = "operator_rejected" },
+                   };
+           })
+           .Build();
+   ```
+
+   Invoke `BuildWithApproval(builder, yourApprovalCallback)` with the builder
+   from step 1. This is an integration seam, not an auto-approving resolver.
+   Return `new Draft.UnresolvedResolution { ContextIdentity = request.ContextIdentity }`
+   when no decision is available.
+
+3. **Honor the normal emission result.**
+
+   Emit a `Draft.PreToolCallRequest` as in the
+   [quickstart](../../quickstart/dotnet.mdx). Only execute the tool when
+   `result.Proceeds` is true. The record's `ResolvedBy` distinguishes approval
+   from rejection; `DecidedBy` still attributes the escalating policy.
+
+</Steps>
+
+:::caution[Echo the identity exactly]
+Every resolution must echo `request.ContextIdentity` verbatim, **including
+null** for an identity-unbound host. A mismatch fails closed with
+`HostErrors.ApprovalIdentityMismatch`; unresolved decisions fail closed with
+`HostErrors.ApprovalUnresolved`. Timeouts, exceptions, and malformed resolutions
+also fail closed.
+:::
+
+Approval runs only in `Draft.Mode.Enforce`, never at `AgentShutdown`.
+Under `SequentialFirstDeny`, approval stops the fold by default; use
+[`onApproval: Draft.OnApproval.Resume`](execution.mdx#compose-policies) when
+later policies must still run.
+
+For a reusable typed resolver, implement `Draft.IApprovalResolver` and pass
+`resolver.OnResolveAsync` to `WithApprovalResolver`. JSON-level resolvers use
+`AgentHooks.IApprovalResolver.ResolveAsync(JsonObject, CancellationToken)`.
+
+## Redact what the approver sees
+
+Configure redaction **before building** the emitter:
+
+```csharp
+builder.WithApprovalRedactor(context =>
+{
+    // Keep decision-relevant fields; remove only the credential.
+    context["tool_call"]!["args"]!.AsObject().Remove("api_key");
+    return context;
+});
+```
+
+The callback receives an isolated context clone, not the effective tool
+request. Redaction does not transform executed arguments. The resolver's
+`ContextIdentity` is computed over the **redacted** context; show that same
+context to the operator, and preserve fields needed for an informed decision.
+Returning null or throwing fails approval closed.
+
+## Choose context identity
+
+The default `IdentityProvider.JcsSha256` hashes RFC 8785 canonical JSON over
+the specification's required context fields. Records carry both
+`InputIdentity` and `EnforcedIdentity`, allowing transforms to be attributed.
+
+<Tabs syncKey="dotnet-identity">
+<TabItem label="Default">
+
+```csharp
+builder.WithIdentityProvider(IdentityProvider.JcsSha256);
+```
+
+No configuration is necessary for this default. To compute the same identity
+outside an emitter:
+
+```csharp
+string identity = Jcs.ContextIdentity(ContractSerializer.Serialize(request));
+```
+
+Here `request` is a generated request, such as the quickstart's pre-tool call.
+`Jcs.Canonicalize(JsonNode?)` is also available for standalone canonical JSON.
+
+</TabItem>
+<TabItem label="Custom">
+
+Supply a deterministic function implementing your host's identity convention:
+
+```csharp
+static HookEmitterBuilder WithHostIdentity(
+    HookEmitterBuilder builder,
+    Func<JsonObject, string> computeIdentity) =>
+    builder.WithIdentityProvider(
+        new IdentityProvider("my-host-sha256", computeIdentity));
+```
+
+Custom names match `^[a-z][a-z0-9_-]*$` and must not start with `jcs`.
+Throwing `HookException` preserves its `Reason` and `Detail` in the
+fail-closed result; other exceptions map to `HostErrors.ContextInvalid`.
+
+</TabItem>
+<TabItem label="Identity-unbound">
+
+```csharp
+builder.WithIdentityProvider(null);
+```
+
+Records report null identity fields, and approval resolutions must echo null.
+This explicitly gives up identity binding.
+
+</TabItem>
+</Tabs>
+
+:::note[Large integers]
+The built-in JCS provider rejects integers outside the I-JSON
+`-(2^53 - 1)` through `2^53 - 1` range rather than silently rounding them.
+Encode large identifiers as decimal strings in application payloads.
+:::
+
+See [Approval](../../concepts/approval.md) and
+[Identity](../../concepts/identity.md) for the protocol rules.
