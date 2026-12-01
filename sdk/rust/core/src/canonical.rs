@@ -72,6 +72,19 @@ pub fn check_depth(v: &Value) -> Result<(), (HostError, String)> {
 /// i64/u64 at all, so [`check_i_json`] alone is complete there.
 pub fn scan_raw_integer_domain(text: &str) -> Result<(), (HostError, String)> {
     const LIMIT: &[u8] = b"9007199254740991"; // 2^53 - 1, 16 digits
+    if raw_integers_fit(text, LIMIT, LIMIT) {
+        Ok(())
+    } else {
+        Err((
+            HostError::ContextInvalid,
+            "integer token exceeds 2^53; string-encode 64-bit identifiers, see spec §4.4".into(),
+        ))
+    }
+}
+
+/// Check the range of integer-syntax tokens in already-validated JSON. Leave
+/// float tokens to the JSON parser, and never inspect digits inside strings.
+pub(crate) fn raw_integers_fit(text: &str, positive: &[u8], negative: &[u8]) -> bool {
     let b = text.as_bytes();
     let mut i = 0;
     while i < b.len() {
@@ -103,29 +116,20 @@ pub fn scan_raw_integer_domain(text: &str) -> Result<(), (HostError, String)> {
                 }
                 if integer_syntax {
                     let digits = &b[start..i];
-                    let digits = if digits.first() == Some(&b'-') {
-                        &digits[1..]
-                    } else {
-                        digits
+                    let (digits, limit) = match digits.strip_prefix(b"-") {
+                        Some(magnitude) => (magnitude, negative),
+                        None => (digits, positive),
                     };
-                    let over = digits.len() > LIMIT.len()
-                        || (digits.len() == LIMIT.len() && digits > LIMIT);
-                    if over {
-                        // §14/TM-09: the detail names the constraint,
-                        // never the offending value (it may be a key).
-                        return Err((
-                            HostError::ContextInvalid,
-                            "integer token exceeds 2^53; string-encode 64-bit identifiers, \
-                             see spec §4.4"
-                                .into(),
-                        ));
+                    if digits.len() > limit.len() || (digits.len() == limit.len() && digits > limit)
+                    {
+                        return false;
                     }
                 }
             }
             _ => i += 1,
         }
     }
-    Ok(())
+    true
 }
 
 /// Serialize `v` per §10.2 (RFC 8785 / JCS).

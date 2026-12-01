@@ -161,7 +161,8 @@ impl InterceptorResponse {
 /// Decode a draft `PreToolHookResponse` for a Rust interceptor bound at
 /// `pre_tool_call` (draft §5.2.5). A transform replaces all arguments.
 /// The returned in-process verdict is not the draft wire representation. Extensions are
-/// validated as transport metadata and do not enter the verdict.
+/// validated as provider metadata and do not enter the verdict. Provider
+/// responses cannot claim a specification-reserved extension namespace.
 ///
 /// Pass the actual, schema-validated request supplied to the interceptor.
 /// For a valid pre-tool request the sole writable member is an open JSON
@@ -182,6 +183,29 @@ pub fn draft_pre_tool_verdict_from_json(
     let raw = InterceptorResponse::parse_json(text)?;
     if raw.get("verdict").is_none() {
         return Err((HostError::VerdictInvalid, "missing verdict envelope".into()));
+    }
+    // Rust can retain i64/u64 values exactly; the emitter's identity
+    // provider applies its own (possibly narrower) domain to the result.
+    // Outside those ranges serde_json would mistake an integer for a float.
+    if !crate::canonical::raw_integers_fit(text, b"18446744073709551615", b"9223372036854775808") {
+        return Err((
+            HostError::VerdictInvalid,
+            "integer is outside the Rust JSON integer range; encode it as a string".into(),
+        ));
+    }
+    if raw
+        .get("extensions")
+        .and_then(Value::as_object)
+        .is_some_and(|ext| {
+            ["agent_hooks", "acs", "ctk"]
+                .iter()
+                .any(|key| ext.contains_key(*key))
+        })
+    {
+        return Err((
+            HostError::VerdictInvalid,
+            "reserved response extension namespace (§5.5)".into(),
+        ));
     }
     Ok(InterceptorResponse::decode(&raw, crate::verdict::from_draft_pre_tool_wire)?.verdict)
 }

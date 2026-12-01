@@ -108,6 +108,67 @@ fn draft_pre_tool_decoder_is_bound_to_its_contract() {
 }
 
 #[test]
+fn draft_pre_tool_provider_metadata_rejects_reserved_namespaces() {
+    let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+        .pre_tool_call("call", "search", json!({}));
+    for (namespace, allowed) in [
+        ("agent_hooks", false),
+        ("acs", false),
+        ("ctk", false),
+        ("aacs", true),
+    ] {
+        let response =
+            json!({"verdict":{"decision":"allow"},"extensions":{namespace:{"receipt":"id"}}});
+        let result = agent_hooks::draft_pre_tool_verdict_from_json(&ctx, &response.to_string());
+        if allowed {
+            assert_eq!(result.unwrap().decision, agent_hooks::Decision::Allow);
+        } else {
+            assert_eq!(result.unwrap_err().0, HostError::VerdictInvalid);
+        }
+    }
+}
+
+#[test]
+fn draft_pre_tool_checks_the_received_evidence_size() {
+    let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+        .pre_tool_call("call", "search", json!({}));
+    let mut evidence = json!({"artefact":"","verification_pointers":{}});
+    let padding = agent_hooks::EVIDENCE_MAX_BYTES - agent_hooks::canonical_json(&evidence).len();
+    for extra in [0, 1] {
+        evidence["artefact"] = json!("x".repeat(padding + extra));
+        let response = json!({"verdict":{"decision":"allow","evidence":evidence}});
+        let result = agent_hooks::draft_pre_tool_verdict_from_json(&ctx, &response.to_string());
+        if extra == 0 {
+            assert!(result.is_ok());
+        } else {
+            assert_eq!(result.unwrap_err().0, HostError::VerdictInvalid);
+        }
+    }
+}
+
+#[test]
+fn draft_pre_tool_never_rounds_integer_tokens() {
+    let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+        .pre_tool_call("call", "search", json!({}));
+    for id in ["18446744073709551617", "-9223372036854775809"] {
+        let raw = format!(
+            r#"{{"verdict":{{"decision":"transform","transform":{{"args":{{"ids":[{id}]}}}}}}}}"#
+        );
+        assert_eq!(
+            agent_hooks::draft_pre_tool_verdict_from_json(&ctx, &raw)
+                .unwrap_err()
+                .0,
+            HostError::VerdictInvalid
+        );
+    }
+    let raw = r#"{"verdict":{"decision":"transform","transform":{"args":{"id":18446744073709551615,"quoted":"18446744073709551617"}}}}"#;
+    let v = agent_hooks::draft_pre_tool_verdict_from_json(&ctx, raw).unwrap();
+    let args = v.transform.unwrap().value;
+    assert_eq!(args["id"].as_u64(), Some(u64::MAX));
+    assert_eq!(args["quoted"], "18446744073709551617");
+}
+
+#[test]
 fn shared_interceptor_response_fixtures() {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../../conformance/golden/interceptor-response.json"
