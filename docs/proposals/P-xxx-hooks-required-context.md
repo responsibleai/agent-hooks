@@ -2,7 +2,7 @@
 - **Status:** Draft
 - **Created:** 2026-11-12
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
-- **PR:** (https://github.com/responsibleai/agent-hooks/pull/xxx)
+- **PR:** https://github.com/CaitieM20/agent-hooks/pull/16
 
 
 ## Abstract
@@ -27,7 +27,7 @@ Today identity data like `agent.id` and `tenant.id` is part of the common `Conte
 ## Specification
 
 Section 4.1 defines required and optional context fields. The table below
-describes the proposed disposition of each field. In the current draft,
+describes the disposition of each field. Before these changes,
 `agent.id` is required; `tenant.*` and `actor.*` are already optional.
 
 This proposal takes the existing `ContextMetadata` fields and proposes which fields to keep or remove. The below table gives a high level overview.
@@ -52,7 +52,7 @@ This proposal takes the existing `ContextMetadata` fields and proposes which fie
 
 ## Schema Changes
 
-Each `HooksRequest` includes `ContextMetadata`. The following illustrative TypeSpec models reflect the proposed field removals; this PR does not change the actual schemas or SDKs.
+Each `HooksRequest` includes `ContextMetadata`. The following illustrative TypeSpec models reflect the field removals implemented in the draft schema by this PR.
 
 ```typespec
 model ContextMetadata {
@@ -80,6 +80,19 @@ model HooksRequest {
   extensions?: Extensions;
 }
 ```
+
+### Implementation scope
+
+This PR combines the proposal with the draft implementation previously in
+[#18](https://github.com/CaitieM20/agent-hooks/pull/18): TypeSpec sources,
+generated draft JSON Schemas and C# contracts, draft examples, and normative
+text are updated together.
+
+The draft `InterceptionRecord` also drops `session_id` and `sequence`.
+The required-context projection used by `jcs-sha256` no longer includes
+`agent.id`, `session.id`, or `sequence`, so draft context hashes change.
+Handwritten SDK behavior, tests, draft conformance vectors, and related
+documentation still need follow-up; this is not a completed SDK migration.
 
 ## Rationale
 
@@ -135,7 +148,7 @@ of serialized hook context reduces accidental exposure through logs and records.
 Runtime framework/version and trace IDs MUST NOT be treated as authentication
 or authorization evidence.
 
-This proposal does not define a new authentication flow, change the host trust
+This change does not define a new authentication flow, change the host trust
 model, or change hook verdicts and the configured `on_error` behavior.
 
 ## Backward compatibility
@@ -144,5 +157,6 @@ This is a breaking change as it removes fields from the existing HookRequest. Th
 
 Consumers that currently use agent, tenant, or actor fields for authentication
 or authorization must use verified token-based identity outside hook context
-instead. Existing schema files, SDKs, and runtime behavior are unchanged by this
-proposal-only PR.
+instead. The draft schemas and generated C# contracts change in this PR;
+released `spec/0.1/` and `conformance/0.1/` remain unchanged. Handwritten SDK
+compatibility work remains a follow-up.
