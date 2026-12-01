@@ -52,7 +52,7 @@ This proposal takes the existing `Context Metadata` fields and proposes which fi
 | `trace.trace_id`, `trace.span_id` | Keep | support distributed tracing across execution layers is useful especially in remote. |
 |`tenant.id`, `tenant.name` | Move tenant identity out of `HooksRequest` | Expose an established, scoped tenant identifier through the optional identity context. Tenancy is vendor-neutral, but its mapping is provider/profile-specific. A display name is not an authorization identifier. |
 |`actor.id`, `actor.kind` | Remove | Caller authentication belongs to the transport's admission policy, not the hook's agent identity. Delegation, when needed to establish agent identity, is validated through an authentication profile rather than a generic hook actor field. |
-| `budgets.tool_call_count`, `budgets.token_count`, `budgets.elapsed_seconds`, `budgets.cost_usd` | keep or make extension... | This should move to an extension, having these as optional makes it difficult for hook implementors to rely on them consistently|
+| `budgets.tool_call_count`, `budgets.token_count`, `budgets.elapsed_seconds`, `budgets.cost_usd` | remove | This should move to an extension, having these as optional makes it difficult for hook implementors to rely on them consistently|
 
 ## Schema Changes
 
@@ -73,16 +73,6 @@ interface ContextMetadata {
   trace?: {
     trace_id?: string;
     span_id?: string;
-  };
-  budgets?: {
-    /** @TJS-type number */
-    tool_call_count?: number;
-    /** @TJS-type number */
-    token_count?: number;
-    /** @TJS-type number */
-    elapsed_seconds?: number;
-    /** @TJS-type number */
-    cost_usd?: number;
   };
 }
 ```
