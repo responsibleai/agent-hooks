@@ -174,8 +174,8 @@ public static class HostError
 }
 
 /// <summary>Reserved <c>host_warning:*</c> reasons a host synthesizes
-/// (§11.1, <c>spec/draft/reserved-warnings.json</c>). Interceptors MUST NOT
-/// emit them; the §5 gate refuses such a verdict as
+/// (§11.1, <c>spec/draft/schema/generated/HostWarningReason.json</c>).
+/// Interceptors MUST NOT emit them; the §5 gate refuses such a verdict as
 /// <c>host_error:verdict_invalid</c>.</summary>
 public static class HostWarning
 {

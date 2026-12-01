@@ -14,5 +14,5 @@
         "declaration_error:kind_unknown",
         "declaration_error:binding_rejected"
     ],
-    "description": "Closed vocabulary for host-declaration refusals (§7.7.6)."
+    "description": "The closed set of declaration_error classes a loader reports when it refuses\na host declaration document (§7.7.6). A refusal is a construction error,\nnever a verdict: no emitter exists yet, so there is no record or §11 reason\nto carry it. Members are listed in pipeline order; a loader reports exactly\none class per document, the first step that fails."
 }

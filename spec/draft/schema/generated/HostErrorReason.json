@@ -17,5 +17,5 @@
         "host_error:no_interceptor",
         "host_error:streaming_unsupported"
     ],
-    "description": "Host-synthesized deny reasons (§11)."
+    "description": "Reserved host_error reasons (§11). A host MUST use these values, and only\nthese, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.\nInterceptors MUST NOT emit a reason with the host_error: prefix."
 }

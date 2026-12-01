@@ -12,23 +12,67 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
-/// Host-synthesized deny reasons (§11).
+/// Reserved host_error reasons (§11). A host MUST use these values, and only
+/// these, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.
+/// Interceptors MUST NOT emit a reason with the host_error: prefix.
 /// </summary>
 [JsonConverter(typeof(HostErrorReasonJsonConverter))]
 public enum HostErrorReason
 {
+    /// <summary>
+    /// The host could not construct a schema-valid request, or the jcs-sha256
+    /// identity provider rejected its value domain (§10.2).
+    /// </summary>
     ContextInvalid,
+    /// <summary>
+    /// An interceptor raised or returned a non-JSON value.
+    /// </summary>
     InterceptorFailed,
+    /// <summary>
+    /// An interceptor exceeded the host timeout.
+    /// </summary>
     InterceptorTimeout,
+    /// <summary>
+    /// An interceptor returned a value that fails the matching hook response
+    /// schema (§5).
+    /// </summary>
     VerdictInvalid,
+    /// <summary>
+    /// A validated whole-member replacement could not be applied (§5.1.2.4).
+    /// </summary>
     TransformInvalid,
+    /// <summary>
+    /// Two or more transforms against the same snapshot in a parallel profile
+    /// (§7.5).
+    /// </summary>
     TransformConflict,
+    /// <summary>
+    /// Non-unanimous outcome under parallel/unanimous (§7.5).
+    /// </summary>
     CompositionDisagreement,
+    /// <summary>
+    /// The approval resolver raised or timed out.
+    /// </summary>
     ApprovalResolverFailed,
+    /// <summary>
+    /// The approval resolver returned outcome: unresolved.
+    /// </summary>
     ApprovalUnresolved,
+    /// <summary>
+    /// The resolution's context_identity violated the echo rule (§9).
+    /// </summary>
     ApprovalIdentityMismatch,
+    /// <summary>
+    /// The host adapter cannot emit this interception point.
+    /// </summary>
     AdapterUnsupported,
+    /// <summary>
+    /// An enforce-mode emission with zero registered interceptors (§7).
+    /// </summary>
     NoInterceptor,
+    /// <summary>
+    /// The host cannot satisfy §12 for a streaming response.
+    /// </summary>
     StreamingUnsupported
 }
 
@@ -82,6 +126,53 @@ internal sealed class HostErrorReasonJsonConverter : StringEnumJsonConverter<Hos
     public HostErrorReasonJsonConverter() : base(
         HostErrorReasonExtensions.ToWire,
         HostErrorReasonExtensions.TryParseWire
+    ) {}
+}
+
+/// <summary>
+/// Reserved host_warning reasons (§11.1), placed on the allow a host
+/// substitutes under on_error: continue (§6.3.1). Interceptors MUST NOT emit a
+/// warning reason with the host_warning: prefix; a host treats such a verdict
+/// as host_error:verdict_invalid (§5).
+/// </summary>
+[JsonConverter(typeof(HostWarningReasonJsonConverter))]
+public enum HostWarningReason
+{
+    /// <summary>
+    /// A registration whose on_error is continue failed (raised, timed out or
+    /// returned an invalid verdict); the host substituted an allow in its slot and
+    /// continued (§6.3.1). The message names the binding and the host_error
+    /// reason.
+    /// </summary>
+    ControlFailed
+}
+
+public static class HostWarningReasonExtensions
+{
+    public static string ToWire(this HostWarningReason value) =>
+        value switch
+        {
+            HostWarningReason.ControlFailed => "host_warning:control_failed",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    public static bool TryParseWire(string? wire, out HostWarningReason value)
+    {
+        HostWarningReason? parsed = wire switch
+        {
+            "host_warning:control_failed" => HostWarningReason.ControlFailed,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<HostWarningReason>
+{
+    public HostWarningReasonJsonConverter() : base(
+        HostWarningReasonExtensions.ToWire,
+        HostWarningReasonExtensions.TryParseWire
     ) {}
 }
 
@@ -145,20 +236,70 @@ internal sealed class InterceptionPointJsonConverter : StringEnumJsonConverter<I
 }
 
 /// <summary>
-/// Closed vocabulary for host-declaration refusals (§7.7.6).
+/// The closed set of declaration_error classes a loader reports when it refuses
+/// a host declaration document (§7.7.6). A refusal is a construction error,
+/// never a verdict: no emitter exists yet, so there is no record or §11 reason
+/// to carry it. Members are listed in pipeline order; a loader reports exactly
+/// one class per document, the first step that fails.
 /// </summary>
 [JsonConverter(typeof(DeclarationErrorCodeJsonConverter))]
 public enum DeclarationErrorCode
 {
+    /// <summary>
+    /// Step 1. The path is not a regular file, exceeds 1 MiB, is not strict UTF-8,
+    /// starts with a byte-order mark, or an I/O error occurred.
+    /// </summary>
     Unreadable,
+    /// <summary>
+    /// Step 2. The text is not one JSON object, holds a duplicate key, nests
+    /// deeper than 32 levels, exceeds 1 MiB, or (value path) carries a non-finite
+    /// number.
+    /// </summary>
     Malformed,
+    /// <summary>
+    /// Step 3. spec is missing, names no specification version the loader
+    /// supports, or is a malformed value. The error names the supported set.
+    /// </summary>
     SpecUnsupported,
+    /// <summary>
+    /// Step 4. An unknown member at any closed level of the document.
+    /// </summary>
     UnknownField,
+    /// <summary>
+    /// Step 5. A member has the wrong type, a value outside its closed set, a
+    /// pattern or range violation, or breaks a required-iff rule; or an integer
+    /// token anywhere in the document, config values included, lies outside the
+    /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
+    /// not canonicalise.
+    /// </summary>
     InvalidField,
+    /// <summary>
+    /// Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+    /// pairs, a knob the profile does not consult, a composition outside the
+    /// declared surface, incremental_output without buffered_output: false or
+    /// model_calls, a binding at a point outside the surface, or a duplicate
+    /// binding id.
+    /// </summary>
     Inconsistent,
+    /// <summary>
+    /// Step 7. The surface or configuration names a point, capability, profile,
+    /// knob value, posture, unbuffered output or numeric timeout the host's code
+    /// cannot honour.
+    /// </summary>
     SurfaceUnsupported,
+    /// <summary>
+    /// Step 8. The identity provider, approval resolver or approval redactor the
+    /// document names is not registered.
+    /// </summary>
     ReferenceUnresolved,
+    /// <summary>
+    /// Step 9. A binding names a kind with no registered resolver.
+    /// </summary>
     KindUnknown,
+    /// <summary>
+    /// Step 10. A kind resolver returned an error, raised, panicked, or returned
+    /// something that is not an interceptor.
+    /// </summary>
     BindingRejected
 }
 

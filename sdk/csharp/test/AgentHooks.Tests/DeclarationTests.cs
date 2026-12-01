@@ -201,9 +201,19 @@ public sealed class DeclarationTests
 
     private static void ErrorClassesMatchTheInventoryOf(string bundle)
     {
-        var inventory = JsonNode.Parse(File.ReadAllText(
-            Path.Combine(RepoRoot(), "spec", bundle, "declaration-errors.json")))!;
-        var ids = ((JsonArray)inventory["classes"]!).Select(c => (string)c!["id"]!).ToList();
+        // A TypeSpec bundle generates the inventory; frozen 0.1 keeps its hand-maintained file.
+        var generated = Path.Combine(RepoRoot(), "spec", bundle, "schema", "generated", "DeclarationErrorCode.json");
+        List<string> ids;
+        if (File.Exists(generated))
+        {
+            ids = ((JsonArray)JsonNode.Parse(File.ReadAllText(generated))!["enum"]!).Select(c => (string)c!).ToList();
+        }
+        else
+        {
+            var inventory = JsonNode.Parse(File.ReadAllText(
+                Path.Combine(RepoRoot(), "spec", bundle, "declaration-errors.json")))!;
+            ids = ((JsonArray)inventory["classes"]!).Select(c => (string)c!["id"]!).ToList();
+        }
         var codes = Enum.GetValues<DeclarationErrorClass>().Select(c => c.ToCode()).ToList();
         Assert.Equal(ids, codes);
         foreach (var code in codes)
