@@ -104,8 +104,9 @@ string json = File.ReadAllText("agent-hooks.json");
 HookEmitter emitter = HookEmitter.FromDeclaration(json, registry);
 ```
 
-Use `FromDeclarationFile` instead when you want the SDK's file-size and
-encoding checks.
+Both methods enforce the 1 MiB size and depth limits. Use
+`FromDeclarationFile` when you also need the SDK's file-specific BOM, UTF-8,
+and regular-file checks.
 
 </TabItem>
 <TabItem label="Typed declaration">

@@ -18,7 +18,7 @@ sequential profiles; parallel profiles evaluate independent request copies.
 | `SequentialFirstDeny` | Stop at the first deny; chain transforms through later policies. | `onApproval`: `Stop` (default) or `Resume` after a lifted deny. |
 | `SequentialRunAll` | Run every policy in order, even after a deny. | None. |
 | `ParallelStrictest` | Evaluate independently and combine using the strictest verdict. | `onTransformConflict`: `Deny` (default) or `Approval`. |
-| `ParallelUnanimous` | Require agreement among independently evaluated verdicts. | `onDisagreement`: `Deny` (default) or `Approval`. |
+| `ParallelUnanimous` | Allow only when every policy allows; any non-allow verdict becomes a disagreement. | `onDisagreement`: `Deny` (default) or `Approval`. |
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
@@ -75,6 +75,8 @@ builder.WithComposition(
 
 Only the selected profile's option applies. Approval options need an
 [approval resolver](approval.mdx); without one, the deny stands.
+Under `ParallelUnanimous`, choosing `Approval` lets the resolver arbitrate the
+synthesized disagreement deny.
 See [Composition](../../concepts/composition.md) for the exact folding rules.
 
 ## Evaluate without enforcing
@@ -96,8 +98,8 @@ consulted. Switch to `Draft.Mode.Enforce` (the default) to enforce decisions.
 
 :::caution[Do not gate evaluation on the verdict alone]
 Use `result.Proceeds` for host control flow. Checking
-`result.Verdict["decision"] == "deny"` instead would accidentally enforce a
-shadow policy.
+`result.Record.Verdict.Decision == Draft.Decision.Deny` instead would
+accidentally enforce a shadow policy.
 :::
 
 ## Timeouts and failure posture
@@ -158,7 +160,7 @@ or if it throws, the original deny stands.
 | Policy deny | Deny | No |
 | Interceptor timeout, exception, reported failure, invalid verdict | Reserved `HostErrors.*` deny | Yes, with successful notification |
 | Caller cancellation or `HookOutcome.Cancellation` | Non-continuable deny | No |
-| Invalid request or approval failure | Fail-closed deny | No |
+| Invalid request, invalid transform, approval failure, or post-dispatch identity failure | Fail-closed deny | No |
 
 `ControlFailureNotice` contains `Index`, `Binding`, `Reason`, `Message`, and
 `InterceptionPoint`. Binding names are payload-free labels of 1-128 UTF-8 bytes.

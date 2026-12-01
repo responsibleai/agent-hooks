@@ -101,7 +101,8 @@ Configure redaction **before building** the emitter:
 builder.WithApprovalRedactor(context =>
 {
     // Keep decision-relevant fields; remove only the credential.
-    context["tool_call"]!["args"]!.AsObject().Remove("api_key");
+    if (context["tool_call"]?["args"] is JsonObject args)
+        args.Remove("api_key");
     return context;
 });
 ```
@@ -109,8 +110,10 @@ builder.WithApprovalRedactor(context =>
 The callback receives an isolated context clone, not the effective tool
 request. Redaction does not transform executed arguments. The resolver's
 `ContextIdentity` is computed over the **redacted** context; show that same
-context to the operator, and preserve fields needed for an informed decision.
-Returning null or throwing fails approval closed.
+context to the operator, and preserve schema-required fields. This emitter-wide
+callback may run for any interception point that consults approval, so guard
+point-specific fields as above. Returning null or throwing fails approval
+closed.
 
 ## Choose context identity
 
@@ -150,7 +153,9 @@ static HookEmitterBuilder WithHostIdentity(
 
 Custom names match `^[a-z][a-z0-9_-]*$` and must not start with `jcs`.
 Throwing `HookException` preserves its `Reason` and `Detail` in the
-fail-closed result; other exceptions map to `HostErrors.ContextInvalid`.
+fail-closed result. During emission, other exceptions map to
+`HostErrors.ContextInvalid`; during approval consultation, they map to
+`HostErrors.ApprovalResolverFailed`.
 
 </TabItem>
 <TabItem label="Identity-unbound">
