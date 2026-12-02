@@ -68,7 +68,7 @@ This adapter function accepts your framework's tool executor. It checks the
 pre-call policy before invoking the tool, then checks the result before
 releasing it to the agent:
 
-```csharp title="ToolAdapter.cs" {9-10,12,22-25}
+```csharp title="ToolAdapter.cs" {8-10,12-14,28-29,31-32}
 static async Task<Draft.ToolResult> InvokeToolAsync(
     HookEmitter emitter,
     Draft.PreToolCallRequest request,
@@ -80,6 +80,7 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
     if (!before.Proceeds)
         throw new InvalidOperationException($"Tool blocked: {before.Verdict.Reason}");
 
+    ct.ThrowIfCancellationRequested();
     var toolResult = await execute(before.Request.ToolCall, ct);
     var after = await emitter.EmitAsync(new Draft.PostToolCallRequest
     {
@@ -87,12 +88,18 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
         Sequence = nextSequence(),
         Agent = before.Request.Agent,
         Session = before.Request.Session,
+        Trace = before.Request.Trace,
+        Tenant = before.Request.Tenant,
+        Actor = before.Request.Actor,
+        Budgets = before.Request.Budgets,
+        Extensions = before.Request.Extensions,
         ToolCall = before.Request.ToolCall,
         ToolResult = toolResult,
     }, ct);
     if (!after.Proceeds)
         throw new InvalidOperationException($"Result blocked: {after.Verdict.Reason}");
 
+    ct.ThrowIfCancellationRequested();
     return after.Request.ToolResult;
 }
 ```
@@ -102,6 +109,8 @@ results to your framework's error path. `nextSequence` must allocate from the
 same per-session counter used for every other point.
 The `execute` callback should represent tool failures as a `ToolResult` with
 `IsError = true` so they also pass through the post-call check.
+Carry applicable context into the post-call request, refreshing fields such as
+budgets or trace state when the host changes them.
 
 </TabItem>
 <TabItem label="Model calls">
@@ -116,6 +125,7 @@ static Draft.PreModelCallRequest CreateModelRequest(Func<long> nextSequence) => 
     Sequence = nextSequence(),
     Agent = new() { Id = "support-agent", Framework = "my-host" },
     Session = new() { Id = "s-001" },
+    RequestId = Guid.NewGuid().ToString("N"),
     Model = new() { Id = "my-model" },
     Messages =
     [
@@ -134,6 +144,7 @@ static async Task<Draft.Response> InvokeModelAsync(
     if (!before.Proceeds)
         throw new InvalidOperationException($"Model call blocked: {before.Verdict.Reason}");
 
+    ct.ThrowIfCancellationRequested();
     var response = await execute(before.Request, ct);
     var after = await emitter.EmitAsync(new Draft.PostModelCallRequest
     {
@@ -141,19 +152,28 @@ static async Task<Draft.Response> InvokeModelAsync(
         Sequence = nextSequence(),
         Agent = before.Request.Agent,
         Session = before.Request.Session,
+        Trace = before.Request.Trace,
+        Tenant = before.Request.Tenant,
+        Actor = before.Request.Actor,
+        Budgets = before.Request.Budgets,
+        Extensions = before.Request.Extensions,
+        RequestId = before.Request.RequestId,
         Model = before.Request.Model,
         Response = response,
     }, ct);
     if (!after.Proceeds)
         throw new InvalidOperationException($"Model response blocked: {after.Verdict.Reason}");
 
+    ct.ThrowIfCancellationRequested();
     return after.Request.Response;
 }
 ```
 
 The initial request needs `Model` and `Messages`; a response needs `Content`,
 `ToolCalls`, and `FinishReason`. Use the returned response's effective
-`ToolCalls`, not the original model response.
+`ToolCalls`, not the original model response. Keep `RequestId` consistent
+across the pair to correlate concurrent model calls, and refresh context fields
+that changed during execution.
 
 </TabItem>
 <TabItem label="Wire JSON">
@@ -230,6 +250,12 @@ If startup denies, do not process input; still emit shutdown with
 full wire verdict, including any approval or transform payload; unlike the
 record, it is not payload-free.
 
+The host must persist an enforced, permitting verdict's `ResultLabels`
+alongside the data produced at that point. Later hooks with derived payloads
+should resurface them as `extensions.<interceptor-namespace>.source_labels`.
+Do not persist labels for blocked actions or treat evaluation-only labels as
+enforced. The adapter examples omit your application's label storage.
+
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((_, _) => Task.FromResult(Draft.PreToolHookResponse.Allow()))
@@ -246,10 +272,11 @@ inside your sink. See [Records](../concepts/records.md) for field meanings.
 
 ### Request construction failures
 
-Denies, invalid requests, timeouts, and dispatch cancellation are returned as
-results, not thrown as policy exceptions. Typed emission can still throw
-`JsonException` during serialization, before a record exists (for example,
-for an invalid UTF-16 string).
+Denies and reported runtime failures are returned as results, not thrown as
+policy exceptions. Check cancellation independently as in the adapter examples;
+see [timeouts and cancellation](dotnet/execution.mdx#timeouts-and-failure-posture).
+Typed emission can still throw `JsonException` during serialization, before a
+record exists (for example, for an invalid UTF-16 string).
 
 If an adapter cannot construct or serialize a request, call
 `RecordHostFailure`, then **block the action**:

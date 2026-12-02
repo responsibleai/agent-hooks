@@ -61,6 +61,9 @@ builder.WithComposition(
     onTransformConflict: Draft.ConflictResolution.Approval);
 ```
 
+An approval proceeds with the original snapshot; neither conflicting transform
+is applied. Use sequential composition when the rewrites must both take effect.
+
 </TabItem>
 <TabItem label="Disagreement">
 
@@ -70,13 +73,15 @@ builder.WithComposition(
     onDisagreement: Draft.ConflictResolution.Approval);
 ```
 
+Approving the synthesized disagreement can override a plain policy deny or an
+interceptor failure, and does not apply returned transforms. Keep `Deny` when
+those outcomes must block the action.
+
 </TabItem>
 </Tabs>
 
 Only the selected profile's option applies. Approval options need an
 [approval resolver](approval.mdx); without one, the deny stands.
-Under `ParallelUnanimous`, choosing `Approval` lets the resolver arbitrate the
-synthesized disagreement deny.
 See [Composition](../../concepts/composition.md) for the exact folding rules.
 
 ## Evaluate without enforcing
@@ -131,6 +136,14 @@ perform the guarded action inside a policy. Timeouts must be positive or
 `Timeout.InfiniteTimeSpan`. An omitted resolver timeout inherits the interceptor
 timeout.
 
+:::caution[Cancellation and synchronous work]
+Hooks and resolvers must return their tasks promptly. Synchronous work before
+returning a task can exceed the timeout and still allow; a synchronously
+completed handler can also miss a pre-cancelled caller token. Check the caller
+token in your host before executing or releasing the guarded action rather
+than relying on `EmitAsync` alone.
+:::
+
 ### Explicitly continue after control failure
 
 Use this only for advisory controls whose failure your host is allowed to
@@ -159,7 +172,7 @@ or if it throws, the original deny stands.
 | --- | --- | --- |
 | Policy deny | Deny | No |
 | Interceptor timeout, exception, reported failure, invalid verdict | Reserved `HostErrors.*` deny | Yes, with successful notification |
-| Caller cancellation or `HookOutcome.Cancellation` | Non-continuable deny | No |
+| Observed caller cancellation or `HookOutcome.Cancellation` | Non-continuable failure | No |
 | Invalid request, invalid transform, approval failure, or post-dispatch identity failure | Fail-closed deny | No |
 
 `ControlFailureNotice` contains `Index`, `Binding`, `Reason`, `Message`, and

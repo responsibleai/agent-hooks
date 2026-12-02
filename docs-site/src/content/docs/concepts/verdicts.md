@@ -23,7 +23,7 @@ An interceptor returns exactly one of three decisions.
 There is no `warn` decision. A warning is an `allow` carrying a
 `warnings` array; it is recorded on the audit record and unioned across
 all interceptors in an emission, but it never affects control flow.
-SDKs ship `Verdict.warn(...)` sugar that produces exactly that shape.
+Some SDKs provide a warning helper that produces exactly that shape.
 
 ```json
 { "decision": "allow", "warnings": [{ "reason": "quota_80_percent" }] }
@@ -52,10 +52,10 @@ the specification:
 deny  >  deny+approval  >  transform  >  allow
 ```
 
-A plain deny dominates a liftable one: if any interceptor
-unconditionally denies, consulting an approver is pointless. The order
-is not host-configurable; two hosts running the same profile must agree
-on every outcome.
+In severity-max profiles, a plain deny dominates a liftable one. With
+`parallel/unanimous` and `on_disagreement: approval`, a synthesized
+disagreement can instead be approved even when a policy returned a
+plain deny. The severity order is not host-configurable.
 
 ## Validation and fail-closed handling
 
@@ -66,5 +66,6 @@ is `transform`, an `approval` block is permitted only on `deny`, a
 `evidence` is capped at 10,240 canonical bytes. Anything malformed, and
 any interceptor that throws or times out, becomes a synthesized deny
 with a reserved reason such as `host_error:verdict_invalid` or
-`host_error:interceptor_failed`. A crashing control fails closed, never
-open.
+`host_error:interceptor_failed` by default. In the draft, an explicitly
+configured `on_error: continue` can substitute an allow after host
+notification; unanimous disagreement approval can also permit the action.

@@ -255,7 +255,9 @@ Keep metadata payload-free. Evidence has a 10,240-byte canonical size cap;
 policy verdict reasons must not start with `host_error:`, and warning reasons
 must not start with `host_error:` or `host_warning:`.
 All factory-created and manually constructed responses still undergo runtime
-validation. See [Verdicts](../../concepts/verdicts.md) and
+validation. The host must persist applicable `ResultLabels` with the produced
+data; see [result labels](../dotnet.mdx#read-results-and-audit-records),
+[Verdicts](../../concepts/verdicts.md), and
 [approval recipes](approval.mdx) for liftable denies.
 
 ## Bridge a JSON-level interceptor
