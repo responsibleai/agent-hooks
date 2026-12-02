@@ -700,7 +700,7 @@ internal static class Declarations
     {
         var doc = Parse(text);
         var f = new Findings();
-        if (Str(doc["spec"]) != HookEmitter.SpecVersion) f.Bad("/spec", $"must be \"{HookEmitter.SpecVersion}\"");
+        if (Str(doc["spec"]) != HookEmitter.LatestSpecWire) f.Bad("/spec", $"must be \"{HookEmitter.LatestSpecWire}\"");
         f.Refuse("spec_unsupported");
 
         Unknown(doc, Schema, "", f);
@@ -979,7 +979,7 @@ internal static class Declarations
         if (!buffered && Str(doc["surface"]?["exposure_bound"]) is { } exposureBound)
             resolvedSurface["exposure_bound"] = exposureBound;
 
-        var resolved = new JsonObject { ["spec"] = HookEmitter.SpecVersion };
+        var resolved = new JsonObject { ["spec"] = HookEmitter.LatestSpecWire };
         if (Str(doc["id"]) is { } id) resolved["id"] = id;
         if (doc["host"] is JsonObject host) resolved["host"] = host.DeepClone();
         resolved["configuration"] = new JsonObject

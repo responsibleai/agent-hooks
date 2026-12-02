@@ -304,7 +304,7 @@ public sealed class DeclarationTests
 
         Assert.Equal(0, factoryCalls);
         Assert.Equal(1, validatorCalls);
-        Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
+        Assert.Equal("agent-hooks/draft", resolved.Spec);
         Assert.Equal(Draft.Mode.Enforce, resolved.Configuration!.Mode);
         Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
         Assert.Equal(Draft.OnApproval.Resume, resolved.Configuration.Composition.OnApproval);

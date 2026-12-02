@@ -13,6 +13,14 @@ public sealed class HookEmitterTests
     private static readonly BindingOptions Continue = new() { Name = "guard", OnError = Draft.OnError.Continue };
 
     [Fact]
+    public void LatestSpecVersionMapsToTheDraftWireStringAndZeroIsReserved()
+    {
+        Assert.Equal(SpecVersion.Draft, HookEmitter.LatestSpecVersion);
+        Assert.Equal("agent-hooks/draft", HookEmitter.LatestSpecWire);
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(SpecVersion).ToWireString());
+    }
+
+    [Fact]
     public async Task TypedTransformIsEnforcedOnTheReturnedRequestAndProjectedOutOfTheRecord()
     {
         var records = new List<Draft.InterceptionRecord>();
@@ -483,7 +491,7 @@ public sealed class HookEmitterTests
 
         var postModel = new JsonObject
         {
-            ["spec"] = HookEmitter.SpecVersion,
+            ["spec"] = HookEmitter.LatestSpecWire,
             ["interception_point"] = "post_model_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
             ["sequence"] = 0,

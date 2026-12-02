@@ -6,12 +6,14 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
-- Breaking (C#, binary only): `HookEmitter.SpecVersion` and
-  `Jcs.ProviderName` are now static read-only properties instead of
-  `const` fields, so assemblies compiled against one SDK version no longer
-  inline a stale value. Recompile dependents; source is unchanged unless the
-  value was used where a constant is required (`case`, attribute argument,
-  default parameter value).
+- Breaking (C#): `HookEmitter.SpecVersion` (`const string`) is replaced by
+  `HookEmitter.LatestSpecVersion`, a static property returning the new
+  `SpecVersion` enum (`Draft = 1`; one member per fixed version, `0`
+  reserved). Wire strings are internal; compare a declaration's `spec` with
+  the literal `"agent-hooks/draft"`. `Jcs.ProviderName` is now a static
+  read-only property instead of a `const`. Neither is inlined into dependent
+  assemblies anymore, so a library compiled against one SDK no longer keeps a
+  stale value. Recompile dependents.
 
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
