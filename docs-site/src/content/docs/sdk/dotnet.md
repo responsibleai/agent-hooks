@@ -29,7 +29,7 @@ The `ResponsibleAI.AgentHooks` NuGet package bundles two managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec under `AgentHooks.Contracts.Draft`: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
+| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec under `AgentHooks.Contracts.Draft`: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, `AgentHooks.Contracts.Optional<T>`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
 | `AgentHooks` | The runtime under `AgentHooks`: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `HookException`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
 `AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
@@ -159,12 +159,21 @@ if (!postModel.Proceeds) return;
 // Consume postModel.Request.Response (carries any enforced transform).
 ```
 
-`EmitAsync` never throws for a deny, an unbound point (`HostErrors.NoInterceptor`),
-a validation failure (`HostErrors.ContextInvalid`), or cancellation during
-dispatch — all of those fail closed in `EmitResult` and still emit an
-`InterceptionRecord`. `EmitAsync<TRequest>` throws `JsonException` only if the
-caller-supplied object fails strict wire serialization (for example, lone
-UTF-16 surrogates).
+`EmitAsync` never throws for a deny, an unbound point, a validation failure
+(`HostErrors.ContextInvalid`), or cancellation during dispatch — all of those
+fail closed in `EmitResult` and still emit an `InterceptionRecord`:
+
+- **Unbound points:** Emitting an interception point with no bound interceptor
+  fails closed with `HostErrors.NoInterceptor` in `Draft.Mode.Enforce`
+  (`Proceeds` is `false`). Every emitted point needs at least one binding (or a
+  wildcard `Use(...)` binding).
+- **Cancellation:** Canceling the `CancellationToken` passed to `EmitAsync`
+  does **not** throw `OperationCanceledException` — it fails closed with a
+  non-continuable `HostErrors.InterceptorFailed` deny and still emits an
+  `InterceptionRecord`.
+
+`EmitAsync<TRequest>` throws `JsonException` only if the caller-supplied object
+fails strict wire serialization (for example, lone UTF-16 surrogates).
 
 ### Wire-JSON emission and record sinks
 
@@ -572,6 +581,26 @@ document, a file on disk, or a typed `Draft.HostDeclaration` instance.
    `FromDeclarationAsync` / `FromDeclarationFileAsync` when any kind uses an
    async factory).
 
+A minimal valid `agent-hooks.json` requires only `"spec"`
+(`"agent-hooks/draft"`) and `"bindings"`; all other members default to the
+specification's fail-closed values:
+
+```json
+{
+  "spec": "agent-hooks/draft",
+  "configuration": {
+    "approval": { "resolver": "operator" }
+  },
+  "bindings": [
+    {
+      "id": "document-policy",
+      "kind": "example.document_policy",
+      "config": { "permitted_collection": "public" }
+    }
+  ]
+}
+```
+
 ```csharp
 var surface = new HostSurface(
     new HashSet<Draft.Capability>
@@ -635,3 +664,56 @@ throws `DeclarationException` with `Code` set to `declaration_error:<class>`
 `invalid_field`, `inconsistent`, `surface_unsupported`,
 `reference_unresolved`, `kind_unknown`, or `binding_rejected`) and
 payload-free `Findings` carrying RFC 6901 JSON pointers.
+
+### Wire tri-state with `AgentHooks.Contracts.Optional<T>`
+
+Generated contract properties where JSON omission and explicit `null` have
+distinct meanings use `AgentHooks.Contracts.Optional<T>`, exposing `IsDefined`,
+`Value`, and an implicit conversion from `T`:
+
+- `default` (`IsDefined == false`) omits the member during JSON serialization
+  (for example, inheriting a default timeout). Accessing `Value` when
+  `IsDefined` is `false` throws `InvalidOperationException`.
+- `new Optional<T>(value)` (including `new Optional<T?>(null)`) sets
+  `IsDefined == true` and emits the value or explicit JSON `null` on the wire
+  (for example, an unbounded timeout or `identity_provider: null`).
+
+`Optional<T>` is used on `TimeoutsConfig` (`InterceptorMs`,
+`ApprovalResolverMs`), `Binding.TimeoutMs`, `Binding.Config`,
+`Configuration.IdentityProvider`, and `InterceptionRecord.DecidedBy` (as well
+as `ApprovalConfig.Resolver`, `ApprovalConfig.Redactor`, and
+`RecordsConfig.MaxBuffered`).
+
+## Host obligations, DI, and NativeAOT
+
+`HookEmitter` evaluates policies and emits records, while the surrounding host
+owns the following runtime obligations:
+
+- **Monotonic `Sequence`:** Assign a strictly increasing `Sequence` starting at
+  `0` on `agent_startup` across every interception point within a `Session.Id`,
+  including consuming the next sequence number when calling
+  `RecordHostFailure`. `HookEmitter` is stateless per emission and does not
+  generate or track sequence numbers.
+- **Verbatim RFC 3339 `Timestamp`:** Supply an RFC 3339 UTC timestamp string
+  (for example `DateTimeOffset.UtcNow.ToString("O")`) and preserve it verbatim:
+  `jcs-sha256` hashes required request members including `timestamp` verbatim,
+  so reformatting the same instant changes `input_identity`,
+  `enforced_identity`, and approval `context_identity`.
+- **`ResultLabels` (§5.4):** When `result.Proceeds` is `true`, persist
+  `result.Verdict.ResultLabels` alongside the data produced at that point (tool
+  result, model response, output) and resurface them as
+  `extensions.<interceptor-namespace>.source_labels` on downstream hooks whose
+  payload derives from that data. Never persist `ResultLabels` when
+  `result.Proceeds` is `false`.
+- **Enforcing `emitter.ToolSeamPosture`:** `emitter.ToolSeamPosture` exposes
+  the configured `Draft.ToolSeamHostError` (`Continue` or `Terminate`), which
+  the host loop must enforce when a `host_error:*` deny occurs at
+  `pre_tool_call` or `post_tool_call`.
+- **DI singleton lifetime:** `HookEmitter` is immutable and thread-safe. Build
+  it once at startup and register it as a singleton
+  (`services.AddSingleton(emitter)` or `services.AddSingleton<HookEmitter>(...)`)
+  rather than rebuilding per request or turn.
+- **NativeAOT and trimming posture:** `ResponsibleAI.AgentHooks` currently
+  relies on `JsonSchema.Net` and reflection-based `System.Text.Json`
+  serialization (`ContractSerializer`), and is not currently NativeAOT- or
+  trimming-compatible.
