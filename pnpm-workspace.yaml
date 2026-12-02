@@ -3,6 +3,10 @@ packages:
   - emitters/*
   - spec/draft
   - spec/scripts
+  - sdk/csharp
+  - sdk/go
+  - sdk/python
+  - sdk/rust
   - sdk/typescript
 
 # Versions shared by the private workspace packages, referenced as "catalog:".

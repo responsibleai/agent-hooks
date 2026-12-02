@@ -59,7 +59,8 @@
 ## Node.js tooling
 
 Use Node.js 22 or later and pnpm at the version pinned in the root
-`package.json` (`npm install --global pnpm@12.21.0` if needed). From
+`package.json`; mise installs that version from its `packageManager`
+field (see [Local toolchain setup](#local-toolchain-setup)). From
 the repository root, run `pnpm install` once for the workspace. Commit
 dependency updates in the root `pnpm-lock.yaml`. CI uses `.github/actions/setup`
 to configure Node.js 26.13.1, the pinned pnpm version, and caching, then
@@ -135,7 +136,7 @@ differs from the generated text.
 
 ```bash
 pnpm install
-pnpm build                    # build every workspace package in dependency order (needs Rust for sdk/typescript)
+pnpm build                    # build everything, including every SDK, in dependency order
 pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
 pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
@@ -178,11 +179,19 @@ With [mise](https://mise.jdx.dev/) installed, run from the repository root:
 ```bash
 mise trust
 mise install
+pnpm install
+pnpm build
 ```
 
 Activate mise in your shell, or prefix commands with `mise exec --`.
+`pnpm build` builds every package and SDK: each SDK folder has a private
+`package.json` whose `build` script runs its native toolchain, and pnpm
+orders them by their workspace dependencies (the draft generation before
+.NET, the Rust FFI library before Go). The Go build links the FFI
+library through `CGO_LDFLAGS` from `mise.toml`.
 The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
-releases within the versions used by CI, plus `uv`. Rust matches
+releases within the versions used by CI, plus `uv`; pnpm comes from the
+root `package.json`. Rust matches
 `sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
 pins together. These tools do not replace the per-SDK dependency
 installation steps below or a native C/C++ toolchain for FFI and cgo.
