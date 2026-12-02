@@ -85,12 +85,14 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:audited"
-            }
-          ]
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:audited"
+              }
+            ]
+          }
         }
       }
     ],
@@ -98,10 +100,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "https://safe"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "https://safe"
+              }
+            }
           }
         }
       }

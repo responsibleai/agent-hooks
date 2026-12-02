@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-003",
-  "title": "sequence is strictly increasing across all interception points",
+  "title": "interception points fire in strict spec order across a model-only run (the draft removes the context sequence member)",
   "spec_clause": "3.1.6, 4.1",
   "capabilities": [
     "model_calls"
@@ -25,40 +25,22 @@
     "sequence_strict": true,
     "interceptions": [
       {
-        "interception_point": "agent_startup",
-        "context": {
-          "sequence": 0
-        }
+        "interception_point": "agent_startup"
       },
       {
-        "interception_point": "input",
-        "context": {
-          "sequence": 1
-        }
+        "interception_point": "input"
       },
       {
-        "interception_point": "pre_model_call",
-        "context": {
-          "sequence": 2
-        }
+        "interception_point": "pre_model_call"
       },
       {
-        "interception_point": "post_model_call",
-        "context": {
-          "sequence": 3
-        }
+        "interception_point": "post_model_call"
       },
       {
-        "interception_point": "output",
-        "context": {
-          "sequence": 4
-        }
+        "interception_point": "output"
       },
       {
-        "interception_point": "agent_shutdown",
-        "context": {
-          "sequence": 5
-        }
+        "interception_point": "agent_shutdown"
       }
     ],
     "run_outcome": "completed"

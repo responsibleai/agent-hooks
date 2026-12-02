@@ -31,7 +31,9 @@
     {
       "at": "post_model_call",
       "return": {
-        "decision": "allow"
+        "verdict": {
+          "decision": "allow"
+        }
       }
     }
   ],

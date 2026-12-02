@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-086",
-  "title": "conflict with on_transform_conflict=approval: the arbitrating resolution substitutes AND carries the emission's §7.3 unions",
+  "title": "conflict with on_transform_conflict=approval: the allow resolution proceeds with the original snapshot (neither transform applies) AND carries the emission's §7.3 unions",
   "spec_clause": "7.3, 7.5, 7.6",
   "part": "composition/parallel_strictest",
   "capabilities": [
@@ -56,39 +56,47 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "a"
-          }
-        }
-      }
-    ],
-    [
-      {
-        "at": "pre_tool_call",
-        "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "b"
-          }
-        }
-      }
-    ],
-    [
-      {
-        "at": "pre_tool_call",
-        "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:advisory"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "a"
+              }
             }
-          ],
-          "result_labels": [
-            "ctk:label-2"
-          ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "at": "pre_tool_call",
+        "return": {
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "b"
+              }
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "at": "pre_tool_call",
+        "return": {
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:advisory"
+              }
+            ],
+            "result_labels": [
+              "ctk:label-2"
+            ]
+          }
         }
       }
     ]
@@ -98,11 +106,7 @@
       "resolve": {
         "outcome": "approve",
         "verdict": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "arbitrated"
-          }
+          "decision": "allow"
         }
       }
     }
@@ -118,7 +122,7 @@
       {
         "name": "wire_transfer",
         "args": {
-          "url": "arbitrated"
+          "url": "dirty"
         }
       }
     ],
@@ -126,7 +130,7 @@
       {
         "interception_point": "pre_tool_call",
         "assert": {
-          "verdict.decision": "transform",
+          "verdict.decision": "allow",
           "resolved_by": "approval",
           "verdict.warnings[0].reason": "ctk:advisory",
           "verdict.result_labels[0]": "ctk:label-2"
@@ -134,6 +138,6 @@
       }
     ],
     "run_outcome": "completed",
-    "identities_equal": false
+    "identities_equal": true
   }
 }

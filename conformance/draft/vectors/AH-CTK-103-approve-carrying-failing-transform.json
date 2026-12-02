@@ -1,7 +1,7 @@
 {
   "id": "AH-CTK-103",
-  "title": "approval resolution carrying a transform that fails to apply denies with host_error:transform_invalid (§5.2, §7.6, §9)",
-  "spec_clause": "5.2, 7.6, 9",
+  "title": "approval resolution approving with a transform (not an allow) fails §9 resolution validation: deny host_error:verdict_invalid, recorded as rejection",
+  "spec_clause": "9, 7.6",
   "part": "approval_seam",
   "capabilities": [
     "model_calls",
@@ -51,9 +51,11 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:needs-approval",
-        "approval": {}
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:needs-approval",
+          "approval": {}
+        }
       }
     }
   ],
@@ -64,10 +66,12 @@
         "verdict": {
           "decision": "transform",
           "transform": {
-            "path": "$target.missing.deep",
-            "value": "x"
+            "args": {
+              "url": "x"
+            }
           }
-        }
+        },
+        "verdict_invalid": true
       }
     }
   ],
@@ -89,8 +93,8 @@
         "interception_point": "pre_tool_call",
         "assert": {
           "verdict.decision": "deny",
-          "verdict.reason": "host_error:transform_invalid",
-          "resolved_by": "approval"
+          "verdict.reason": "host_error:verdict_invalid",
+          "resolved_by": "rejection"
         }
       }
     ],
