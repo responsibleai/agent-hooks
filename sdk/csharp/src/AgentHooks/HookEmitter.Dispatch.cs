@@ -34,7 +34,7 @@ public sealed partial class HookEmitter
 
         for (var i = 0; i < active.Length; i++)
         {
-            var (v, substitutedFor) = Settle(point, i, active[i], await CallAsync(point, state, active[i], ct));
+            var (v, substitutedFor) = Settle(point, i, active[i], await CallAsync(point, state, active[i], ct).ConfigureAwait(false));
             slots.Add(Verdicts.Slot(i, v, active[i].Name, substitutedFor));
             pool.Add(v);
             if (Verdicts.IsHostSynthesized(v))
@@ -42,7 +42,7 @@ public sealed partial class HookEmitter
 
             if (Verdicts.Decision(v) == "deny")
             {
-                if (await ConsultAsync(point, state, v, ct) is not { } c)
+                if (await ConsultAsync(point, state, v, ct).ConfigureAwait(false) is not { } c)
                     return new(Verdicts.WithUnions(v, pool), i, slots, Truncated(i), resolvedBy);
                 if (!c.Permitted)
                     return new(Verdicts.WithUnions(c.Verdict, [.. pool, c.Verdict]), Verdicts.IsHostSynthesized(c.Verdict) ? null : i, slots, Truncated(i), "rejection");
@@ -69,7 +69,7 @@ public sealed partial class HookEmitter
         var slots = new List<JsonObject>();
         for (var i = 0; i < active.Length; i++)
         {
-            var (v, substitutedFor) = Settle(point, i, active[i], await CallAsync(point, state, active[i], ct));
+            var (v, substitutedFor) = Settle(point, i, active[i], await CallAsync(point, state, active[i], ct).ConfigureAwait(false));
             if (Verdicts.Decision(v) == "transform" && Fold(point, state, v) is { } failure)
             {
                 slots.Add(Verdicts.Slot(i, failure, active[i].Name, substitutedFor));
@@ -78,13 +78,13 @@ public sealed partial class HookEmitter
             all.Add(v);
             slots.Add(Verdicts.Slot(i, v, active[i].Name, substitutedFor));
         }
-        return await AggregateAsync(point, state, all, slots, ct);
+        return await AggregateAsync(point, state, all, slots, ct).ConfigureAwait(false);
     }
 
     private async Task<Outcome> ParallelAsync(Draft.InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
     {
         var snapshot = (JsonObject)state.DeepClone();
-        var failures = await Task.WhenAll(active.Select(b => CallAsync(point, snapshot, b, ct)));
+        var failures = await Task.WhenAll(active.Select(b => CallAsync(point, snapshot, b, ct))).ConfigureAwait(false);
         var all = new List<JsonObject>();
         var slots = new List<JsonObject>();
         for (var i = 0; i < active.Length; i++)
@@ -93,7 +93,7 @@ public sealed partial class HookEmitter
             all.Add(v);
             slots.Add(Verdicts.Slot(i, v, active[i].Name, substitutedFor));
         }
-        return await AggregateAsync(point, state, all, slots, ct);
+        return await AggregateAsync(point, state, all, slots, ct).ConfigureAwait(false);
     }
 
     /// <summary>Severity-max aggregation (§7.3) with the parallel conflict rules (§7.5), then at most one consultation.</summary>
@@ -128,7 +128,7 @@ public sealed partial class HookEmitter
         combined = Verdicts.WithUnions(combined, all);
 
         string? resolvedBy = null;
-        if (await ConsultAsync(point, state, combined, ct) is { } c)
+        if (await ConsultAsync(point, state, combined, ct).ConfigureAwait(false) is { } c)
         {
             if (c.Permitted)
             {
@@ -153,7 +153,7 @@ public sealed partial class HookEmitter
         HookOutcome outcome;
         try
         {
-            var (timedOut, value) = await RaceAsync(binding.Timeout, t => binding.Interceptor.InterceptAsync(call, t), ct);
+            var (timedOut, value) = await RaceAsync(binding.Timeout, t => binding.Interceptor.InterceptAsync(call, t), ct).ConfigureAwait(false);
             if (timedOut) return (null, new(HostErrors.InterceptorTimeout, "timeout", true));
             outcome = value!;
         }
@@ -283,7 +283,7 @@ public sealed partial class HookEmitter
         JsonObject resolution;
         try
         {
-            var (timedOut, value) = await RaceAsync(_resolverTimeout, t => _resolver.ResolveAsync(request, t), ct);
+            var (timedOut, value) = await RaceAsync(_resolverTimeout, t => _resolver.ResolveAsync(request, t), ct).ConfigureAwait(false);
             if (timedOut) return Fail(HostErrors.ApprovalResolverFailed, "timeout");
             resolution = value!;
         }
@@ -320,13 +320,13 @@ public sealed partial class HookEmitter
     private static async Task<(bool TimedOut, T? Value)> RaceAsync<T>(
         TimeSpan limit, Func<CancellationToken, Task<T>> run, CancellationToken ct)
     {
-        if (limit == Timeout.InfiniteTimeSpan) return (false, await run(ct));
+        if (limit == Timeout.InfiniteTimeSpan) return (false, await run(ct).ConfigureAwait(false));
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         linked.CancelAfter(limit);
         var task = run(linked.Token);
         try
         {
-            return (false, await task.WaitAsync(linked.Token));
+            return (false, await task.WaitAsync(linked.Token).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
         {

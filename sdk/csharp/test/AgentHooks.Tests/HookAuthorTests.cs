@@ -181,6 +181,77 @@ public sealed class HookAuthorTests
         Assert.Equal(JsonValueKind.Object, request.ToolResult.Value.ValueKind);
     }
 
+    [Theory]
+    [InlineData("agent-startup")]
+    [InlineData("input")]
+    [InlineData("pre-model-call")]
+    [InlineData("post-model-call")]
+    [InlineData("pre-tool-call")]
+    [InlineData("post-tool-call")]
+    [InlineData("output")]
+    [InlineData("agent-shutdown")]
+    public async Task SynchronousTypedDelegateOverloadsDispatchAcrossAllEightPoints(string example)
+    {
+        var builder = HookEmitter.CreateBuilder();
+        var named = new BindingOptions { Name = "sync-policy" };
+        switch (example)
+        {
+            case "agent-startup":
+                builder.OnAgentStartup(_ => Draft.AgentStartupHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "input":
+                builder.OnInput(_ => Draft.InputHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "pre-model-call":
+                builder.OnPreModelCall(_ => Draft.PreModelHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "post-model-call":
+                builder.OnPostModelCall(_ => Draft.PostModelHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "pre-tool-call":
+                builder.OnPreToolCall(_ => Draft.PreToolHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "post-tool-call":
+                builder.OnPostToolCall(_ => Draft.PostToolHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "output":
+                builder.OnOutput(_ => Draft.OutputHookResponse.Deny("sync_blocked"), named);
+                break;
+            case "agent-shutdown":
+                builder.OnAgentShutdown(_ => Draft.AgentShutdownHookResponse.Deny("sync_blocked"), named);
+                break;
+        }
+
+        var result = await builder.Build().EmitAsync(Request(example));
+
+        Assert.False(result.Proceeds);
+        Assert.Equal("sync_blocked", result.Verdict.Reason);
+        Assert.Equal("sync-policy", Assert.Single(result.Record.Verdicts!).Name);
+    }
+
+    [Fact]
+    public async Task SynchronousUseDelegateOverloadEvaluatesAndHandlesExceptions()
+    {
+        var allowEmitter = HookEmitter.CreateBuilder()
+            .Use(
+                _ => new JsonObject { ["verdict"] = new JsonObject { ["decision"] = "allow" } },
+                new BindingOptions { Name = "sync-raw" },
+                Draft.InterceptionPoint.PreToolCall)
+            .Build();
+
+        var allowed = await allowEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.True(allowed.Proceeds);
+        Assert.Equal("sync-raw", Assert.Single(allowed.Record.Verdicts!).Name);
+
+        var failingEmitter = HookEmitter.CreateBuilder()
+            .Use((Func<HookCall, HookOutcome>)(_ => throw new InvalidOperationException("boom")))
+            .Build();
+
+        var failed = await failingEmitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.False(failed.Proceeds);
+        Assert.Equal(HostErrors.InterceptorFailed, failed.Verdict.Reason);
+    }
+
     [Fact]
     public async Task InvalidRegistrationThrowsWithoutChangingTheBuilder()
     {
@@ -189,7 +260,9 @@ public sealed class HookAuthorTests
         Assert.Throws<ArgumentException>(() => builder.AddHook(new object()));
         Assert.Throws<ArgumentException>(() => builder.AddHook(new PolicyHook(), new BindingOptions { Name = "" }));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddHook(new PolicyHook(), new BindingOptions { Timeout = TimeSpan.Zero }));
-        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall(null!));
+        Assert.Throws<ArgumentNullException>(() => builder.Use((Func<HookCall, HookOutcome>)null!));
+        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall((Func<Draft.PreToolCallRequest, CancellationToken, Task<Draft.PreToolHookResponse>>)null!));
+        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall((Func<Draft.PreToolCallRequest, Draft.PreToolHookResponse>)null!));
         Assert.Throws<ArgumentNullException>(() => Draft.PreToolHookResponse.Deny(null!));
 
         var result = await builder.Build().EmitAsync(HookEmitterTests.PreToolCall());

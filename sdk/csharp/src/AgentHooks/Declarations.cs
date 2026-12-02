@@ -19,7 +19,11 @@ namespace AgentHooks;
 /// <param name="ToolSeamPosture">The tool-seam host-error posture implemented by the host.</param>
 public sealed record HostSurface(IReadOnlySet<Draft.Capability> Capabilities, Draft.ToolSeamHostError ToolSeamPosture = Draft.ToolSeamHostError.Continue)
 {
-    /// <summary>Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output, and <see cref="Draft.ToolSeamHostError.Continue" />.</summary>
+    /// <summary>
+    /// Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output
+    /// (inferred from the absence of <see cref="Draft.Capability.Streaming" />), and
+    /// <see cref="Draft.ToolSeamHostError.Continue" />.
+    /// </summary>
     public static HostSurface Default { get; } = new(new HashSet<Draft.Capability>
     {
         Draft.Capability.HostDeclaration, Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.ParallelToolCalls,
@@ -70,14 +74,6 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
     /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
     /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
-    /// <returns>This registry instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddKind(string kind, Func<BindingDefinition, IHookInterceptor> factory) =>
-        AddKind(kind, factory, null);
-
-    /// <summary>Registers a factory that instantiates low-level interceptors for bindings of <paramref name="kind" />.</summary>
-    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
-    /// <param name="factory">Factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
     /// <param name="validateConfig">
     /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
     /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
@@ -87,11 +83,34 @@ public sealed class HostRegistry(HostSurface? surface = null)
     public HostRegistry AddKind(
         string kind,
         Func<BindingDefinition, IHookInterceptor> factory,
-        Action<BindingDefinition>? validateConfig)
+        Action<BindingDefinition>? validateConfig = null)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(factory);
         Kinds[kind] = new(factory, null, null, null, validateConfig);
+        return this;
+    }
+
+    /// <summary>
+    /// Registers an asynchronous factory that instantiates low-level interceptors for bindings of
+    /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
+    /// </summary>
+    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
+    /// <param name="factory">Asynchronous factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
+    /// <param name="validateConfig">
+    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
+    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
+    /// </param>
+    /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
+    public HostRegistry AddKind(
+        string kind,
+        Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> factory,
+        Action<BindingDefinition>? validateConfig = null)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(factory);
+        Kinds[kind] = new(null, null, factory, null, validateConfig);
         return this;
     }
 
@@ -119,29 +138,6 @@ public sealed class HostRegistry(HostSurface? surface = null)
     }
 
     /// <summary>
-    /// Registers an asynchronous factory that instantiates low-level interceptors for bindings of
-    /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
-    /// </summary>
-    /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
-    /// <param name="factory">Asynchronous factory creating an <see cref="IHookInterceptor" /> from a <see cref="BindingDefinition" />.</param>
-    /// <param name="validateConfig">
-    /// Optional validator invoked before instantiation and during <see cref="HookEmitter.ValidateDeclaration(string, HostRegistry)" />.
-    /// Throw any exception to refuse the binding with <c>declaration_error:binding_rejected</c>.
-    /// </param>
-    /// <returns>This registry instance for fluent chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddKindAsync(
-        string kind,
-        Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> factory,
-        Action<BindingDefinition>? validateConfig = null)
-    {
-        ArgumentNullException.ThrowIfNull(kind);
-        ArgumentNullException.ThrowIfNull(factory);
-        Kinds[kind] = new(null, null, factory, null, validateConfig);
-        return this;
-    }
-
-    /// <summary>
     /// Registers an asynchronous factory that instantiates typed hook objects (implementing one or more generated
     /// per-point hook interfaces such as <see cref="Draft.IPreToolCallHook" />) for bindings of
     /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
@@ -154,7 +150,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// </param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddHookKindAsync(
+    public HostRegistry AddHookKind(
         string kind,
         Func<BindingDefinition, CancellationToken, Task<object>> factory,
         Action<BindingDefinition>? validateConfig = null)
@@ -226,8 +222,10 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Sets the notifier invoked before an <c>on_error: continue</c> substitution takes effect.</summary>
     /// <param name="notifier">Callback invoked with each <see cref="ControlFailureNotice" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="notifier" /> is <see langword="null" />.</exception>
     public HostRegistry OnControlFailure(Action<ControlFailureNotice> notifier)
     {
+        ArgumentNullException.ThrowIfNull(notifier);
         Notifier = notifier;
         return this;
     }
@@ -235,8 +233,10 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Sets the sink that receives every emitted <see cref="Draft.InterceptionRecord" />.</summary>
     /// <param name="sink">Callback invoked once per emission.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="sink" /> is <see langword="null" />.</exception>
     public HostRegistry WithRecordSink(Action<Draft.InterceptionRecord> sink)
     {
+        ArgumentNullException.ThrowIfNull(sink);
         Sink = sink;
         return this;
     }
@@ -262,6 +262,13 @@ public sealed class DeclarationException(string code, IReadOnlyList<DeclarationF
 {
     /// <summary>Gets the <c>declaration_error:*</c> refusal class (§7.7.6).</summary>
     public string Code { get; } = code;
+
+    /// <summary>
+    /// Gets the parsed <see cref="Draft.DeclarationErrorCode" /> for <see cref="Code" />, or <see langword="null" />
+    /// when <see cref="Code" /> is not a recognized wire error code.
+    /// </summary>
+    public Draft.DeclarationErrorCode? ErrorCode { get; } =
+        Draft.DeclarationErrorCodeExtensions.TryParseWire(code, out var parsed) ? parsed : null;
 
     /// <summary>Gets the payload-free findings explaining why the declaration was refused.</summary>
     public IReadOnlyList<DeclarationFinding> Findings { get; } = findings;
@@ -389,7 +396,7 @@ public sealed partial class HookEmitter
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
-        return (await Declarations.LoadAsync(json, registry, cancellationToken)).Build();
+        return (await Declarations.LoadAsync(json, registry, cancellationToken).ConfigureAwait(false)).Build();
     }
 
     /// <summary>
@@ -398,19 +405,20 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
-    /// <param name="cancellationToken">A token that cancels asynchronous kind factory invocations.</param>
+    /// <param name="cancellationToken">A token that cancels asynchronous file reading and kind factory invocations.</param>
     /// <returns>A task resolving to an immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
     /// The file cannot be read, exceeds 1 MiB, starts with a UTF-8 BOM, or is invalid UTF-8
     /// (<c>declaration_error:unreadable</c>), or the document fails a subsequent §7.7.6 validation stage.
     /// </exception>
-    public static Task<HookEmitter> FromDeclarationFileAsync(
+    public static async Task<HookEmitter> FromDeclarationFileAsync(
         string path, HostRegistry registry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
-        return FromDeclarationAsync(Declarations.ReadDocument(path), registry, cancellationToken);
+        var json = await Declarations.ReadDocumentAsync(path, cancellationToken).ConfigureAwait(false);
+        return await FromDeclarationAsync(json, registry, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -435,10 +443,14 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Gets a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
+    /// Returns a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
     /// when built programmatically.
     /// </summary>
-    public Draft.HostDeclaration? Declaration =>
+    /// <returns>
+    /// A freshly deserialized <see cref="Draft.HostDeclaration" /> representing the resolved declaration, or
+    /// <see langword="null" /> if this emitter was built programmatically.
+    /// </returns>
+    public Draft.HostDeclaration? GetDeclaration() =>
         _resolvedDeclarationJson is null
             ? null
             : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
@@ -493,13 +505,52 @@ internal static class Declarations
         {
             throw Unreadable($"the declaration cannot be read: {e.GetType().Name}");
         }
+        return DecodeDocument(bytes);
+    }
+
+    /// <summary>Asynchronously reads a declaration file as BOM-less UTF-8 of at most <see cref="MaxDocumentBytes"/> bytes (§7.7.6).</summary>
+    internal static async Task<string> ReadDocumentAsync(string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] bytes;
+        try
+        {
+            if (!new FileInfo(path).Exists)
+                throw Unreadable("the declaration is not a regular file");
+            var stream = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using (stream.ConfigureAwait(false))
+            {
+                bytes = new byte[MaxDocumentBytes + 1];
+                var read = 0;
+                while (read < bytes.Length)
+                {
+                    var n = await stream.ReadAsync(bytes.AsMemory(read, bytes.Length - read), cancellationToken).ConfigureAwait(false);
+                    if (n == 0) break;
+                    read += n;
+                }
+                if (read > MaxDocumentBytes)
+                    throw Unreadable($"the declaration exceeds {MaxDocumentBytes} bytes");
+                Array.Resize(ref bytes, read);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException)
+        {
+            throw Unreadable($"the declaration cannot be read: {e.GetType().Name}");
+        }
+        return DecodeDocument(bytes);
+    }
+
+    private static string DecodeDocument(byte[] bytes)
+    {
         if (bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
             throw Unreadable("the declaration starts with a byte order mark");
         try { return StrictUtf8.GetString(bytes); }
         catch (DecoderFallbackException) { throw Unreadable("the declaration is not valid UTF-8"); }
-
-        static DeclarationException Unreadable(string detail) => new("declaration_error:unreadable", [new("", detail)]);
     }
+
+    private static DeclarationException Unreadable(string detail) => new("declaration_error:unreadable", [new("", detail)]);
 
     private sealed class Findings : List<DeclarationFinding>
     {
@@ -597,7 +648,7 @@ internal static class Declarations
             else if (registration.AsyncInterceptorFactory is { } asyncInterceptor)
             {
                 IHookInterceptor? interceptor;
-                try { interceptor = await asyncInterceptor(definition, cancellationToken); }
+                try { interceptor = await asyncInterceptor(definition, cancellationToken).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
@@ -621,7 +672,7 @@ internal static class Declarations
             else
             {
                 object? hook;
-                try { hook = await registration.AsyncHookFactory!(definition, cancellationToken); }
+                try { hook = await registration.AsyncHookFactory!(definition, cancellationToken).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");

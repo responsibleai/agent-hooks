@@ -91,6 +91,15 @@ public sealed partial class HookEmitter
     /// <summary>Gets the emitter's enforcement mode (§8).</summary>
     public Draft.Mode Mode { get; }
 
+    /// <summary>Gets the emitter's composition profile (§7).</summary>
+    public Draft.CompositionProfile CompositionProfile => _profile;
+
+    /// <summary>
+    /// Gets the configured context identity provider name (§10.1), or <see langword="null" /> when no identity
+    /// provider is configured.
+    /// </summary>
+    public string? IdentityProviderName => _identity?.Name;
+
     /// <summary>Gets the host's posture when a tool seam yields a host error (§7.7.3).</summary>
     public Draft.ToolSeamHostError ToolSeamPosture { get; }
 
@@ -117,7 +126,7 @@ public sealed partial class HookEmitter
     {
         ArgumentNullException.ThrowIfNull(request);
         var wire = ContractSerializer.Serialize(request);
-        var result = await EmitAsync(wire, cancellationToken);
+        var result = await EmitAsync(wire, cancellationToken).ConfigureAwait(false);
         var effective = JsonNode.DeepEquals(result.Request, wire) ? request : ContractSerializer.Deserialize<TRequest>(result.Request);
         return new(result.Proceeds, effective, result.Verdict, result.Record);
     }
@@ -168,7 +177,7 @@ public sealed partial class HookEmitter
                 outcome = Outcome.Synthesized(HostErrors.ContextInvalid, $"identity provider failed: {e.GetType().Name} (see spec §10.1)");
             }
         }
-        outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken);
+        outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken).ConfigureAwait(false);
         var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, active.Length);
         return new(Mode == Draft.Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
     }

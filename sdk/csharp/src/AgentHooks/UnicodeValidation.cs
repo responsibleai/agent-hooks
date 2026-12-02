@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
@@ -13,6 +14,8 @@ namespace AgentHooks;
 /// <summary>Rejects lone UTF-16 surrogates in strings, JSON elements, and object graphs before UTF-8 serialization replaces them with U+FFFD.</summary>
 internal static class UnicodeValidation
 {
+    private static readonly ConcurrentDictionary<Type, PropertyInfo[]> ReadablePropertiesCache = new();
+
     internal static bool IsValidString(string value)
     {
         for (var i = 0; i < value.Length; i++)
@@ -157,12 +160,16 @@ internal static class UnicodeValidation
                 continue;
             }
 
-            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            {
-                if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
-                if (property.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition == JsonIgnoreCondition.Always) continue;
+            foreach (var property in GetReadableProperties(type))
                 stack.Push((property.GetValue(current), depth + 1));
-            }
         }
     }
+
+    private static PropertyInfo[] GetReadableProperties(Type type) =>
+        ReadablePropertiesCache.GetOrAdd(type, static t => t
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(static p => p.CanRead &&
+                p.GetIndexParameters().Length == 0 &&
+                p.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition != JsonIgnoreCondition.Always)
+            .ToArray());
 }
