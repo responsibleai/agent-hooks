@@ -222,7 +222,7 @@ public sealed class DeclarationTests
         Assert.Null(resolved["bindings"]![0]!["config"]);
         Assert.IsType<JsonObject>(resolved["bindings"]![1]!["config"]);
 
-        var typed = emitter.Declaration!;
+        var typed = emitter.GetDeclaration()!;
         Assert.Equal("ops-host", typed.Id);
         Assert.Equal("example-host", typed.Host!.Name);
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
@@ -230,7 +230,7 @@ public sealed class DeclarationTests
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
         typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.Declaration!.Configuration!.Mode);
+        Assert.Equal(Draft.Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
@@ -245,6 +245,7 @@ public sealed class DeclarationTests
         var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(declaration, Registry()));
 
         Assert.Equal("declaration_error:malformed", error.Code);
+        Assert.Equal(Draft.DeclarationErrorCode.Malformed, error.ErrorCode);
     }
 
     [Theory]
@@ -271,16 +272,18 @@ public sealed class DeclarationTests
         var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(json, registry));
 
         Assert.Equal("declaration_error:binding_rejected", error.Code);
+        Assert.Equal(Draft.DeclarationErrorCode.BindingRejected, error.ErrorCode);
         Assert.Equal("/bindings/0", Assert.Single(error.Findings).Pointer);
         Assert.Equal(1, calls);
     }
 
     [Fact]
-    public void AddIdentityProviderRejectsNullProvider()
+    public void HostRegistryRejectsNullArguments()
     {
-        var error = Assert.Throws<ArgumentNullException>(() => new HostRegistry().AddIdentityProvider(null!));
-
-        Assert.Equal("provider", error.ParamName);
+        var registry = new HostRegistry();
+        Assert.Equal("provider", Assert.Throws<ArgumentNullException>(() => registry.AddIdentityProvider(null!)).ParamName);
+        Assert.Equal("notifier", Assert.Throws<ArgumentNullException>(() => registry.OnControlFailure(null!)).ParamName);
+        Assert.Equal("sink", Assert.Throws<ArgumentNullException>(() => registry.WithRecordSink(null!)).ParamName);
     }
 
     [Fact]
@@ -340,12 +343,12 @@ public sealed class DeclarationTests
         var syncFactoryCalls = 0;
         var registry = new HostRegistry()
             .AddHookKind("example.typed_sync", _ => { syncFactoryCalls++; return new EscalatingToolHook(); })
-            .AddHookKindAsync("example.typed_async", async (_, ct) =>
+            .AddHookKind("example.typed_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowPostToolHook();
             })
-            .AddKindAsync("example.raw_async", async (_, ct) =>
+            .AddKind("example.raw_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowRaw();
@@ -358,13 +361,34 @@ public sealed class DeclarationTests
 
         var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
         Assert.Equal(1, syncFactoryCalls);
-        Assert.NotNull(emitter.Declaration);
-        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.Declaration!, registry));
+        Assert.NotNull(emitter.GetDeclaration());
+        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.GetDeclaration()!, registry));
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);
         Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
         Assert.Equal("operator_approved", result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task FromDeclarationFileAsyncReadsAsynchronouslyAndHonorsCancellation()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, Document, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            var emitter = await HookEmitter.FromDeclarationFileAsync(path, Registry());
+            Assert.NotNull(emitter.GetDeclaration());
+
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => HookEmitter.FromDeclarationFileAsync(path, Registry(), cancelled.Token));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -383,7 +407,7 @@ public sealed class DeclarationTests
         }
         """;
 
-        var emptyRegistry = new HostRegistry().AddHookKind("example.hook", _ => new object());
+        var emptyRegistry = new HostRegistry().AddHookKind("example.hook", _ => new MarkerOnlyHook());
         var err1 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(omittedAt, emptyRegistry));
         Assert.Equal("declaration_error:binding_rejected", err1.Code);
         Assert.Equal("/bindings/0", Assert.Single(err1.Findings).Pointer);
@@ -397,6 +421,8 @@ public sealed class DeclarationTests
         Assert.Equal("declaration_error:binding_rejected", err3.Code);
         Assert.Equal("/bindings/0", Assert.Single(err3.Findings).Pointer);
     }
+
+    private sealed class MarkerOnlyHook : Draft.IHook;
 
     private sealed class Deny : IHookInterceptor
     {

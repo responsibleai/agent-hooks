@@ -14,7 +14,7 @@ import { getJsonSchema } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 import {
-  ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
+  ApprovalRequestHelpers, hookInterfaceName, LiftableDenyHelpers, PointHookInterfaces, ResponseFactories,
 } from "./hook-authoring.js";
 import { OperationHandler } from "./operation-handler.js";
 import {
@@ -28,6 +28,8 @@ export const $lib = createTypeSpecLibrary({
 
 type Declaration = Model | Enum | Union;
 type UnionContractInfo = ReturnType<typeof unionInfo>;
+
+const RESERVED_CONTRACT_NAMES = [...POINT_METADATA_TYPE_NAMES, "IHook", "IHookRequest"];
 
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
@@ -60,6 +62,34 @@ function closedProjection(type: Type): Model | undefined {
   return sources.size === 1 && source?.name && source.properties.size === type.properties.size ? source : undefined;
 }
 
+function csharpContractName(type: Declaration, hint: string, policy: ReturnType<typeof cs.createCSharpNamePolicy>): string {
+  const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
+  const sourceName = type.name;
+  if (type.kind === "Model" && sourceName === "JsonObject") {
+    // Avoid colliding with System.Text.Json.Nodes.JsonObject when callers import both namespaces.
+    return "JsonMap";
+  }
+  if (type.kind === "Model" && sourceName === "TransformVerdict" && templateArguments?.length === 1) {
+    const arg = templateArguments[0];
+    if (!("name" in arg) || typeof arg.name !== "string" || !arg.name) {
+      throw new Error("Unsupported unnamed template argument.");
+    }
+    const prefix = arg.name.endsWith("HookTransform")
+      ? arg.name.slice(0, -"HookTransform".length)
+      : arg.name;
+    return policy.getName(`${prefix}TransformVerdict`, "class");
+  }
+  return policy.getName(
+    templateArguments
+      ? `${sourceName}${templateArguments.map((arg) => {
+        if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
+        return arg.name;
+      }).join("")}`
+      : sourceName || hint,
+    "class",
+  );
+}
+
 /**
  * Collect concrete contracts, including instantiated verdicts and anonymous
  * metadata. Keep the TypeSpec objects as identities for Alloy's reference binder.
@@ -69,7 +99,7 @@ function contracts(program: Program) {
   if (!namespace) throw new Error("Missing AgentHooks namespace.");
   const names = new Map<Declaration, string>();
   const aliases = new Map<Model, Model>();
-  const usedNames = new Set<string>(POINT_METADATA_TYPE_NAMES);
+  const usedNames = new Set<string>(RESERVED_CONTRACT_NAMES);
   const policy = cs.createCSharpNamePolicy();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
@@ -86,17 +116,7 @@ function contracts(program: Program) {
       return visit(projected, hint);
     }
     if (names.has(type)) return;
-    const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.name;
-    const name = policy.getName(
-      templateArguments
-        ? `${sourceName}${templateArguments.map((arg) => {
-          if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
-          return arg.name;
-        }).join("")}`
-        : sourceName || hint,
-      "class",
-    );
+    const name = csharpContractName(type, hint, policy);
     if (usedNames.has(name)) throw new Error(`Duplicate C# contract name: ${name}`);
     usedNames.add(name);
     if (type.kind === "Enum") {
@@ -152,7 +172,29 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { names, aliases, handlers };
+  const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
+  const variantUnionCounts = new Map<Model, number>();
+  for (const info of unions) {
+    for (const model of info.models) {
+      variantUnionCounts.set(model, (variantUnionCounts.get(model) ?? 0) + 1);
+    }
+  }
+  const exclusiveUnions = new Set<Union>();
+  for (const info of unions) {
+    if (info.models.every((model) => variantUnionCounts.get(model) === 1)) {
+      exclusiveUnions.add(info.type);
+    } else {
+      const current = names.get(info.type)!;
+      const interfaceName = /^I[A-Z]/.test(current) ? current : `I${current}`;
+      if (interfaceName !== current) {
+        if (usedNames.has(interfaceName)) throw new Error(`Duplicate C# contract name: ${interfaceName}`);
+        usedNames.delete(current);
+        usedNames.add(interfaceName);
+        names.set(info.type, interfaceName);
+      }
+    }
+  }
+  return { names, aliases, handlers, unions, exclusiveUnions };
 }
 
 function unionInfo(type: Union) {
@@ -181,7 +223,6 @@ function xmlDocComments(type: Type): Children | undefined {
 }
 
 function ContractProperty(props: { type: ModelProperty }): Children {
-  const { $ } = useTsp();
   const property = props.type;
   const type = unwrap(property.type);
   const value = literal(type);
@@ -202,10 +243,6 @@ function ContractProperty(props: { type: ModelProperty }): Children {
       attributes.push(<cs.Attribute name="JsonIgnore" args={["Condition = JsonIgnoreCondition.WhenWritingNull"]} />);
     } else if (constant) {
       attributes.push(<cs.Attribute name="JsonRequired" />);
-    }
-    const scalar = nullableInner(type) ?? type;
-    if (scalar.kind === "Scalar" && $.scalar.getStdBase(scalar)?.name === "integer") {
-      attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
     }
   }
   const expression = <ef.TypeExpression type={type} />;
@@ -233,7 +270,7 @@ function ContractProperty(props: { type: ModelProperty }): Children {
           ? code`<exception cref="JsonException">The assigned non-null value does not equal <c>${String(value)}</c>.</exception>`
           : code`<exception cref="JsonException">The assigned value does not equal <c>${String(value)}</c>.</exception>`}
       </List>
-    : propertyDoc;
+    : propertyDoc ?? <cs.DocSummary>{code`Gets or sets the <c>${property.name}</c> wire property.`}</cs.DocSummary>;
   return <>
     {optionalConstant && <>
       <cs.Field private name={backingField} type={code`${expression}?`} />
@@ -252,7 +289,7 @@ function ContractProperty(props: { type: ModelProperty }): Children {
   </>;
 }
 
-function UnionContract(props: { type: Union; name: string; info: UnionContractInfo }): Children {
+function UnionContract(props: { type: Union; name: string; info: UnionContractInfo; isAbstractClass: boolean }): Children {
   const { models, discriminator } = props.info;
   const name = `${props.name}JsonConverter`;
   const reference = <cs.Reference refkey={ef.efRefkey(props.type)} />;
@@ -264,8 +301,13 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
     </cs.DocSummary>
   );
   return <>
-    <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
-      attributes={[<JsonConverterAttribute name={name} />]} doc={doc} />
+    {props.isAbstractClass
+      ? <cs.ClassDeclaration public abstract name={props.name} refkey={ef.efRefkey(props.type)}
+          attributes={[<JsonConverterAttribute name={name} />]} doc={doc}>
+          <cs.Constructor internal />
+        </cs.ClassDeclaration>
+      : <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
+          attributes={[<JsonConverterAttribute name={name} />]} doc={doc} />}
     <hbr /><hbr />
     <JsonConverterDeclaration name={name}
       baseType={code`DiscriminatedUnionJsonConverter<${reference}>`}
@@ -287,21 +329,37 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
   </>;
 }
 
-function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
-  const interfaces = props.unions.filter((union) => union.models.includes(props.type))
+function ModelContract(props: {
+  type: Model;
+  name: string;
+  unions: UnionContractInfo[];
+  exclusiveUnions: ReadonlySet<Union>;
+  isHookRequest: boolean;
+  partial?: boolean;
+}): Children {
+  const matchingUnions = props.unions.filter((union) => union.models.includes(props.type));
+  const baseUnion = matchingUnions.find((union) => props.exclusiveUnions.has(union.type));
+  const interfaces: Children[] = matchingUnions
+    .filter((union) => !props.exclusiveUnions.has(union.type))
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
+  if (props.isHookRequest) {
+    interfaces.push("IHookRequest");
+  }
+  const baseType = baseUnion ? <cs.Reference refkey={ef.efRefkey(baseUnion.type)} /> : undefined;
+  const fallbackDoc = <cs.DocSummary>{code`Draft specification contract model <c>${props.name}</c>.`}</cs.DocSummary>;
   // The framework owns ordinary model declarations. Alloy supplies dictionaries
   // and extension-data members, which the C# framework does not yet expose.
   if (closed(props.type)) {
     return <ef.ClassDeclaration public sealed partial={props.partial} type={props.type} name={props.name}
-      jsonAttributes interfaceTypes={interfaces}
+      jsonAttributes baseType={baseType} interfaceTypes={interfaces}
+      doc={xmlDocComments(props.type) ?? fallbackDoc}
       attributes={[<cs.Attribute name="JsonUnmappedMemberHandling" args={["JsonUnmappedMemberHandling.Disallow"]} />]} />;
   }
   const dictionary = props.type.properties.size === 0;
-  return <cs.ClassDeclaration public sealed name={props.name} refkey={ef.efRefkey(props.type)}
+  return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces}
-    baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
-    doc={xmlDocComments(props.type)}>
+    baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : baseType}
+    doc={xmlDocComments(props.type) ?? fallbackDoc}>
     <For each={[...props.type.properties.values()]} doubleHardline>
       {(property) => <ef.Property type={property} jsonAttributes />}
     </For>
@@ -318,16 +376,20 @@ const header = "// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-gen
 
 function GeneratedContracts(): Children {
   const { program } = useTsp();
-  const { names, aliases, handlers } = contracts(program);
+  const { names, aliases, handlers, unions, exclusiveUnions } = contracts(program);
   const points = resolvePointMetadata(program);
-  const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
+  const requestModels = new Set<Model>(points.entries.map((entry) => entry.requestModel));
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
   const approvalRequest = approvalOperation
     ? unwrap([...approvalOperation.parameters.properties.values()][0].type)
     : undefined;
+  const liftableDeny = approvalRequest?.kind === "Model" && approvalRequest.properties.get("verdict")
+    ? unwrap(approvalRequest.properties.get("verdict")!.type)
+    : undefined;
   const partialModels = new Set<Type>(points.entries.map((entry) => entry.responseModel));
   if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
+  if (liftableDeny?.kind === "Model") partialModels.add(liftableDeny);
   const overrides = new Experimental_ComponentOverridesConfig()
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} /> })
     .forTypeKind("Intrinsic", {
@@ -336,7 +398,7 @@ function GeneratedContracts(): Children {
     .forTypeKind("Scalar", {
       reference: ({ type, default: fallback }) => {
         const { $ } = useTsp();
-        return $.scalar.getStdBase(type)?.name === "integer" ? "BigInteger" : fallback;
+        return $.scalar.getStdBase(type)?.name === "integer" ? "long" : fallback;
       },
     });
   for (const [type] of names) {
@@ -361,12 +423,13 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
-            ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
-            : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)} />}
+            ? <UnionContract type={type} name={name} info={unionByType.get(type)!} isAbstractClass={exclusiveUnions.has(type)} />
+            : <ModelContract type={type} name={name} unions={unions} exclusiveUnions={exclusiveUnions}
+                isHookRequest={requestModels.has(type)} partial={partialModels.has(type)} />}
         </For>
       </cs.SourceFile>
       <cs.SourceFile path="Hooks.g.cs" header={header}
@@ -384,11 +447,12 @@ function GeneratedContracts(): Children {
           </For>
         </List>
       </cs.SourceFile>
-      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json"]}>
+      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json", "System.Text.Json.Serialization"]}>
         <List doubleHardline>
           <>#nullable enable</>
           <ResponseFactories entries={points.entries} names={names} />
           {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={names} />}
+          {liftableDeny?.kind === "Model" && <LiftableDenyHelpers model={liftableDeny} names={names} />}
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Points.g.cs" header={header}

@@ -6,7 +6,6 @@
 using AgentHooks.Contracts.Serialization;
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -17,7 +16,7 @@ namespace AgentHooks.Contracts.Draft;
 /// <summary>
 /// Candidate request at agent_startup, with a closed required payload.
 /// </summary>
-public sealed class AgentStartupRequest
+public sealed class AgentStartupRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -32,31 +31,54 @@ public sealed class AgentStartupRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -75,10 +97,16 @@ public sealed class AgentStartupRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent_init</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent_init")]
     public required AgentInit AgentInit { get; set; }
 
@@ -89,18 +117,33 @@ public sealed class AgentStartupRequest
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataAgent</c>.
+/// </summary>
 public sealed class ContextMetadataAgent
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     public required string Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>framework</c> wire property.
+    /// </summary>
     [JsonPropertyName("framework")]
     public required string Framework { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>name</c> wire property.
+    /// </summary>
     [JsonPropertyName("name")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>version</c> wire property.
+    /// </summary>
     [JsonPropertyName("version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Version { get; set; }
@@ -112,19 +155,30 @@ public sealed class ContextMetadataAgent
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataSession</c>.
+/// </summary>
 public sealed class ContextMetadataSession
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     public required string Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>started_at</c> wire property.
+    /// </summary>
     [JsonPropertyName("started_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StartedAt { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>turn</c> wire property.
+    /// </summary>
     [JsonPropertyName("turn")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Turn { get; set; }
+    public long? Turn { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -133,12 +187,21 @@ public sealed class ContextMetadataSession
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataTrace</c>.
+/// </summary>
 public sealed class ContextMetadataTrace
 {
+    /// <summary>
+    /// Gets or sets the <c>trace_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>span_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("span_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SpanId { get; set; }
@@ -150,12 +213,21 @@ public sealed class ContextMetadataTrace
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataTenant</c>.
+/// </summary>
 public sealed class ContextMetadataTenant
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>name</c> wire property.
+    /// </summary>
     [JsonPropertyName("name")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; set; }
@@ -167,12 +239,21 @@ public sealed class ContextMetadataTenant
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataActor</c>.
+/// </summary>
 public sealed class ContextMetadataActor
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>kind</c> wire property.
+    /// </summary>
     [JsonPropertyName("kind")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActorKind? Kind { get; set; }
@@ -184,20 +265,35 @@ public sealed class ContextMetadataActor
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
+/// <summary>
+/// Draft specification contract model <c>ContextMetadataBudgets</c>.
+/// </summary>
 public sealed class ContextMetadataBudgets
 {
+    /// <summary>
+    /// Gets or sets the <c>tool_call_count</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_call_count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ToolCallCount { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>token_count</c> wire property.
+    /// </summary>
     [JsonPropertyName("token_count")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? TokenCount { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>elapsed_seconds</c> wire property.
+    /// </summary>
     [JsonPropertyName("elapsed_seconds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ElapsedSeconds { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>cost_usd</c> wire property.
+    /// </summary>
     [JsonPropertyName("cost_usd")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? CostUsd { get; set; }
@@ -220,6 +316,9 @@ public sealed class Extensions : Dictionary<string, JsonElement> {}
 /// </summary>
 public sealed class AgentInit
 {
+    /// <summary>
+    /// Gets or sets the <c>tools_registered</c> wire property.
+    /// </summary>
     [JsonPropertyName("tools_registered")]
     public required string[] ToolsRegistered { get; set; }
 
@@ -233,7 +332,7 @@ public sealed class AgentInit
 /// <summary>
 /// Candidate request at input, with a closed required payload.
 /// </summary>
-public sealed class InputRequest
+public sealed class InputRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -248,31 +347,54 @@ public sealed class InputRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -289,10 +411,16 @@ public sealed class InputRequest
         set { if (value != InterceptionPoint.Input) throw new JsonException("Expected interception_point = input."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>input</c> wire property.
+    /// </summary>
     [JsonPropertyName("input")]
     public required Input Input { get; set; }
 
@@ -308,9 +436,15 @@ public sealed class InputRequest
 /// </summary>
 public sealed class Input
 {
+    /// <summary>
+    /// Gets or sets the <c>content</c> wire property.
+    /// </summary>
     [JsonPropertyName("content")]
     public required JsonElement Content { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>role</c> wire property.
+    /// </summary>
     [JsonPropertyName("role")]
     public required InputRole Role { get; set; }
 
@@ -324,7 +458,7 @@ public sealed class Input
 /// <summary>
 /// Candidate request at pre_model_call, with a closed required model payload.
 /// </summary>
-public sealed class PreModelCallRequest
+public sealed class PreModelCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -339,31 +473,54 @@ public sealed class PreModelCallRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -382,21 +539,36 @@ public sealed class PreModelCallRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>messages</c> wire property.
+    /// </summary>
     [JsonPropertyName("messages")]
     public required Message[] Messages { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tools</c> wire property.
+    /// </summary>
     [JsonPropertyName("tools")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ToolDecl[]? Tools { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>request_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>model</c> wire property.
+    /// </summary>
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
 
@@ -412,9 +584,15 @@ public sealed class PreModelCallRequest
 /// </summary>
 public sealed class Message
 {
+    /// <summary>
+    /// Gets or sets the <c>role</c> wire property.
+    /// </summary>
     [JsonPropertyName("role")]
     public required string Role { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>content</c> wire property.
+    /// </summary>
     [JsonPropertyName("content")]
     public required JsonElement Content { get; set; }
 
@@ -430,16 +608,25 @@ public sealed class Message
 /// </summary>
 public sealed class ToolDecl
 {
+    /// <summary>
+    /// Gets or sets the <c>name</c> wire property.
+    /// </summary>
     [JsonPropertyName("name")]
     public required string Name { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>description</c> wire property.
+    /// </summary>
     [JsonPropertyName("description")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Description { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>schema</c> wire property.
+    /// </summary>
     [JsonPropertyName("schema")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Schema { get; set; }
+    public JsonMap? Schema { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -451,23 +638,32 @@ public sealed class ToolDecl
 /// <summary>
 /// An open JSON object, not an arbitrary JSON value.
 /// </summary>
-public sealed class JsonObject : Dictionary<string, JsonElement> {}
+public sealed class JsonMap : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// Conditional payload of pre_model_call and post_model_call (§4.2).
 /// </summary>
 public sealed class Model
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     public required string Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>vendor</c> wire property.
+    /// </summary>
     [JsonPropertyName("vendor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Vendor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>params</c> wire property.
+    /// </summary>
     [JsonPropertyName("params")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Params { get; set; }
+    public JsonMap? Params { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -479,7 +675,7 @@ public sealed class Model
 /// <summary>
 /// Candidate request at post_model_call, with closed required object payloads.
 /// </summary>
-public sealed class PostModelCallRequest
+public sealed class PostModelCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -494,31 +690,54 @@ public sealed class PostModelCallRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -537,21 +756,36 @@ public sealed class PostModelCallRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>request_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>usage</c> wire property.
+    /// </summary>
     [JsonPropertyName("usage")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Usage? Usage { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>model</c> wire property.
+    /// </summary>
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>response</c> wire property.
+    /// </summary>
     [JsonPropertyName("response")]
     public required Response Response { get; set; }
 
@@ -567,15 +801,19 @@ public sealed class PostModelCallRequest
 /// </summary>
 public sealed class Usage
 {
+    /// <summary>
+    /// Gets or sets the <c>prompt_tokens</c> wire property.
+    /// </summary>
     [JsonPropertyName("prompt_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? PromptTokens { get; set; }
+    public long? PromptTokens { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>completion_tokens</c> wire property.
+    /// </summary>
     [JsonPropertyName("completion_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? CompletionTokens { get; set; }
+    public long? CompletionTokens { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -589,12 +827,21 @@ public sealed class Usage
 /// </summary>
 public sealed class Response
 {
+    /// <summary>
+    /// Gets or sets the <c>content</c> wire property.
+    /// </summary>
     [JsonPropertyName("content")]
     public required JsonElement Content { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_calls</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_calls")]
     public required ToolCallRequest[] ToolCalls { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>finish_reason</c> wire property.
+    /// </summary>
     [JsonPropertyName("finish_reason")]
     public required string FinishReason { get; set; }
 
@@ -610,15 +857,24 @@ public sealed class Response
 /// </summary>
 public sealed class ToolCallRequest
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>name</c> wire property.
+    /// </summary>
     [JsonPropertyName("name")]
     public required string Name { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>args</c> wire property.
+    /// </summary>
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -630,7 +886,7 @@ public sealed class ToolCallRequest
 /// <summary>
 /// Candidate request at pre_tool_call, with a closed required payload.
 /// </summary>
-public sealed class PreToolCallRequest
+public sealed class PreToolCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -645,31 +901,54 @@ public sealed class PreToolCallRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -688,10 +967,16 @@ public sealed class PreToolCallRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_call</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
 
@@ -707,15 +992,27 @@ public sealed class PreToolCallRequest
 /// </summary>
 public sealed class ToolCall
 {
+    /// <summary>
+    /// Gets or sets the <c>id</c> wire property.
+    /// </summary>
     [JsonPropertyName("id")]
     public required string Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>name</c> wire property.
+    /// </summary>
     [JsonPropertyName("name")]
     public required string Name { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>args</c> wire property.
+    /// </summary>
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>content_hash</c> wire property.
+    /// </summary>
     [JsonPropertyName("content_hash")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContentHash { get; set; }
@@ -730,7 +1027,7 @@ public sealed class ToolCall
 /// <summary>
 /// Candidate request at post_tool_call, with closed required object payloads.
 /// </summary>
-public sealed class PostToolCallRequest
+public sealed class PostToolCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -745,31 +1042,54 @@ public sealed class PostToolCallRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -788,13 +1108,22 @@ public sealed class PostToolCallRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_call</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_result</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_result")]
     public required ToolResult ToolResult { get; set; }
 
@@ -810,12 +1139,21 @@ public sealed class PostToolCallRequest
 /// </summary>
 public sealed class ToolResult
 {
+    /// <summary>
+    /// Gets or sets the <c>value</c> wire property.
+    /// </summary>
     [JsonPropertyName("value")]
     public required JsonElement Value { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>is_error</c> wire property.
+    /// </summary>
     [JsonPropertyName("is_error")]
     public required bool IsError { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>duration_ms</c> wire property.
+    /// </summary>
     [JsonPropertyName("duration_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? DurationMs { get; set; }
@@ -830,7 +1168,7 @@ public sealed class ToolResult
 /// <summary>
 /// Candidate request at output, with a closed required payload.
 /// </summary>
-public sealed class OutputRequest
+public sealed class OutputRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -845,31 +1183,54 @@ public sealed class OutputRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -886,10 +1247,16 @@ public sealed class OutputRequest
         set { if (value != InterceptionPoint.Output) throw new JsonException("Expected interception_point = output."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>output</c> wire property.
+    /// </summary>
     [JsonPropertyName("output")]
     public required Output Output { get; set; }
 
@@ -905,6 +1272,9 @@ public sealed class OutputRequest
 /// </summary>
 public sealed class Output
 {
+    /// <summary>
+    /// Gets or sets the <c>content</c> wire property.
+    /// </summary>
     [JsonPropertyName("content")]
     public required JsonElement Content { get; set; }
 
@@ -918,7 +1288,7 @@ public sealed class Output
 /// <summary>
 /// Candidate request at agent_shutdown, with a closed required payload.
 /// </summary>
-public sealed class AgentShutdownRequest
+public sealed class AgentShutdownRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -933,31 +1303,54 @@ public sealed class AgentShutdownRequest
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -976,10 +1369,16 @@ public sealed class AgentShutdownRequest
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>summary</c> wire property.
+    /// </summary>
     [JsonPropertyName("summary")]
     public required Summary Summary { get; set; }
 
@@ -995,19 +1394,29 @@ public sealed class AgentShutdownRequest
 /// </summary>
 public sealed class Summary
 {
+    /// <summary>
+    /// Gets or sets the <c>reason</c> wire property.
+    /// </summary>
     [JsonPropertyName("reason")]
     public required SummaryReason Reason { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_calls</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_calls")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? ToolCalls { get; set; }
+    public long? ToolCalls { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>errors</c> wire property.
+    /// </summary>
     [JsonPropertyName("errors")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Errors { get; set; }
+    public long? Errors { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>duration_seconds</c> wire property.
+    /// </summary>
     [JsonPropertyName("duration_seconds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? DurationSeconds { get; set; }
@@ -1025,9 +1434,15 @@ public sealed class Summary
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class AgentStartupHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1036,18 +1451,18 @@ public sealed partial class AgentStartupHookResponse
 /// <summary>
 /// Verdict choices for hooks that do not support transforms.
 /// </summary>
-[JsonConverter(typeof(NonTransformVerdictJsonConverter))]
-public interface NonTransformVerdict;
+[JsonConverter(typeof(INonTransformVerdictJsonConverter))]
+public interface INonTransformVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="NonTransformVerdict" /> discriminated union.
+/// JSON converter for the <see cref="INonTransformVerdict" /> discriminated union.
 /// </summary>
-internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<NonTransformVerdict>
+internal sealed class INonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<INonTransformVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="NonTransformVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="INonTransformVerdictJsonConverter" /> class.
     /// </summary>
-    public NonTransformVerdictJsonConverter() : base(
+    public INonTransformVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1062,7 +1477,7 @@ internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonC
 /// allow: proceed. Absorbs warn through warnings[] (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class AllowVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1088,6 +1503,9 @@ public sealed class AllowVerdict : NonTransformVerdict, InputHookResponseVerdict
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1129,6 +1547,9 @@ public sealed class Warning
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>message</c> wire property.
+    /// </summary>
     [JsonPropertyName("message")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
@@ -1147,6 +1568,9 @@ public sealed class Evidence
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Artefact { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>verification_pointers</c> wire property.
+    /// </summary>
     [JsonPropertyName("verification_pointers")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VerificationPointers? VerificationPointers { get; set; }
@@ -1161,7 +1585,7 @@ public sealed class VerificationPointers : Dictionary<string, string> {}
 /// deny: stop the action. Absorbs escalate through the approval block (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1187,6 +1611,9 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1217,7 +1644,7 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
     /// </summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Approval { get; set; }
+    public JsonMap? Approval { get; set; }
 }
 
 /// <summary>
@@ -1226,9 +1653,15 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class InputHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required InputHookResponseVerdict Verdict { get; set; }
+    public required IInputHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1237,24 +1670,24 @@ public sealed partial class InputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(InputHookResponseVerdictJsonConverter))]
-public interface InputHookResponseVerdict;
+[JsonConverter(typeof(IInputHookResponseVerdictJsonConverter))]
+public interface IInputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="InputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IInputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<InputHookResponseVerdict>
+internal sealed class IInputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IInputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="InputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IInputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public InputHookResponseVerdictJsonConverter() : base(
+    public IInputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictInputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(InputTransformVerdict),
         },
         null
     ) {}
@@ -1264,7 +1697,7 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdict
+public sealed class InputTransformVerdict : IInputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1290,6 +1723,9 @@ public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdic
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1314,6 +1750,9 @@ public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdic
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required InputHookTransform Transform { get; set; }
 }
@@ -1324,6 +1763,9 @@ public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdic
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InputHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>input</c> wire property.
+    /// </summary>
     [JsonPropertyName("input")]
     public required Input Input { get; set; }
 }
@@ -1334,9 +1776,15 @@ public sealed class InputHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PreModelHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required PreModelHookResponseVerdict Verdict { get; set; }
+    public required IPreModelHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1345,24 +1793,24 @@ public sealed partial class PreModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PreModelHookResponseVerdictJsonConverter))]
-public interface PreModelHookResponseVerdict;
+[JsonConverter(typeof(IPreModelHookResponseVerdictJsonConverter))]
+public interface IPreModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreModelHookResponseVerdict>
+internal sealed class IPreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PreModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPreModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PreModelHookResponseVerdictJsonConverter() : base(
+    public IPreModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreModelTransformVerdict),
         },
         null
     ) {}
@@ -1372,7 +1820,7 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponseVerdict
+public sealed class PreModelTransformVerdict : IPreModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1398,6 +1846,9 @@ public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1422,6 +1873,9 @@ public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponse
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required PreModelHookTransform Transform { get; set; }
 }
@@ -1432,6 +1886,9 @@ public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponse
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PreModelHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>messages</c> wire property.
+    /// </summary>
     [JsonPropertyName("messages")]
     public required Message[] Messages { get; set; }
 }
@@ -1442,9 +1899,15 @@ public sealed class PreModelHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PostModelHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required PostModelHookResponseVerdict Verdict { get; set; }
+    public required IPostModelHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1453,24 +1916,24 @@ public sealed partial class PostModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PostModelHookResponseVerdictJsonConverter))]
-public interface PostModelHookResponseVerdict;
+[JsonConverter(typeof(IPostModelHookResponseVerdictJsonConverter))]
+public interface IPostModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostModelHookResponseVerdict>
+internal sealed class IPostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PostModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPostModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PostModelHookResponseVerdictJsonConverter() : base(
+    public IPostModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostModelTransformVerdict),
         },
         null
     ) {}
@@ -1480,7 +1943,7 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostModelHookTransform : PostModelHookResponseVerdict
+public sealed class PostModelTransformVerdict : IPostModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1506,6 +1969,9 @@ public sealed class TransformVerdictPostModelHookTransform : PostModelHookRespon
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1530,6 +1996,9 @@ public sealed class TransformVerdictPostModelHookTransform : PostModelHookRespon
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required PostModelHookTransform Transform { get; set; }
 }
@@ -1540,6 +2009,9 @@ public sealed class TransformVerdictPostModelHookTransform : PostModelHookRespon
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostModelHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>response</c> wire property.
+    /// </summary>
     [JsonPropertyName("response")]
     public required Response Response { get; set; }
 }
@@ -1550,9 +2022,15 @@ public sealed class PostModelHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PreToolHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required PreToolHookResponseVerdict Verdict { get; set; }
+    public required IPreToolHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1561,24 +2039,24 @@ public sealed partial class PreToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PreToolHookResponseVerdictJsonConverter))]
-public interface PreToolHookResponseVerdict;
+[JsonConverter(typeof(IPreToolHookResponseVerdictJsonConverter))]
+public interface IPreToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreToolHookResponseVerdict>
+internal sealed class IPreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PreToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPreToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PreToolHookResponseVerdictJsonConverter() : base(
+    public IPreToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreToolTransformVerdict),
         },
         null
     ) {}
@@ -1588,7 +2066,7 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVerdict
+public sealed class PreToolTransformVerdict : IPreToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1614,6 +2092,9 @@ public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVe
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1638,6 +2119,9 @@ public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVe
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required PreToolHookTransform Transform { get; set; }
 }
@@ -1648,8 +2132,11 @@ public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVe
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PreToolHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>args</c> wire property.
+    /// </summary>
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 }
 
 /// <summary>
@@ -1658,9 +2145,15 @@ public sealed class PreToolHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PostToolHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required PostToolHookResponseVerdict Verdict { get; set; }
+    public required IPostToolHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1669,24 +2162,24 @@ public sealed partial class PostToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PostToolHookResponseVerdictJsonConverter))]
-public interface PostToolHookResponseVerdict;
+[JsonConverter(typeof(IPostToolHookResponseVerdictJsonConverter))]
+public interface IPostToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostToolHookResponseVerdict>
+internal sealed class IPostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PostToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPostToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PostToolHookResponseVerdictJsonConverter() : base(
+    public IPostToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostToolTransformVerdict),
         },
         null
     ) {}
@@ -1696,7 +2189,7 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponseVerdict
+public sealed class PostToolTransformVerdict : IPostToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1722,6 +2215,9 @@ public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponse
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1746,6 +2242,9 @@ public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponse
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required PostToolHookTransform Transform { get; set; }
 }
@@ -1756,6 +2255,9 @@ public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponse
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostToolHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>value</c> wire property.
+    /// </summary>
     [JsonPropertyName("value")]
     public required JsonElement Value { get; set; }
 }
@@ -1766,9 +2268,15 @@ public sealed class PostToolHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class OutputHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required OutputHookResponseVerdict Verdict { get; set; }
+    public required IOutputHookResponseVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1777,24 +2285,24 @@ public sealed partial class OutputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(OutputHookResponseVerdictJsonConverter))]
-public interface OutputHookResponseVerdict;
+[JsonConverter(typeof(IOutputHookResponseVerdictJsonConverter))]
+public interface IOutputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="OutputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IOutputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<OutputHookResponseVerdict>
+internal sealed class IOutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IOutputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="OutputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IOutputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public OutputHookResponseVerdictJsonConverter() : base(
+    public IOutputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictOutputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(OutputTransformVerdict),
         },
         null
     ) {}
@@ -1804,7 +2312,7 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerdict
+public sealed class OutputTransformVerdict : IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1830,6 +2338,9 @@ public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerd
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Warning[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
@@ -1854,6 +2365,9 @@ public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerd
         set { if (value != Decision.Transform) throw new JsonException("Expected decision = transform."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>transform</c> wire property.
+    /// </summary>
     [JsonPropertyName("transform")]
     public required OutputHookTransform Transform { get; set; }
 }
@@ -1864,6 +2378,9 @@ public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerd
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class OutputHookTransform
 {
+    /// <summary>
+    /// Gets or sets the <c>output</c> wire property.
+    /// </summary>
     [JsonPropertyName("output")]
     public required Output Output { get; set; }
 }
@@ -1874,9 +2391,15 @@ public sealed class OutputHookTransform
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class AgentShutdownHookResponse
 {
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
@@ -1888,12 +2411,21 @@ public sealed partial class AgentShutdownHookResponse
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class ApprovalRequest
 {
+    /// <summary>
+    /// Gets or sets the <c>context_identity</c> wire property.
+    /// </summary>
     [JsonPropertyName("context_identity")]
     public required string? ContextIdentity { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>interception_point</c> wire property.
+    /// </summary>
     [JsonPropertyName("interception_point")]
     public required InterceptionPoint InterceptionPoint { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
     public required LiftableDeny Verdict { get; set; }
 
@@ -1912,7 +2444,7 @@ public sealed partial class ApprovalRequest
 /// member is validated against the §5 schema only when its reason is not
 /// host_error:*.
 /// </summary>
-public sealed class LiftableDeny
+public sealed partial class LiftableDeny
 {
     /// <summary>
     /// Gets or sets the fixed wire literal <c>decision</c> value (<c>deny</c>).
@@ -1939,7 +2471,10 @@ public sealed class LiftableDeny
 /// metadata and optional namespaced extensions.
 /// </summary>
 [JsonConverter(typeof(AgentContextJsonConverter))]
-public interface AgentContext;
+public abstract class AgentContext
+{
+    internal AgentContext() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="AgentContext" /> discriminated union.
@@ -1984,31 +2519,54 @@ public sealed class AgentStartupContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2027,10 +2585,16 @@ public sealed class AgentStartupContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent_init</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent_init")]
     public required AgentInit AgentInit { get; set; }
 
@@ -2059,31 +2623,54 @@ public sealed class InputContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2100,10 +2687,16 @@ public sealed class InputContext : AgentContext
         set { if (value != InterceptionPoint.Input) throw new JsonException("Expected interception_point = input."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>input</c> wire property.
+    /// </summary>
     [JsonPropertyName("input")]
     public required Input Input { get; set; }
 
@@ -2132,31 +2725,54 @@ public sealed class PreModelCallContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2175,20 +2791,35 @@ public sealed class PreModelCallContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>model</c> wire property.
+    /// </summary>
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>messages</c> wire property.
+    /// </summary>
     [JsonPropertyName("messages")]
     public required Message[] Messages { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tools</c> wire property.
+    /// </summary>
     [JsonPropertyName("tools")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ToolDecl[]? Tools { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>request_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
@@ -2218,31 +2849,54 @@ public sealed class PostModelCallContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2261,20 +2915,35 @@ public sealed class PostModelCallContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>model</c> wire property.
+    /// </summary>
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>response</c> wire property.
+    /// </summary>
     [JsonPropertyName("response")]
     public required Response Response { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>request_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>usage</c> wire property.
+    /// </summary>
     [JsonPropertyName("usage")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Usage? Usage { get; set; }
@@ -2304,31 +2973,54 @@ public sealed class PreToolCallContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2347,10 +3039,16 @@ public sealed class PreToolCallContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_call</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
 
@@ -2379,31 +3077,54 @@ public sealed class PostToolCallContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2422,13 +3143,22 @@ public sealed class PostToolCallContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_call</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tool_result</c> wire property.
+    /// </summary>
     [JsonPropertyName("tool_result")]
     public required ToolResult ToolResult { get; set; }
 
@@ -2457,31 +3187,54 @@ public sealed class OutputContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2498,10 +3251,16 @@ public sealed class OutputContext : AgentContext
         set { if (value != InterceptionPoint.Output) throw new JsonException("Expected interception_point = output."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>output</c> wire property.
+    /// </summary>
     [JsonPropertyName("output")]
     public required Output Output { get; set; }
 
@@ -2530,31 +3289,54 @@ public sealed class AgentShutdownContext : AgentContext
         set { if (value != "agent-hooks/draft") throw new JsonException("Expected spec = agent-hooks/draft."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>timestamp</c> wire property.
+    /// </summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequence</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>agent</c> wire property.
+    /// </summary>
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>session</c> wire property.
+    /// </summary>
     [JsonPropertyName("session")]
     public required ContextMetadataSession Session { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>trace</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>tenant</c> wire property.
+    /// </summary>
     [JsonPropertyName("tenant")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTenant? Tenant { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>actor</c> wire property.
+    /// </summary>
     [JsonPropertyName("actor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataActor? Actor { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>budgets</c> wire property.
+    /// </summary>
     [JsonPropertyName("budgets")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataBudgets? Budgets { get; set; }
@@ -2573,10 +3355,16 @@ public sealed class AgentShutdownContext : AgentContext
         }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>extensions</c> wire property.
+    /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Extensions? Extensions { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>summary</c> wire property.
+    /// </summary>
     [JsonPropertyName("summary")]
     public required Summary Summary { get; set; }
 
@@ -2602,12 +3390,21 @@ public sealed class AgentShutdownContext : AgentContext
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InterceptionRecord
 {
+    /// <summary>
+    /// Gets or sets the <c>interception_point</c> wire property.
+    /// </summary>
     [JsonPropertyName("interception_point")]
     public required InterceptionPoint InterceptionPoint { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>mode</c> wire property.
+    /// </summary>
     [JsonPropertyName("mode")]
     public required Mode Mode { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
     public required VerdictProjection Verdict { get; set; }
 
@@ -2641,8 +3438,7 @@ public sealed class InterceptionRecord
     /// ctx.sequence — total order of records within the session (§12.2.3).
     /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     /// <summary>
     /// OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
@@ -2667,7 +3463,7 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("decided_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> DecidedBy { get; set; }
+    public Optional<long?> DecidedBy { get; set; }
 
     /// <summary>
     /// The composition profile and knobs in effect for this emission (§7.1).
@@ -2706,8 +3502,7 @@ public sealed class InterceptionRecord
     /// Number of interceptors registered at emission time (§10.3).
     /// </summary>
     [JsonPropertyName("interceptors_registered")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger InterceptorsRegistered { get; set; }
+    public required long InterceptorsRegistered { get; set; }
 }
 
 /// <summary>
@@ -2719,6 +3514,9 @@ public sealed class InterceptionRecord
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictProjection
 {
+    /// <summary>
+    /// Gets or sets the <c>decision</c> wire property.
+    /// </summary>
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
 
@@ -2730,22 +3528,37 @@ public sealed class VerdictProjection
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>message</c> wire property.
+    /// </summary>
     [JsonPropertyName("message")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>warnings</c> wire property.
+    /// </summary>
     [JsonPropertyName("warnings")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WarningProjection[]? Warnings { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>evidence</c> wire property.
+    /// </summary>
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Evidence? Evidence { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>result_labels</c> wire property.
+    /// </summary>
     [JsonPropertyName("result_labels")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? ResultLabels { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>approval</c> wire property.
+    /// </summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ApprovalPresence? Approval { get; set; }
@@ -2757,10 +3570,16 @@ public sealed class VerdictProjection
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class WarningProjection
 {
+    /// <summary>
+    /// Gets or sets the <c>reason</c> wire property.
+    /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>message</c> wire property.
+    /// </summary>
     [JsonPropertyName("message")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
@@ -2779,29 +3598,50 @@ public sealed class ApprovalPresence {}
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class Trace
 {
+    /// <summary>
+    /// Gets or sets the <c>trace_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("trace_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TraceId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>span_id</c> wire property.
+    /// </summary>
     [JsonPropertyName("span_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SpanId { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>InterceptionRecordComposition</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InterceptionRecordComposition
 {
+    /// <summary>
+    /// Gets or sets the <c>profile</c> wire property.
+    /// </summary>
     [JsonPropertyName("profile")]
     public required CompositionProfile Profile { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>on_approval</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OnApproval? OnApproval { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>on_disagreement</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution? OnDisagreement { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>on_transform_conflict</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution? OnTransformConflict { get; set; }
@@ -2813,13 +3653,21 @@ public sealed class InterceptionRecordComposition
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictSlot
 {
+    /// <summary>
+    /// Gets or sets the <c>index</c> wire property.
+    /// </summary>
     [JsonPropertyName("index")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Index { get; set; }
+    public required long Index { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>decision</c> wire property.
+    /// </summary>
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>reason</c> wire property.
+    /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; set; }
@@ -2854,6 +3702,9 @@ public sealed class VerdictSlot
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class HostDeclaration
 {
+    /// <summary>
+    /// Gets or sets the <c>configuration</c> wire property.
+    /// </summary>
     [JsonPropertyName("configuration")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Configuration? Configuration { get; set; }
@@ -2895,6 +3746,9 @@ public sealed class HostDeclaration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Id { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>host</c> wire property.
+    /// </summary>
     [JsonPropertyName("host")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Host? Host { get; set; }
@@ -2932,6 +3786,9 @@ public sealed class Configuration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Mode? Mode { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>composition</c> wire property.
+    /// </summary>
     [JsonPropertyName("composition")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CompositionConfig? Composition { get; set; }
@@ -2944,22 +3801,37 @@ public sealed class Configuration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> IdentityProvider { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>approval</c> wire property.
+    /// </summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ApprovalConfig? Approval { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>posture</c> wire property.
+    /// </summary>
     [JsonPropertyName("posture")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PostureConfig? Posture { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>timeouts</c> wire property.
+    /// </summary>
     [JsonPropertyName("timeouts")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TimeoutsConfig? Timeouts { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>records</c> wire property.
+    /// </summary>
     [JsonPropertyName("records")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RecordsConfig? Records { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>failure</c> wire property.
+    /// </summary>
     [JsonPropertyName("failure")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FailureConfig? Failure { get; set; }
@@ -2972,6 +3844,9 @@ public sealed class Configuration
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class CompositionConfig
 {
+    /// <summary>
+    /// Gets or sets the <c>profile</c> wire property.
+    /// </summary>
     [JsonPropertyName("profile")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CompositionProfile? Profile { get; set; }
@@ -2998,6 +3873,9 @@ public sealed class CompositionConfig
     public ConflictResolution? OnTransformConflict { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>ApprovalConfig</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ApprovalConfig
 {
@@ -3017,6 +3895,9 @@ public sealed class ApprovalConfig
     public Optional<string?> Redactor { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>PostureConfig</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostureConfig
 {
@@ -3028,6 +3909,9 @@ public sealed class PostureConfig
     public ToolSeamHostError? ToolSeamHostError { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>TimeoutsConfig</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TimeoutsConfig
 {
@@ -3036,16 +3920,19 @@ public sealed class TimeoutsConfig
     /// </summary>
     [JsonPropertyName("interceptor_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> InterceptorMs { get; set; }
+    public Optional<long?> InterceptorMs { get; set; }
 
     /// <summary>
     /// §9 resolver bound; defaults to the value of interceptor_ms.
     /// </summary>
     [JsonPropertyName("approval_resolver_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> ApprovalResolverMs { get; set; }
+    public Optional<long?> ApprovalResolverMs { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>RecordsConfig</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class RecordsConfig
 {
@@ -3055,9 +3942,12 @@ public sealed class RecordsConfig
     /// </summary>
     [JsonPropertyName("max_buffered")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> MaxBuffered { get; set; }
+    public Optional<long?> MaxBuffered { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>FailureConfig</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class FailureConfig
 {
@@ -3115,7 +4005,7 @@ public sealed class Binding
     /// </summary>
     [JsonPropertyName("timeout_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> TimeoutMs { get; set; }
+    public Optional<long?> TimeoutMs { get; set; }
 
     /// <summary>
     /// §6.3.1 failure posture for this binding: what the host does when the
@@ -3139,6 +4029,9 @@ public sealed class Host
     [JsonPropertyName("name")]
     public required string Name { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>version</c> wire property.
+    /// </summary>
     [JsonPropertyName("version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Version { get; set; }
@@ -3148,7 +4041,10 @@ public sealed class Host
 /// The declared surface (§13.1) in file form, by output posture.
 /// </summary>
 [JsonConverter(typeof(SurfaceJsonConverter))]
-public interface Surface;
+public abstract class Surface
+{
+    internal Surface() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="Surface" /> discriminated union.
@@ -3184,10 +4080,16 @@ public sealed class BufferedSurface : Surface
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InterceptionPoint[]? InterceptionPoints { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>capabilities</c> wire property.
+    /// </summary>
     [JsonPropertyName("capabilities")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Capability[]? Capabilities { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>profiles</c> wire property.
+    /// </summary>
     [JsonPropertyName("profiles")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProfileSupport? Profiles { get; set; }
@@ -3216,45 +4118,78 @@ public sealed class BufferedSurface : Surface
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ProfileSupport
 {
+    /// <summary>
+    /// Gets or sets the <c>sequential/first_deny</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequential/first_deny")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FirstDenySupport? SequentialFirstDeny { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>sequential/run_all</c> wire property.
+    /// </summary>
     [JsonPropertyName("sequential/run_all")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RunAllSupport? SequentialRunAll { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>parallel/strictest</c> wire property.
+    /// </summary>
     [JsonPropertyName("parallel/strictest")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StrictestSupport? ParallelStrictest { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>parallel/unanimous</c> wire property.
+    /// </summary>
     [JsonPropertyName("parallel/unanimous")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public UnanimousSupport? ParallelUnanimous { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>FirstDenySupport</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class FirstDenySupport
 {
+    /// <summary>
+    /// Gets or sets the <c>on_approval</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OnApproval[]? OnApproval { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>RunAllSupport</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class RunAllSupport {}
 
+/// <summary>
+/// Draft specification contract model <c>StrictestSupport</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class StrictestSupport
 {
+    /// <summary>
+    /// Gets or sets the <c>on_transform_conflict</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution[]? OnTransformConflict { get; set; }
 }
 
+/// <summary>
+/// Draft specification contract model <c>UnanimousSupport</c>.
+/// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class UnanimousSupport
 {
+    /// <summary>
+    /// Gets or sets the <c>on_disagreement</c> wire property.
+    /// </summary>
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution[]? OnDisagreement { get; set; }
@@ -3275,10 +4210,16 @@ public sealed class UnbufferedSurface : Surface
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InterceptionPoint[]? InterceptionPoints { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>capabilities</c> wire property.
+    /// </summary>
     [JsonPropertyName("capabilities")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Capability[]? Capabilities { get; set; }
 
+    /// <summary>
+    /// Gets or sets the <c>profiles</c> wire property.
+    /// </summary>
     [JsonPropertyName("profiles")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ProfileSupport? Profiles { get; set; }
@@ -3306,7 +4247,10 @@ public sealed class UnbufferedSurface : Surface
 /// What the resolver returns (§9).
 /// </summary>
 [JsonConverter(typeof(ApprovalResolutionJsonConverter))]
-public interface ApprovalResolution;
+public abstract class ApprovalResolution
+{
+    internal ApprovalResolution() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="ApprovalResolution" /> discriminated union.
@@ -3353,6 +4297,9 @@ public sealed class ApproveResolution : ApprovalResolution
         set { if (value != Outcome.Approve) throw new JsonException("Expected outcome = approve."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
     public required AllowVerdict Verdict { get; set; }
 }
@@ -3382,6 +4329,9 @@ public sealed class RejectResolution : ApprovalResolution
         set { if (value != Outcome.Reject) throw new JsonException("Expected outcome = reject."); }
     }
 
+    /// <summary>
+    /// Gets or sets the <c>verdict</c> wire property.
+    /// </summary>
     [JsonPropertyName("verdict")]
     public required DenyVerdict Verdict { get; set; }
 }

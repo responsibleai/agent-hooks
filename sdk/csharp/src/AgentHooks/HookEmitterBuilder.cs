@@ -53,7 +53,23 @@ public sealed partial class HookEmitterBuilder
         return this;
     }
 
-    /// <summary>Binds a delegate interceptor at <paramref name="points" />, or at every point when none are specified.</summary>
+    /// <summary>Binds a synchronous delegate interceptor at <paramref name="points" />, or at every point when none are specified.</summary>
+    /// <param name="interceptor">The synchronous interceptor delegate to invoke.</param>
+    /// <param name="options">Optional per-binding label, timeout override, and failure posture override.</param>
+    /// <param name="points">The interception points this binding applies to, or empty to apply to all points.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="interceptor" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder Use(
+        Func<HookCall, HookOutcome> interceptor, BindingOptions? options = null,
+        params Draft.InterceptionPoint[] points)
+    {
+        ArgumentNullException.ThrowIfNull(interceptor);
+        return Use((call, _) => Task.FromResult(interceptor(call)), options, points);
+    }
+
+    /// <summary>Binds an asynchronous delegate interceptor at <paramref name="points" />, or at every point when none are specified.</summary>
     /// <param name="interceptor">The asynchronous interceptor delegate to invoke.</param>
     /// <param name="options">Optional per-binding label, timeout override, and failure posture override.</param>
     /// <param name="points">The interception points this binding applies to, or empty to apply to all points.</param>
@@ -69,7 +85,17 @@ public sealed partial class HookEmitterBuilder
         return Use(new DelegateInterceptor(interceptor), options, points);
     }
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.AgentStartup" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.AgentStartup" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnAgentStartup(Func<Draft.AgentStartupRequest, Draft.AgentStartupHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.AgentStartup, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.AgentStartup" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -79,7 +105,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnAgentStartup(Func<Draft.AgentStartupRequest, CancellationToken, Task<Draft.AgentStartupHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.AgentStartup, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.Input" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.Input" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnInput(Func<Draft.InputRequest, Draft.InputHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.Input, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.Input" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -89,7 +125,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnInput(Func<Draft.InputRequest, CancellationToken, Task<Draft.InputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.Input, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.PreModelCall" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.PreModelCall" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnPreModelCall(Func<Draft.PreModelCallRequest, Draft.PreModelHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.PreModelCall, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.PreModelCall" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -99,7 +145,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnPreModelCall(Func<Draft.PreModelCallRequest, CancellationToken, Task<Draft.PreModelHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.PreModelCall, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.PostModelCall" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.PostModelCall" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnPostModelCall(Func<Draft.PostModelCallRequest, Draft.PostModelHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.PostModelCall, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.PostModelCall" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -109,7 +165,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnPostModelCall(Func<Draft.PostModelCallRequest, CancellationToken, Task<Draft.PostModelHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.PostModelCall, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.PreToolCall" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.PreToolCall" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnPreToolCall(Func<Draft.PreToolCallRequest, Draft.PreToolHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.PreToolCall, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.PreToolCall" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -119,7 +185,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnPreToolCall(Func<Draft.PreToolCallRequest, CancellationToken, Task<Draft.PreToolHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.PreToolCall, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.PostToolCall" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.PostToolCall" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnPostToolCall(Func<Draft.PostToolCallRequest, Draft.PostToolHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.PostToolCall, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.PostToolCall" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -129,7 +205,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnPostToolCall(Func<Draft.PostToolCallRequest, CancellationToken, Task<Draft.PostToolHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.PostToolCall, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.Output" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.Output" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnOutput(Func<Draft.OutputRequest, Draft.OutputHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.Output, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.Output" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -139,7 +225,17 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder OnOutput(Func<Draft.OutputRequest, CancellationToken, Task<Draft.OutputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.Output, handler, options);
 
-    /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.AgentShutdown" />.</summary>
+    /// <summary>Binds a synchronous typed handler at <see cref="Draft.InterceptionPoint.AgentShutdown" />.</summary>
+    /// <param name="handler">The synchronous typed handler delegate.</param>
+    /// <param name="options">Optional per-binding settings.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
+    /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
+    public HookEmitterBuilder OnAgentShutdown(Func<Draft.AgentShutdownRequest, Draft.AgentShutdownHookResponse> handler, BindingOptions? options = null) =>
+        TypedSync(Draft.InterceptionPoint.AgentShutdown, handler, options);
+
+    /// <summary>Binds an asynchronous typed handler at <see cref="Draft.InterceptionPoint.AgentShutdown" />.</summary>
     /// <param name="handler">The typed handler delegate.</param>
     /// <param name="options">Optional per-binding settings.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
@@ -300,12 +396,20 @@ public sealed partial class HookEmitterBuilder
     /// <returns>A new <see cref="HookEmitter" /> instance.</returns>
     public HookEmitter Build() => new(this);
 
+    private HookEmitterBuilder TypedSync<TRequest, TResponse>(
+        Draft.InterceptionPoint point, Func<TRequest, TResponse> handler, BindingOptions? options)
+        where TResponse : notnull
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return Use((call, _) => Task.FromResult<HookOutcome>(ContractSerializer.Serialize(handler(ContractSerializer.Deserialize<TRequest>(call.Request)))), options, point);
+    }
+
     private HookEmitterBuilder Typed<TRequest, TResponse>(
         Draft.InterceptionPoint point, Func<TRequest, CancellationToken, Task<TResponse>> handler, BindingOptions? options)
         where TResponse : notnull
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return Use(async (call, ct) => ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<TRequest>(call.Request), ct)), options, point);
+        return Use(async (call, ct) => ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<TRequest>(call.Request), ct).ConfigureAwait(false)), options, point);
     }
 
     private static void CheckTimeout(TimeSpan value, string name)
@@ -325,6 +429,6 @@ public sealed partial class HookEmitterBuilder
     internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> handler) : IRawApprovalResolver
     {
         public async Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
-            ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));
+            ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken).ConfigureAwait(false));
     }
 }

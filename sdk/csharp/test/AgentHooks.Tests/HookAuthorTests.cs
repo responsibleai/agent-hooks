@@ -50,7 +50,7 @@ public sealed class HookAuthorTests
         var input = new Draft.Input { Content = content, Role = Draft.InputRole.User };
         Draft.Message[] messages = [new() { Content = content, Role = "user" }];
         var response = new Draft.Response { Content = content, ToolCalls = [], FinishReason = "stop" };
-        var args = new Draft.JsonObject { ["query"] = content };
+        var args = new Draft.JsonMap { ["query"] = content };
         var output = new Draft.Output { Content = content };
         var builder = HookEmitter.CreateBuilder();
         var named = new BindingOptions { Name = "rewrite" };
@@ -186,10 +186,11 @@ public sealed class HookAuthorTests
     {
         var builder = HookEmitter.CreateBuilder();
         Assert.Throws<ArgumentNullException>(() => builder.AddHook(null!));
-        Assert.Throws<ArgumentException>(() => builder.AddHook(new object()));
+        Assert.Throws<ArgumentException>(() => builder.AddHook(new MarkerOnlyHook()));
         Assert.Throws<ArgumentException>(() => builder.AddHook(new PolicyHook(), new BindingOptions { Name = "" }));
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddHook(new PolicyHook(), new BindingOptions { Timeout = TimeSpan.Zero }));
-        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall(null!));
+        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall((Func<Draft.PreToolCallRequest, CancellationToken, Task<Draft.PreToolHookResponse>>)null!));
+        Assert.Throws<ArgumentNullException>(() => builder.OnPreToolCall((Func<Draft.PreToolCallRequest, Draft.PreToolHookResponse>)null!));
         Assert.Throws<ArgumentNullException>(() => Draft.PreToolHookResponse.Deny(null!));
 
         var result = await builder.Build().EmitAsync(HookEmitterTests.PreToolCall());
@@ -214,7 +215,7 @@ public sealed class HookAuthorTests
     [Fact]
     public async Task GeneratedEscalateAndApprovalRequestHelpersWorkWithTypedResolver()
     {
-        var approvalMeta = new Draft.JsonObject { ["scope"] = JsonSerializer.SerializeToElement("egress") };
+        var approvalMeta = new Draft.JsonMap { ["scope"] = JsonSerializer.SerializeToElement("egress") };
         var escalated = Draft.PreToolHookResponse.Escalate("needs_review", "Check recipient", approvalMeta);
         var deny = Assert.IsType<Draft.DenyVerdict>(escalated.Verdict);
         Assert.Equal("needs_review", deny.Reason);
@@ -226,19 +227,27 @@ public sealed class HookAuthorTests
         Assert.Empty(defaultApproval.Approval);
         Assert.Null(typeof(Draft.AgentShutdownHookResponse).GetMethod("Escalate"));
 
+        Draft.LiftableDeny? seenDeny = null;
         var approvedEmitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((_, _) => Task.FromResult(escalated))
-            .WithApprovalResolver(new DecisionResolver(r => r.Approve("ok", "approved by operator")))
+            .OnPreToolCall(_ => escalated)
+            .WithApprovalResolver(new DecisionResolver(r =>
+            {
+                seenDeny = r.Verdict;
+                return r.Approve("ok", "approved by operator");
+            }))
             .Build();
         var approved = await approvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(approved.Proceeds);
+        Assert.Equal("needs_review", seenDeny?.Reason);
+        Assert.Equal("Check recipient", seenDeny?.Message);
+        Assert.Equal("egress", seenDeny?.Approval?.GetProperty("scope").GetString());
         Assert.Equal(Draft.Decision.Allow, approved.Verdict.Decision);
         Assert.Equal("ok", approved.Verdict.Reason);
         Assert.Equal("approved by operator", approved.Verdict.Message);
         Assert.False(approved.Verdict.IsLiftable);
 
         var rejectedEmitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .OnPreToolCall(_ => escalated)
             .WithApprovalResolver(new DecisionResolver(r => r.Reject("denied_by_operator", "Too risky")))
             .Build();
         var rejected = await rejectedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
@@ -247,7 +256,7 @@ public sealed class HookAuthorTests
         Assert.Equal("Too risky", rejected.Verdict.Message);
 
         var unresolvedEmitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .OnPreToolCall(_ => escalated)
             .WithApprovalResolver(new DecisionResolver(r => r.Unresolved()))
             .Build();
         var unresolved = await unresolvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
@@ -255,12 +264,34 @@ public sealed class HookAuthorTests
         Assert.Equal(HostErrors.ApprovalUnresolved, unresolved.Verdict.Reason);
 
         var noResolverEmitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((_, _) => Task.FromResult(escalated))
+            .OnPreToolCall(_ => escalated)
             .Build();
         var liftable = await noResolverEmitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.False(liftable.Proceeds);
         Assert.True(liftable.Verdict.IsLiftable);
     }
+
+    [Fact]
+    public async Task SyncDelegatesAndResponseFactoryMetadataWork()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall(_ => Draft.PreToolHookResponse.Allow(
+                warnings: [new() { Reason = "quota_80", Message = "80% used" }],
+                resultLabels: ["external_egress"]))
+            .Use(_ => new JsonObject { ["verdict"] = new JsonObject { ["decision"] = "allow" } },
+                null, Draft.InterceptionPoint.Input)
+            .Build();
+
+        var toolResult = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
+        Assert.True(toolResult.Proceeds);
+        Assert.Equal("quota_80", Assert.Single(toolResult.Verdict.Warnings).Reason);
+        Assert.Equal(["external_egress"], toolResult.Verdict.ResultLabels);
+
+        var inputResult = await emitter.EmitAsync(Request("input"));
+        Assert.True(inputResult.Proceeds);
+    }
+
+    private sealed class MarkerOnlyHook : Draft.IHook;
 
     private sealed class DecisionResolver(Func<Draft.ApprovalRequest, Draft.ApprovalResolution> decide) : Draft.IApprovalResolver
     {

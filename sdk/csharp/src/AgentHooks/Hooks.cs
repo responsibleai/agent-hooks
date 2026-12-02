@@ -238,4 +238,4 @@ public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict V
 /// <param name="Verdict">The combined in-process verdict as decided, before <see cref="Record" /> projection.</param>
 /// <param name="Record">The projected interception record delivered to the configured sink.</param>
 public sealed record EmitResult<TRequest>(bool Proceeds, TRequest Request, HookVerdict Verdict, Draft.InterceptionRecord Record)
-    where TRequest : class;
+    where TRequest : class, Draft.IHookRequest;

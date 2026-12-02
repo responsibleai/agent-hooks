@@ -2,7 +2,8 @@
 
 import { code, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
-import type { Enum } from "@typespec/compiler";
+import type { Enum, EnumMember } from "@typespec/compiler";
+import { useTsp } from "@typespec/emitter-framework";
 import * as ef from "@typespec/emitter-framework/csharp";
 import { JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 
@@ -10,23 +11,52 @@ export function enumExtensionsName(name: string): string {
   return `${name}Extensions`;
 }
 
+function escapeXmlDoc(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function enumMemberDoc(member: EnumMember, wireValue: string): Children {
+  const { $ } = useTsp();
+  const doc = $.type.getDoc(member);
+  return doc
+    ? <cs.DocSummary><cs.DocFromMarkdown markdown={escapeXmlDoc(doc)} /></cs.DocSummary>
+    : <cs.DocSummary>{code`Specification wire value <c>${wireValue}</c>.`}</cs.DocSummary>;
+}
+
 export function EnumContract(props: { type: Enum; name: string }): Children {
+  const { $ } = useTsp();
   const reference = <ef.TypeExpression type={props.type} />;
   const extensionsName = enumExtensionsName(props.name);
   const converterName = `${props.name}JsonConverter`;
   const policy = cs.useCSharpNamePolicy();
-  const entries = [...props.type.members.values()].map((member) => ({
+  const members = [...props.type.members.values()];
+  const entries = members.map((member) => ({
     member: code`${reference}.${policy.getName(member.name, "enum-member")}`,
     wire: JSON.stringify(member.value ?? member.name),
   }));
+  const enumDoc = $.type.getDoc(props.type);
 
   return (
     <List doubleHardline>
-      <ef.EnumDeclaration
+      <cs.EnumDeclaration
         public
-        type={props.type}
+        name={props.name}
+        refkey={ef.efRefkey(props.type)}
         attributes={[<JsonConverterAttribute name={converterName} />]}
-      />
+        doc={enumDoc
+          ? <cs.DocSummary><cs.DocFromMarkdown markdown={escapeXmlDoc(enumDoc)} /></cs.DocSummary>
+          : <cs.DocSummary>{code`Draft specification enum <c>${props.name}</c>.`}</cs.DocSummary>}
+      >
+        <For each={members} comma hardline>
+          {(member) => (
+            <cs.EnumMember
+              name={member.name}
+              refkey={ef.efRefkey(member)}
+              doc={enumMemberDoc(member, String(member.value ?? member.name))}
+            />
+          )}
+        </For>
+      </cs.EnumDeclaration>
       <cs.ClassDeclaration
         public
         static

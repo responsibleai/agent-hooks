@@ -19,11 +19,11 @@ public sealed class HookEmitterTests
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((request, _) => Task.FromResult(new Draft.PreToolHookResponse
             {
-                Verdict = new Draft.TransformVerdictPreToolHookTransform
+                Verdict = new Draft.PreToolTransformVerdict
                 {
                     Transform = new Draft.PreToolHookTransform
                     {
-                        Args = new Draft.JsonObject { ["query"] = JsonSerializer.SerializeToElement("redacted") },
+                        Args = new Draft.JsonMap { ["query"] = JsonSerializer.SerializeToElement("redacted") },
                     },
                 },
             }))
@@ -301,13 +301,16 @@ public sealed class HookEmitterTests
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((_, _) => Task.FromResult(new Draft.PreToolHookResponse
             {
-                Verdict = new Draft.TransformVerdictPreToolHookTransform
+                Verdict = new Draft.PreToolTransformVerdict
                 {
-                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonObject() },
+                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonMap() },
                 },
             }))
             .WithIdentityProvider(provider)
             .Build();
+
+        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, emitter.CompositionProfile);
+        Assert.Equal("acme", emitter.IdentityProviderName);
 
         var result = await emitter.EmitAsync(PreToolCall());
 

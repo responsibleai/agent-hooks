@@ -232,13 +232,37 @@ internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<H
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
 public enum InterceptionPoint
 {
+    /// <summary>
+    /// Specification wire value <c>agent_startup</c>.
+    /// </summary>
     AgentStartup,
+    /// <summary>
+    /// Specification wire value <c>input</c>.
+    /// </summary>
     Input,
+    /// <summary>
+    /// Specification wire value <c>pre_model_call</c>.
+    /// </summary>
     PreModelCall,
+    /// <summary>
+    /// Specification wire value <c>post_model_call</c>.
+    /// </summary>
     PostModelCall,
+    /// <summary>
+    /// Specification wire value <c>pre_tool_call</c>.
+    /// </summary>
     PreToolCall,
+    /// <summary>
+    /// Specification wire value <c>post_tool_call</c>.
+    /// </summary>
     PostToolCall,
+    /// <summary>
+    /// Specification wire value <c>output</c>.
+    /// </summary>
     Output,
+    /// <summary>
+    /// Specification wire value <c>agent_shutdown</c>.
+    /// </summary>
     AgentShutdown
 }
 
@@ -456,8 +480,17 @@ internal sealed class DeclarationErrorCodeJsonConverter : StringEnumJsonConverte
 [JsonConverter(typeof(ActorKindJsonConverter))]
 public enum ActorKind
 {
+    /// <summary>
+    /// Specification wire value <c>human</c>.
+    /// </summary>
     Human,
+    /// <summary>
+    /// Specification wire value <c>service</c>.
+    /// </summary>
     Service,
+    /// <summary>
+    /// Specification wire value <c>agent</c>.
+    /// </summary>
     Agent
 }
 
@@ -522,8 +555,17 @@ internal sealed class ActorKindJsonConverter : StringEnumJsonConverter<ActorKind
 [JsonConverter(typeof(InputRoleJsonConverter))]
 public enum InputRole
 {
+    /// <summary>
+    /// Specification wire value <c>user</c>.
+    /// </summary>
     User,
+    /// <summary>
+    /// Specification wire value <c>system</c>.
+    /// </summary>
     System,
+    /// <summary>
+    /// Specification wire value <c>external</c>.
+    /// </summary>
     External
 }
 
@@ -588,8 +630,17 @@ internal sealed class InputRoleJsonConverter : StringEnumJsonConverter<InputRole
 [JsonConverter(typeof(SummaryReasonJsonConverter))]
 public enum SummaryReason
 {
+    /// <summary>
+    /// Specification wire value <c>completed</c>.
+    /// </summary>
     Completed,
+    /// <summary>
+    /// Specification wire value <c>error</c>.
+    /// </summary>
     Error,
+    /// <summary>
+    /// Specification wire value <c>cancelled</c>.
+    /// </summary>
     Cancelled
 }
 
@@ -654,8 +705,17 @@ internal sealed class SummaryReasonJsonConverter : StringEnumJsonConverter<Summa
 [JsonConverter(typeof(DecisionJsonConverter))]
 public enum Decision
 {
+    /// <summary>
+    /// Specification wire value <c>allow</c>.
+    /// </summary>
     Allow,
+    /// <summary>
+    /// Specification wire value <c>deny</c>.
+    /// </summary>
     Deny,
+    /// <summary>
+    /// Specification wire value <c>transform</c>.
+    /// </summary>
     Transform
 }
 
@@ -720,7 +780,13 @@ internal sealed class DecisionJsonConverter : StringEnumJsonConverter<Decision>
 [JsonConverter(typeof(ModeJsonConverter))]
 public enum Mode
 {
+    /// <summary>
+    /// Specification wire value <c>enforce</c>.
+    /// </summary>
     Enforce,
+    /// <summary>
+    /// Specification wire value <c>evaluate_only</c>.
+    /// </summary>
     EvaluateOnly
 }
 
@@ -783,9 +849,21 @@ internal sealed class ModeJsonConverter : StringEnumJsonConverter<Mode>
 [JsonConverter(typeof(CompositionProfileJsonConverter))]
 public enum CompositionProfile
 {
+    /// <summary>
+    /// Specification wire value <c>sequential/first_deny</c>.
+    /// </summary>
     SequentialFirstDeny,
+    /// <summary>
+    /// Specification wire value <c>sequential/run_all</c>.
+    /// </summary>
     SequentialRunAll,
+    /// <summary>
+    /// Specification wire value <c>parallel/strictest</c>.
+    /// </summary>
     ParallelStrictest,
+    /// <summary>
+    /// Specification wire value <c>parallel/unanimous</c>.
+    /// </summary>
     ParallelUnanimous
 }
 
@@ -855,7 +933,13 @@ internal sealed class CompositionProfileJsonConverter : StringEnumJsonConverter<
 [JsonConverter(typeof(OnApprovalJsonConverter))]
 public enum OnApproval
 {
+    /// <summary>
+    /// Specification wire value <c>stop</c>.
+    /// </summary>
     Stop,
+    /// <summary>
+    /// Specification wire value <c>resume</c>.
+    /// </summary>
     Resume
 }
 
@@ -918,7 +1002,13 @@ internal sealed class OnApprovalJsonConverter : StringEnumJsonConverter<OnApprov
 [JsonConverter(typeof(ConflictResolutionJsonConverter))]
 public enum ConflictResolution
 {
+    /// <summary>
+    /// Specification wire value <c>deny</c>.
+    /// </summary>
     Deny,
+    /// <summary>
+    /// Specification wire value <c>approval</c>.
+    /// </summary>
     Approval
 }
 
@@ -984,8 +1074,17 @@ internal sealed class ConflictResolutionJsonConverter : StringEnumJsonConverter<
 [JsonConverter(typeof(SubstitutedForJsonConverter))]
 public enum SubstitutedFor
 {
+    /// <summary>
+    /// Specification wire value <c>host_error:interceptor_failed</c>.
+    /// </summary>
     InterceptorFailed,
+    /// <summary>
+    /// Specification wire value <c>host_error:interceptor_timeout</c>.
+    /// </summary>
     InterceptorTimeout,
+    /// <summary>
+    /// Specification wire value <c>host_error:verdict_invalid</c>.
+    /// </summary>
     VerdictInvalid
 }
 
@@ -1053,7 +1152,13 @@ internal sealed class SubstitutedForJsonConverter : StringEnumJsonConverter<Subs
 [JsonConverter(typeof(ResolvedByJsonConverter))]
 public enum ResolvedBy
 {
+    /// <summary>
+    /// Specification wire value <c>approval</c>.
+    /// </summary>
     Approval,
+    /// <summary>
+    /// Specification wire value <c>rejection</c>.
+    /// </summary>
     Rejection
 }
 
@@ -1116,7 +1221,13 @@ internal sealed class ResolvedByJsonConverter : StringEnumJsonConverter<Resolved
 [JsonConverter(typeof(ToolSeamHostErrorJsonConverter))]
 public enum ToolSeamHostError
 {
+    /// <summary>
+    /// Specification wire value <c>continue</c>.
+    /// </summary>
     Continue,
+    /// <summary>
+    /// Specification wire value <c>terminate</c>.
+    /// </summary>
     Terminate
 }
 
@@ -1182,7 +1293,13 @@ internal sealed class ToolSeamHostErrorJsonConverter : StringEnumJsonConverter<T
 [JsonConverter(typeof(OnErrorJsonConverter))]
 public enum OnError
 {
+    /// <summary>
+    /// Specification wire value <c>deny</c>.
+    /// </summary>
     Deny,
+    /// <summary>
+    /// Specification wire value <c>continue</c>.
+    /// </summary>
     Continue
 }
 
@@ -1247,14 +1364,41 @@ internal sealed class OnErrorJsonConverter : StringEnumJsonConverter<OnError>
 [JsonConverter(typeof(CapabilityJsonConverter))]
 public enum Capability
 {
+    /// <summary>
+    /// Specification wire value <c>model_calls</c>.
+    /// </summary>
     ModelCalls,
+    /// <summary>
+    /// Specification wire value <c>tool_calls</c>.
+    /// </summary>
     ToolCalls,
+    /// <summary>
+    /// Specification wire value <c>parallel_tool_calls</c>.
+    /// </summary>
     ParallelToolCalls,
+    /// <summary>
+    /// Specification wire value <c>streaming</c>.
+    /// </summary>
     Streaming,
+    /// <summary>
+    /// Specification wire value <c>multi_turn</c>.
+    /// </summary>
     MultiTurn,
+    /// <summary>
+    /// Specification wire value <c>int64_json</c>.
+    /// </summary>
     Int64Json,
+    /// <summary>
+    /// Specification wire value <c>bigint_json</c>.
+    /// </summary>
     BigintJson,
+    /// <summary>
+    /// Specification wire value <c>incremental_output</c>.
+    /// </summary>
     IncrementalOutput,
+    /// <summary>
+    /// Specification wire value <c>host_declaration</c>.
+    /// </summary>
     HostDeclaration
 }
 
@@ -1331,8 +1475,17 @@ internal sealed class CapabilityJsonConverter : StringEnumJsonConverter<Capabili
 [JsonConverter(typeof(OutcomeJsonConverter))]
 public enum Outcome
 {
+    /// <summary>
+    /// Specification wire value <c>approve</c>.
+    /// </summary>
     Approve,
+    /// <summary>
+    /// Specification wire value <c>reject</c>.
+    /// </summary>
     Reject,
+    /// <summary>
+    /// Specification wire value <c>unresolved</c>.
+    /// </summary>
     Unresolved
 }
 

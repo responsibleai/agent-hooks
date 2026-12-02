@@ -44,6 +44,17 @@ public static class HostErrors
     public const string CompositionDisagreement = "host_error:composition_disagreement";
     /// <summary>Multiple interceptors produced transforms under a parallel composition profile (§7.5).</summary>
     public const string TransformConflict = "host_error:transform_conflict";
+    /// <summary>The host adapter cannot emit this interception point (§11).</summary>
+    public const string AdapterUnsupported = "host_error:adapter_unsupported";
+    /// <summary>The host cannot satisfy §12 for a streaming response (§11).</summary>
+    public const string StreamingUnsupported = "host_error:streaming_unsupported";
     /// <summary>Host-synthesized warning reason attached when <c>on_error: continue</c> substitutes an allow (§6.3.1).</summary>
-    public const string ControlFailedWarning = "host_warning:control_failed";
+    public const string ControlFailedWarning = HostWarnings.ControlFailed;
+}
+
+/// <summary>The reserved host-synthesized warning identifiers of spec §11.1.</summary>
+public static class HostWarnings
+{
+    /// <summary>Host-synthesized warning reason attached when <c>on_error: continue</c> substitutes an allow (§6.3.1).</summary>
+    public const string ControlFailed = "host_warning:control_failed";
 }
