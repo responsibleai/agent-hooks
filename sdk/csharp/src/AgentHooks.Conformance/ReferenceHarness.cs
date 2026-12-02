@@ -125,7 +125,7 @@ public sealed class ReferenceHarness : IHarness
         {
             var request = new JsonObject
             {
-                ["spec"] = HookEmitter.SpecVersion,
+                ["spec"] = HookEmitter.LatestSpecWire,
                 ["interception_point"] = point.ToWire(),
                 ["timestamp"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
             };
