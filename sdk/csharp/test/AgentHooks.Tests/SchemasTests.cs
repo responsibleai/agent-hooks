@@ -13,9 +13,7 @@ public sealed class SchemasTests
     private static JsonObject ValidPreToolCallRequest() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
     {
         Timestamp = "2026-01-01T00:00:00Z",
-        Sequence = 0,
-        Agent = new Draft.ContextMetadataAgent { Id = "agent-1", Framework = "reference" },
-        Session = new Draft.ContextMetadataSession { Id = "session-1" },
+        Agent = new Draft.ContextMetadataAgent { Framework = "reference" },
         ToolCall = new Draft.ToolCall
         {
             Id = "tc-1",

@@ -180,10 +180,10 @@ public sealed class HookEmitterTests
     public void HostFailuresAreRecordedWithoutIdentities()
     {
         var record = HookEmitter.CreateBuilder().Build()
-            .RecordHostFailure(Draft.InterceptionPoint.Output, "adapter failed", sessionId: "s", sequence: 3);
+            .RecordHostFailure(Draft.InterceptionPoint.Output, "adapter failed", timestamp: "2026-01-01T00:00:00Z");
 
         Assert.Equal((Draft.Decision.Deny, HostErrors.ContextInvalid), (record.Verdict.Decision, record.Verdict.Reason!));
-        Assert.Equal(("s", 3), (record.SessionId, (int)record.Sequence));
+        Assert.Equal("2026-01-01T00:00:00Z", record.Timestamp);
         Assert.Null(record.InputIdentity);
     }
 
@@ -323,7 +323,7 @@ public sealed class HookEmitterTests
     {
         var calls = 0;
         var rawRequest = ContractSerializer.Serialize(PreToolCall());
-        rawRequest["session"]!["id"] = "sess-\uD800";
+        rawRequest["agent"]!["version"] = "v-\uD800";
         rawRequest["timestamp"] = "2026-01-01T00:00:00Z\uD800";
         rawRequest["trace"] = new JsonObject { ["trace_id"] = "t-\uD800", ["span_id"] = "s-\uD800" };
         var requestEmitter = HookEmitter.CreateBuilder()
@@ -333,7 +333,8 @@ public sealed class HookEmitterTests
         var badRequest = await requestEmitter.EmitAsync(rawRequest);
         Assert.False(badRequest.Proceeds);
         Assert.Equal(HostErrors.ContextInvalid, badRequest.Verdict.Reason);
-        Assert.Equal("", badRequest.Record.SessionId);
+        Assert.Null(badRequest.Record.Timestamp);
+        Assert.Null(badRequest.Record.Trace);
         Assert.Null(badRequest.Record.InputIdentity);
         Assert.Equal(0, calls);
 
@@ -408,24 +409,24 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
-    public async Task RawWireEnvelopeHandlesNonObjectSessionAndIntSequence()
+    public async Task RawWireEnvelopeHandlesNonObjectAgentAndTrace()
     {
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(Allow()))
             .Build();
 
-        var validIntSeq = ContractSerializer.Serialize(PreToolCall());
-        validIntSeq["sequence"] = 7;
-        var ok = await emitter.EmitAsync(validIntSeq);
-        Assert.True(ok.Proceeds);
-        Assert.Equal(7, (int)ok.Record.Sequence);
-
-        var badSession = ContractSerializer.Serialize(PreToolCall());
-        badSession["session"] = "not-an-object";
-        var bad = await emitter.EmitAsync(badSession);
+        var badAgent = ContractSerializer.Serialize(PreToolCall());
+        badAgent["agent"] = "not-an-object";
+        var bad = await emitter.EmitAsync(badAgent);
         Assert.False(bad.Proceeds);
         Assert.Equal(HostErrors.ContextInvalid, bad.Verdict.Reason);
-        Assert.Equal("", bad.Record.SessionId);
+
+        var badTrace = ContractSerializer.Serialize(PreToolCall());
+        badTrace["trace"] = "not-an-object";
+        var untraced = await emitter.EmitAsync(badTrace);
+        Assert.False(untraced.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, untraced.Verdict.Reason);
+        Assert.Null(untraced.Record.Trace);
     }
 
     [Fact]
@@ -486,9 +487,7 @@ public sealed class HookEmitterTests
             ["spec"] = HookEmitter.SpecVersion,
             ["interception_point"] = "post_model_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
-            ["sequence"] = 0,
-            ["agent"] = new JsonObject { ["id"] = "a", ["framework"] = "test" },
-            ["session"] = new JsonObject { ["id"] = "s" },
+            ["agent"] = new JsonObject { ["framework"] = "test" },
             ["model"] = new JsonObject { ["id"] = "gpt-5" },
             ["response"] = new JsonObject { ["content"] = "hi" },
         };
@@ -506,12 +505,19 @@ public sealed class HookEmitterTests
         Assert.Contains("$.timestamp:", badTimestamp.Verdict.Message);
         Assert.DoesNotContain("secret-token-value", badTimestamp.Verdict.Message);
 
-        var negativeSeq = ContractSerializer.Serialize(PreToolCall());
-        negativeSeq["sequence"] = -42;
-        var badSeq = await emitter.EmitAsync(negativeSeq);
-        Assert.False(badSeq.Proceeds);
-        Assert.Contains("$.sequence:", badSeq.Verdict.Message);
-        Assert.DoesNotContain("-42", badSeq.Verdict.Message);
+        var negativeDuration = new JsonObject
+        {
+            ["spec"] = HookEmitter.SpecVersion,
+            ["interception_point"] = "post_tool_call",
+            ["timestamp"] = "2026-01-01T00:00:00Z",
+            ["agent"] = new JsonObject { ["framework"] = "test" },
+            ["tool_call"] = new JsonObject { ["id"] = "tc", ["name"] = "t", ["args"] = new JsonObject() },
+            ["tool_result"] = new JsonObject { ["value"] = null, ["is_error"] = false, ["duration_ms"] = -42 },
+        };
+        var badDuration = await emitter.EmitAsync(negativeDuration);
+        Assert.False(badDuration.Proceeds);
+        Assert.Contains("$.tool_result.duration_ms:", badDuration.Verdict.Message);
+        Assert.DoesNotContain("-42", badDuration.Verdict.Message);
 
         var extraKey = ContractSerializer.Serialize(PreToolCall());
         extraKey["tool_call"]!.AsObject()["secret-token"] = "x";

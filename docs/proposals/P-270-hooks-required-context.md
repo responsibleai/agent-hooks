@@ -1,4 +1,4 @@
-# P-XXX: Required Context for Hooks
+# P-270: Required Context for Hooks
 - **Status:** Draft
 - **Created:** 2026-11-12
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
@@ -91,8 +91,13 @@ text are updated together.
 The draft `InterceptionRecord` also drops `session_id` and `sequence`.
 The required-context projection used by `jcs-sha256` no longer includes
 `agent.id`, `session.id`, or `sequence`, so draft context hashes change.
-Handwritten SDK behavior, tests, draft conformance vectors, and related
-documentation still need follow-up; this is not a completed SDK migration.
+
+The handwritten .NET SDK, its tests, and its documentation samples are
+migrated in this PR. `HookEmitter.RecordHostFailure` no longer takes
+`sessionId` or `sequence`. The .NET conformance run marks draft vectors
+AH-CTK-001 and AH-CTK-003 as stale because they still assert
+`context.sequence`. The other handwritten SDKs, the shared draft conformance
+vectors, and their documentation still need follow-up.
 
 ## Rationale
 
@@ -158,5 +163,5 @@ This is a breaking change as it removes fields from the existing HookRequest. Th
 Consumers that currently use agent, tenant, or actor fields for authentication
 or authorization must use verified token-based identity outside hook context
 instead. The draft schemas and generated C# contracts change in this PR;
-released `spec/0.1/` and `conformance/0.1/` remain unchanged. Handwritten SDK
-compatibility work remains a follow-up.
+released `spec/0.1/` and `conformance/0.1/` remain unchanged. The .NET SDK is
+migrated here; the other handwritten SDKs remain a follow-up.

@@ -87,9 +87,7 @@ var emitter = HookEmitter.CreateBuilder()
 var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 0,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Agent = new() { Framework = "my-host" },
     ToolCall = new()
     {
         Id = "t-1",
@@ -117,9 +115,7 @@ if (!result.Proceeds)
 var preModel = await emitter.EmitAsync(new Draft.PreModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 1,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Agent = new() { Framework = "my-host" },
     Model = new() { Id = "gpt-5" },
     Messages =
     [
@@ -136,9 +132,7 @@ if (!preModel.Proceeds) return;
 var postModel = await emitter.EmitAsync(new Draft.PostModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 2,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Agent = new() { Framework = "my-host" },
     Model = new() { Id = "gpt-5" },
     Response = new()
     {
@@ -188,8 +182,6 @@ example, an adapter fails to serialize a tool payload), record the failure with
 Draft.InterceptionRecord record = emitter.RecordHostFailure(
     Draft.InterceptionPoint.PreToolCall,
     detail: "tool arguments could not be serialized",
-    sessionId: "s-001",
-    sequence: 4,
     timestamp: DateTimeOffset.UtcNow.ToString("O"));
 ```
 
@@ -395,9 +387,7 @@ var guard = new EgressGuard();
 var request = new Draft.PreToolCallRequest
 {
     Timestamp = "2026-07-21T09:14:03.120Z",
-    Sequence = 0,
-    Agent = new() { Id = "test-agent", Framework = "xunit" },
-    Session = new() { Id = "s-test" },
+    Agent = new() { Framework = "xunit" },
     ToolCall = new()
     {
         Id = "t-1",

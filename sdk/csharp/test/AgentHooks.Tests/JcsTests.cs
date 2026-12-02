@@ -41,9 +41,7 @@ public sealed class JcsTests
         static Draft.PreToolCallRequest Make(double n) => new()
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
-            Session = new Draft.ContextMetadataSession { Id = "s" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x" },
             ToolCall = new Draft.ToolCall
             {
                 Id = "tc",
@@ -120,9 +118,7 @@ public sealed class JcsTests
         var typed = new Draft.PreToolCallRequest
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "\uD800", Framework = "x" },
-            Session = new Draft.ContextMetadataSession { Id = "s" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x", Version = "\uD800" },
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
         };
         Assert.Throws<JsonException>(() => ContractSerializer.Serialize(typed));
@@ -130,9 +126,7 @@ public sealed class JcsTests
         var badKey = new Draft.PreToolCallRequest
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
-            Session = new Draft.ContextMetadataSession { Id = "s" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x" },
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
             Extensions = new Draft.Extensions { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
         };
@@ -141,9 +135,7 @@ public sealed class JcsTests
         var badExtensionData = new Draft.PreToolCallRequest
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
-            Session = new Draft.ContextMetadataSession { Id = "s" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x" },
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
             AdditionalProperties = new Dictionary<string, JsonElement> { ["\uDC00"] = JsonSerializer.SerializeToElement(1) },
         };
@@ -161,7 +153,7 @@ public sealed class JcsTests
         var badCharValue = JsonValue.Create('\uD800');
         Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(badCharValue)).Reason);
 
-        var badFromJson = new JsonObject { ["id"] = "\uD800", ["framework"] = "x" };
+        var badFromJson = new JsonObject { ["framework"] = "x", ["version"] = "\uD800" };
         Assert.Throws<JsonException>(() => ContractSerializer.Deserialize<Draft.ContextMetadataAgent>(badFromJson));
     }
 
@@ -172,9 +164,7 @@ public sealed class JcsTests
         static JsonObject ValidBase() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
-            Session = new Draft.ContextMetadataSession { Id = "s" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x" },
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
         });
 
@@ -186,13 +176,13 @@ public sealed class JcsTests
         unknownPoint["interception_point"] = "not_a_point";
         Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(unknownPoint)).Reason);
 
-        var negativeSequence = ValidBase();
-        negativeSequence["sequence"] = -1;
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(negativeSequence)).Reason);
+        var nonObjectAgent = ValidBase();
+        nonObjectAgent["agent"] = "x";
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(nonObjectAgent)).Reason);
 
-        var fractionalSequence = ValidBase();
-        fractionalSequence["sequence"] = 1.5;
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(fractionalSequence)).Reason);
+        var missingFramework = ValidBase();
+        missingFramework["agent"]!.AsObject().Remove("framework");
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(missingFramework)).Reason);
 
         var missingToolCall = ValidBase();
         missingToolCall.Remove("tool_call");
@@ -228,9 +218,8 @@ public sealed class JcsTests
         var request = new Draft.PreToolCallRequest
         {
             Timestamp = "2026-01-01T00:00:00Z",
-            Sequence = 0,
-            Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x", Name = "ignored" },
-            Session = new Draft.ContextMetadataSession { Id = "s", StartedAt = "2025-01-01T00:00:00Z" },
+            Agent = new Draft.ContextMetadataAgent { Framework = "x", Version = "ignored" },
+            Trace = new Draft.ContextMetadataTrace { TraceId = "ignored" },
             ToolCall = new Draft.ToolCall
             {
                 Id = "tc",
@@ -243,7 +232,7 @@ public sealed class JcsTests
 
         // An independently computed SHA-256 over the §10.1 required-member preimage.
         Assert.Equal(
-            "sha256:8016f23f96d960d3df8db5c868d52536238435af56c29e403eba660c5f3713c5",
+            "sha256:6bb11e4bc4c0f58c0b22498d70aac31eb6ede98632d36bb1be820042360d8863",
             Jcs.ContextIdentity(ContractSerializer.Serialize(request)));
     }
 

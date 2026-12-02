@@ -175,12 +175,10 @@ public sealed class GeneratedContractTests
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
         const string integer = "1844674407370955161600001";
-        json["sequence"] = JsonNode.Parse(integer);
         json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(integer) };
         json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(integer), ["empty"] = null };
         var context = Assert.IsType<Draft.PreToolCallContext>(
             JsonSerializer.Deserialize<Draft.AgentContext>(json.ToJsonString()));
-        Assert.Equal(BigInteger.Parse(integer), context.Sequence);
         Assert.Equal(integer, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
         Assert.Equal(integer, context.ToolCall.Args["n"].GetRawText());
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.AgentContext>(context))));
