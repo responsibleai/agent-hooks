@@ -43,6 +43,16 @@ Interceptors implement `Interceptor::intercept(&AgentContext) -> Verdict`;
 shortcuts. The CTK runner and reference harness live behind the `ctk`
 feature; timeouts are host-owned (see the `emitter` module docs).
 
+For a draft pre-tool interceptor that receives JSON, use
+`draft_pre_tool_verdict_from_json(ctx, response_text)`. It expects a
+`PreToolHookResponse` envelope, for example
+`{"verdict":{"decision":"transform","transform":{"args":{"limit":5}}}}`.
+Return the decoded verdict to the emitter: enforcement replaces the entire
+arguments object, while evaluate-only leaves it unchanged. The decoder takes
+the current draft pre-tool request; validating the request against the draft
+request schema is the host's responsibility. The existing 0.1 decoder and
+its path-based transforms do not change.
+
 ### Failure posture (`on_error`)
 
 Every registration fails closed by default: a raise or panic, a timeout

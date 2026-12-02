@@ -2,9 +2,10 @@
 
 //! Optional hosted/cross-process interceptor response envelope (§5.5).
 
-use crate::types::{HostError, SpecVersion, Verdict};
+use crate::types::{AgentContext, HostError, SpecVersion, Verdict};
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -25,6 +26,13 @@ impl InterceptorResponse {
     /// Parse a JSON value. Use [`from_json`] when duplicate-member rejection
     /// must be enforced on raw transport text.
     pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Self, (HostError, String)> {
+        Self::decode(raw, |v| crate::verdict::from_wire(v, spec))
+    }
+
+    fn decode(
+        raw: &Value,
+        verdict_from_wire: impl Fn(&Value) -> Result<Verdict, (HostError, String)>,
+    ) -> Result<Self, (HostError, String)> {
         crate::verdict::check_json_domain(raw)?;
         let Some(obj) = raw.as_object() else {
             return Err((
@@ -34,7 +42,7 @@ impl InterceptorResponse {
         };
         if !obj.contains_key("verdict") {
             return Ok(Self {
-                verdict: crate::verdict::from_wire(raw, spec)?,
+                verdict: verdict_from_wire(raw)?,
                 extensions: BTreeMap::new(),
             });
         }
@@ -47,7 +55,7 @@ impl InterceptorResponse {
                 ));
             }
         }
-        let verdict = crate::verdict::from_wire(&obj["verdict"], spec)?;
+        let verdict = verdict_from_wire(&obj["verdict"])?;
         let extensions = match obj.get("extensions") {
             None => None,
             Some(value @ Value::Object(object)) => {
@@ -102,6 +110,10 @@ impl InterceptorResponse {
     /// Reject duplicates during JSON parsing and unsafe metadata integer tokens
     /// before `from_wire` checks depth, metadata I-JSON, Verdict semantics and size.
     pub fn from_json(text: &str, spec: SpecVersion) -> Result<Self, (HostError, String)> {
+        Self::from_wire(&Self::parse_json(text)?, spec)
+    }
+
+    fn parse_json(text: &str) -> Result<Value, (HostError, String)> {
         let raw = parse_checked(text)?;
         if raw.get("verdict").is_some() {
             let members: BTreeMap<String, &serde_json::value::RawValue> =
@@ -118,7 +130,7 @@ impl InterceptorResponse {
                     .map_err(|(_, detail)| (HostError::VerdictInvalid, detail))?;
             }
         }
-        Self::from_wire(&raw, spec)
+        Ok(raw)
     }
 
     /// Always serialize the normalized envelope shape.
@@ -147,6 +159,58 @@ impl InterceptorResponse {
     }
 }
 
+/// Decode a draft `PreToolHookResponse` for a Rust interceptor bound at
+/// `pre_tool_call` (draft §5.2.5). A transform replaces all arguments.
+/// The returned in-process verdict is not the draft wire representation. Extensions are
+/// validated as provider metadata and do not enter the verdict. Provider
+/// responses cannot claim a specification-reserved extension namespace.
+///
+/// Pass the actual, schema-validated request supplied to the interceptor.
+/// For a valid pre-tool request the sole writable member is an open JSON
+/// object: replacing it with another object preserves the strict request
+/// shape. Use the emitter's effective arguments, not a pre-emission copy.
+pub fn draft_pre_tool_verdict_from_json(
+    ctx: &AgentContext,
+    text: &str,
+) -> Result<Verdict, (HostError, String)> {
+    if SpecVersion::of_context(ctx) != Some(SpecVersion::Draft)
+        || ctx.get("interception_point").and_then(Value::as_str) != Some("pre_tool_call")
+    {
+        return Err((
+            HostError::ContextInvalid,
+            "expected a draft pre_tool_call context".into(),
+        ));
+    }
+    let raw = InterceptorResponse::parse_json(text)?;
+    if raw.get("verdict").is_none() {
+        return Err((HostError::VerdictInvalid, "missing verdict envelope".into()));
+    }
+    // Rust can retain i64/u64 values exactly; the emitter's identity
+    // provider applies its own (possibly narrower) domain to the result.
+    // Outside those ranges serde_json would mistake an integer for a float.
+    if !crate::canonical::raw_integers_fit(text, b"18446744073709551615", b"9223372036854775808") {
+        return Err((
+            HostError::VerdictInvalid,
+            "integer is outside the Rust JSON integer range; encode it as a string".into(),
+        ));
+    }
+    if raw
+        .get("extensions")
+        .and_then(Value::as_object)
+        .is_some_and(|ext| {
+            ["agent_hooks", "acs", "ctk"]
+                .iter()
+                .any(|key| ext.contains_key(*key))
+        })
+    {
+        return Err((
+            HostError::VerdictInvalid,
+            "reserved response extension namespace (§5.5)".into(),
+        ));
+    }
+    Ok(InterceptorResponse::decode(&raw, crate::verdict::from_draft_pre_tool_wire)?.verdict)
+}
+
 impl Serialize for InterceptorResponse {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.to_wire_value().serialize(serializer)
@@ -159,12 +223,35 @@ fn valid_namespace(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-struct Checked;
+struct Checked(usize);
 
 impl<'de> DeserializeSeed<'de> for Checked {
     type Value = Value;
     fn deserialize<D: de::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
-        d.deserialize_any(self)
+        if self.0 >= crate::canonical::MAX_DEPTH {
+            return Err(de::Error::custom("response exceeds the JSON nesting limit"));
+        }
+        let text = <&RawValue>::deserialize(d)?.get();
+        let mut input = serde_json::Deserializer::from_str(text);
+        // With serde_json/arbitrary_precision, deserialize_any presents some
+        // numbers as synthetic maps. Dispatch on the actual wire token so a
+        // decimal can't become an object (or a real object become a number).
+        match text.as_bytes()[0] {
+            b'{' => input.deserialize_map(self),
+            b'[' => input.deserialize_seq(self),
+            b'-' | b'0'..=b'9' => text.parse::<serde_json::Number>().and_then(|n| {
+                if n.is_u64() || n.is_i64() {
+                    Ok(Value::Number(n))
+                } else {
+                    n.as_f64()
+                        .and_then(serde_json::Number::from_f64)
+                        .map(Value::Number)
+                        .ok_or_else(|| de::Error::custom("non-finite number"))
+                }
+            }),
+            _ => Value::deserialize(&mut input),
+        }
+        .map_err(de::Error::custom)
     }
 }
 
@@ -174,38 +261,9 @@ impl<'de> Visitor<'de> for Checked {
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a JSON value")
     }
-    fn visit_bool<E: de::Error>(self, v: bool) -> Result<Value, E> {
-        Ok(Value::Bool(v))
-    }
-    fn visit_i64<E: de::Error>(self, v: i64) -> Result<Value, E> {
-        Ok(Value::from(v))
-    }
-    fn visit_u64<E: de::Error>(self, v: u64) -> Result<Value, E> {
-        Ok(Value::from(v))
-    }
-    fn visit_f64<E: de::Error>(self, v: f64) -> Result<Value, E> {
-        serde_json::Number::from_f64(v)
-            .map(Value::Number)
-            .ok_or_else(|| de::Error::custom("non-finite number"))
-    }
-    fn visit_str<E: de::Error>(self, v: &str) -> Result<Value, E> {
-        Ok(Value::String(v.to_owned()))
-    }
-    fn visit_string<E: de::Error>(self, v: String) -> Result<Value, E> {
-        Ok(Value::String(v))
-    }
-    fn visit_unit<E: de::Error>(self) -> Result<Value, E> {
-        Ok(Value::Null)
-    }
-    fn visit_none<E: de::Error>(self) -> Result<Value, E> {
-        Ok(Value::Null)
-    }
-    fn visit_some<D: de::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
-        d.deserialize_any(self)
-    }
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
         let mut out = Vec::new();
-        while let Some(value) = seq.next_element_seed(Checked)? {
+        while let Some(value) = seq.next_element_seed(Checked(self.0 + 1))? {
             out.push(value);
         }
         Ok(Value::Array(out))
@@ -216,7 +274,7 @@ impl<'de> Visitor<'de> for Checked {
             if out.contains_key(&key) {
                 return Err(de::Error::custom("duplicate object member"));
             }
-            let value = map.next_value_seed(Checked)?;
+            let value = map.next_value_seed(Checked(self.0 + 1))?;
             out.insert(key, value);
         }
         Ok(Value::Object(out))
@@ -224,8 +282,32 @@ impl<'de> Visitor<'de> for Checked {
 }
 
 pub(crate) fn parse_checked(text: &str) -> Result<Value, (HostError, String)> {
+    // RawValue locates the end of a subtree before invoking Checked. Bound
+    // that initial scan without allocating a stack; serde checks the grammar.
+    let mut depth = 0usize;
+    let mut quoted = false;
+    let mut bytes = text.bytes();
+    while let Some(b) = bytes.next() {
+        match b {
+            b'\\' if quoted => {
+                bytes.next();
+            }
+            b'"' => quoted = !quoted,
+            b'[' | b'{' if !quoted => {
+                depth += 1;
+                if depth > crate::canonical::MAX_DEPTH {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "response exceeds the JSON nesting limit".into(),
+                    ));
+                }
+            }
+            b']' | b'}' if !quoted => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
     let mut deserializer = serde_json::Deserializer::from_str(text);
-    let value = Checked.deserialize(&mut deserializer).map_err(|e| {
+    let value = Checked(0).deserialize(&mut deserializer).map_err(|e| {
         (
             HostError::VerdictInvalid,
             format!("invalid result JSON: {e}"),
@@ -245,6 +327,24 @@ mod tests {
     use super::*;
     use crate::types::SpecVersion;
     use serde_json::json;
+
+    #[test]
+    fn raw_nesting_limit_precedes_subtree_parsing() {
+        let depth = crate::canonical::MAX_DEPTH;
+        // The last container is empty, so the deepest value is at the limit.
+        let at_limit = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert!(parse_checked(&at_limit).is_ok());
+
+        // Even an incomplete subtree must hit the limit before a raw-value
+        // deserializer tries to find its end.
+        let too_deep = "[".repeat(depth + 1);
+        let (error, detail) = parse_checked(&too_deep).unwrap_err();
+        assert_eq!(error, HostError::VerdictInvalid);
+        assert!(detail.contains("nesting limit"), "{detail}");
+
+        let quoted = json!({"data": format!("\\\"{}\\", "[{".repeat(depth))});
+        assert_eq!(parse_checked(&quoted.to_string()).unwrap(), quoted);
+    }
 
     #[test]
     fn bare_verdict_normalizes() {
