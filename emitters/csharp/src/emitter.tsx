@@ -20,6 +20,7 @@ import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
 } from "./point-metadata.js";
+import { resolveSpecVersion, SpecVersionDeclarations } from "./spec-version.js";
 
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
@@ -331,6 +332,7 @@ function GeneratedContracts(): Children {
   const { program } = useTsp();
   const { names, aliases, builtIns, handlers } = contracts(program);
   const points = resolvePointMetadata(program);
+  const specVersion = resolveSpecVersion(program);
   const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
@@ -412,6 +414,11 @@ function GeneratedContracts(): Children {
           <>#nullable enable</>
           <PointMetadataDeclarations info={points} />
         </List>
+      </cs.SourceFile>
+    </cs.Namespace>
+    <cs.Namespace name="AgentHooks">
+      <cs.SourceFile path="SpecVersion.g.cs" header={header} using={["System"]}>
+        <SpecVersionDeclarations info={specVersion} />
       </cs.SourceFile>
     </cs.Namespace>
   </Experimental_ComponentOverrides>;
