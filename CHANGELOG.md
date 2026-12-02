@@ -13,6 +13,12 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
   or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
   `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
   `sessionId` and `sequence` parameters, and records no longer carry them.
+- Breaking (C#, binary only): `HookEmitter.SpecVersion` and
+  `Jcs.ProviderName` are now static read-only properties instead of
+  `const` fields, so assemblies compiled against one SDK version no longer
+  inline a stale value. Recompile dependents; source is unchanged unless the
+  value was used where a constant is required (`case`, attribute argument,
+  default parameter value).
 
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
