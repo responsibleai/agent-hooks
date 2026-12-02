@@ -53,8 +53,12 @@ export function OperationHandler(props: { type: Operation; name: string }): Chil
     </cs.DocReturns>,
   );
 
-  return <cs.MethodScope name={props.name}>
-    <cs.DocWhen doc={<List hardline>{docElements}</List>} />
-    {code`Task<${<TypeExpression type={props.type.returnType} />}> ${props.name}${<cs.Parameters parameters={parameters} />};`}
-  </cs.MethodScope>;
+  return (
+    <cs.InterfaceMethod
+      name={props.name}
+      returns={code`Task<${<TypeExpression type={props.type.returnType} />}>`}
+      parameters={parameters}
+      doc={<List hardline>{docElements}</List>}
+    />
+  );
 }

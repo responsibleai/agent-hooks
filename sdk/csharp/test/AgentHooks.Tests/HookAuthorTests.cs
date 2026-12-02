@@ -50,7 +50,7 @@ public sealed class HookAuthorTests
         var input = new Draft.Input { Content = content, Role = Draft.InputRole.User };
         Draft.Message[] messages = [new() { Content = content, Role = "user" }];
         var response = new Draft.Response { Content = content, ToolCalls = [], FinishReason = "stop" };
-        var args = new Draft.JsonObject { ["query"] = content };
+        var args = new Draft.JsonMap { ["query"] = content };
         var output = new Draft.Output { Content = content };
         var builder = HookEmitter.CreateBuilder();
         var named = new BindingOptions { Name = "rewrite" };
@@ -214,7 +214,7 @@ public sealed class HookAuthorTests
     [Fact]
     public async Task GeneratedEscalateAndApprovalRequestHelpersWorkWithTypedResolver()
     {
-        var approvalMeta = new Draft.JsonObject { ["scope"] = JsonSerializer.SerializeToElement("egress") };
+        var approvalMeta = new Draft.JsonMap { ["scope"] = JsonSerializer.SerializeToElement("egress") };
         var escalated = Draft.PreToolHookResponse.Escalate("needs_review", "Check recipient", approvalMeta);
         var deny = Assert.IsType<Draft.DenyVerdict>(escalated.Verdict);
         Assert.Equal("needs_review", deny.Reason);

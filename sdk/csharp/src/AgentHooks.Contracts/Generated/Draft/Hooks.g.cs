@@ -11,9 +11,14 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
+/// Marker interface implemented by every typed per-point hook interface and <see cref="IInterceptor" />.
+/// </summary>
+public interface IHook;
+
+/// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.AgentStartup" /> (<c>agent_startup</c>) interception point.
 /// </summary>
-public interface IAgentStartupHook
+public interface IAgentStartupHook : IHook
 {
     /// <summary>
     /// Evaluate agent_startup before the session's first input (§3, §4.2).
@@ -32,7 +37,7 @@ public interface IAgentStartupHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.Input" /> (<c>input</c>) interception point.
 /// </summary>
-public interface IInputHook
+public interface IInputHook : IHook
 {
     /// <summary>
     /// Evaluate input before it enters the agent loop (§3, §4.2).
@@ -48,7 +53,7 @@ public interface IInputHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.PreModelCall" /> (<c>pre_model_call</c>) interception point.
 /// </summary>
-public interface IPreModelCallHook
+public interface IPreModelCallHook : IHook
 {
     /// <summary>
     /// Evaluate pre_model_call before invoking the model (§3, §4.2).
@@ -67,7 +72,7 @@ public interface IPreModelCallHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.PostModelCall" /> (<c>post_model_call</c>) interception point.
 /// </summary>
-public interface IPostModelCallHook
+public interface IPostModelCallHook : IHook
 {
     /// <summary>
     /// Evaluate post_model_call before consuming the model response (§3, §4.2).
@@ -86,7 +91,7 @@ public interface IPostModelCallHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.PreToolCall" /> (<c>pre_tool_call</c>) interception point.
 /// </summary>
-public interface IPreToolCallHook
+public interface IPreToolCallHook : IHook
 {
     /// <summary>
     /// Evaluate pre_tool_call before invoking the tool (§3, §4.2).
@@ -105,7 +110,7 @@ public interface IPreToolCallHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.PostToolCall" /> (<c>post_tool_call</c>) interception point.
 /// </summary>
-public interface IPostToolCallHook
+public interface IPostToolCallHook : IHook
 {
     /// <summary>
     /// Evaluate post_tool_call before consuming the tool result (§3, §4.2).
@@ -124,7 +129,7 @@ public interface IPostToolCallHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.Output" /> (<c>output</c>) interception point.
 /// </summary>
-public interface IOutputHook
+public interface IOutputHook : IHook
 {
     /// <summary>
     /// Evaluate output before delivering it to the caller (§3, §4.2).
@@ -140,7 +145,7 @@ public interface IOutputHook
 /// <summary>
 /// Typed hook interface for the <see cref="InterceptionPoint.AgentShutdown" /> (<c>agent_shutdown</c>) interception point.
 /// </summary>
-public interface IAgentShutdownHook
+public interface IAgentShutdownHook : IHook
 {
     /// <summary>
     /// Evaluate agent_shutdown after the last output or on abnormal termination (§3, §4.2).

@@ -6,7 +6,6 @@
 using AgentHooks.Contracts.Serialization;
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -15,9 +14,33 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
+/// Common contract implemented by every per-point hook request envelope.
+/// </summary>
+public interface IHookRequest
+{
+    /// <summary>
+    /// This version's wire string (§4.1). A released version's contexts
+    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
+    /// </summary>
+    string Spec { get; }
+
+    string Timestamp { get; }
+
+    long Sequence { get; }
+
+    ContextMetadataAgent Agent { get; }
+
+    ContextMetadataSession Session { get; }
+
+    InterceptionPoint InterceptionPoint { get; }
+
+    Extensions? Extensions { get; }
+}
+
+/// <summary>
 /// Candidate request at agent_startup, with a closed required payload.
 /// </summary>
-public sealed class AgentStartupRequest
+public sealed class AgentStartupRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -36,8 +59,7 @@ public sealed class AgentStartupRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -123,8 +145,7 @@ public sealed class ContextMetadataSession
 
     [JsonPropertyName("turn")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Turn { get; set; }
+    public long? Turn { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -233,7 +254,7 @@ public sealed class AgentInit
 /// <summary>
 /// Candidate request at input, with a closed required payload.
 /// </summary>
-public sealed class InputRequest
+public sealed class InputRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -252,8 +273,7 @@ public sealed class InputRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -324,7 +344,7 @@ public sealed class Input
 /// <summary>
 /// Candidate request at pre_model_call, with a closed required model payload.
 /// </summary>
-public sealed class PreModelCallRequest
+public sealed class PreModelCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -343,8 +363,7 @@ public sealed class PreModelCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -439,7 +458,7 @@ public sealed class ToolDecl
 
     [JsonPropertyName("schema")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Schema { get; set; }
+    public JsonMap? Schema { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -451,7 +470,7 @@ public sealed class ToolDecl
 /// <summary>
 /// An open JSON object, not an arbitrary JSON value.
 /// </summary>
-public sealed class JsonObject : Dictionary<string, JsonElement> {}
+public sealed class JsonMap : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// Conditional payload of pre_model_call and post_model_call (§4.2).
@@ -467,7 +486,7 @@ public sealed class Model
 
     [JsonPropertyName("params")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Params { get; set; }
+    public JsonMap? Params { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -479,7 +498,7 @@ public sealed class Model
 /// <summary>
 /// Candidate request at post_model_call, with closed required object payloads.
 /// </summary>
-public sealed class PostModelCallRequest
+public sealed class PostModelCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -498,8 +517,7 @@ public sealed class PostModelCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -569,13 +587,11 @@ public sealed class Usage
 {
     [JsonPropertyName("prompt_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? PromptTokens { get; set; }
+    public long? PromptTokens { get; set; }
 
     [JsonPropertyName("completion_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? CompletionTokens { get; set; }
+    public long? CompletionTokens { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -618,7 +634,7 @@ public sealed class ToolCallRequest
     public required string Name { get; set; }
 
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -630,7 +646,7 @@ public sealed class ToolCallRequest
 /// <summary>
 /// Candidate request at pre_tool_call, with a closed required payload.
 /// </summary>
-public sealed class PreToolCallRequest
+public sealed class PreToolCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -649,8 +665,7 @@ public sealed class PreToolCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -714,7 +729,7 @@ public sealed class ToolCall
     public required string Name { get; set; }
 
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 
     [JsonPropertyName("content_hash")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -730,7 +745,7 @@ public sealed class ToolCall
 /// <summary>
 /// Candidate request at post_tool_call, with closed required object payloads.
 /// </summary>
-public sealed class PostToolCallRequest
+public sealed class PostToolCallRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -749,8 +764,7 @@ public sealed class PostToolCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -830,7 +844,7 @@ public sealed class ToolResult
 /// <summary>
 /// Candidate request at output, with a closed required payload.
 /// </summary>
-public sealed class OutputRequest
+public sealed class OutputRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -849,8 +863,7 @@ public sealed class OutputRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -918,7 +931,7 @@ public sealed class Output
 /// <summary>
 /// Candidate request at agent_shutdown, with a closed required payload.
 /// </summary>
-public sealed class AgentShutdownRequest
+public sealed class AgentShutdownRequest : IHookRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -937,8 +950,7 @@ public sealed class AgentShutdownRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -1000,13 +1012,11 @@ public sealed class Summary
 
     [JsonPropertyName("tool_calls")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? ToolCalls { get; set; }
+    public long? ToolCalls { get; set; }
 
     [JsonPropertyName("errors")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Errors { get; set; }
+    public long? Errors { get; set; }
 
     [JsonPropertyName("duration_seconds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1026,7 +1036,7 @@ public sealed class Summary
 public sealed partial class AgentStartupHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1036,18 +1046,18 @@ public sealed partial class AgentStartupHookResponse
 /// <summary>
 /// Verdict choices for hooks that do not support transforms.
 /// </summary>
-[JsonConverter(typeof(NonTransformVerdictJsonConverter))]
-public interface NonTransformVerdict;
+[JsonConverter(typeof(INonTransformVerdictJsonConverter))]
+public interface INonTransformVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="NonTransformVerdict" /> discriminated union.
+/// JSON converter for the <see cref="INonTransformVerdict" /> discriminated union.
 /// </summary>
-internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<NonTransformVerdict>
+internal sealed class INonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<INonTransformVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="NonTransformVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="INonTransformVerdictJsonConverter" /> class.
     /// </summary>
-    public NonTransformVerdictJsonConverter() : base(
+    public INonTransformVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1062,7 +1072,7 @@ internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonC
 /// allow: proceed. Absorbs warn through warnings[] (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class AllowVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1161,7 +1171,7 @@ public sealed class VerificationPointers : Dictionary<string, string> {}
 /// deny: stop the action. Absorbs escalate through the approval block (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1217,7 +1227,7 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
     /// </summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Approval { get; set; }
+    public JsonMap? Approval { get; set; }
 }
 
 /// <summary>
@@ -1227,7 +1237,7 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
 public sealed partial class InputHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required InputHookResponseVerdict Verdict { get; set; }
+    public required IInputHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1237,24 +1247,24 @@ public sealed partial class InputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(InputHookResponseVerdictJsonConverter))]
-public interface InputHookResponseVerdict;
+[JsonConverter(typeof(IInputHookResponseVerdictJsonConverter))]
+public interface IInputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="InputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IInputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<InputHookResponseVerdict>
+internal sealed class IInputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IInputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="InputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IInputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public InputHookResponseVerdictJsonConverter() : base(
+    public IInputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictInputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(InputTransformVerdict),
         },
         null
     ) {}
@@ -1264,7 +1274,7 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdict
+public sealed class InputTransformVerdict : IInputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1335,7 +1345,7 @@ public sealed class InputHookTransform
 public sealed partial class PreModelHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PreModelHookResponseVerdict Verdict { get; set; }
+    public required IPreModelHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1345,24 +1355,24 @@ public sealed partial class PreModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PreModelHookResponseVerdictJsonConverter))]
-public interface PreModelHookResponseVerdict;
+[JsonConverter(typeof(IPreModelHookResponseVerdictJsonConverter))]
+public interface IPreModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreModelHookResponseVerdict>
+internal sealed class IPreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PreModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPreModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PreModelHookResponseVerdictJsonConverter() : base(
+    public IPreModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreModelTransformVerdict),
         },
         null
     ) {}
@@ -1372,7 +1382,7 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponseVerdict
+public sealed class PreModelTransformVerdict : IPreModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1443,7 +1453,7 @@ public sealed class PreModelHookTransform
 public sealed partial class PostModelHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PostModelHookResponseVerdict Verdict { get; set; }
+    public required IPostModelHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1453,24 +1463,24 @@ public sealed partial class PostModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PostModelHookResponseVerdictJsonConverter))]
-public interface PostModelHookResponseVerdict;
+[JsonConverter(typeof(IPostModelHookResponseVerdictJsonConverter))]
+public interface IPostModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostModelHookResponseVerdict>
+internal sealed class IPostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PostModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPostModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PostModelHookResponseVerdictJsonConverter() : base(
+    public IPostModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostModelTransformVerdict),
         },
         null
     ) {}
@@ -1480,7 +1490,7 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostModelHookTransform : PostModelHookResponseVerdict
+public sealed class PostModelTransformVerdict : IPostModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1551,7 +1561,7 @@ public sealed class PostModelHookTransform
 public sealed partial class PreToolHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PreToolHookResponseVerdict Verdict { get; set; }
+    public required IPreToolHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1561,24 +1571,24 @@ public sealed partial class PreToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PreToolHookResponseVerdictJsonConverter))]
-public interface PreToolHookResponseVerdict;
+[JsonConverter(typeof(IPreToolHookResponseVerdictJsonConverter))]
+public interface IPreToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreToolHookResponseVerdict>
+internal sealed class IPreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PreToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPreToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PreToolHookResponseVerdictJsonConverter() : base(
+    public IPreToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreToolTransformVerdict),
         },
         null
     ) {}
@@ -1588,7 +1598,7 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVerdict
+public sealed class PreToolTransformVerdict : IPreToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1649,7 +1659,7 @@ public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVe
 public sealed class PreToolHookTransform
 {
     [JsonPropertyName("args")]
-    public required JsonObject Args { get; set; }
+    public required JsonMap Args { get; set; }
 }
 
 /// <summary>
@@ -1659,7 +1669,7 @@ public sealed class PreToolHookTransform
 public sealed partial class PostToolHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PostToolHookResponseVerdict Verdict { get; set; }
+    public required IPostToolHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1669,24 +1679,24 @@ public sealed partial class PostToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(PostToolHookResponseVerdictJsonConverter))]
-public interface PostToolHookResponseVerdict;
+[JsonConverter(typeof(IPostToolHookResponseVerdictJsonConverter))]
+public interface IPostToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostToolHookResponseVerdict>
+internal sealed class IPostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PostToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IPostToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public PostToolHookResponseVerdictJsonConverter() : base(
+    public IPostToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostToolTransformVerdict),
         },
         null
     ) {}
@@ -1696,7 +1706,7 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponseVerdict
+public sealed class PostToolTransformVerdict : IPostToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1767,7 +1777,7 @@ public sealed class PostToolHookTransform
 public sealed partial class OutputHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required OutputHookResponseVerdict Verdict { get; set; }
+    public required IOutputHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1777,24 +1787,24 @@ public sealed partial class OutputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(OutputHookResponseVerdictJsonConverter))]
-public interface OutputHookResponseVerdict;
+[JsonConverter(typeof(IOutputHookResponseVerdictJsonConverter))]
+public interface IOutputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="OutputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IOutputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<OutputHookResponseVerdict>
+internal sealed class IOutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IOutputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="OutputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="IOutputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public OutputHookResponseVerdictJsonConverter() : base(
+    public IOutputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictOutputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(OutputTransformVerdict),
         },
         null
     ) {}
@@ -1804,7 +1814,7 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerdict
+public sealed class OutputTransformVerdict : IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1875,7 +1885,7 @@ public sealed class OutputHookTransform
 public sealed partial class AgentShutdownHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1912,7 +1922,7 @@ public sealed partial class ApprovalRequest
 /// member is validated against the §5 schema only when its reason is not
 /// host_error:*.
 /// </summary>
-public sealed class LiftableDeny
+public sealed partial class LiftableDeny
 {
     /// <summary>
     /// Gets or sets the fixed wire literal <c>decision</c> value (<c>deny</c>).
@@ -1939,7 +1949,10 @@ public sealed class LiftableDeny
 /// metadata and optional namespaced extensions.
 /// </summary>
 [JsonConverter(typeof(AgentContextJsonConverter))]
-public interface AgentContext;
+public abstract class AgentContext
+{
+    internal AgentContext() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="AgentContext" /> discriminated union.
@@ -1988,8 +2001,7 @@ public sealed class AgentStartupContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2063,8 +2075,7 @@ public sealed class InputContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2136,8 +2147,7 @@ public sealed class PreModelCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2222,8 +2232,7 @@ public sealed class PostModelCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2308,8 +2317,7 @@ public sealed class PreToolCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2383,8 +2391,7 @@ public sealed class PostToolCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2461,8 +2468,7 @@ public sealed class OutputContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2534,8 +2540,7 @@ public sealed class AgentShutdownContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2641,8 +2646,7 @@ public sealed class InterceptionRecord
     /// ctx.sequence — total order of records within the session (§12.2.3).
     /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     /// <summary>
     /// OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
@@ -2667,7 +2671,7 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("decided_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> DecidedBy { get; set; }
+    public Optional<long?> DecidedBy { get; set; }
 
     /// <summary>
     /// The composition profile and knobs in effect for this emission (§7.1).
@@ -2706,8 +2710,7 @@ public sealed class InterceptionRecord
     /// Number of interceptors registered at emission time (§10.3).
     /// </summary>
     [JsonPropertyName("interceptors_registered")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger InterceptorsRegistered { get; set; }
+    public required long InterceptorsRegistered { get; set; }
 }
 
 /// <summary>
@@ -2814,8 +2817,7 @@ public sealed class InterceptionRecordComposition
 public sealed class VerdictSlot
 {
     [JsonPropertyName("index")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Index { get; set; }
+    public required long Index { get; set; }
 
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
@@ -3036,14 +3038,14 @@ public sealed class TimeoutsConfig
     /// </summary>
     [JsonPropertyName("interceptor_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> InterceptorMs { get; set; }
+    public Optional<long?> InterceptorMs { get; set; }
 
     /// <summary>
     /// §9 resolver bound; defaults to the value of interceptor_ms.
     /// </summary>
     [JsonPropertyName("approval_resolver_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> ApprovalResolverMs { get; set; }
+    public Optional<long?> ApprovalResolverMs { get; set; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -3055,7 +3057,7 @@ public sealed class RecordsConfig
     /// </summary>
     [JsonPropertyName("max_buffered")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> MaxBuffered { get; set; }
+    public Optional<long?> MaxBuffered { get; set; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -3115,7 +3117,7 @@ public sealed class Binding
     /// </summary>
     [JsonPropertyName("timeout_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> TimeoutMs { get; set; }
+    public Optional<long?> TimeoutMs { get; set; }
 
     /// <summary>
     /// §6.3.1 failure posture for this binding: what the host does when the
@@ -3148,7 +3150,10 @@ public sealed class Host
 /// The declared surface (§13.1) in file form, by output posture.
 /// </summary>
 [JsonConverter(typeof(SurfaceJsonConverter))]
-public interface Surface;
+public abstract class Surface
+{
+    internal Surface() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="Surface" /> discriminated union.
@@ -3306,7 +3311,10 @@ public sealed class UnbufferedSurface : Surface
 /// What the resolver returns (§9).
 /// </summary>
 [JsonConverter(typeof(ApprovalResolutionJsonConverter))]
-public interface ApprovalResolution;
+public abstract class ApprovalResolution
+{
+    internal ApprovalResolution() {}
+}
 
 /// <summary>
 /// JSON converter for the <see cref="ApprovalResolution" /> discriminated union.

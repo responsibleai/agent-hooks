@@ -1,13 +1,12 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Numerics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentHooks.Contracts;
 using AgentHooks.Contracts.Draft;
 using Draft = AgentHooks.Contracts.Draft;
-using JsonObject = System.Text.Json.Nodes.JsonObject;
 using Xunit;
 
 namespace AgentHooks.Tests;
@@ -32,15 +31,15 @@ public sealed class GeneratedContractTests
     private static Type VerdictType(string path)
     {
         var json = JsonNode.Parse(File.ReadAllText(path))!;
-        if (json["decision"]!.GetValue<string>() != "transform") return typeof(Draft.NonTransformVerdict);
+        if (json["decision"]!.GetValue<string>() != "transform") return typeof(Draft.INonTransformVerdict);
         return json["transform"]!.AsObject().Single().Key switch
         {
-            "input" => typeof(Draft.TransformVerdictInputHookTransform),
-            "messages" => typeof(Draft.TransformVerdictPreModelHookTransform),
-            "response" => typeof(Draft.TransformVerdictPostModelHookTransform),
-            "args" => typeof(Draft.TransformVerdictPreToolHookTransform),
-            "value" => typeof(Draft.TransformVerdictPostToolHookTransform),
-            "output" => typeof(Draft.TransformVerdictOutputHookTransform),
+            "input" => typeof(Draft.InputTransformVerdict),
+            "messages" => typeof(Draft.PreModelTransformVerdict),
+            "response" => typeof(Draft.PostModelTransformVerdict),
+            "args" => typeof(Draft.PreToolTransformVerdict),
+            "value" => typeof(Draft.PostToolTransformVerdict),
+            "output" => typeof(Draft.OutputTransformVerdict),
             var key => throw new InvalidOperationException($"Unexpected transform example: {key}"),
         };
     }
@@ -66,7 +65,7 @@ public sealed class GeneratedContractTests
         Assert.Throws<InvalidOperationException>(() => timeouts.ApprovalResolverMs.Value);
         Assert.Equal("""{"interceptor_ms":null}""", JsonSerializer.Serialize(timeouts));
 
-        timeouts.InterceptorMs = new BigInteger(5000);
+        timeouts.InterceptorMs = 5000L;
         Assert.Equal("""{"interceptor_ms":5000}""", JsonSerializer.Serialize(timeouts));
         Assert.Equal("""{"prompt_tokens":0}""",
             JsonSerializer.Serialize(JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0}""")));
@@ -99,17 +98,18 @@ public sealed class GeneratedContractTests
     }
 
     [Fact]
-    public void OptionalIntegersRemainLosslessAndRejectFractionalValues()
+    public void OptionalIntegersRoundTripAndRejectFractionalValues()
     {
-        const string integer = "1844674407370955161600001";
+        const long max = long.MaxValue;
+        var integer = max.ToString();
         var options = new JsonSerializerOptions();
-        var value = JsonSerializer.Deserialize<Optional<BigInteger>>(integer, options);
-        Assert.Equal(BigInteger.Parse(integer), value.Value);
+        var value = JsonSerializer.Deserialize<Optional<long>>(integer, options);
+        Assert.Equal(max, value.Value);
         Assert.Equal(integer, JsonSerializer.Serialize(value, options));
-        var nullable = JsonSerializer.Deserialize<Optional<BigInteger?>>(integer, options);
-        Assert.Equal(BigInteger.Parse(integer), nullable.Value);
+        var nullable = JsonSerializer.Deserialize<Optional<long?>>(integer, options);
+        Assert.Equal(max, nullable.Value);
         Assert.Equal(integer, JsonSerializer.Serialize(nullable, options));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Optional<BigInteger?>>("0.5", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Optional<long?>>("0.5", options));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class GeneratedContractTests
     {
         var response = JsonSerializer.Deserialize<Draft.InputHookResponse>(
             """{"verdict":{"decision":"transform","transform":{"input":{"role":"user","content":["redacted"]}}}}""")!;
-        var transform = Assert.IsType<Draft.TransformVerdictInputHookTransform>(response.Verdict);
+        var transform = Assert.IsType<Draft.InputTransformVerdict>(response.Verdict);
         Assert.Equal(Draft.InputRole.User, transform.Transform.Input.Role);
         Assert.Equal("redacted", transform.Transform.Input.Content[0].GetString());
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.AgentStartupHookResponse>(
@@ -161,7 +161,15 @@ public sealed class GeneratedContractTests
         var method = contract.GetMethod(name);
         Assert.NotNull(method);
         if (contract != typeof(Draft.IApprovalResolver))
+        {
+            Assert.True(typeof(Draft.IHook).IsAssignableFrom(contract));
             Assert.True(contract.IsAssignableFrom(typeof(Draft.IInterceptor)));
+            Assert.True(typeof(Draft.IHookRequest).IsAssignableFrom(request));
+        }
+        else
+        {
+            Assert.False(typeof(Draft.IHook).IsAssignableFrom(contract));
+        }
         Assert.Equal(typeof(Task<>).MakeGenericType(response), method.ReturnType);
         var parameters = method.GetParameters();
         Assert.Equal(2, parameters.Length);
@@ -171,18 +179,149 @@ public sealed class GeneratedContractTests
     }
 
     [Fact]
+    public void HookMarkerAndRequestInterfacesExposeExpectedContracts()
+    {
+        Assert.True(typeof(Draft.IHook).IsAssignableFrom(typeof(Draft.IInterceptor)));
+
+        Draft.IHookRequest request = JsonSerializer.Deserialize<Draft.PreToolCallRequest>(
+            File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
+        Assert.Equal("agent-hooks/draft", request.Spec);
+        Assert.Equal(Draft.InterceptionPoint.PreToolCall, request.InterceptionPoint);
+        Assert.False(string.IsNullOrEmpty(request.Timestamp));
+        Assert.True(request.Sequence >= 0);
+        Assert.NotNull(request.Agent);
+        Assert.NotNull(request.Session);
+        Assert.Null(request.Extensions);
+    }
+
+    [Fact]
+    public void DiscriminatedUnionsUseAbstractClassesWhenExclusiveAndInterfacesWhenShared()
+    {
+        foreach (var exclusive in new[] { typeof(Draft.AgentContext), typeof(Draft.Surface), typeof(Draft.ApprovalResolution) })
+        {
+            Assert.True(exclusive.IsClass && exclusive.IsAbstract);
+            var ctors = exclusive.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            var ctor = Assert.Single(ctors);
+            Assert.True(ctor.IsAssembly);
+            Assert.Empty(ctor.GetParameters());
+        }
+
+        foreach (var shared in new[]
+        {
+            typeof(Draft.INonTransformVerdict),
+            typeof(Draft.IInputHookResponseVerdict),
+            typeof(Draft.IPreModelHookResponseVerdict),
+            typeof(Draft.IPostModelHookResponseVerdict),
+            typeof(Draft.IPreToolHookResponseVerdict),
+            typeof(Draft.IPostToolHookResponseVerdict),
+            typeof(Draft.IOutputHookResponseVerdict),
+        })
+        {
+            Assert.True(shared.IsInterface);
+        }
+    }
+
+    [Fact]
+    public void LiftableDenyHelpersReadAdditionalPropertiesWithoutChangingWireShape()
+    {
+        const string json = """{"decision":"deny","reason":"needs_review","message":"Check recipient","approval":{"scope":"egress"}}""";
+        var deny = JsonSerializer.Deserialize<Draft.LiftableDeny>(json)!;
+        Assert.Equal("needs_review", deny.Reason);
+        Assert.Equal("Check recipient", deny.Message);
+        Assert.NotNull(deny.Approval);
+        Assert.Equal("egress", deny.Approval.Value.GetProperty("scope").GetString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(JsonSerializer.Serialize(deny))));
+
+        var minimal = JsonSerializer.Deserialize<Draft.LiftableDeny>("""{"decision":"deny","reason":123,"message":null}""")!;
+        Assert.Null(minimal.Reason);
+        Assert.Null(minimal.Message);
+        Assert.Null(minimal.Approval);
+    }
+
+    [Fact]
+    public void ResponseFactoriesPopulateOptionalVerdictAndResponseMetadata()
+    {
+        Draft.Warning[] warnings = [new() { Reason = "soft_warn", Message = "heads up" }];
+        string[] labels = ["pii_checked"];
+        var evidence = new Draft.Evidence { Artefact = "sha256:" + new string('a', 64) };
+        var extensions = new Draft.Extensions { ["acme"] = JsonSerializer.SerializeToElement(true) };
+
+        var allow = Draft.InputHookResponse.Allow(
+            reason: "clean",
+            message: "ok",
+            warnings: warnings,
+            resultLabels: labels,
+            evidence: evidence,
+            extensions: extensions);
+        var allowVerdict = Assert.IsType<Draft.AllowVerdict>(allow.Verdict);
+        Assert.Equal("clean", allowVerdict.Reason);
+        Assert.Equal("ok", allowVerdict.Message);
+        Assert.Same(warnings, allowVerdict.Warnings);
+        Assert.Same(labels, allowVerdict.ResultLabels);
+        Assert.Same(evidence, allowVerdict.Evidence);
+        Assert.Same(extensions, allow.Extensions);
+
+        var deny = Draft.InputHookResponse.Deny(
+            "blocked",
+            message: "nope",
+            warnings: warnings,
+            evidence: evidence,
+            extensions: extensions);
+        var denyVerdict = Assert.IsType<Draft.DenyVerdict>(deny.Verdict);
+        Assert.Equal("blocked", denyVerdict.Reason);
+        Assert.Equal("nope", denyVerdict.Message);
+        Assert.Same(warnings, denyVerdict.Warnings);
+        Assert.Same(evidence, denyVerdict.Evidence);
+        Assert.Same(extensions, deny.Extensions);
+        Assert.DoesNotContain(typeof(Draft.InputHookResponse).GetMethod("Deny")!.GetParameters(), p => p.Name == "resultLabels");
+
+        var approval = new Draft.JsonMap { ["scope"] = JsonSerializer.SerializeToElement("egress") };
+        var escalate = Draft.InputHookResponse.Escalate(
+            "review",
+            message: "ask",
+            approval: approval,
+            warnings: warnings,
+            evidence: evidence,
+            extensions: extensions);
+        var escalateVerdict = Assert.IsType<Draft.DenyVerdict>(escalate.Verdict);
+        Assert.Same(approval, escalateVerdict.Approval);
+        Assert.Same(warnings, escalateVerdict.Warnings);
+        Assert.Same(evidence, escalateVerdict.Evidence);
+        Assert.Same(extensions, escalate.Extensions);
+        Assert.DoesNotContain(typeof(Draft.InputHookResponse).GetMethod("Escalate")!.GetParameters(), p => p.Name == "resultLabels");
+
+        var transform = Draft.PostToolHookResponse.TransformValue(
+            JsonSerializer.SerializeToElement("sanitized"),
+            reason: "redacted",
+            message: "stripped secret",
+            warnings: warnings,
+            resultLabels: labels,
+            evidence: evidence,
+            extensions: extensions);
+        var transformVerdict = Assert.IsType<Draft.PostToolTransformVerdict>(transform.Verdict);
+        Assert.Equal("sanitized", transformVerdict.Transform.Value.GetString());
+        Assert.Equal("redacted", transformVerdict.Reason);
+        Assert.Equal("stripped secret", transformVerdict.Message);
+        Assert.Same(warnings, transformVerdict.Warnings);
+        Assert.Same(labels, transformVerdict.ResultLabels);
+        Assert.Same(evidence, transformVerdict.Evidence);
+        Assert.Same(extensions, transform.Extensions);
+    }
+
+    [Fact]
     public void IntegersAndOpenMetadataAreLossless()
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
-        const string integer = "1844674407370955161600001";
-        json["sequence"] = JsonNode.Parse(integer);
-        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(integer) };
-        json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(integer), ["empty"] = null };
+        const long sequence = long.MaxValue;
+        const string bigInteger = "1844674407370955161600001";
+        json["sequence"] = sequence;
+        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) };
+        json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(bigInteger), ["empty"] = null };
         var context = Assert.IsType<Draft.PreToolCallContext>(
             JsonSerializer.Deserialize<Draft.AgentContext>(json.ToJsonString()));
-        Assert.Equal(BigInteger.Parse(integer), context.Sequence);
-        Assert.Equal(integer, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
-        Assert.Equal(integer, context.ToolCall.Args["n"].GetRawText());
+        Assert.Equal(sequence, context.Sequence);
+        Assert.Equal(bigInteger, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
+        Assert.Equal(bigInteger, context.ToolCall.Args["n"].GetRawText());
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.AgentContext>(context))));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0.5}"""));
     }
