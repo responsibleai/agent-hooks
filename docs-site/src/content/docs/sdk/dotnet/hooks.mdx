@@ -1,0 +1,302 @@
+---
+title: Write hooks
+description: C# recipes for every interception point, reusable policies, verdict metadata, and tests.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Use typed delegates for small policies and generated interfaces for reusable
+classes. All handlers receive a generated request and `CancellationToken`, and
+return `Task<TResponse>`. Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
+
+## Recipes for every point
+
+Every response has `Allow()` and `Deny(reason, message?)` factories.
+`Escalate(reason, message?, approval?)` requests approval at every point except
+shutdown. Six points also have a transform factory; startup and shutdown
+cannot transform.
+These independent examples show policy registration, not a complete host.
+
+<Tabs syncKey="dotnet-hook-point">
+<TabItem label="Lifecycle">
+
+Validate registered tools before the first input; inspect shutdown's summary
+at session end:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnAgentStartup((request, _) => Task.FromResult(
+        request.AgentInit.ToolsRegistered.Contains("shell")
+            ? Draft.AgentStartupHookResponse.Deny("shell_not_permitted")
+            : Draft.AgentStartupHookResponse.Allow()))
+    .OnAgentShutdown((request, _) =>
+    {
+        Console.WriteLine($"session ended: {request.Summary.Reason}");
+        return Task.FromResult(Draft.AgentShutdownHookResponse.Allow());
+    })
+    .Build();
+```
+
+Shutdown is observational: cleanup must still run, and its deny cannot be
+lifted through approval.
+
+</TabItem>
+<TabItem label="Input">
+
+Replace incoming content while retaining its role and other input metadata:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnInput((request, _) => Task.FromResult(
+        Draft.InputHookResponse.TransformInput(new Draft.Input
+        {
+            Role = request.Input.Role,
+            Content = JsonSerializer.SerializeToElement("[redacted input]"),
+            AdditionalProperties = request.Input.AdditionalProperties,
+        })))
+    .Build();
+```
+
+After emission, ingest `result.Request.Input`, not the original external input.
+
+</TabItem>
+<TabItem label="Model calls">
+
+Prepend model instructions and replace a response containing a blocked phrase:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnPreModelCall((request, _) => Task.FromResult(
+        Draft.PreModelHookResponse.TransformMessages(
+        [
+            new Draft.Message
+            {
+                Role = "system",
+                Content = JsonSerializer.SerializeToElement("Do not disclose credentials."),
+            },
+            .. request.Messages,
+        ])))
+    .OnPostModelCall((request, _) => Task.FromResult(
+        request.Response.Content.ToString().Contains("secret-token", StringComparison.Ordinal)
+            ? Draft.PostModelHookResponse.TransformResponse(new Draft.Response
+            {
+                Content = JsonSerializer.SerializeToElement("[redacted response]"),
+                ToolCalls = [],
+                FinishReason = "stop",
+            })
+            : Draft.PostModelHookResponse.Allow()))
+    .Build();
+```
+
+Send `result.Request.Messages` to the model. After the post-call check, consume
+`result.Request.Response`, including its effective `ToolCalls`, before
+dispatching tools. The string check is illustrative, not a general secret detector.
+
+</TabItem>
+<TabItem label="Tool calls">
+
+Preserve unrelated arguments while rewriting one value, then redact the entire
+tool result:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnPreToolCall((request, _) =>
+    {
+        if (request.ToolCall.Name != "search")
+            return Task.FromResult(Draft.PreToolHookResponse.Allow());
+
+        var args = new Draft.JsonObject();
+        foreach (var (key, value) in request.ToolCall.Args)
+            args[key] = value;
+        args["query"] = JsonSerializer.SerializeToElement("[redacted query]");
+        return Task.FromResult(Draft.PreToolHookResponse.TransformArgs(args));
+    })
+    .OnPostToolCall((_, _) => Task.FromResult(
+        Draft.PostToolHookResponse.TransformValue(
+            JsonSerializer.SerializeToElement("[redacted result]"))))
+    .Build();
+```
+
+`TransformValue` accepts any JSON value, including JSON null, and clones its
+`JsonElement` so the backing `JsonDocument` may be disposed.
+
+</TabItem>
+<TabItem label="Output">
+
+Check buffered output before returning it to the caller:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnOutput((request, _) => Task.FromResult(
+        request.Output.Content.ToString().Contains("secret-token", StringComparison.Ordinal)
+            ? Draft.OutputHookResponse.TransformOutput(new Draft.Output
+            {
+                Content = JsonSerializer.SerializeToElement("[redacted output]"),
+            })
+            : Draft.OutputHookResponse.Allow()))
+    .Build();
+```
+
+Deliver `result.Request.Output` only after `Proceeds` is true. Do not stream
+unchecked content and expect a later transform to retract it.
+
+</TabItem>
+</Tabs>
+
+:::caution[Transforms replace the whole target]
+A transform is not a JSON patch. `TransformArgs` replaces **all** arguments;
+`TransformMessages` replaces the **entire** message list. Copy fields you need
+to retain and explicitly supply all required replacement fields. Mutating a
+handler's isolated request without returning a transform does not enforce a change.
+:::
+
+## Reusable policies and dependency injection
+
+Implement only the points your policy controls. `AddHook` binds every
+implemented interface in specification order with the same options:
+
+```csharp title="EgressGuard.cs"
+sealed class EgressGuard : Draft.IPreToolCallHook
+{
+    public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(
+        Draft.PreToolCallRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(request.ToolCall.Name == "send_email"
+            ? Draft.PreToolHookResponse.Deny("egress_blocked")
+            : Draft.PreToolHookResponse.Allow());
+}
+```
+
+```csharp title="Registration"
+var emitter = HookEmitter.CreateBuilder()
+    .AddHook(new EgressGuard(), new BindingOptions { Name = "egress-guard" })
+    .Build();
+```
+
+For DI-managed policies, pass the instance resolved by your container instead
+of `new EgressGuard()`. Match its lifetime to its dependencies; the emitter
+does not create DI scopes or dispose policies.
+
+| Delegate | Generated interface | Interface method |
+| --- | --- | --- |
+| `OnAgentStartup` | `Draft.IAgentStartupHook` | `OnAgentStartupAsync` |
+| `OnInput` | `Draft.IInputHook` | `OnInputAsync` |
+| `OnPreModelCall` | `Draft.IPreModelCallHook` | `OnPreModelCallAsync` |
+| `OnPostModelCall` | `Draft.IPostModelCallHook` | `OnPostModelCallAsync` |
+| `OnPreToolCall` | `Draft.IPreToolCallHook` | `OnPreToolCallAsync` |
+| `OnPostToolCall` | `Draft.IPostToolCallHook` | `OnPostToolCallAsync` |
+| `OnOutput` | `Draft.IOutputHook` | `OnOutputAsync` |
+| `OnAgentShutdown` | `Draft.IAgentShutdownHook` | `OnAgentShutdownAsync` |
+
+`Draft.IInterceptor` composes all eight interfaces. `AddHook` rejects null or
+objects implementing none of these interfaces.
+
+## Test the observable policy
+
+Generated requests are plain constructible types. This xUnit test exercises
+the reusable policy without an emitter or request-factory mocks:
+
+```csharp title="EgressGuardTests.cs"
+using Xunit;
+
+public sealed class EgressGuardTests
+{
+    [Theory]
+    [InlineData("send_email", true)]
+    [InlineData("lookup_order", false)]
+    public async Task BlocksOnlyEmail(string tool, bool denied)
+    {
+        var request = new Draft.PreToolCallRequest
+        {
+            Timestamp = "2026-07-21T09:14:03.120Z",
+            Sequence = 0,
+            Agent = new() { Id = "test-agent", Framework = "xunit" },
+            Session = new() { Id = "s-test" },
+            ToolCall = new() { Id = "t-1", Name = tool, Args = new() },
+        };
+
+        var response = await new EgressGuard().OnPreToolCallAsync(request);
+
+        if (denied)
+            Assert.Equal("egress_blocked", Assert.IsType<Draft.DenyVerdict>(response.Verdict).Reason);
+        else
+            Assert.IsType<Draft.AllowVerdict>(response.Verdict);
+    }
+}
+```
+
+Use an emitter-level test when testing composition or a transform's write-back:
+assert both `Proceeds` and the effective `result.Request`.
+
+## Attach verdict metadata
+
+Use generated initializers when factories do not cover the metadata you need:
+
+```csharp
+var advisory = new Draft.PreToolHookResponse
+{
+    Verdict = new Draft.AllowVerdict
+    {
+        Warnings = [new() { Reason = "quota_80_percent", Message = "80% of budget used." }],
+        ResultLabels = ["external_egress"],
+        Evidence = new Draft.Evidence
+        {
+            Artefact = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            VerificationPointers = new Draft.VerificationPointers
+            {
+                ["policy"] = "https://example.invalid/policies/egress",
+            },
+        },
+    },
+};
+```
+
+Keep metadata payload-free. Evidence has a 10,240-byte canonical size cap;
+policy verdict reasons must not start with `host_error:`, and warning reasons
+must not start with `host_error:` or `host_warning:`.
+All factory-created and manually constructed responses still undergo runtime
+validation. The host must persist applicable `ResultLabels` with the produced
+data; see [result labels](../dotnet.mdx#read-results-and-audit-records),
+[Verdicts](../../concepts/verdicts.md), and
+[approval recipes](approval.mdx) for liftable denies.
+
+## Bridge a JSON-level interceptor
+
+Use `IHookInterceptor` for remote bridges or policies spanning multiple points.
+This HTTP adapter limits the binding to tool points:
+
+```csharp
+static HookEmitter CreateHttpBridge(HttpClient client, Uri endpoint) =>
+    HookEmitter.CreateBuilder()
+        .Use(async (call, ct) =>
+        {
+            using var content = new StringContent(
+                call.Request.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+            using var response = await client.PostAsync(endpoint, content, ct);
+            if (!response.IsSuccessStatusCode)
+                return new HookOutcome.Failed($"HTTP {(int)response.StatusCode}");
+            return HookOutcome.FromJson(await response.Content.ReadAsStringAsync(ct));
+        },
+        new BindingOptions { Name = "policy-bridge" },
+        Draft.InterceptionPoint.PreToolCall,
+        Draft.InterceptionPoint.PostToolCall)
+        .Build();
+```
+
+The transport must return a hook response such as
+`{"verdict":{"decision":"allow"}}`, not a bare verdict. The emitter strictly
+parses and validates the text returned by `HookOutcome.FromJson`; malformed
+JSON, duplicate keys, and non-object roots become `HostErrors.VerdictInvalid`.
+For an already parsed `JsonObject`, return `new HookOutcome.Responded(response)`.
+Use `FromJson` for untrusted response text so parsing failures are classified
+as invalid verdicts rather than transport exceptions.
+
+`HookCall` exposes `Point`, an isolated `Request`, and `Timeout`.
+`call.TryGetTarget(out var target)` finds the current point's target without
+a switch; a successful lookup may still return null for an explicit JSON null.
+Omitting the point list binds all eight points.
+
+Instead of a response, a bridge can report `HookOutcome.Timeout`,
+`HookOutcome.Cancellation`, or `new HookOutcome.Failed("payload-free detail")`.
+Unhandled exceptions also become host failures; see
+[failure posture](execution.mdx#timeouts-and-failure-posture).

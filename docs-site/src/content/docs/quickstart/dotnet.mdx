@@ -1,0 +1,101 @@
+---
+title: .NET quickstart
+description: Run a typed C# policy that blocks a tool call in a .NET 8 console app.
+---
+
+import { Steps, LinkCard } from '@astrojs/starlight/components';
+
+Use **.NET 8 or later**. The managed SDK targets the **draft** specification.
+
+:::note[Draft SDK availability]
+The latest [NuGet.org package](https://www.nuget.org/packages/ResponsibleAI.AgentHooks)
+(`0.1.0-beta.3`) uses the older native-backed API. The managed draft SDK is not
+published there yet, so use the source projects below.
+:::
+
+<Steps>
+
+1. **Create a console app.**
+
+   ```sh
+   git clone https://github.com/responsibleai/agent-hooks.git
+   dotnet new console -n HookDemo --framework net8.0
+   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks/AgentHooks.csproj
+   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks.Contracts/AgentHooks.Contracts.csproj
+   cd HookDemo
+   ```
+
+   Both project references are needed when using the source SDK.
+
+2. **Replace `Program.cs`.**
+
+   This host registers a tool policy and a payload-free audit sink:
+
+   ```csharp title="Program.cs" {30-38}
+   using System.Text.Json;
+   using AgentHooks;
+   using Draft = AgentHooks.Contracts.Draft;
+
+   var emitter = HookEmitter.CreateBuilder()
+       .OnPreToolCall((call, _) => Task.FromResult(
+           call.ToolCall.Name == "send_email"
+               ? Draft.PreToolHookResponse.Deny("egress_blocked")
+               : Draft.PreToolHookResponse.Allow()),
+           new BindingOptions { Name = "egress-guard" })
+       .WithRecordSink(record =>
+           Console.WriteLine($"{record.InterceptionPoint}: {record.Verdict.Decision}"))
+       .Build();
+
+   var request = new Draft.PreToolCallRequest
+   {
+       Timestamp = DateTimeOffset.UtcNow.ToString("O"),
+       Sequence = 0,
+       Agent = new() { Id = "support-agent", Framework = "quickstart" },
+       Session = new() { Id = "s-001" },
+       ToolCall = new()
+       {
+           Id = "t-1",
+           Name = "send_email",
+           Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") },
+       },
+   };
+
+   var result = await emitter.EmitAsync(request);
+   if (!result.Proceeds)
+   {
+       Console.WriteLine($"denied: {result.Verdict.Reason}");
+       return;
+   }
+
+   // A real host passes these effective arguments to its tool executor.
+   Console.WriteLine($"permitted: {result.Request.ToolCall.Name}");
+   Console.WriteLine(JsonSerializer.Serialize(result.Request.ToolCall.Args));
+   ```
+
+3. **Run it.**
+
+   ```sh
+   dotnet run
+   ```
+
+   ```text title="Output"
+   PreToolCall: Deny
+   denied: egress_blocked
+   ```
+
+   Change the request's tool name to `lookup_order` and run again to see the
+   permitted path. A policy deny is a result, not an exception.
+
+</Steps>
+
+:::tip[Three rules for a real host]
+Emit before the guarded action, stop when `Proceeds` is false, and execute
+using **`result.Request`** so transforms take effect. This demo emits only one
+point; a full adapter must wire the other points it supports too.
+:::
+
+<LinkCard
+  title="Integrate the SDK"
+  description="Wire pre/post calls, choose request types, and record adapter failures."
+  href="/agent-hooks/sdk/dotnet/"
+/>

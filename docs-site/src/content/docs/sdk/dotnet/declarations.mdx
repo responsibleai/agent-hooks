@@ -1,0 +1,255 @@
+---
+title: Host declarations
+description: Configure a .NET host from JSON or typed declarations with an explicit registry.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Use declarations when operators need to choose policies, ordering, and runtime
+settings without changing host code. A declaration references components your
+host explicitly registers; it does not load arbitrary .NET types.
+Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
+
+## Load a configured policy
+
+<Steps>
+
+1. **Write the declaration.**
+
+   ```json title="agent-hooks.json"
+   {
+     "spec": "agent-hooks/draft",
+     "configuration": {
+       "mode": "enforce",
+       "composition": { "profile": "sequential/first_deny" },
+       "timeouts": { "interceptor_ms": 2000 }
+     },
+     "bindings": [
+       {
+         "id": "egress-guard",
+         "kind": "example.block_tool",
+         "at": ["pre_tool_call"],
+         "config": { "tool": "send_email" }
+       }
+     ]
+   }
+   ```
+
+   Array order is policy order. Unbound points still deny; this declaration
+   configures only pre-tool calls.
+
+2. **Register the host-owned factory.**
+
+   `BindingDefinition` supplies `Id`, `Kind`, and an isolated `Config` JSON
+   value. Register a typed hook factory and a config validator:
+
+   ```csharp
+   static string RequiredTool(BindingDefinition binding)
+   {
+       if (binding.Config is not JsonObject config ||
+           config["tool"] is not JsonValue toolValue ||
+           !toolValue.TryGetValue<string>(out var tool) ||
+           string.IsNullOrWhiteSpace(tool))
+           throw new ArgumentException("config.tool must be a non-empty string.");
+       return tool;
+   }
+
+   var registry = new HostRegistry()
+       .AddHookKind(
+           "example.block_tool",
+           binding => new BlockTool(RequiredTool(binding)),
+           validateConfig: binding => { _ = RequiredTool(binding); })
+       .WithRecordSink(record =>
+           Console.WriteLine(ContractSerializer.Serialize(record).ToJsonString()));
+   ```
+
+   ```csharp title="BlockTool.cs"
+   sealed class BlockTool(string blockedTool) : Draft.IPreToolCallHook
+   {
+       public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(
+           Draft.PreToolCallRequest request, CancellationToken ct = default) =>
+           Task.FromResult(request.ToolCall.Name == blockedTool
+               ? Draft.PreToolHookResponse.Deny("egress_blocked")
+               : Draft.PreToolHookResponse.Allow());
+   }
+   ```
+
+3. **Build before accepting work.**
+
+   ```csharp
+   try
+   {
+       HookEmitter emitter = HookEmitter.FromDeclarationFile("agent-hooks.json", registry);
+       // Give emitter to the host adapter only after loading succeeds.
+   }
+   catch (DeclarationException ex)
+   {
+       Console.Error.WriteLine($"Declaration refused: {ex.Code}");
+       foreach (var finding in ex.Findings)
+           Console.Error.WriteLine($"{finding.Pointer}: {finding.Detail}");
+       throw;
+   }
+   ```
+
+   Do not fall back to an unconfigured host if loading fails. File loading
+   requires BOM-less UTF-8 and a maximum size of 1 MiB.
+
+</Steps>
+
+:::caution[Match a typed hook's points]
+Omitting `at` targets every point in the effective surface, not just the
+interfaces the hook implements. Specify `at` for a partial hook like
+`BlockTool`; otherwise loading fails with `declaration_error:binding_rejected`.
+:::
+
+### Validate without building
+
+```csharp
+Draft.HostDeclaration resolved =
+    HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
+```
+
+`ValidateDeclaration` also accepts JSON text or a typed declaration. Validation
+resolves defaults and runs registered `validateConfig` callbacks without
+invoking factories. It cannot check whether a factory succeeds or whether its
+typed hook implements every selected point; building the emitter does that.
+
+An emitter built from a declaration exposes a defensive copy of its resolved
+configuration through `emitter.Declaration`. Changing that copy does not
+reconfigure the emitter; programmatically built emitters return null.
+
+### Load asynchronous factories
+
+Use the asynchronous loader if any referenced kind uses `AddKindAsync` or
+`AddHookKindAsync`:
+
+```csharp
+static Task<HookEmitter> LoadRemotePolicyAsync(
+    string path,
+    Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> connect,
+    CancellationToken ct) =>
+    HookEmitter.FromDeclarationFileAsync(
+        path, new HostRegistry().AddKindAsync("example.remote_policy", connect), ct);
+```
+
+Async loaders support both synchronous and asynchronous kinds. The synchronous
+loader rejects an async kind with `InvalidOperationException` before running
+any validators or factories.
+
+## Other declaration inputs
+
+<Tabs syncKey="dotnet-declaration">
+<TabItem label="JSON text">
+
+```csharp
+string json = File.ReadAllText("agent-hooks.json");
+HookEmitter emitter = HookEmitter.FromDeclaration(json, registry);
+```
+
+Both methods enforce a 1 MiB size limit and a maximum depth of 32. Use
+`FromDeclarationFile` when you also need the SDK's file-specific BOM, UTF-8,
+and regular-file checks.
+
+</TabItem>
+<TabItem label="Typed declaration">
+
+```csharp
+var declaration = new Draft.HostDeclaration
+{
+    Configuration = new Draft.Configuration
+    {
+        Mode = Draft.Mode.Enforce,
+        Timeouts = new Draft.TimeoutsConfig { InterceptorMs = new(2000) },
+    },
+    Bindings =
+    [
+        new Draft.Binding
+        {
+            Id = "egress-guard",
+            Kind = "example.block_tool",
+            At = [Draft.InterceptionPoint.PreToolCall],
+            Config = JsonSerializer.SerializeToElement(new { tool = "send_email" }),
+        },
+    ],
+};
+
+HookEmitter emitter = HookEmitter.FromDeclaration(declaration, registry);
+```
+
+Typed declarations undergo the same staged validation as JSON.
+
+</TabItem>
+</Tabs>
+
+### Omitted values versus explicit null
+
+Some declaration properties use `AgentHooks.Contracts.Optional<T>` to
+distinguish inheritance from explicit null. For example, an omitted timeout
+inherits its default; null means unbounded:
+
+```csharp
+var timeouts = new Draft.TimeoutsConfig(); // InterceptorMs is absent.
+timeouts.InterceptorMs =
+    new AgentHooks.Contracts.Optional<System.Numerics.BigInteger?>(null);
+
+Console.WriteLine(ContractSerializer.Serialize(timeouts).ToJsonString());
+// {"interceptor_ms":null}
+```
+
+Use `IsDefined` before reading an optional's `Value`; reading an absent value
+throws.
+
+## Declare only the host surface you implement
+
+`HostSurface.Default` includes model/tool calls, parallel tool calls,
+multi-turn, 64-bit/big-integer JSON, and host declarations, with tool-seam
+posture `Continue`. Narrow this for a more limited adapter:
+
+```csharp
+var surface = new HostSurface(
+    new HashSet<Draft.Capability>
+    {
+        Draft.Capability.HostDeclaration,
+        Draft.Capability.ToolCalls,
+    },
+    Draft.ToolSeamHostError.Continue);
+
+var registry = new HostRegistry(surface);
+```
+
+A document's optional `surface` must fit the code's surface. It cannot grant
+capabilities your adapter lacks. Startup, input, output, and shutdown are the
+floor points; model/tool pairs follow the declared capabilities.
+
+## Register named runtime seams
+
+| Registry method | Declaration reference |
+| --- | --- |
+| `AddHookKind(kind, factory)` / `AddHookKindAsync` | `bindings[].kind` for a typed hook |
+| `AddKind(kind, factory)` / `AddKindAsync` | `bindings[].kind` for an `IHookInterceptor` |
+| `AddIdentityProvider(provider)` | `configuration.identity_provider` uses `provider.Name` |
+| `AddApprovalResolver(name, resolver)` | `configuration.approval.resolver` |
+| `AddApprovalRedactor(name, redactor)` | `configuration.approval.redactor` |
+| `OnControlFailure(callback)` | Required for effective `on_error: continue` |
+| `WithRecordSink(callback)` | Receives every emission's projected record |
+
+Registry approval resolvers can be typed delegates, `Draft.IApprovalResolver`
+instances, or JSON-level `IRawApprovalResolver` instances. The built-in
+`jcs-sha256` identity provider needs no registration. An omitted binding
+`config` becomes an empty JSON object; explicit null stays null, so validate
+the shape your factory expects.
+
+## Diagnose refused declarations
+
+`DeclarationException.Code` is `declaration_error:<class>`. `Findings` contain
+payload-free details and RFC 6901 JSON pointers (empty for document-level
+findings). Validation stops at the first failing stage:
+
+`unreadable` (file only) → `malformed` → `spec_unsupported` → `unknown_field` →
+`invalid_field` → `inconsistent` → `surface_unsupported` →
+`reference_unresolved` → `kind_unknown` → `binding_rejected`.
+
+Common causes include misspelled fields, an option for a different composition
+profile, an unregistered resolver name, or a factory rejecting its config.
+See [draft host declarations](../../../spec/draft/#77-host-declaration-document) for
+the complete document contract.

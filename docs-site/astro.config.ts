@@ -58,7 +58,16 @@ export default defineConfig({
         {
           label: "SDK guides",
           items: [
-            { label: ".NET SDK", slug: "sdk/dotnet" },
+            {
+              label: ".NET SDK",
+              items: [
+                { label: "Overview and integration", slug: "sdk/dotnet" },
+                { slug: "sdk/dotnet/hooks" },
+                { slug: "sdk/dotnet/execution" },
+                { slug: "sdk/dotnet/approval" },
+                { slug: "sdk/dotnet/declarations" },
+              ],
+            },
           ],
         },
         {
