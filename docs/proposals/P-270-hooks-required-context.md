@@ -81,30 +81,17 @@ model HooksRequest {
 }
 ```
 
-### Implementation scope
-
-This PR combines the proposal with the draft implementation previously in
-[CaitieM20/agent-hooks#18](https://github.com/CaitieM20/agent-hooks/pull/18): TypeSpec sources,
-generated draft JSON Schemas and C# contracts, draft examples, and normative
-text are updated together.
-
-The draft `InterceptionRecord` also drops `session_id` and `sequence`.
-The required-context projection used by `jcs-sha256` no longer includes
-`agent.id`, `session.id`, or `sequence`, so draft context hashes change.
-
-The handwritten .NET SDK, its tests, and its documentation samples are
-migrated in this PR. `HookEmitter.RecordHostFailure` no longer takes
-`sessionId` or `sequence`. The .NET conformance run marks draft vectors
-AH-CTK-001 and AH-CTK-003 as stale because they still assert
-`context.sequence`. The other handwritten SDKs, the shared draft conformance
-vectors, and their documentation still need follow-up.
-
 ## Rationale
 
 Hook context should describe the action and its execution environment, not
 assert who is authorized to perform it. Removing authentication and identity
 fields avoids duplicating token claims in request metadata or confusing
-schema-valid values with verified identity.
+schema-valid values with verified identity. It also prevents implementers from 
+relying on spoofed or unverified identity information.
+
+The Sesssion & Sequence information is being removed because stateless gateways cannot reliably maintain or propagate session state across hook invocations. Additionally there are not well defined session or sequence semantics which will lead to divergent implementations and make these fields unreliable. MCP recently had this issue with sessions as well.
+
+We are removing the Budget fields because we don't have a clear use case to validate these fields as we lead to 1.0. We will revisit adding these fields either to the context or as an extension.
 
 ### Options considered
 
