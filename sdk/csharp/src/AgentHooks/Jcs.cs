@@ -13,7 +13,7 @@ namespace AgentHooks;
 public static class Jcs
 {
     /// <summary>The wire identifier of the built-in canonical JSON SHA-256 identity provider.</summary>
-    public const string ProviderName = "jcs-sha256";
+    public static string ProviderName { get; } = "jcs-sha256";
 
     private const int DefaultMaxDepth = 128;
     private const string MaxSafeInteger = "9007199254740991";
