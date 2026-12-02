@@ -2,7 +2,7 @@
 - **Status:** Draft
 - **Created:** 2026-11-12
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
-- **PR:** https://github.com/CaitieM20/agent-hooks/pull/16
+- **PR:** https://github.com/responsibleai/agent-hooks/pull/270
 
 
 ## Abstract
@@ -84,7 +84,7 @@ model HooksRequest {
 ### Implementation scope
 
 This PR combines the proposal with the draft implementation previously in
-[#18](https://github.com/CaitieM20/agent-hooks/pull/18): TypeSpec sources,
+[CaitieM20/agent-hooks#18](https://github.com/CaitieM20/agent-hooks/pull/18): TypeSpec sources,
 generated draft JSON Schemas and C# contracts, draft examples, and normative
 text are updated together.
 
