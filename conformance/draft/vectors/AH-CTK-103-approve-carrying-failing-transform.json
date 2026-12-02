@@ -1,7 +1,7 @@
 {
   "id": "AH-CTK-103",
-  "title": "approval resolution approving with a transform (not an allow) fails §9 resolution validation: deny host_error:verdict_invalid, recorded as rejection",
-  "spec_clause": "9, 7.6",
+  "title": "approval resolution carrying a transform does not lift the deny: the tool is not invoked (§5.2, §7.6, §9)",
+  "spec_clause": "5.2, 7.6, 9",
   "part": "approval_seam",
   "capabilities": [
     "model_calls",
@@ -92,9 +92,7 @@
       {
         "interception_point": "pre_tool_call",
         "assert": {
-          "verdict.decision": "deny",
-          "verdict.reason": "host_error:verdict_invalid",
-          "resolved_by": "rejection"
+          "verdict.decision": "deny"
         }
       }
     ],
