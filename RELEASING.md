@@ -151,6 +151,27 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 
 ### Before the tag
 
+Release jobs reuse the workspace SDK commands: Rust's `pack` verifies
+the crate, .NET builds its workspace dependencies with
+`pnpm --filter '@agent-hooks/sdk-csharp^...' run build` before `pack`,
+and Go builds with `pnpm --filter '@agent-hooks/sdk-go...' run build`.
+Go uses CI's required test selection, excluding `DraftSuite` tests;
+the previous `DraftOnly` filter matched no tests and ran advisory tests.
+Registry authentication, upload guards, completeness checks and
+attestations remain in GitHub Actions.
+
+Python distributions are the deliberate exception to invoking pnpm:
+`maturin-action` retains its pinned maturin and Rust versions, Linux
+manylinux container and QEMU cross-compilation environment. Local
+Python `build`/`pack` commands constrain maturin using the development
+lock instead of resolving a floating backend.
+
+TypeScript's matrix runs `build:native --target <triple>` for each
+platform. The publishing job runs `pack:artifacts`, which distributes
+the downloaded binaries with napi, compiles TypeScript and packs the
+loader without rebuilding a host-only binding. It must not use `build`
+in place of artifact assembly.
+
 1. Bump the version on every surface through one PR, with a
    `CHANGELOG.md` entry that names the tag (the `Unreleased SDK`
    section becomes the tag's dated section):
