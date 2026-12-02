@@ -323,6 +323,22 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  sdk/csharp:
+    devDependencies:
+      '@agent-hooks/spec-draft':
+        specifier: workspace:*
+        version: link:../../spec/draft
+
+  sdk/go:
+    devDependencies:
+      '@agent-hooks/sdk-rust':
+        specifier: workspace:*
+        version: link:../rust
+
+  sdk/python: {}
+
+  sdk/rust: {}
+
   sdk/typescript:
     devDependencies:
       '@napi-rs/cli':
