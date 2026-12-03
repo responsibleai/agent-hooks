@@ -23,7 +23,7 @@ public sealed class HookEmitterTests
                 {
                     Transform = new Draft.PreToolHookTransform
                     {
-                        Args = new Draft.JsonObject { ["query"] = JsonSerializer.SerializeToElement("redacted") },
+                        Args = new JsonObject { ["query"] = "redacted" },
                     },
                 },
             }))
@@ -33,7 +33,7 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.True(result.Proceeds);
-        Assert.Equal("redacted", result.Request.ToolCall.Args["query"].GetString());
+        Assert.Equal("redacted", result.Request.ToolCall.Args["query"]?.GetValue<string>());
         Assert.False(result.Request.ToolCall.Args.ContainsKey("collection"));
         Assert.Same(result.Record, Assert.Single(records));
         Assert.Equal(Draft.Decision.Transform, result.Record.Verdict.Decision);
@@ -303,7 +303,7 @@ public sealed class HookEmitterTests
             {
                 Verdict = new Draft.TransformVerdictPreToolHookTransform
                 {
-                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonObject() },
+                    Transform = new Draft.PreToolHookTransform { Args = new JsonObject() },
                 },
             }))
             .WithIdentityProvider(provider)
