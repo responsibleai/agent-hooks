@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -65,7 +66,7 @@ public sealed class GeneratedContractTests
         Assert.Throws<InvalidOperationException>(() => timeouts.ApprovalResolverMs.Value);
         Assert.Equal("""{"interceptor_ms":null}""", JsonSerializer.Serialize(timeouts));
 
-        timeouts.InterceptorMs = 5000L;
+        timeouts.InterceptorMs = new BigInteger(5000);
         Assert.Equal("""{"interceptor_ms":5000}""", JsonSerializer.Serialize(timeouts));
         Assert.Equal("""{"prompt_tokens":0}""",
             JsonSerializer.Serialize(JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0}""")));
@@ -98,18 +99,17 @@ public sealed class GeneratedContractTests
     }
 
     [Fact]
-    public void OptionalIntegersRoundTripAndRejectFractionalValues()
+    public void OptionalIntegersRemainLosslessAndRejectFractionalValues()
     {
-        const long max = long.MaxValue;
-        var integer = max.ToString();
+        const string integer = "1844674407370955161600001";
         var options = new JsonSerializerOptions();
-        var value = JsonSerializer.Deserialize<Optional<long>>(integer, options);
-        Assert.Equal(max, value.Value);
+        var value = JsonSerializer.Deserialize<Optional<BigInteger>>(integer, options);
+        Assert.Equal(BigInteger.Parse(integer), value.Value);
         Assert.Equal(integer, JsonSerializer.Serialize(value, options));
-        var nullable = JsonSerializer.Deserialize<Optional<long?>>(integer, options);
-        Assert.Equal(max, nullable.Value);
+        var nullable = JsonSerializer.Deserialize<Optional<BigInteger?>>(integer, options);
+        Assert.Equal(BigInteger.Parse(integer), nullable.Value);
         Assert.Equal(integer, JsonSerializer.Serialize(nullable, options));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Optional<long?>>("0.5", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Optional<BigInteger?>>("0.5", options));
     }
 
     [Fact]
@@ -174,16 +174,15 @@ public sealed class GeneratedContractTests
     public void IntegersAndOpenMetadataAreLossless()
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
-        const long sequence = long.MaxValue;
-        const string bigInteger = "1844674407370955161600001";
-        json["sequence"] = sequence;
-        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) };
-        json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(bigInteger), ["empty"] = null };
+        const string integer = "1844674407370955161600001";
+        json["sequence"] = JsonNode.Parse(integer);
+        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(integer) };
+        json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(integer), ["empty"] = null };
         var context = Assert.IsType<Draft.PreToolCallContext>(
             JsonSerializer.Deserialize<Draft.AgentContext>(json.ToJsonString()));
-        Assert.Equal(sequence, context.Sequence);
-        Assert.Equal(bigInteger, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
-        Assert.Equal(bigInteger, context.ToolCall.Args["n"].GetRawText());
+        Assert.Equal(BigInteger.Parse(integer), context.Sequence);
+        Assert.Equal(integer, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
+        Assert.Equal(integer, context.ToolCall.Args["n"].GetRawText());
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.AgentContext>(context))));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0.5}"""));
     }

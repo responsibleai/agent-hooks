@@ -232,6 +232,7 @@ function xmlDocComments(type: Type): Children | undefined {
 }
 
 function ContractProperty(props: { type: ModelProperty }): Children {
+  const { $ } = useTsp();
   const property = props.type;
   const type = unwrap(property.type);
   const value = literal(type);
@@ -247,10 +248,16 @@ function ContractProperty(props: { type: ModelProperty }): Children {
   const preservePresence = tristate || optionalUnknown;
   if (preservePresence) {
     attributes.push(<cs.Attribute name="JsonIgnore" args={["Condition = JsonIgnoreCondition.WhenWritingDefault"]} />);
-  } else if (property.optional) {
-    attributes.push(<cs.Attribute name="JsonIgnore" args={["Condition = JsonIgnoreCondition.WhenWritingNull"]} />);
-  } else if (constant) {
-    attributes.push(<cs.Attribute name="JsonRequired" />);
+  } else {
+    if (property.optional) {
+      attributes.push(<cs.Attribute name="JsonIgnore" args={["Condition = JsonIgnoreCondition.WhenWritingNull"]} />);
+    } else if (constant) {
+      attributes.push(<cs.Attribute name="JsonRequired" />);
+    }
+    const scalar = nullableInner(type) ?? type;
+    if (scalar.kind === "Scalar" && $.scalar.getStdBase(scalar)?.name === "integer") {
+      attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
+    }
   }
   const expression = <ef.TypeExpression type={type} />;
   const propertyType = preservePresence ? code`Optional<${expression}>`
@@ -396,7 +403,7 @@ function GeneratedContracts(): Children {
     .forTypeKind("Scalar", {
       reference: ({ type, default: fallback }) => {
         const { $ } = useTsp();
-        return $.scalar.getStdBase(type)?.name === "integer" ? "long" : fallback;
+        return $.scalar.getStdBase(type)?.name === "integer" ? "BigInteger" : fallback;
       },
     });
   for (const [type] of names) {
@@ -421,7 +428,7 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"

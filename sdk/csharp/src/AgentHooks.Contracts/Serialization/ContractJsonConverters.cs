@@ -1,33 +1,83 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace AgentHooks.Contracts.Serialization;
 
+internal sealed class BigIntegerJsonConverter : JsonConverter<BigInteger>
+{
+    public override BigInteger Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.Number)
+            throw new JsonException("Expected a JSON integer.");
+        using var document = JsonDocument.ParseValue(ref reader);
+        if (!BigInteger.TryParse(document.RootElement.GetRawText(), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var value))
+            throw new JsonException("Expected an integral JSON number.");
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, BigInteger value, JsonSerializerOptions options) =>
+        writer.WriteRawValue(value.ToString(CultureInfo.InvariantCulture));
+}
+
 internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
 {
+    private static readonly BigIntegerJsonConverter IntegerConverter = new();
+
     public override bool CanConvert(Type typeToConvert) =>
         typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>);
 
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
         var valueType = typeToConvert.GetGenericArguments()[0];
+        if (valueType == typeof(BigInteger))
+            return new OptionalJsonConverter<BigInteger>(IntegerConverter);
+        if (valueType == typeof(BigInteger?))
+            return new OptionalJsonConverter<BigInteger?>(new NullableBigIntegerJsonConverter());
         return (JsonConverter)Activator.CreateInstance(typeof(OptionalJsonConverter<>).MakeGenericType(valueType))!;
+    }
+
+    private sealed class NullableBigIntegerJsonConverter : JsonConverter<BigInteger?>
+    {
+        public override BigInteger? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.Null ? null : IntegerConverter.Read(ref reader, typeof(BigInteger), options);
+
+        public override void Write(Utf8JsonWriter writer, BigInteger? value, JsonSerializerOptions options)
+        {
+            if (value is { } integer)
+                IntegerConverter.Write(writer, integer, options);
+            else
+                writer.WriteNullValue();
+        }
     }
 
     private sealed class OptionalJsonConverter<T> : JsonConverter<Optional<T>>
     {
+        private readonly JsonConverter<T>? _valueConverter;
+
+        public OptionalJsonConverter() { }
+
+        public OptionalJsonConverter(JsonConverter<T> valueConverter) => _valueConverter = valueConverter;
+
         public override bool HandleNull => true;
 
         public override Optional<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-            new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+            new(_valueConverter is null
+                ? JsonSerializer.Deserialize<T>(ref reader, options)!
+                : _valueConverter.Read(ref reader, typeof(T), options)!);
 
         public override void Write(Utf8JsonWriter writer, Optional<T> value, JsonSerializerOptions options)
         {
             if (!value.IsDefined)
                 throw new JsonException("An absent optional value cannot be serialized on its own.");
-            JsonSerializer.Serialize(writer, value.Value, options);
+            if (_valueConverter is null)
+                JsonSerializer.Serialize(writer, value.Value, options);
+            else
+                _valueConverter.Write(writer, value.Value, options);
         }
     }
 }
