@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace AgentHooks.Contracts.Draft;
@@ -447,11 +448,6 @@ public sealed class ToolDecl
     [JsonExtensionData]
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
-
-/// <summary>
-/// An open JSON object, not an arbitrary JSON value.
-/// </summary>
-public sealed class JsonObject : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// Conditional payload of pre_model_call and post_model_call (§4.2).

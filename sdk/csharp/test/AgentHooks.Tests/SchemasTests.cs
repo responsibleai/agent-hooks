@@ -20,7 +20,7 @@ public sealed class SchemasTests
         {
             Id = "tc-1",
             Name = "search",
-            Args = new Draft.JsonObject { ["q"] = JsonSerializer.SerializeToElement("hello") },
+            Args = new JsonObject { ["q"] = "hello" },
         },
     });
 
