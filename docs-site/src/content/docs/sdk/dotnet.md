@@ -37,9 +37,7 @@ harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
 
-The examples below alias the generated draft contracts namespace to avoid a
-name collision between `System.Text.Json.Nodes.JsonObject` and
-`AgentHooks.Contracts.Draft.JsonObject`:
+The examples below alias `AgentHooks.Contracts.Draft` as `Draft` for readability:
 
 ```csharp
 using System.Text.Json;
@@ -94,7 +92,7 @@ var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
     {
         Id = "t-1",
         Name = "send_email",
-        Args = new() { ["body"] = JsonSerializer.SerializeToElement("hello") },
+        Args = new() { ["body"] = "hello" },
     },
 });
 
@@ -149,7 +147,7 @@ var postModel = await emitter.EmitAsync(new Draft.PostModelCallRequest
             {
                 Id = "tc-1",
                 Name = "send_email",
-                Args = new() { ["to"] = JsonSerializer.SerializeToElement("alice@example.invalid") },
+                Args = new() { ["to"] = "alice@example.invalid" },
             },
         ],
         FinishReason = "tool_calls",
@@ -229,7 +227,7 @@ expose whole-target transform factories:
 | `input` | `Draft.InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(Draft.Input)` |
 | `pre_model_call` | `Draft.PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(Draft.Message[])` |
 | `post_model_call` | `Draft.PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(Draft.Response)` |
-| `pre_tool_call` | `Draft.PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(Draft.JsonObject)` |
+| `pre_tool_call` | `Draft.PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(JsonObject)` |
 | `post_tool_call` | `Draft.PostToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformValue(JsonElement)` |
 | `output` | `Draft.OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(Draft.Output)` |
 | `agent_shutdown` | `Draft.AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
@@ -240,9 +238,9 @@ individual JSON paths:
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((request, _) => Task.FromResult(
-        Draft.PreToolHookResponse.TransformArgs(new Draft.JsonObject
+        Draft.PreToolHookResponse.TransformArgs(new JsonObject
         {
-            ["query"] = JsonSerializer.SerializeToElement("redacted"),
+            ["query"] = "redacted",
         })))
     .OnPostToolCall((request, _) => Task.FromResult(
         Draft.PostToolHookResponse.TransformValue(
@@ -317,9 +315,9 @@ var escalate = new Draft.PreToolHookResponse
     {
         Reason = "transfer_requires_approval",
         Message = "Requires operator approval.",
-        Approval = new Draft.JsonObject
+        Approval = new JsonObject
         {
-            ["scope"] = JsonSerializer.SerializeToElement("wire_transfer"),
+            ["scope"] = "wire_transfer",
         },
         Evidence = new Draft.Evidence
         {
@@ -402,7 +400,7 @@ var request = new Draft.PreToolCallRequest
     {
         Id = "t-1",
         Name = "send_email",
-        Args = new() { ["to"] = JsonSerializer.SerializeToElement("a@example.invalid") },
+        Args = new() { ["to"] = "a@example.invalid" },
     },
 };
 
