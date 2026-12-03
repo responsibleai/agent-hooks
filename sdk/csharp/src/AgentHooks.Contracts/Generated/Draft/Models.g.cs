@@ -6,7 +6,6 @@
 using AgentHooks.Contracts.Serialization;
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -36,8 +35,7 @@ public sealed class AgentStartupRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -123,8 +121,7 @@ public sealed class ContextMetadataSession
 
     [JsonPropertyName("turn")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Turn { get; set; }
+    public long? Turn { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -252,8 +249,7 @@ public sealed class InputRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -343,8 +339,7 @@ public sealed class PreModelCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -498,8 +493,7 @@ public sealed class PostModelCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -569,13 +563,11 @@ public sealed class Usage
 {
     [JsonPropertyName("prompt_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? PromptTokens { get; set; }
+    public long? PromptTokens { get; set; }
 
     [JsonPropertyName("completion_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? CompletionTokens { get; set; }
+    public long? CompletionTokens { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -649,8 +641,7 @@ public sealed class PreToolCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -749,8 +740,7 @@ public sealed class PostToolCallRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -849,8 +839,7 @@ public sealed class OutputRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -937,8 +926,7 @@ public sealed class AgentShutdownRequest
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -1000,13 +988,11 @@ public sealed class Summary
 
     [JsonPropertyName("tool_calls")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? ToolCalls { get; set; }
+    public long? ToolCalls { get; set; }
 
     [JsonPropertyName("errors")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Errors { get; set; }
+    public long? Errors { get; set; }
 
     [JsonPropertyName("duration_seconds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1988,8 +1974,7 @@ public sealed class AgentStartupContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2063,8 +2048,7 @@ public sealed class InputContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2136,8 +2120,7 @@ public sealed class PreModelCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2222,8 +2205,7 @@ public sealed class PostModelCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2308,8 +2290,7 @@ public sealed class PreToolCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2383,8 +2364,7 @@ public sealed class PostToolCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2461,8 +2441,7 @@ public sealed class OutputContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2534,8 +2513,7 @@ public sealed class AgentShutdownContext : AgentContext
     public required string Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     [JsonPropertyName("agent")]
     public required ContextMetadataAgent Agent { get; set; }
@@ -2641,8 +2619,7 @@ public sealed class InterceptionRecord
     /// ctx.sequence — total order of records within the session (§12.2.3).
     /// </summary>
     [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
+    public required long Sequence { get; set; }
 
     /// <summary>
     /// OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
@@ -2667,7 +2644,7 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("decided_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> DecidedBy { get; set; }
+    public Optional<long?> DecidedBy { get; set; }
 
     /// <summary>
     /// The composition profile and knobs in effect for this emission (§7.1).
@@ -2706,8 +2683,7 @@ public sealed class InterceptionRecord
     /// Number of interceptors registered at emission time (§10.3).
     /// </summary>
     [JsonPropertyName("interceptors_registered")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger InterceptorsRegistered { get; set; }
+    public required long InterceptorsRegistered { get; set; }
 }
 
 /// <summary>
@@ -2814,8 +2790,7 @@ public sealed class InterceptionRecordComposition
 public sealed class VerdictSlot
 {
     [JsonPropertyName("index")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Index { get; set; }
+    public required long Index { get; set; }
 
     [JsonPropertyName("decision")]
     public required Decision Decision { get; set; }
@@ -3036,14 +3011,14 @@ public sealed class TimeoutsConfig
     /// </summary>
     [JsonPropertyName("interceptor_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> InterceptorMs { get; set; }
+    public Optional<long?> InterceptorMs { get; set; }
 
     /// <summary>
     /// §9 resolver bound; defaults to the value of interceptor_ms.
     /// </summary>
     [JsonPropertyName("approval_resolver_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> ApprovalResolverMs { get; set; }
+    public Optional<long?> ApprovalResolverMs { get; set; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -3055,7 +3030,7 @@ public sealed class RecordsConfig
     /// </summary>
     [JsonPropertyName("max_buffered")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> MaxBuffered { get; set; }
+    public Optional<long?> MaxBuffered { get; set; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -3115,7 +3090,7 @@ public sealed class Binding
     /// </summary>
     [JsonPropertyName("timeout_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<BigInteger?> TimeoutMs { get; set; }
+    public Optional<long?> TimeoutMs { get; set; }
 
     /// <summary>
     /// §6.3.1 failure posture for this binding: what the host does when the
