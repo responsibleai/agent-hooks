@@ -23,7 +23,7 @@ public sealed class HookEmitterTests
                 {
                     Transform = new Draft.PreToolHookTransform
                     {
-                        Args = new Draft.JsonMap { ["query"] = JsonSerializer.SerializeToElement("redacted") },
+                        Args = new Draft.JsonObject { ["query"] = JsonSerializer.SerializeToElement("redacted") },
                     },
                 },
             }))
@@ -303,7 +303,7 @@ public sealed class HookEmitterTests
             {
                 Verdict = new Draft.PreToolTransformVerdict
                 {
-                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonMap() },
+                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonObject() },
                 },
             }))
             .WithIdentityProvider(provider)

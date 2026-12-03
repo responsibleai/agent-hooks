@@ -48,7 +48,7 @@ public sealed class JcsTests
             {
                 Id = "tc",
                 Name = "t",
-                Args = new Draft.JsonMap { ["n"] = JsonSerializer.SerializeToElement(n) },
+                Args = new Draft.JsonObject { ["n"] = JsonSerializer.SerializeToElement(n) },
             },
         };
 
@@ -123,7 +123,7 @@ public sealed class JcsTests
             Sequence = 0,
             Agent = new Draft.ContextMetadataAgent { Id = "\uD800", Framework = "x" },
             Session = new Draft.ContextMetadataSession { Id = "s" },
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonMap() },
+            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
         };
         Assert.Throws<JsonException>(() => ContractSerializer.Serialize(typed));
 
@@ -133,7 +133,7 @@ public sealed class JcsTests
             Sequence = 0,
             Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
             Session = new Draft.ContextMetadataSession { Id = "s" },
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonMap() },
+            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
             Extensions = new Draft.Extensions { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
         };
         Assert.Throws<JsonException>(() => ContractSerializer.Serialize(badKey));
@@ -144,7 +144,7 @@ public sealed class JcsTests
             Sequence = 0,
             Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
             Session = new Draft.ContextMetadataSession { Id = "s" },
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonMap() },
+            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
             AdditionalProperties = new Dictionary<string, JsonElement> { ["\uDC00"] = JsonSerializer.SerializeToElement(1) },
         };
         Assert.Throws<JsonException>(() => ContractSerializer.Serialize(badExtensionData));
@@ -175,7 +175,7 @@ public sealed class JcsTests
             Sequence = 0,
             Agent = new Draft.ContextMetadataAgent { Id = "a", Framework = "x" },
             Session = new Draft.ContextMetadataSession { Id = "s" },
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonMap() },
+            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new Draft.JsonObject() },
         });
 
         var missingPoint = ValidBase();
@@ -235,7 +235,7 @@ public sealed class JcsTests
             {
                 Id = "tc",
                 Name = "t",
-                Args = new Draft.JsonMap { ["x"] = JsonSerializer.SerializeToElement(1) },
+                Args = new Draft.JsonObject { ["x"] = JsonSerializer.SerializeToElement(1) },
                 ContentHash = "sha256:" + new string('0', 64),
             },
             Extensions = new Draft.Extensions { ["host"] = JsonSerializer.SerializeToElement(new { big = 18446744073709551616m }) },

@@ -458,7 +458,7 @@ public sealed class ToolDecl
 
     [JsonPropertyName("schema")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonMap? Schema { get; set; }
+    public JsonObject? Schema { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -470,7 +470,7 @@ public sealed class ToolDecl
 /// <summary>
 /// An open JSON object, not an arbitrary JSON value.
 /// </summary>
-public sealed class JsonMap : Dictionary<string, JsonElement> {}
+public sealed class JsonObject : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// Conditional payload of pre_model_call and post_model_call (§4.2).
@@ -486,7 +486,7 @@ public sealed class Model
 
     [JsonPropertyName("params")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonMap? Params { get; set; }
+    public JsonObject? Params { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -634,7 +634,7 @@ public sealed class ToolCallRequest
     public required string Name { get; set; }
 
     [JsonPropertyName("args")]
-    public required JsonMap Args { get; set; }
+    public required JsonObject Args { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -729,7 +729,7 @@ public sealed class ToolCall
     public required string Name { get; set; }
 
     [JsonPropertyName("args")]
-    public required JsonMap Args { get; set; }
+    public required JsonObject Args { get; set; }
 
     [JsonPropertyName("content_hash")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1227,7 +1227,7 @@ public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdic
     /// </summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonMap? Approval { get; set; }
+    public JsonObject? Approval { get; set; }
 }
 
 /// <summary>
@@ -1659,7 +1659,7 @@ public sealed class PreToolTransformVerdict : IPreToolHookResponseVerdict
 public sealed class PreToolHookTransform
 {
     [JsonPropertyName("args")]
-    public required JsonMap Args { get; set; }
+    public required JsonObject Args { get; set; }
 }
 
 /// <summary>

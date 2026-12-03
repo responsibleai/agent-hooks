@@ -381,7 +381,7 @@ function ResponseFactoryMethod(props: {
       return denyMethod;
     }
     const approvalType = unwrap(approvalProperty.type);
-    const approvalName = props.names.get(approvalType) ?? "JsonMap";
+    const approvalName = props.names.get(approvalType) ?? "JsonObject";
     const approvalRef = <ef.TypeExpression type={approvalType} />;
     const escalateReasonKey = refkey();
     const escalateMessageKey = refkey();

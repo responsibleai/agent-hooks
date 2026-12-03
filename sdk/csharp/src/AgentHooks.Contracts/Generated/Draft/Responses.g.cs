@@ -64,7 +64,7 @@ public sealed partial class AgentStartupHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -75,14 +75,14 @@ public sealed partial class AgentStartupHookResponse
     public static AgentStartupHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 }
 
@@ -139,7 +139,7 @@ public sealed partial class InputHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -150,14 +150,14 @@ public sealed partial class InputHookResponse
     public static InputHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed partial class PreModelHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -253,14 +253,14 @@ public sealed partial class PreModelHookResponse
     public static PreModelHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>
@@ -345,7 +345,7 @@ public sealed partial class PostModelHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -356,14 +356,14 @@ public sealed partial class PostModelHookResponse
     public static PostModelHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>
@@ -448,7 +448,7 @@ public sealed partial class PreToolHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -459,14 +459,14 @@ public sealed partial class PreToolHookResponse
     public static PreToolHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>
@@ -484,7 +484,7 @@ public sealed partial class PreToolHookResponse
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="args" /> is <see langword="null" />.</exception>
     public static PreToolHookResponse TransformArgs(
-        JsonMap args,
+        JsonObject args,
         string? reason = null,
         string? message = null,
         Warning[]? warnings = null,
@@ -551,7 +551,7 @@ public sealed partial class PostToolHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -562,14 +562,14 @@ public sealed partial class PostToolHookResponse
     public static PostToolHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>
@@ -650,7 +650,7 @@ public sealed partial class OutputHookResponse
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonMap" /> when <see langword="null" />.</param>
+    /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
     /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
     /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
     /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
@@ -661,14 +661,14 @@ public sealed partial class OutputHookResponse
     public static OutputHookResponse Escalate(
         string reason,
         string? message = null,
-        JsonMap? approval = null,
+        JsonObject? approval = null,
         Warning[]? warnings = null,
         Evidence? evidence = null,
         Extensions? extensions = null
     )
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonMap(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
     }
 
     /// <summary>

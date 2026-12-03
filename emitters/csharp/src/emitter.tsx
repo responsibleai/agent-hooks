@@ -72,7 +72,6 @@ function closedProjection(type: Type): Model | undefined {
 
 function modelBaseName(type: Declaration, hint: string, policy: ReturnType<typeof cs.createCSharpNamePolicy>): string {
   if (type.kind === "Model") {
-    if (type.name === "JsonObject") return "JsonMap";
     const templateArguments = type.templateMapper?.args;
     if (templateArguments) {
       const argNames = templateArguments.map((arg) => {

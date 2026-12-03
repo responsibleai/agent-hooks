@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using AgentHooks.Contracts;
 using AgentHooks.Contracts.Draft;
 using Draft = AgentHooks.Contracts.Draft;
+using JsonObject = System.Text.Json.Nodes.JsonObject;
 using Xunit;
 
 namespace AgentHooks.Tests;
@@ -275,7 +276,7 @@ public sealed class GeneratedContractTests
         Assert.Same(extensions, deny.Extensions);
         Assert.DoesNotContain(typeof(Draft.InputHookResponse).GetMethod("Deny")!.GetParameters(), p => p.Name == "resultLabels");
 
-        var approval = new Draft.JsonMap { ["scope"] = JsonSerializer.SerializeToElement("egress") };
+        var approval = new Draft.JsonObject { ["scope"] = JsonSerializer.SerializeToElement("egress") };
         var escalate = Draft.InputHookResponse.Escalate(
             "review",
             message: "ask",
