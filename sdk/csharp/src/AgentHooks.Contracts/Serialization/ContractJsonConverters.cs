@@ -24,6 +24,23 @@ internal sealed class BigIntegerJsonConverter : JsonConverter<BigInteger>
         writer.WriteRawValue(value.ToString(CultureInfo.InvariantCulture));
 }
 
+// RFC 3339 date-times: UTC values serialize with "Z" rather than "+00:00".
+internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String
+            || !DateTimeOffset.TryParse(reader.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+            throw new JsonException("Expected an RFC 3339 date-time string.");
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.Offset == TimeSpan.Zero
+            ? value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture)
+            : value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
+}
+
 internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
 {
     private static readonly BigIntegerJsonConverter IntegerConverter = new();
