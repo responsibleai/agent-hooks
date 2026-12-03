@@ -3,10 +3,8 @@ packages:
   - emitters/*
   - spec/draft
   - spec/scripts
-  - sdk/typescript
 
 # Versions shared by the private workspace packages, referenced as "catalog:".
-# sdk/typescript keeps its own: npm pack and npm publish do not resolve catalogs.
 catalog:
   "@alloy-js/babel-preset": 0.4.0
   "@alloy-js/core": 0.26.0

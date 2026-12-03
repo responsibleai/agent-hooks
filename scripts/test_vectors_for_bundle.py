@@ -123,18 +123,6 @@ class ReleasedSuiteTest(unittest.TestCase):
             if identity in released:
                 self.assertNotIn("1.1", released[identity]["title"])
 
-    def test_python_packaged_vectors_match_the_released_suite(self) -> None:
-        released = {
-            path.name: path.read_bytes() for path in vectors.vectors_of(ROOT, "0.1")
-        }
-        packaged = {
-            path.name: path.read_bytes()
-            for path in (ROOT / "sdk/python/python/agent_hooks/ctk/vectors").glob(
-                "AH-CTK-*.json"
-            )
-        }
-        self.assertEqual(packaged, released)
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

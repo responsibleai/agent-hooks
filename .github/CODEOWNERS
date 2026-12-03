@@ -11,14 +11,8 @@
 
 /emitters/*                     @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
 
-/sdk/rust/core/                 @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
-/sdk/rust/ffi/                  @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
-
 # Per-language SDK owners (bindings, packaging, CI for that language).
-/sdk/python/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
-/sdk/typescript/                @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
 /sdk/csharp/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
-/sdk/go/                        @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
 
 /.github/                       @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey
 

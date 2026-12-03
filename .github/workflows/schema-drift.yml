@@ -3,9 +3,6 @@ name: schema-drift
 # Checks:
 # - spec-draft-generated-schema-check: regenerate every draft output (pnpm generate: the
 #   JSON Schemas and every language emitter's output), then fail on drift.
-# - python-released-schema-mirror: refresh released Python schema mirrors, then fail on drift.
-# - python-ctk-vector-mirror: refresh the Python CTK vector mirror, then fail on drift.
-# - python-draft-schema-mirror: report experimental draft mirror drift as a warning.
 # - drift: required aggregate; fails unless every check job succeeds.
 #
 # No pull_request path filter: the required `drift` check must be created
@@ -29,53 +26,17 @@ jobs:
       - name: Check for changed files
         run: pnpm check-for-changed-files
 
-  python-released-schema-mirror:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check released Python schema mirrors
-        run: python3 sdk/python/scripts/check-released-schema-mirror.py
-
-  python-ctk-vector-mirror:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Python CTK vector mirror
-        run: python3 sdk/python/scripts/check-ctk-vector-mirror.py
-
-  python-draft-schema-mirror:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-      - name: Regenerate draft outputs for comparison
-        run: pnpm generate
-      - name: Report experimental draft mirror drift
-        run: python3 sdk/python/scripts/check-draft-schema-mirror.py
-
   drift:
     if: ${{ always() }}
-    needs:
-      [
-        spec-draft-generated-schema-check,
-        python-released-schema-mirror,
-        python-ctk-vector-mirror,
-        python-draft-schema-mirror,
-      ]
+    needs: [spec-draft-generated-schema-check]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Require all drift checks to complete successfully
         env:
           SPEC_DRAFT_GENERATED_SCHEMA_CHECK: ${{ needs.spec-draft-generated-schema-check.result }}
-          PYTHON_RELEASED_SCHEMA_MIRROR: ${{ needs.python-released-schema-mirror.result }}
-          PYTHON_CTK_VECTOR_MIRROR: ${{ needs.python-ctk-vector-mirror.result }}
-          PYTHON_DRAFT_SCHEMA_MIRROR: ${{ needs.python-draft-schema-mirror.result }}
         run: |
-          if [[ "${SPEC_DRAFT_GENERATED_SCHEMA_CHECK:-}" != success ||
-                "${PYTHON_RELEASED_SCHEMA_MIRROR:-}" != success ||
-                "${PYTHON_CTK_VECTOR_MIRROR:-}" != success ||
-                "${PYTHON_DRAFT_SCHEMA_MIRROR:-}" != success ]]; then
+          if [[ "${SPEC_DRAFT_GENERATED_SCHEMA_CHECK:-}" != success ]]; then
             echo "::error::a drift check failed, was skipped, cancelled, or did not report a result"
             exit 1
           fi

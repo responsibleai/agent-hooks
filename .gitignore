@@ -439,22 +439,6 @@ FodyWeavers.xsd
 dist/
 build/
 
-# Rust
-target/
-# Cargo.lock IS committed for the sdk/rust workspace (reproducible builds
-# for the FFI cdylib every other SDK depends on; addresses RM-N17). The
-# per-binding crates (sdk/python, sdk/typescript) also commit theirs.
-
-# Native build outputs — never commit compiled artefacts (N07).
-sdk/typescript/dist/
-sdk/typescript/*.node
-sdk/python/python/agent_hooks/*.so
-sdk/python/python/agent_hooks/*.pyd
-*.abi3.so
-
-# Go
-sdk/go/**/*.test
-
 # Editors / OS
 .vscode/
 .idea/
