@@ -17,12 +17,6 @@ platform-specific assets.
 [.NET quickstart](https://responsibleai.github.io/agent-hooks/quickstart/dotnet/) ·
 [.NET SDK guide](https://responsibleai.github.io/agent-hooks/sdk/dotnet/)
 
-## Install
-
-```sh
-dotnet add package ResponsibleAI.AgentHooks --prerelease
-```
-
 ## Package contents
 
 The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, carrying two
@@ -30,7 +24,7 @@ managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, `Optional<T>`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
+| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
 | `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
 `AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
@@ -70,18 +64,10 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
   flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
   `"agent-hooks/draft"`.
-- Unbound points fail closed with `HostErrors.NoInterceptor` in
-  `Draft.Mode.Enforce` mode; observed `CancellationToken` cancellation fails
-  closed without throwing `OperationCanceledException` (`HostErrors.InterceptorFailed`
-  during dispatch or `HostErrors.ApprovalResolverFailed` during approval
-  consultation; `EvaluateOnly` still returns `Proceeds == true` with the deny
-  recorded).
 - `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so
-  audit delivery never disrupts enforcement. See the
-  [.NET SDK guide](https://responsibleai.github.io/agent-hooks/sdk/dotnet/)
-  for host obligations, `Optional<T>`, DI lifetime, and NativeAOT details.
+  audit delivery never disrupts enforcement.
 
 ## Authoring hooks
 
@@ -173,23 +159,6 @@ without special test factories.
   a custom provider, or `null` (identity-unbound).
 
 ## Host declarations
-
-A minimal `agent-hooks.json` (only `"spec"` and `"bindings"` are required; all
-other members take the specification's fail-closed defaults):
-
-```json
-{
-  "spec": "agent-hooks/draft",
-  "bindings": [
-    {
-      "id": "doc-policy",
-      "kind": "example.document_policy",
-      "at": ["pre_tool_call"],
-      "config": { "permitted_collection": "public" }
-    }
-  ]
-}
-```
 
 ```csharp
 var registry = new HostRegistry()

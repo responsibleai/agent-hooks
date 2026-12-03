@@ -237,21 +237,20 @@ line, for example `@responsibleai/agent-hooks@beta`; or pin an exact
 version. See [RELEASING.md](RELEASING.md).
 
 The spec is versioned `MAJOR.MINOR`, the declaration contract
-`MAJOR.MINOR`, and the packages by semver, each on its own axis. Rust,
-Python, TypeScript, and Go support two specification versions, 0.1 and
-the draft, and export their wire strings and the supported set:
-`SPEC_VERSION_0_1`, `SPEC_VERSION_DRAFT` and `SUPPORTED_SPEC_VERSIONS`
-(`["0.1", "draft"]`) in Rust, Python and TypeScript; `SpecVersion01`,
-`SpecVersionDraft` and `SupportedSpecVersions` in Go; beside the current
-declaration version and the accepted set (`DECLARATION_VERSION` and
-`SUPPORTED_DECLARATION_VERSIONS`; `DeclarationVersion` and
-`SupportedDeclarationVersions`). In those SDKs, a host names the version
-when it builds its emitter and its context builder, or in its host
-declaration's `spec` member; there is no default, and an emitter refuses
-a context of another version. The .NET SDK currently targets the draft
-specification only, exports `HookEmitter.SpecVersion`
-(`"agent-hooks/draft"`), and requires `"spec": "agent-hooks/draft"` in
-host declarations. The version named selects the
+`MAJOR.MINOR`, and the packages by semver, each on its own axis. Every
+SDK supports two specification versions, 0.1 and the draft, and exports
+their wire strings and the supported set: `SPEC_VERSION_0_1`,
+`SPEC_VERSION_DRAFT` and `SUPPORTED_SPEC_VERSIONS` (`["0.1", "draft"]`)
+in Rust, Python and TypeScript; `SpecVersion01`, `SpecVersionDraft` and
+`SupportedSpecVersions` in Go; `Spec.V01`, `Spec.Draft` and
+`Spec.SupportedVersions` in .NET; beside the current declaration version
+and the accepted set (`DECLARATION_VERSION` and
+`SUPPORTED_DECLARATION_VERSIONS`, `DeclarationVersion` and
+`SupportedDeclarationVersions`, `Declaration.Version` and
+`Declaration.SupportedVersions`). A host names the version when it
+builds its emitter and its context builder, or in its host
+declaration's `spec` member; there is no default, and an emitter
+refuses a context of another version. The version named selects the
 rules: `host_warning:*` is reserved, declaration 1.1 is accepted and
 `on_error: continue` exists under the draft only. The draft is never
 claimed. See [VERSIONING.md](VERSIONING.md),

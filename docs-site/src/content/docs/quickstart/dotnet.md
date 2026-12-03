@@ -46,8 +46,6 @@ Things to notice:
 - Handlers use the generated request/response types; `EmitAsync` never throws
   for a deny. Check `Proceeds` and act on `result.Request`, which carries any
   enforced transform.
-- Unbound points fail closed with `HostErrors.NoInterceptor` in
-  `Draft.Mode.Enforce` mode.
 - Every emission produces a payload-free `InterceptionRecord` for the sink.
 - The emitter enforces a 5000 ms default timeout on interceptors and
   resolvers, mapping breaches to the reserved fail-closed reasons.
