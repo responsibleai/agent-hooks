@@ -27,9 +27,11 @@ Report privately via [GitHub Security Advisories](https://github.com/responsible
 
 ## Supported versions
 
-Pre-1.0: only the latest tagged release (spec + SDKs together) receives
-security fixes. One root tag releases every SDK; see
-[VERSIONING.md](VERSIONING.md) and [RELEASING.md](RELEASING.md).
+Pre-1.0: only the latest tagged release receives security fixes. One
+root tag releases the .NET SDK; see [VERSIONING.md](VERSIONING.md) and
+[RELEASING.md](RELEASING.md). The Python, TypeScript, Rust and Go SDKs
+were removed for now; their published packages receive no further
+fixes.
 
 | Version | Status |
 | --- | --- |

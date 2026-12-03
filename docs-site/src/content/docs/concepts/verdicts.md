@@ -23,7 +23,8 @@ An interceptor returns exactly one of three decisions.
 There is no `warn` decision. A warning is an `allow` carrying a
 `warnings` array; it is recorded on the audit record and unioned across
 all interceptors in an emission, but it never affects control flow.
-SDKs ship `Verdict.warn(...)` sugar that produces exactly that shape.
+In the .NET SDK, set `Warnings` on a `Draft.AllowVerdict` to produce
+exactly that shape.
 
 ```json
 { "decision": "allow", "warnings": [{ "reason": "quota_80_percent" }] }

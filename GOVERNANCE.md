@@ -23,7 +23,7 @@ collaborators hold access roles only and are not listed here.
   written proposal (`P-<PR>`, numbered by its pull request) decided by
   the maintainers. Everything else is decided by ordinary PR review.
 - **Change gating:** `main` is protected — every change lands by PR
-  with all required status checks (build/test across the five SDKs,
+  with all required status checks (build/test of the .NET SDK,
   schema drift, CodeQL) passing; linear history; no force pushes.
   Review requirements follow `.github/CODEOWNERS`.
 - **Versioning and release:** rules in [VERSIONING.md](VERSIONING.md);
@@ -46,5 +46,5 @@ the required status checks.
 If the maintainer becomes unavailable, ownership transfers within the
 `responsibleai` GitHub organization; the organization owners hold
 administrative access to the repository and the registry publishing
-configurations (all registries use OIDC trusted publishing bound to
+configurations (NuGet uses OIDC trusted publishing bound to
 this repository, so no personal tokens need transferring).

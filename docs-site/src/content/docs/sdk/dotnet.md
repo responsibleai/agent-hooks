@@ -551,8 +551,8 @@ If a custom provider throws `HookException`, the emitter maps its `Reason` and
 `Jcs` also exposes the standalone helpers `Jcs.ProviderName` (`"jcs-sha256"`),
 `Jcs.Parse(string, int)` (strict I-JSON parsing rejecting duplicate keys, lone
 UTF-16 surrogates, non-finite numbers, and excessive depth),
-`Jcs.Canonicalize(JsonNode?)`, and `Jcs.ContextIdentity(JsonObject)`. Like the
-other SDKs, `Jcs` enforces the I-JSON ±(2^53−1) integer domain and throws
+`Jcs.Canonicalize(JsonNode?)`, and `Jcs.ContextIdentity(JsonObject)`. `Jcs`
+enforces the I-JSON ±(2^53−1) integer domain and throws
 `HookException(HostErrors.ContextInvalid, ...)` rather than silently rounding
 64-bit integers. `HookEmitter.SpecVersion` exposes `"agent-hooks/draft"`.
 

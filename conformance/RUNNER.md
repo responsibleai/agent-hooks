@@ -1,9 +1,8 @@
 # Writing a CTK runner
 
-The Rust-backed SDKs use `sdk/rust/core/src/ctk_engine.rs`. C# implements
-the same assertion and scripting engine natively in
+The .NET SDK implements the assertion and scripting engine in
 `sdk/csharp/src/AgentHooks.Conformance/CtkEngine.cs`.
-The shared logical surface has four functions:
+Its logical surface has four functions:
 
 | Function | Purpose |
 | --- | --- |
@@ -12,25 +11,22 @@ The shared logical surface has four functions:
 | `ctk_scripted_resolve(rules, ctx, identity)` | Evaluate `approval_script`; returns `{outcome, context_identity, verdict?}` |
 | `ctk_assert(vector, recorded, run_record)` | Run all `expect` assertions; returns `{id, title, part, status, failures}` |
 
-Two more core functions serve the host declaration parts (§7.7.9):
+The host declaration parts (§7.7.9) also need the declaration loader;
+in .NET that is `HookEmitter.FromDeclaration` (and
+`HookEmitter.ValidateDeclaration`) against a `HostRegistry`, which runs
+steps 2 to 10 of §7.7.6 and returns the resolved declaration or throws a
+`DeclarationException` carrying the `declaration_error:*` code and
+JSON-pointer findings.
 
-| Function | Purpose |
-| --- | --- |
-| `declaration_versions()` | `{current, supported, spec_supported, by_spec}`: the contract versions the core writes and accepts, overall and per specification version (`by_spec["0.1"]`, `by_spec["draft"]`) |
-| `declaration_resolve(document, host)` | Steps 2 to 10 of §7.7.6 against `{surface, identity_providers, approval_resolvers, approval_redactors, kinds}`; returns the resolved declaration or a `declaration_error:*` code with JSON findings |
-
-The per-language runner is implemented in
-`sdk/python/python/agent_hooks/ctk/runner.py`; other SDKs follow the same
-flow, calling either the Rust core through FFI or the managed C# engine
-and using their language's `Harness` protocol for setup and execution.
-A harness states the specification version it builds under
-(`harness.spec`, a wire string); the runner refuses a harness without
-one, and keeps draft-only vectors out of a run under a
-released version. The gating runs are under 0.1, the newest released
-version; binding tests to a draft revision is #188.
-
-The runner selects the suite for `harness.spec`; required SDK checks use
-the released 0.1 suite, while the advisory job separately selects draft.
+The flow below is the reference algorithm for a runner. The .NET
+runner, `sdk/csharp/src/AgentHooks.Conformance/Runner.cs`, follows it
+with one difference: it builds the emitter itself (from the vector's
+fields, or from its host declaration through the loader) and passes it
+to `IHarness.RunAsync`, so steps 3 and 3b need no harness setup method.
+It runs under the draft only, the one version the .NET SDK supports, and
+the advisory `draft-tests` job runs it. A runner under a released
+version keeps draft-only vectors out of the run; binding tests to a
+draft revision is #188.
 
 ```
 for each vector file in conformance/{bundle_for(harness.spec)}/vectors/*.json:
@@ -86,31 +82,17 @@ Group the yielded results by each vector's `part` tag
 [`CLAIMS.md`](CLAIMS.md)). Skips must show their reason (a missing
 capability such as `int64_json` is honest surface, not a failure).
 
-Each SDK runner currently loads the released 0.1 suite from
-`conformance/0.1/vectors/` (or its packaged mirror). The separate
-`conformance/draft/` suite is validated by repository CI. The advisory
-`draft-tests` job runs every vector in `conformance/draft/` under the
-draft, including IDs also present in the released suite, and does not
-block the required 0.1 SDK checks.
-Each runner has the grouping as a function that takes the
-specification version the claim names and the results:
-`conformance_report(spec, results)` in Rust and Python,
-`conformanceReport` in TypeScript, `Runner.Report` in .NET, `Report`
-in Go. It returns the parts in name order with their counts and
-totals. It refuses `agent-hooks/draft` with one line because the draft
-is not a released conformance claim. The default SDK self-test runs only the
-0.1 suite; draft-only checks are selected separately.
+The .NET runner loads the draft suite from `conformance/draft/vectors/`;
+no in-tree SDK runs the released `conformance/0.1/` suite at present,
+though repository CI still validates it against its schemas. The
+advisory `draft-tests` job runs every vector in `conformance/draft/`
+under the draft, including IDs also present in the released suite.
+A report function takes the specification version the claim names and
+the results, returns the parts in name order with their counts and
+totals, and refuses `agent-hooks/draft` because the draft is not a
+released conformance claim. The .NET runner returns per-vector
+`VectorResult`s and does not ship a report function yet.
 
-The five reference harnesses ship a declaration/1.0 document naming
-`agent-hooks/0.1`, without draft-only failure-posture fields. Field-based
-vectors run through that released declaration; declaration-based fixtures use
-their loaded emitter's specification for generated contexts. Shared builder
-and runner-defect fixtures also come from the 0.1 suite, not a second draft
-copy. SDK unit tests for draft-only runtime behavior and version boundaries
-remain separate from released conformance coverage.
-
-The `Harness` interface (native, per language) is documented in
-[`HARNESS.md`](HARNESS.md). Each SDK ships this runner under
-`sdk/<lang>/.../ctk/`; the ReferenceHarness in
-`sdk/python/python/agent_hooks/ctk/reference.py` is the model for the
-per-language self-test harness.
+The `IHarness` interface is documented in [`HARNESS.md`](HARNESS.md).
+The .NET SDK ships this runner in `sdk/csharp/src/AgentHooks.Conformance/`;
+its `ReferenceHarness.cs` is the self-test harness.

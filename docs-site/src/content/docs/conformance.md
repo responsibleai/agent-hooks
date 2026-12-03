@@ -9,27 +9,29 @@ passing 100% of the vectors applicable to what you declared.
 
 ## The kit
 
-The CTK is organized into version-matched suites. Required SDK runs use
-the released 0.1 corpus under `conformance/0.1/vectors/`. The non-blocking
-advisory `draft-tests` job runs every vector in
-`conformance/draft/vectors/` under the draft, including IDs also present
-in the released suite.
+The CTK is organized into version-matched suites: the released 0.1
+corpus under `conformance/0.1/vectors/` and the draft corpus under
+`conformance/draft/vectors/`. The .NET SDK supports the draft only; the
+non-blocking advisory `draft-tests` job runs every draft vector against
+it, including IDs also present in the released suite.
 Each vector scripts a scenario against a mocked model and tools: deny
 at each point, transform fold-through and write-back, approval flows
 including echo-rule violations, every composition profile and knob,
 fail-closed paths (interceptor crash, malformed verdict, invalid
 context), and identity edge cases such as integers JSON cannot
 represent faithfully. Golden identity vectors additionally pin the
-default provider's exact bytes across languages.
+default provider's exact bytes.
 
 ## Implementing a harness
 
-Your adapter implements a small harness interface (about four methods)
-that lets the runner register scripted interceptors, drive your host
-through a scenario, and hand back what happened: the contexts your
-host emitted, the records it produced, and which tools actually ran.
-The per-language interface and a reference implementation ship in
-every SDK; `conformance/HARNESS.md` in the repository is the
+Your adapter implements a small harness interface (a name, a declared
+surface and a run method). The runner supplies an emitter carrying its
+scripted interceptors; your harness drives your host through a scenario
+with it and reports the outcome and which tools actually ran, while the
+runner captures the contexts your host emitted and the records it
+produced.
+The interface and a reference implementation ship with the .NET SDK
+(`AgentHooks.Conformance`); `conformance/HARNESS.md` in the repository is the
 authoritative guide.
 
 ## Declaring a surface

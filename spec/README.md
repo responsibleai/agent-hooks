@@ -14,8 +14,8 @@ is the version `draft`, wire string `agent-hooks/draft`.
 read in unchanged except for its header line. The draft is the version
 `draft`. It changes without notice and is never claimed. A cut copies
 it to a numbered version and the numbered copy gets its own wire
-string. The SDKs support 0.1 and the draft side by side; a host selects
-one by its wire string ([VERSIONING.md](../VERSIONING.md)).
+string. The .NET SDK implements the draft
+([VERSIONING.md](../VERSIONING.md)).
 
 Each folder is a complete specification bundle with the same layout:
 

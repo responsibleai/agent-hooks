@@ -6,7 +6,7 @@ Companion to the [production checklist](PRODUCTION.md). This document
 is informative; the reason inventory is normative in
 [spec §11](../spec/0.1/AGENT-HOOKS-0.1.md#11-reserved-reasons)
 (machine-readable: `spec/draft/schema/generated/HostErrorReason.json`,
-generated from the TypeSpec enum the SDKs are checked against).
+generated from the TypeSpec enum the SDK is checked against).
 
 ## 1. Failure reasons: cause → remediation
 

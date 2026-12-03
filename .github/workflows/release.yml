@@ -2,8 +2,8 @@
 #
 # Trigger: push a tag `v*` (e.g. v0.1.0-alpha.2). One tag releases the
 # C# SDK; the specification releases on its own train
-# (VERSIONING.md). The first job checks that the SDKs' supported
-# specification versions name frozen folders. The release-tags
+# (VERSIONING.md). The first job checks the SDK version and the
+# specification folders. The release-tags
 # ruleset limits `v*` tag creation to repository admins and
 # maintainers. Or run manually: dry_run=true builds everything and
 # skips attestation and every upload; dry_run=false publishes only when

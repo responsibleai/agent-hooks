@@ -7,9 +7,10 @@ harness owns three responsibilities:
 1. **Wire the scenario.** Inject the vector's mock model (a deterministic
    response script) and mock tools (a `name → args → return` lookup table)
    into the framework so a run is hermetic — no real LLM, no real I/O.
-2. **Register the interceptor.** Attach the CTK-supplied `Interceptor` (a
-   `ScriptedInterceptor` that records every `AgentContext` and replays the
-   vector's `interceptor_script`) at every interception point the framework supports.
+2. **Emit through the CTK emitter.** Route every interception point the
+   framework supports through the emitter the runner supplies; it carries
+   the CTK's scripted interceptors, which record every `AgentContext` and
+   replay the vector's `interceptor_script`.
 3. **Run and report.** Execute one agent session and return a `RunRecord`
    describing what happened.
 
@@ -20,79 +21,70 @@ scripted interceptor/resolver, validating every recorded context against the ful
 ## Hosted response fixtures
 
 `conformance/golden/interceptor-response.json` pins the decided P-006 response
-parser in all five SDKs, separately from host CTK execution. Raw JSON cases cover
+parser, separately from host CTK execution; the .NET tests do not read
+it yet. Raw JSON cases cover
 closed members, duplicates at every object level, nested Verdict semantics,
 namespaced receipts, legacy root-receipt rejection and unsafe integer literals.
 Invalid cases share the `host_error:verdict_invalid` code. `metadata_bounds`
-describes generated extensions: each SDK expands `padding` into the value of
+describes generated extensions: a consumer expands `padding` into the value of
 `extensions.provider.receipt.p`, optionally adds `extensions.second: {}` when
 `second_provider` is true, checks the canonical byte count of the complete
 extensions object, and checks acceptance.
 This avoids embedding repeated 64 KiB strings in the golden file.
 
-## Interface (per language)
+## Interface
 
-The exact signature is defined per SDK. The Python shape is canonical:
+The interface ships with the .NET SDK in
+`sdk/csharp/src/AgentHooks.Conformance/Harness.cs`. The runner builds the
+emitter from the vector (mode, composition profile, identity provider,
+scripted interceptors and resolver, or the vector's host declaration
+through the loader) and captures records, identities and control-failure
+messages itself; the harness wires its framework around that emitter:
 
-```python
-from agent_hooks import SPEC_VERSION_0_1, Interceptor, ApprovalResolver, EnforcementMode
-from agent_hooks.ctk import Harness, Scenario, RunRecord, Capability
+```csharp
+using AgentHooks;
+using AgentHooks.Conformance;
+using Draft = AgentHooks.Contracts.Draft;
 
-class MyFrameworkHarness(Harness):
-    name = "my-framework"
-    # The version the harness builds its emitter and contexts under.
-    spec = SPEC_VERSION_0_1
-    capabilities = {Capability.MODEL_CALLS, Capability.TOOL_CALLS}
+public sealed class MyFrameworkHarness : IHarness
+{
+    public string Name => "my-framework";
 
-    def setup(
-        self,
-        scenario: Scenario,
-        interceptors: list[Interceptor],
-        resolver: ApprovalResolver | None,
-        mode: EnforcementMode,
-        composition: CompositionConfig,
-        identity_provider: str | None,
-    ) -> None:
-        # 1. Build a mock model from scenario.model_script
-        # 2. Build mock tools from scenario.tools (record every invocation!)
-        # 3. Construct your framework's agent with those mocks
-        # 4. Register `interceptors` (in order) so they receive an
-        #    AgentContext at every interception point
-        # 5. Register `resolver` as the approval seam (if your framework
-        #    supports lifting deny+approval verdicts)
-        # 6. Set enforcement mode, the vector's composition profile
-        #    (§7.2), and its identity provider ("jcs-sha256" or None,
-        #    §10.1)
+    // What the host implements; vectors needing other capabilities are skipped.
+    // The optional second argument declares the tool-seam posture (default Continue).
+    public HostSurface Surface { get; } = new(new HashSet<Draft.Capability>
+    {
+        Draft.Capability.ModelCalls,
+        Draft.Capability.ToolCalls,
+    });
+
+    public async Task<RunRecord> RunAsync(
+        Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default)
+    {
+        // 1. Build a mock model from scenario.ModelScript
+        // 2. Build mock tools from scenario.Tools (record every invocation!)
+        // 3. Construct your framework's agent with those mocks, emitting
+        //    every interception point through `emitter`
+        // 4. Execute one session with scenario.Input
+        // 5. Return the outcome, the final output and the tool-invocation
+        //    log captured by your mock tools
         ...
-
-    async def run(self) -> RunRecord:
-        # Execute one session with scenario.input. Catch InterceptionBlocked.
-        # Return outcome, final_output, the tool-invocation log captured by
-        # your mock tools, and — from your emitter — the per-emission
-        # identity pairs and wire-shaped InterceptionRecords (§10.3; they
-        # power expect.identities_equal and expect.records).
-        ...
-
-    def teardown(self) -> None:
-        ...
+    }
+}
 ```
 
-Equivalent interfaces ship in `sdk/typescript/src/ctk/index.ts`,
-`sdk/csharp/src/AgentHooks.Conformance/IHarness.cs`,
-`sdk/go/conformance/harness.go`, and `sdk/rust/core/src/ctk.rs (`ctk` feature)`.
+`ReferenceHarness.cs` in the same project is the in-tree reference
+harness.
 
-SDK CTK runs currently use `conformance/0.1/` and report against the
-released `agent-hooks/0.1` contract. The separate
-`conformance/draft/` suite tracks work on the next specification
-version and is validated by repository CI. The advisory `draft-tests`
-job runs every vector in `conformance/draft/` under the draft, including
-IDs also present in the released suite, and does not block the required
-0.1 SDK checks. It also runs version-boundary and draft-only runtime unit
-tests. Reference harnesses require an explicit specification version;
-their committed declaration/1.0 document names `agent-hooks/0.1`, and
-contexts follow the specification of the loaded emitter. A claim names a
-released version, and every runner refuses a conformance report that names
-`agent-hooks/draft` ([RUNNER.md](RUNNER.md)).
+The .NET SDK supports the draft specification only, so its CTK run uses
+`conformance/draft/` and the emitter it builds names `agent-hooks/draft`.
+The advisory `draft-tests` job runs every vector in `conformance/draft/`
+under the draft, including IDs also present in the released suite, and
+the version-boundary and draft-only runtime unit tests. The released
+`conformance/0.1/` suite is still validated against its schemas by
+repository CI, but no in-tree SDK runs it at present. A claim names a
+released version, and every runner refuses a conformance report that
+names `agent-hooks/draft` ([RUNNER.md](RUNNER.md)).
 
 ## Mock model
 
@@ -107,7 +99,7 @@ counter.
 clauses evaluated top-down; the first whose `when_args` deep-equals the
 invocation args (or has no `when_args`) wins. **Your mock MUST record every
 invocation** `{name, args}` into a list the harness returns in
-`RunRecord.tool_invocations` — this is how the CTK proves a `transform` was
+`RunRecord.ToolInvocations` — this is how the CTK proves a `transform` was
 actually honoured independently of what the host *reports* in
 `post_tool_call`.
 
@@ -120,15 +112,13 @@ mandatory baseline is `{}` (lifecycle only: `agent_startup`, `input`,
 
 `int64_json` declares that your harness *language* can hold integers
 beyond 2^53 from vector JSON losslessly (§4.4). JavaScript harnesses
-omit it (`JSON.parse` rounds before any guard can run); Go harnesses
-need `json.Number` decoding to claim it (see `sdk/go/conformance/runner.go`).
+omit it (`JSON.parse` rounds before any guard can run).
 
 `bigint_json` is the stronger form: integer tokens beyond u64/i64
-survive your JSON layer byte-faithfully (Python `int`, Go
-`json.Number`, .NET `JsonNode`). Rust harnesses omit it — `serde_json`
-coerces such literals to a double at load — which is exactly the
-coercion class the core's raw-text scan (§10.2) exists to reject; see
-`AH-CTK-091`.
+survive your JSON layer byte-faithfully (for example .NET `JsonNode`).
+A JSON layer that coerces such literals to a double at load omits it;
+that is exactly the coercion class the raw-text scan (§10.2) exists to
+reject; see `AH-CTK-091`.
 
 `buffered_output` (§12.1a) is **declaration-only**: it defaults to
 `true` (the host buffers caller-bound output until the `output`
@@ -155,13 +145,13 @@ from a host declaration document through the loader. It gates the
 `failure_posture/deny` and `failure_posture/continue` parts
 (`AH-CTK-120` onwards). A harness that declares it implements
 the declaration seam below; one that does not skips those
-forty vectors with a stated reason. All five in-tree reference
-harnesses (Rust, Python, TypeScript, .NET and Go) declare it and build
-every emitter through the loader.
+forty vectors with a stated reason. The in-tree .NET reference harness
+declares it and the runner builds every declaration vector's emitter
+through the loader.
 
 Non-finite floats (NaN/Infinity) and lone surrogates cannot be
 expressed in a JSON vector at all — those §4.4 marshalling guards are
-pinned by per-SDK unit tests, not vectors.
+pinned by SDK unit tests, not vectors.
 
 ## Postures
 
@@ -180,12 +170,10 @@ whose run ends in such a deny carry `expect.run_outcome_by_posture`,
 and the runner resolves it against this declaration (forwarded in the
 run-record wire as `postures.tool_seam_host_error`).
 
-Declare it per SDK convention: a `tool_seam_host_error` attribute
-(Python), `toolSeamHostError` (TypeScript), the optional
-`ToolSeamHostErrorDeclarer` interface (Go), the `ToolSeamHostError`
-property (default interface member, .NET), or the
-`tool_seam_host_error()` trait method (Rust). Omitting it declares
-`continue` — the posture every in-tree reference harness implements.
+Declare it through the `ToolSeamPosture` member of the harness's
+`HostSurface` (`Draft.ToolSeamHostError.Continue` or `Terminate`).
+Omitting it declares `continue` — the posture the in-tree reference
+harness implements.
 The declaration belongs in the host's §13.3 claim alongside its
 capabilities.
 
@@ -293,63 +281,28 @@ inert for every buffered surface until then.
 
 ## Host declaration seam
 
-The Harness contract has two methods with defaults and one the
-`host_declaration` capability requires (Rust names; each SDK uses its
-own casing):
+The runner, not the harness, builds every emitter, so the seam needs
+no extra harness member: `IHarness.Surface` is the host's code surface
+(§7.7.4), its capabilities and tool-seam posture, and the runner
+builds the registry and the emitter over it. A field-based vector
+builds the emitter with `HookEmitterBuilder` directly from the
+vector's mode, composition, identity provider and scripts.
 
-- `host_surface()` returns the host's code surface (§7.7.4): the
-  points it emits, its capabilities, the profiles and knob values it
-  supports, its posture, whether it may declare `buffered_output:
-  false` and the exposure bound it then enforces, whether the build
-  bounds execution, and the contract versions it accepts. The default
-  derives it from `capabilities()` and the posture: the §3.2 floor plus
-  the model points iff `model_calls` plus the tool points iff
-  `tool_calls`, every profile with every knob value. A host declaring
-  `incremental_output` overrides it to add its exposure bound; a
-  document that states no `surface` then resolves to that host's
-  surface, `buffered_output: false` and bound included.
-- `declaration()` returns the host's own declaration document, or
-  nothing. When present the runner resolves it against `host_surface()`
-  and reads the capabilities and posture a run is assessed against
-  from the resolved document, so what the CTK ran against is what the
-  claim cites. A refusal fails the run with the findings.
-- `setup_declared(setup, document, registry)` wires a declaration
-  vector. The harness MUST build its emitter from `document` and
-  `registry` through the loader (`from_declaration_value` or its
-  equivalent) and return the refusal; it MUST NOT fall back to the
-  field-based `setup`. `setup.interceptors`, `resolver`, `composition`
-  and `identity_provider` are empty or default here: the document and
-  the registry carry them.
-
-For a declaration vector the runner builds the registry
-(`HostRegistry::for_conformance(harness.host_surface())`, which opens
-the reserved `ctk` kind segment) with two interceptor kinds over the
-same scripted interceptor, `ctk.scripted` (a standard registration the
-emitter wraps in its own timer) and `ctk.managed` (registered through
-the managed-interceptor path of §7, so it receives the resolved bound
-and reports a typed outcome); for both, config `{"script": i}` selects
-`interceptor_scripts[i]` and script 0 records. It registers
-identity provider `ctk-fault`, approval resolver `ctk-scripted` (from
-`approval_script`) and redactor `ctk-redact` (from
-`redact_for_approval`). Before calling the harness it resolves the
-document through the core from the value, from its JSON text, from a
-temporary file and from a builder populated member by member (§7.7.7);
-the four canonical resolved forms must agree, or all four must refuse
-with one class, and a divergence fails the vector. It then records
-`RunRecord.load` (`outcome: accepted | refused`, `class`,
-`paths_equivalent`), skips `run` on refusal, and `ctk_assert` checks
-`expect.load` first; a refused load must leave no record and no
+For a declaration vector the runner builds a `HostRegistry` over
+`harness.Surface` with two interceptor kinds over the same scripted
+interceptor, `ctk.scripted` and `ctk.managed`; for both, config
+`{"script": i}` selects `interceptor_scripts[i]` and script 0 records.
+It registers identity provider `ctk-fault`, approval resolver
+`ctk-scripted` (from `approval_script`) and redactor `ctk-redact`
+(from `redact_for_approval`). Before calling the harness it resolves
+the document from its JSON text, from a temporary file and, when the
+generated `Draft.HostDeclaration` model can represent it, from that
+typed value (§7.7.7); the canonical resolved forms must agree, or all
+must refuse with one class, and a divergence fails the vector. It then
+records `load` (`outcome: accepted | refused`, `class`,
+`paths_equivalent`), skips `RunAsync` on refusal, and the assertion
+checks `expect.load` first; a refused load must leave no record and no
 interception.
-
-The five reference harnesses each ship a declaration
-document with an explicit surface and route the 51 field-based vectors
-through the loader too: each writes the vector's mode, composition and
-provider into a copy of its document and binds the scripted
-interceptors by index through a `ctk.instance` kind. Their skip
-manifests do not change for that routing. Every reference harness
-runs `AH-CTK-120` to `AH-CTK-143`, plus `AH-CTK-156` and `AH-CTK-158`,
-under 0.1. The other vectors from `AH-CTK-144` to `AH-CTK-160` are
-draft-only and are skipped if selected for a released-version harness.
 
 In the 0.1 suite, `AH-CTK-120` to `AH-CTK-143` carry
 `agent-hooks-declaration/1.0` and `agent-hooks/0.1`; their draft-suite
@@ -363,13 +316,21 @@ Each set validates against the schemas of the bundle it names.
 
 ## Running
 
+The in-tree reference harness runs the draft suite as xUnit tests:
+
 ```bash
-# Python
-pytest --agent-hooks-harness=my_pkg.MyFrameworkHarness \
-       --agent-hooks-vectors=path/to/conformance/0.1/vectors
+dotnet test sdk/csharp --filter Category=draft
 ```
 
-See per-language `sdk/<lang>/README.md` for the equivalent invocation.
+A framework harness drives the same runner directly:
+
+```csharp
+foreach (var vector in Runner.LoadVectors("path/to/conformance/draft/vectors"))
+{
+    var result = await Runner.RunVectorAsync(new MyFrameworkHarness(), vector);
+    Console.WriteLine($"{result.Id} {result.Status} {string.Join("; ", result.Failures)}");
+}
+```
 
 ## Provider faults and envelope validation
 
@@ -382,7 +343,7 @@ See per-language `sdk/<lang>/README.md` for the equivalent invocation.
 - Hosts validate the §4 envelope before dispatch (§10.2). The CTK
   cannot express an invalid envelope through a scenario (harnesses
   construct valid contexts by design), so envelope rejection is pinned
-  by core and per-SDK emitter tests rather than vectors.
+  by SDK emitter tests rather than vectors.
 - `resolved_by` on asserted records distinguishes `"approval"`
   (permit substitution) from `"rejection"` (consulted, not lifted);
   absent means the seam was never consulted (§10.3).
@@ -390,7 +351,7 @@ See per-language `sdk/<lang>/README.md` for the equivalent invocation.
 ## Coverage boundaries
 
 Some normative behavior cannot be expressed in the vector grammar and
-is pinned by per-SDK unit tests instead:
+is pinned by SDK unit tests instead:
 
 - **NaN/Infinity marshalling guards (§4.4)** — not representable in a
   JSON vector file.
@@ -403,7 +364,7 @@ is pinned by per-SDK unit tests instead:
   for hosts declaring `incremental_output` (see "Incremental
   mediation"), including the residue fail-closed shape (`AH-CTK-112`).
 - **§12.2 concurrent emissions** — vectors run single-threaded;
-  sequence-uniqueness under concurrency is a per-SDK unit test.
+  sequence-uniqueness under concurrency is an SDK unit test.
 - **Multi-turn sessions (§3.1)** — the scenario grammar carries one
   `input`; multi-turn ordering is pinned by emitter unit tests.
 - **§5.4 result_labels persistence/resurfacing** — requires label
@@ -419,31 +380,23 @@ is pinned by per-SDK unit tests instead:
   surface, the fill of an absent `surface` from an incremental host's
   own surface (`buffered_output: false` and its exposure bound), the
   wording of a finding on a filled member, and sealing. Vectors carry
-  a document as a value and every
-  reference harness has the full default surface, so these are core
-  and per-SDK unit tests (`sdk/rust/core/tests/declaration.rs`,
-  `sdk/python/tests/test_declaration.py`,
-  `sdk/typescript/test/declaration.test.mjs`,
-  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
-  `sdk/go/agenthooks/declaration_test.go`). The golden file
-  `conformance/golden/declaration.json` pins the resolved canonical
-  form of five documents byte for byte in all five SDKs
-  (`sdk/rust/core/tests/declaration.rs`,
-  `sdk/python/tests/test_golden_declaration.py`,
-  `sdk/typescript/test/golden_declaration.test.mjs`,
-  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
-  `sdk/go/agenthooks/declaration_test.go`).
+  a document as a value and the
+  reference harness has the full default surface, so these are SDK
+  unit tests (`sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`).
+  The golden file `conformance/golden/declaration.json` pins the
+  resolved canonical form of five documents byte for byte; the .NET
+  tests do not read it yet.
 - **Failure posture details a vector cannot express (§6.3.1, §7)**:
   an interceptor that emits a `host_warning:*` warning reason (the
   vector schema's verdict reference forbids the prefix, so the §5
-  rejection is a per-SDK gate test); the code registration API's
+  rejection is an SDK gate test); the code registration API's
   per-registration `on_error` with its `deny` default (vectors set
   the posture through a document only); the managed interceptor's
   cleanup-before-`timeout` ordering and the resolved bound it
   receives; and the shape of the principal notice beyond the
   substrings `host_messages_must_contain` pins. `AH-CTK-150` pins
   the cancelled outcome through the `cancel` fault on kind
-  `ctk.managed`; the ordering rule is a per-SDK emitter test. A
+  `ctk.managed`; the ordering rule is an SDK emitter test. A
   managed interceptor's typed `timeout` is reported by the
   interceptor itself, so no vector can tell a host that bounds
   managed work from one that trusts the interceptor's clock; the

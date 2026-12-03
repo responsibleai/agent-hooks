@@ -18,7 +18,7 @@ this mapping and the threat model stay in sync.
 | --- | --- | --- |
 | LLM01 Prompt Injection | `input` / `pre_model_call` interception: interceptors `deny` or `transform` untrusted content before it reaches the model; `pre_tool_call` gates the resulting actions (§3, §6) | TM-01 |
 | LLM02 Sensitive Information Disclosure | `output` / `post_model_call` / `post_tool_call` interception for egress filtering; payload-free records (§10.3); approval-channel redaction seam (§9); `result_labels` flow tracking (§5.4) | TM-09, TM-13, TM-22 |
-| LLM03 Supply Chain | Not a runtime mechanism — the project's own posture: pinned actions, committed lockfiles with `--locked` CI, SBOM + provenance attestation in the release pipeline, OIDC trusted publishing | TM-14 |
+| LLM03 Supply Chain | Not a runtime mechanism — the project's own posture: pinned actions, committed lockfiles with frozen-lockfile CI installs, SBOM + provenance attestation in the release pipeline, OIDC trusted publishing | TM-14 |
 | LLM04 Data and Model Poisoning | Partial: `post_tool_call` interception can filter retrieved/tool-supplied content before it enters agent state (§6.1); training-time poisoning is out of scope | TM-01 |
 | LLM05 Improper Output Handling | `output` interception with transform/deny before the response reaches the caller; §12.1a buffering rule for streamed output | TM-11 |
 | LLM06 Excessive Agency | `pre_tool_call` deny/transform per call; liftable denies routing high-impact actions through the human approval seam (§5.1, §9); composition profiles determining which controls evaluate (§7) | TM-01, TM-18, TM-19, TM-20 |

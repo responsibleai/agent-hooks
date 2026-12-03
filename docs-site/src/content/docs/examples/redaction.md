@@ -6,71 +6,64 @@ A transform rewrites the target before the action runs. The tool
 receives the redacted value; the audit record proves the rewrite
 happened without containing the secret. Runnable as written.
 
-```python
-"""Transform: redact a field before the tool runs; the record carries
-the path, never the value."""
-import asyncio
-import json
+```csharp
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AgentHooks;
+using Draft = AgentHooks.Contracts.Draft;
 
-from agent_hooks import (
-    AgentContextBuilder,
-    Decision,
-    InterceptionEmitter,
-    Transform,
-    Verdict,
-)
+var emitter = HookEmitter.CreateBuilder()
+    .OnPreToolCall((call, _) =>
+    {
+        if (!call.ToolCall.Args.ContainsKey("ssn"))
+            return Task.FromResult(Draft.PreToolHookResponse.Allow());
+        // A transform replaces the whole target, so copy the arguments and redact one member.
+        var redacted = new Draft.JsonObject();
+        foreach (var (key, value) in call.ToolCall.Args) redacted[key] = value;
+        redacted["ssn"] = JsonSerializer.SerializeToElement("[REDACTED]");
+        return Task.FromResult(Draft.PreToolHookResponse.TransformArgs(redacted));
+    }, new BindingOptions { Name = "redactor" })
+    .Build();
 
+var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
+{
+    Timestamp = "2026-01-01T00:00:00Z",
+    Sequence = 0,
+    Agent = new() { Id = "records-agent", Framework = "quickstart" },
+    Session = new() { Id = "s-003" },
+    ToolCall = new()
+    {
+        Id = "t-3",
+        Name = "lookup",
+        Args = new()
+        {
+            ["name"] = JsonSerializer.SerializeToElement("J. Doe"),
+            ["ssn"] = JsonSerializer.SerializeToElement("078-05-1120"),
+        },
+    },
+});
 
-class Redactor:
-    def intercept(self, context) -> Verdict:
-        if context["interception_point"] != "pre_tool_call":
-            return Verdict(decision=Decision.ALLOW)
-        if "ssn" in context["tool_call"]["args"]:
-            return Verdict(
-                decision=Decision.TRANSFORM,
-                transform=Transform(path="$target.ssn", value="[REDACTED]"),
-                reason="pii_redacted",
-            )
-        return Verdict(decision=Decision.ALLOW)
+// The action consumes the effective request, not the original.
+Console.WriteLine($"tool receives: {JsonSerializer.Serialize(result.Request.ToolCall.Args)}");
 
-
-async def main() -> None:
-    emitter = InterceptionEmitter()
-    emitter.register(Redactor(), name="redactor")
-
-    build = AgentContextBuilder(
-        agent_id="records-agent", framework="quickstart", session_id="s-003"
-    )
-    ctx = build.pre_tool_call(
-        name="lookup", args={"name": "J. Doe", "ssn": "078-05-1120"}, call_id="t-3"
-    )
-    outcome = await emitter.emit(ctx)
-
-    # The action consumes the effective target, not the original.
-    print("tool receives:", outcome.target)
-
-    r = outcome.record
-    print(json.dumps({
-        "decision": r.verdict.decision.value,
-        "transform_in_record": r.verdict.transform.to_wire() if r.verdict.transform else None,
-        "identities_differ": r.input_identity != r.enforced_identity,
-    }, indent=2))
-
-
-asyncio.run(main())
+var record = result.Record;
+Console.WriteLine(new JsonObject
+{
+    ["verdict"] = ContractSerializer.Serialize(record.Verdict),
+    ["identities_differ"] = record.InputIdentity != record.EnforcedIdentity,
+});
 ```
 
 Output:
 
 ```text
-tool receives: {'name': 'J. Doe', 'ssn': '[REDACTED]'}
+tool receives: {"name":"J. Doe","ssn":"[REDACTED]"}
 ```
 
 ```json
 {
-  "decision": "transform",
-  "transform_in_record": {
-    "path": "$target.ssn"
+  "verdict": {
+    "decision": "transform"
   },
   "identities_differ": true
 }
@@ -78,13 +71,14 @@ tool receives: {'name': 'J. Doe', 'ssn': '[REDACTED]'}
 
 Three properties on display:
 
-- The transform path is rooted at `$target` and uses a small,
-  normatively-defined JSONPath subset: dot members, bracket members,
-  bracket indexes. A path that does not resolve fails closed as
+- A transform replaces the whole target member (here
+  `tool_call.args`), so the redactor copies the arguments and rewrites
+  one member. A replacement that cannot be applied fails closed as
   `host_error:transform_invalid`.
-- The record's projection keeps `path` and drops `value`: the audit
-  trail shows *that* `$target.ssn` was rewritten, not what it was
-  rewritten to, and certainly not what it was before.
+- The record's verdict projection keeps the decision and drops the
+  replacement value: the audit trail shows *that* the arguments were
+  rewritten, not what they were rewritten to, and certainly not what
+  they were before.
 - `input_identity != enforced_identity` is the tamper-evident proof
   that content changed between dispatch and action, without storing
   either version. Under `sequential/*` profiles, a second interceptor

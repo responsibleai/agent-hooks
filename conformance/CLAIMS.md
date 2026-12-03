@@ -44,11 +44,11 @@ the file whose resolved surface the CTK run used, at the claimed
 commit, and that document carries an explicit `surface`. The claim
 tuple is unchanged; name the file in the Notes column.
 
-A claim names a released specification version. SDK CTK runs currently
-use the version-matched `conformance/0.1/` suite; the separate
-`conformance/draft/` suite is for repository-level draft validation and
-is not an SDK conformance target yet. Every SDK runner refuses a report
-that names `agent-hooks/draft` ([RUNNER.md](RUNNER.md)).
+A claim names a released specification version, and a report that
+names `agent-hooks/draft` is refused ([RUNNER.md](RUNNER.md)). The
+released suite is `conformance/0.1/`; the .NET SDK, the only in-tree
+SDK, supports the draft only, so its CTK runs use `conformance/draft/`
+and are not a conformance target yet.
 
 The three rows below predate per-version conformance: each ran the kit
 as it stood at the commit it cites, not a test set frozen with a

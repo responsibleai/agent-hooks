@@ -26,11 +26,10 @@ Implementing Agent Hooks means three things:
    profiles, provider and posture you support, tested by the CTK and
    recorded as a claim (§13).
 
-The SDKs do the normative work for you. The Rust core validates
-contexts and verdicts, applies transforms, composes verdicts,
-computes identities and writes records; the Python, TypeScript and Go
-SDKs bind it, and the managed .NET SDK implements the same work in C#,
-checked against the same golden fixtures and conformance vectors. What you write is the code between your loop and
+The SDK does the normative work for you. The managed .NET SDK
+validates contexts and verdicts, applies transforms, composes verdicts,
+computes identities and writes records, checked against the golden
+fixtures and conformance vectors. What you write is the code between your loop and
 the emitter: building contexts from your loop, calling the emitter at
 the right moments, and obeying the result.
 
@@ -40,8 +39,8 @@ The wire contract is what crosses between host and interceptor: the
 `AgentContext` (§4), the `Verdict` (§5) and the `InterceptionRecord`
 (§10.3). Its version is the specification version the host names when
 it builds its emitter and contexts, `agent-hooks/0.1` or
-`agent-hooks/draft`, stamped in every context's `spec` member; the SDKs
-have no default. Interceptors depend on it and nothing else.
+`agent-hooks/draft`, stamped in every context's `spec` member. The .NET
+SDK implements the draft. Interceptors depend on it and nothing else.
 
 Host configuration is everything the host decides about how
 interceptors run: composition profile and knobs (§7.2), enforcement
@@ -79,12 +78,11 @@ of the wire version and of package versions
 The proposed draft removes this separate version and selects the
 format by `spec` alone
 ([P-193](proposals/P-193-host-declaration-spec-versioning.md)); the
-SDKs do not implement that yet.
+.NET loader implements that format.
 The document also names the specification version it is written for
 in `spec` (`agent-hooks/0.1` or `agent-hooks/draft`), and the loader
-reads it by that version's rules. The SDKs require the member under
-both versions: a document written for 0.1 without it is refused and
-needs that one line added.
+reads it by that version's rules. The .NET loader accepts only
+`agent-hooks/draft`.
 
 ### What the host does
 
@@ -202,8 +200,8 @@ Rules that hold at every point:
   `buffered_output: false` and state in your claim that a deny at
   `output` cannot retract streamed content (§12.1a).
 - Persist the records. They are the audit trail, payload-free by
-  construction (§10.3). The SDKs' in-memory buffer drops the oldest
-  record when full and counts the drops in `records_dropped`.
+  construction (§10.3). The .NET SDK hands each record to the sink you
+  register with `WithRecordSink`.
 
 ## What fails closed
 
@@ -263,25 +261,20 @@ a deny, never a timeout and never a continuation (§7).
    I/O mocked; a harness that re-implements dispatch does not test your
    host.
    See [conformance/HARNESS.md](../conformance/HARNESS.md) for the
-   interface in each language.
+   interface.
 2. Declare your surface: capabilities, posture, and either the
    `Harness` surface methods or your declaration document. A harness
-   that declares `host_declaration` also implements the declaration
-   seam (`setup_declared` or its local name) and builds its emitter
-   through the loader from the document and registry the runner
-   supplies.
-3. Run the vectors. In Python:
-
-   ```bash
-   pip install --pre "agent-hooks-sdk[ctk]"
-   pytest --agent-hooks-harness=your_pkg:YourHarness
-   ```
-
-   The other SDKs ship their runner under `sdk/<lang>/` (§13.2).
-4. Read the report. It lists, per part, which vectors ran, passed,
-   failed or were skipped, and why. Fix every failure; a skip is
-   acceptable only when the capability it needs is one you do not
-   declare.
+   that declares `host_declaration` runs the declaration vectors, whose
+   emitter the runner builds through the loader.
+3. Run the vectors with the .NET runner in `AgentHooks.Conformance`
+   (`Runner.LoadVectors` and `Runner.RunVectorAsync`; see
+   [conformance/HARNESS.md](../conformance/HARNESS.md#running)). It
+   covers the draft suite only (§13.2).
+4. Read the results. Each vector reports whether it passed, failed or
+   was skipped, and why. Fix every failure; a skip is acceptable only
+   when the capability it needs is one you do not declare. The .NET
+   runner has no per-part claim report yet, and a claim names a
+   released version, which no in-tree SDK runs today.
 5. File the claim in [conformance/CLAIMS.md](../conformance/CLAIMS.md)
    with the report, the harness description, the disclosure flags, and
    the declaration file when you cite one.

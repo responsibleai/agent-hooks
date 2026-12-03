@@ -48,11 +48,7 @@ export default defineConfig({
         {
           label: "Quickstarts",
           items: [
-            { label: "Python", slug: "quickstart/python" },
-            { label: "TypeScript", slug: "quickstart/typescript" },
-            { label: "Rust", slug: "quickstart/rust" },
             { label: ".NET", slug: "quickstart/dotnet" },
-            { label: "Go", slug: "quickstart/go" },
           ],
         },
         {

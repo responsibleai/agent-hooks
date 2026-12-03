@@ -1,15 +1,14 @@
 # agent-hooks
 
-> Status: Beta. Spec: the SDKs support two specification versions,
+> Status: Beta. Spec: two specification versions,
 > [0.1](spec/0.1/AGENT-HOOKS-0.1.md), the released specification, wire
 > string `agent-hooks/0.1`, and the [draft](spec/draft/AGENT-HOOKS-DRAFT.md),
 > wire string `agent-hooks/draft`, which changes without notice and is
-> never claimed. A host names the version it emits; there is no default.
-> Host declaration contract: `1.0` under 0.1
-> ([version table](spec/0.1/DECLARATION-VERSIONS.md)). The SDKs accept
-> `agent-hooks-declaration/1.1` under the draft; the proposed draft
-> drops the separate declaration version and selects the format by
-> `spec` ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md)).
+> never claimed. The .NET SDK implements the draft. Host declaration
+> contract: `1.0` under 0.1
+> ([version table](spec/0.1/DECLARATION-VERSIONS.md)); the draft drops
+> the separate declaration version and selects the format by `spec`
+> ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md)).
 
 Agent Hooks is the interception contract between an agent host and the
 controls that govern it. It fixes eight points in the agent loop, the
@@ -62,8 +61,9 @@ adds an optional response envelope for hosted transports:
 { "verdict": { "decision": "allow" }, "extensions": { "provider": { "receipt": {} } } }
 ```
 
-`Verdict` remains closed. The SDKs carry an interceptor-response parser that
-accepts either a bare Verdict or this envelope; only the nested Verdict participates in
+`Verdict` remains closed. Under 0.1 an interceptor-response parser
+accepts either a bare Verdict or this envelope; the draft's per-point
+hook responses always use it. Only the nested Verdict participates in
 enforcement. The envelope is part of the 0.1 contract.
 
 ## Adopting it as a host
@@ -84,19 +84,15 @@ The host declaration (spec §7.7) is one JSON document that states the
 host's configuration, its declared surface and its interceptor
 bindings. It is a versioned contract of its own, separate from the wire
 version and from package versions: 0.1 defines
-`agent-hooks-declaration/1.0`, and the SDKs also accept the draft's 1.1,
-which adds the failure posture. The document names the specification
-version it is written for in `spec` (`agent-hooks/0.1` or
-`agent-hooks/draft`); the SDKs require that member under both
-versions, so a document written for 0.1 without it is refused and
-needs that one line added. Enterprise settings channels can carry it
+`agent-hooks-declaration/1.0`, and the draft, which the .NET SDK
+implements, selects the format by the document's `spec` member
+(`agent-hooks/draft`) alone. Enterprise settings channels can carry it
 unchanged.
 
 ```json
 {
-  "$schema": "https://responsibleai.github.io/agent-hooks/schema/v0.1/host-declaration-1.0.schema.json",
-  "declaration": "agent-hooks-declaration/1.0",
-  "spec": "agent-hooks/0.1",
+  "$schema": "https://responsibleai.github.io/agent-hooks/schema/draft/HostDeclaration.json",
+  "spec": "agent-hooks/draft",
   "id": "prod-eu-strict",
   "host": { "name": "example-runtime", "version": "3.2.0" },
   "configuration": {
@@ -106,7 +102,8 @@ unchanged.
     "approval": { "resolver": "operator-queue", "redactor": "strip-secrets" },
     "posture": { "tool_seam_host_error": "continue" },
     "timeouts": { "interceptor_ms": 5000, "approval_resolver_ms": 30000 },
-    "records": { "max_buffered": 10000 }
+    "records": { "max_buffered": 10000 },
+    "failure": { "on_error": "deny" }
   },
   "surface": {
     "interception_points": [
@@ -120,8 +117,7 @@ unchanged.
       "parallel/strictest": { "on_transform_conflict": ["deny", "approval"] },
       "parallel/unanimous": { "on_disagreement": ["deny", "approval"] }
     },
-    "buffered_output": true,
-    "declaration_versions": ["agent-hooks-declaration/1.0", "agent-hooks-declaration/1.1"]
+    "buffered_output": true
   },
   "bindings": [
     {
@@ -136,7 +132,7 @@ unchanged.
 }
 ```
 
-Only `declaration` and `bindings` are required. Every other member
+Only `spec` and `bindings` are required. Every other member
 defaults to the value the spec already names, and every default fails
 closed. A binding is a `kind` plus a kind-specific `config`. The kind
 is a lookup key the host controls; the spec defines no kinds and names
@@ -144,21 +140,22 @@ no product. The host registers a resolver per kind in code, along with
 any custom identity provider, approval resolver or redactor the
 document may name, and the surface its code supports:
 
-```python
-from agent_hooks import HostRegistry, HostSurface, InterceptionEmitter
+```csharp
+using AgentHooks;
+using Draft = AgentHooks.Contracts.Draft;
 
-registry = (
-    HostRegistry(
-        HostSurface.from_capabilities(
-            ["model_calls", "tool_calls", "int64_json", "host_declaration"]
-        )
-    )
-    .kind("com.example.egress", lambda config, ctx: EgressGuard(**config))
-    .kind("com.example.audit-log", lambda config, ctx: AuditLog(**config))
-    .approval_resolver("operator-queue", OperatorQueue())
-    .approval_redactor("strip-secrets", strip_secrets)
-)
-emitter = InterceptionEmitter.from_declaration_path("agent-hooks.declaration.json", registry)
+var registry = new HostRegistry(new HostSurface(new HashSet<Draft.Capability>
+    {
+        Draft.Capability.ModelCalls,
+        Draft.Capability.ToolCalls,
+        Draft.Capability.Int64Json,
+        Draft.Capability.HostDeclaration,
+    }))
+    .AddHookKind("com.example.egress", binding => new EgressGuard(binding.Config))
+    .AddHookKind("com.example.audit-log", binding => new AuditLog(binding.Config))
+    .AddApprovalResolver("operator-queue", new OperatorQueue())
+    .AddApprovalRedactor("strip-secrets", StripSecrets);
+HookEmitter emitter = HookEmitter.FromDeclarationFile("agent-hooks.declaration.json", registry);
 ```
 
 A document that names a point, profile, capability, provider or kind
@@ -168,7 +165,7 @@ one of eleven `declaration_error:*` classes
 Nothing is narrowed or applied in part. A loader refuses a version it
 does not accept and names the versions it does. Once built, the emitter
 is sealed, and every record it writes carries the contract version.
-The per-SDK READMEs show the same calls in each language.
+The [.NET SDK README](sdk/csharp/README.md) covers the registry in full.
 
 ## Composition and seams
 
@@ -196,17 +193,14 @@ its own reason namespace, by convention `runtime_error:<code>`. It
 never uses `host_error:*`: §11 reserves that namespace for verdicts the
 host synthesizes, and §5 validation rejects it from an interceptor.
 
-Python, TypeScript, and Go bind the Rust core for contract primitives
-and own dispatch into host code, timeouts, and runtime integration.
-C# implements the full runtime natively, with generated TypeSpec draft
-contracts and no Rust or native-library dependency. Golden files pin
-byte-identical canonical JSON, context identities and resolved
-declarations across the five.
+The .NET SDK implements the full runtime natively, with generated
+TypeSpec draft contracts and no native-library dependency. Golden files
+pin canonical JSON and context identities byte for byte.
 
 ## Conformance
 
 The Conformance Test Kit under [`conformance/`](conformance/) is the
-test. A host implements the `Harness` interface in one SDK
+test. A host implements the `IHarness` interface of the .NET SDK
 ([`conformance/HARNESS.md`](conformance/HARNESS.md)), declares its
 surface (points, capabilities, profiles and knob values, identity
 provider, posture), and passes every vector that applies to that
@@ -214,48 +208,31 @@ surface. There are no tiers. The report lists what ran, per part. A
 host may present its surface as a host declaration document, and a
 claim may cite that file. Claims live in
 [`conformance/CLAIMS.md`](conformance/CLAIMS.md). A conformance claim
-is not a security certification. The gating tests run the released
-vectors under 0.1, the newest released version; the 17 draft-only
-vectors, the working test set for the next version, and the tests that
-read draft-only files run in an advisory job. A claim names a released
-version, and every runner refuses a report that names the draft.
-Binding tests to a draft revision is #188.
+is not a security certification. The released vectors are those of
+0.1, the newest released version. The .NET SDK implements the draft, so
+its CTK run covers the draft suite, the working test set for the next
+version, in an advisory job. A claim names a released version and
+cannot name the draft. Binding tests to a draft revision is #188.
 
 ## Install
 
-| SDK | Install |
-| --- | --- |
-| Rust | `cargo add agent-hooks-sdk` |
-| Python | `pip install --pre agent-hooks-sdk` |
-| TypeScript | `npm install @responsibleai/agent-hooks` |
-| .NET | `dotnet add package ResponsibleAI.AgentHooks --prerelease` |
-| Go | `go get github.com/responsibleai/agent-hooks/sdk/go/agenthooks` |
+```sh
+dotnet add package ResponsibleAI.AgentHooks --prerelease
+```
 
-A plain `npm install` gets the newest release, pre-releases included.
-The channel tags `alpha`, `beta` and `rc` exist for pinning to one
-line, for example `@responsibleai/agent-hooks@beta`; or pin an exact
-version. See [RELEASING.md](RELEASING.md).
+.NET is the only SDK for now; the Python, TypeScript, Rust and Go SDKs
+were removed. See [RELEASING.md](RELEASING.md).
 
 The spec is versioned `MAJOR.MINOR`, the declaration contract
-`MAJOR.MINOR`, and the packages by semver, each on its own axis. Every
-SDK supports two specification versions, 0.1 and the draft, and exports
-their wire strings and the supported set: `SPEC_VERSION_0_1`,
-`SPEC_VERSION_DRAFT` and `SUPPORTED_SPEC_VERSIONS` (`["0.1", "draft"]`)
-in Rust, Python and TypeScript; `SpecVersion01`, `SpecVersionDraft` and
-`SupportedSpecVersions` in Go; `Spec.V01`, `Spec.Draft` and
-`Spec.SupportedVersions` in .NET; beside the current declaration version
-and the accepted set (`DECLARATION_VERSION` and
-`SUPPORTED_DECLARATION_VERSIONS`, `DeclarationVersion` and
-`SupportedDeclarationVersions`, `Declaration.Version` and
-`Declaration.SupportedVersions`). A host names the version when it
-builds its emitter and its context builder, or in its host
-declaration's `spec` member; there is no default, and an emitter
-refuses a context of another version. The version named selects the
-rules: `host_warning:*` is reserved, declaration 1.1 is accepted and
-`on_error: continue` exists under the draft only. The draft is never
-claimed. See [VERSIONING.md](VERSIONING.md),
+`MAJOR.MINOR`, and the package by semver, each on its own axis. The
+.NET SDK implements the draft and exposes its wire string as
+`HookEmitter.SpecVersion` (`"agent-hooks/draft"`); a host declaration
+names it in its `spec` member, and the loader refuses any other value.
+Compared with 0.1, the draft reserves `host_warning:*` and adds
+`on_error: continue`. The draft is never claimed. See
+[VERSIONING.md](VERSIONING.md),
 [spec/0.1/DECLARATION-VERSIONS.md](spec/0.1/DECLARATION-VERSIONS.md)
-and, for the proposed draft declaration format,
+and, for the draft declaration format,
 [P-193](docs/proposals/P-193-host-declaration-spec-versioning.md).
 
 ## Read next
@@ -267,7 +244,7 @@ and, for the proposed draft declaration format,
   [`spec/draft/AGENT-HOOKS-DRAFT.md`](spec/draft/AGENT-HOOKS-DRAFT.md), is
   the working text and the version `draft` (`agent-hooks/draft`); its
   [`schema/`](spec/draft/schema/) separates the
-  TypeScript source from the generated JSON Schemas in
+  TypeSpec source from the generated JSON Schemas in
   [`generated/`](spec/draft/schema/generated/).
 - [`docs/IMPLEMENTING.md`](docs/IMPLEMENTING.md): what it means to
   implement Agent Hooks in a harness or gateway.

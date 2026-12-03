@@ -9,52 +9,36 @@
   [docs/proposals/README.md](docs/proposals/README.md) for the change
   classes that require a written proposal before implementation.
 - **Everything lands by PR.** `main` is protected: required status
-  checks across all five SDKs plus schema-drift and CodeQL, linear
+  checks for the .NET SDK plus schema-drift and CodeQL, linear
   history (rebase merges), no force pushes.
 
 ## What a PR must include
 
 - **Tests for behavior.** New or changed normative behavior needs CTK
-  vectors (`conformance/<version>/vectors/`) or per-SDK tests — cross-SDK
-  semantics belong in vectors so all five implementations are pinned
-  at once.
+  vectors (`conformance/<version>/vectors/`) or SDK tests — semantics
+  belong in vectors so every implementation is pinned at once.
 - **Spec and schema together.** Make normative changes in
   `spec/draft/`. Changes to wire shapes update the draft spec text and
   the schema source under `spec/draft/schema/src/`, then regenerate the
   JSON under `spec/draft/schema/generated/` (see [Schema source](#schema-source));
-  the `drift` check requires generated spec schemas and released SDK
-  copies to match their sources. SDK draft-copy drift is advisory.
+  the `drift` check requires generated spec schemas to match their sources.
   Released folders such as `spec/0.1/`
   are immutable; see [spec/README.md](spec/README.md).
-- **The SDKs support 0.1 and the draft side by side.**
-  `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in every core; the
-  Rust tests, the `drift` mirror copy and
-  `scripts/check-version-consistency.py` read every supported bundle,
-  and CI steps that check schemas and vectors loop over every bundle. A
-  breaking draft change leaves 0.1 alone. SDK draft support is experimental
-  and may lag the latest specification draft; update its packaged schemas
-  together with the matching implementation, not independently. A host
-  reaches it by naming `agent-hooks/draft`. Prose links cite the
-  released text, `spec/0.1/`, and the draft for what 0.1 does not
-  define.
-- **The gating tests target the newest released version.** Each
-  reference suite runs the released set of vectors under 0.1 and skips
-  the 17 draft-only vectors (`introduced_in: draft`) with the reason
-  `draft-only vector; see #188`. Those vectors and the SDK tests that
-  read draft-only files (the draft's inventories, examples and schemas)
-  run in the advisory `draft-tests` job, never in a required one, so a
-  draft change cannot turn a required check red. Mark such a test the
-  way its suite filters: a `draft_only_` name prefix in Rust
-  (`cargo test -- --skip draft_only`), the `draft` pytest marker
-  (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
-  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
-  a `TestDraftOnly` name prefix in Go (`-skip DraftOnly`). The local
-  commands below run both sets. Binding tests to a draft revision is
+- **The .NET SDK implements the draft.** CI steps that check schemas
+  and vectors loop over every bundle, so a breaking draft change leaves
+  0.1 alone. SDK draft support is experimental and may lag the latest
+  specification draft. Prose links cite the released text, `spec/0.1/`,
+  and the draft for what 0.1 does not define.
+- **Draft tests are advisory.** The draft vectors and the .NET tests
+  that read draft-only files (the draft's inventories, examples and
+  schemas) run in the advisory `draft-tests` job, never in a required
+  one, so a draft change cannot turn a required check red. Mark such a
+  test `[Trait("Category", "draft")]`; the required `dotnet` job runs
+  `--filter "Category!=draft"`. Binding tests to a draft revision is
   #188.
-- **All five SDKs.** A contract change is not done until Rust core,
-  Python, TypeScript, .NET, and Go agree. Python, TypeScript, and Go
-  delegate primitives to Rust; C# implements them natively. Shared
-  golden fixtures and conformance vectors pin cross-language behavior.
+- **One SDK for now.** The Python, TypeScript, Rust and Go SDKs were
+  removed. A contract change is not done until the .NET SDK, the
+  shared golden fixtures and the conformance vectors agree.
 
 ## Node.js tooling
 
@@ -64,8 +48,6 @@ the repository root, run `pnpm install` once for the workspace. Commit
 dependency updates in the root `pnpm-lock.yaml`. CI uses `.github/actions/setup`
 to configure Node.js 26.13.1, the pinned pnpm version, and caching, then
 installs with `pnpm install --frozen-lockfile`.
-The manifests under `sdk/typescript/npm/` are release-only native-binary
-packages, not development workspaces. Publishing still uses npm.
 
 ## Documentation site
 
@@ -88,7 +70,7 @@ only `spec/draft/schema/src/`. The `drift` job checks the draft; the `lint`
 job runs `tsp compile spec/<version> --emit @typespec/json-schema` for every
 released bundle that has a `main.tsp`, so a frozen TypeSpec source keeps
 generating its frozen output. The JSON stays the normative artifact: it is
-what validators, the conformance kit and the SDK mirrors consume. Do not
+what validators, the conformance kit and the .NET SDK consume. Do not
 edit it by hand; the `lint` and `drift` checks fail on any byte that
 differs from the generated text.
 
@@ -135,7 +117,7 @@ differs from the generated text.
 
 ```bash
 pnpm install
-pnpm build                    # build every workspace package in dependency order (needs Rust for sdk/typescript)
+pnpm build                    # build every workspace package in dependency order
 pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
 pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
@@ -147,23 +129,11 @@ disappears: each language emitter empties its own output folder, and the
 emitter never deletes) before compiling. The `drift` job runs
 `pnpm generate && pnpm check-for-changed-files`, which checks every draft output.
 
-After a change, regenerate. The Python mirror holds one folder per
-supported specification version (`sdk/python/python/agent_hooks/schema/0.1/`
-and `schema/draft/`). Legacy mirrors keep per-point schemas under
-`agent-context/`; native mirrors retain the emitter's filenames. The `schema-drift`
-workflow runs `spec-draft-generated-schema-check`,
-`python-released-schema-mirror`, and `python-ctk-vector-mirror` as
-separate hard checks. `python-draft-schema-mirror` regenerates the draft
-and reports mirror differences as warnings; comparison errors still fail.
-The mirror checks use focused scripts in `sdk/python/scripts/`; the
-aggregate status check is inline in the workflow.
-The required `drift` job aggregates all four and fails if any job fails,
-is cancelled, or is skipped. Keep `drift` required in branch protection;
-the individual checks may additionally be required, but no settings change
-is needed for the split. Every check runs on every pull request.
-Commit draft source and generated JSON together, but
-refresh the SDK draft mirror only when its implementation is updated to
-match. When a shape changes, also run
+After a change, regenerate. The `schema-drift` workflow runs
+`spec-draft-generated-schema-check`; its required `drift` aggregate
+fails if that job fails, is cancelled, or is skipped. Keep `drift`
+required in branch protection.
+Commit draft source and generated JSON together. When a shape changes, also run
 the `schema-lint` steps from `.github/workflows/ci.yml` (ajv compiles
 every schema and validates the vectors) and the equivalence script
 against `origin/main` to see which instances change verdict.
@@ -181,26 +151,15 @@ mise install
 ```
 
 Activate mise in your shell, or prefix commands with `mise exec --`.
-The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
-releases within the versions used by CI, plus `uv`. Rust matches
-`sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
-pins together. These tools do not replace the per-SDK dependency
-installation steps below or a native C/C++ toolchain for FFI and cgo.
-The protected Windows FFI build still uses its separate pinned nightly.
+The root `mise.toml` pins Node.js, Python (for the repository scripts)
+and the .NET SDK to patch releases within the versions used by CI, plus
+`uv`.
 
 ## Local test matrix
 
 ```bash
-# Rust core + FFI
-cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace -- -D warnings
-# Python (rebuild bindings when core changed)
-cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
-# TypeScript (rebuild native when core changed)
-pnpm install && pnpm --dir sdk/typescript test
-# .NET (managed-only; no Rust build required)
+# .NET
 cd sdk/csharp && dotnet test
-# Go
-cd sdk/go && CGO_ENABLED=1 go test ./...
 ```
 
 ## Style

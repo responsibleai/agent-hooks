@@ -10,11 +10,11 @@ for each verdict. A framework implements the contract once as a host;
 a policy engine, approval flow, or audit pipeline plugs in once as an
 interceptor and works on every conformant host.
 
-One Rust core implements everything normative. Python, TypeScript,
-and Go bind to it, and Rust hosts use the crate directly. .NET is a
-managed implementation checked against the same golden identity vectors
-and conformance suite, so the same context produces the same canonical
-bytes and the same decisions in all five languages.
+The .NET SDK is a managed implementation, checked against the golden
+identity vectors and the conformance suite, so the same context
+produces the same canonical bytes and the same decisions. It currently
+supports the draft specification. Other language SDKs were removed for
+now.
 
 :::caution[Trust model]
 Agent Hooks is a cooperative contract, not a security boundary.
@@ -54,20 +54,13 @@ state.
 ## Install
 
 ```sh
-pip install --pre agent-hooks-sdk              # Python  (import agent_hooks)
-npm install @responsibleai/agent-hooks         # TypeScript / Node
-cargo add agent-hooks-sdk                      # Rust    (crate agent_hooks)
 dotnet add package ResponsibleAI.AgentHooks --prerelease
-go get github.com/responsibleai/agent-hooks/sdk/go/agenthooks
 ```
-
-The Go binding loads the native core library at run time; see its
-quickstart for the one build step this adds today.
 
 ## Where to start
 
 - Build a **host** (you maintain an agent framework): start with a
-  [quickstart](quickstart/python.md) and then the
+  [quickstart](quickstart/dotnet.md) and then the
   [conformance guide](conformance.md).
 - Build an **interceptor** (you maintain a control): read
   [verdicts](concepts/verdicts.md) and the

@@ -21,7 +21,7 @@ contract imposes exactly two rules on it: the
 of the context per RFC 8785 and hashes it with SHA-256. The projection
 is closed: optional and namespaced fields never perturb the identity,
 so adding telemetry does not change what an approval binds to. Golden
-vectors pin the exact bytes across all five SDKs.
+vectors pin the exact bytes the SDK must produce.
 
 The provider fails closed on input JCS cannot represent faithfully. An
 integral value outside ±(2^53−1) is rejected with

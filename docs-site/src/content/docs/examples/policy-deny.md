@@ -6,25 +6,26 @@ A deny should tell the operator what to do about it. The `reason` is a
 low-cardinality machine identifier for dashboards and alerts; the
 `message` is for the human reading the log.
 
-```python
-from agent_hooks import Decision, Verdict
+```csharp
+using AgentHooks;
+using Draft = AgentHooks.Contracts.Draft;
 
-MAX_ROWS = 10_000
+const long MaxRows = 10_000;
 
-
-class QueryBudget:
-    def intercept(self, context) -> Verdict:
-        if context["interception_point"] != "pre_tool_call":
-            return Verdict(decision=Decision.ALLOW)
-        call = context["tool_call"]
-        if call["name"] == "sql_query" and call["args"].get("limit", 0) > MAX_ROWS:
-            return Verdict(
-                decision=Decision.DENY,
-                reason="row_limit_exceeded",
-                message=f"limit {call['args']['limit']} > {MAX_ROWS}; "
-                        "paginate or request an exemption via #data-access",
-            )
-        return Verdict(decision=Decision.ALLOW)
+var emitter = HookEmitter.CreateBuilder()
+    .OnPreToolCall((call, _) =>
+    {
+        if (call.ToolCall.Name == "sql_query"
+            && call.ToolCall.Args.TryGetValue("limit", out var limit)
+            && limit.GetInt64() > MaxRows)
+        {
+            return Task.FromResult(Draft.PreToolHookResponse.Deny(
+                "row_limit_exceeded",
+                $"limit {limit.GetInt64()} > {MaxRows}; paginate or request an exemption via #data-access"));
+        }
+        return Task.FromResult(Draft.PreToolHookResponse.Allow());
+    }, new BindingOptions { Name = "query-budget" })
+    .Build();
 ```
 
 The record the host emits for the blocked call (abridged):
