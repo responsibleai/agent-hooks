@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { code, For, List, refkey, type Children, type Refkey } from "@alloy-js/core";
+import { code, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
   type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
@@ -14,8 +14,7 @@ import { getJsonSchema } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 import {
-  ApprovalRequestHelpers, HOOK_INTERFACE_NAME, HOOK_REQUEST_INTERFACE_NAME, hookInterfaceName,
-  HookRequestInterface, LiftableDenyHelpers, PointHookInterfaces, ResponseFactories,
+  ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
 } from "./hook-authoring.js";
 import { OperationHandler } from "./operation-handler.js";
 import {
@@ -27,9 +26,13 @@ export const $lib = createTypeSpecLibrary({
   diagnostics: {},
 });
 
+/** Discriminated unions emitted as closed abstract classes rather than I-prefixed interfaces. */
+const ABSTRACT_UNIONS = new Set(["AgentContext", "Surface", "ApprovalResolution"]);
+
 type Declaration = Model | Enum | Union;
 interface UnionContractInfo {
   readonly type: Union;
+  readonly baseName: string;
   readonly models: Model[];
   readonly discriminator: string;
   readonly exclusive: boolean;
@@ -98,11 +101,7 @@ function contracts(program: Program) {
   if (!namespace) throw new Error("Missing AgentHooks namespace.");
   const names = new Map<Declaration, string>();
   const aliases = new Map<Model, Model>();
-  const usedNames = new Set<string>([
-    ...POINT_METADATA_TYPE_NAMES,
-    HOOK_INTERFACE_NAME,
-    HOOK_REQUEST_INTERFACE_NAME,
-  ]);
+  const usedNames = new Set<string>(POINT_METADATA_TYPE_NAMES);
   const policy = cs.createCSharpNamePolicy();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
@@ -176,8 +175,6 @@ function contracts(program: Program) {
     handlers.set(interfaceName, { iface, operations });
   }
 
-  // Classify unions: unions whose variants belong exclusively to that union
-  // emit as abstract classes; unions sharing variants emit as I-prefixed interfaces.
   const rawUnions = [...names.keys()]
     .filter((type): type is Union => type.kind === "Union")
     .map(unionBaseInfo);
@@ -188,18 +185,22 @@ function contracts(program: Program) {
     }
   }
   const unions: UnionContractInfo[] = rawUnions.map((info) => {
-    const exclusive = info.models.every(
-      (model) => unionMembershipCount.get(model) === 1 && !isDictionaryModel(model),
-    );
-    if (!exclusive) {
-      const oldName = names.get(info.type)!;
-      const newName = `I${oldName}`;
-      usedNames.delete(oldName);
-      if (usedNames.has(newName)) throw new Error(`Duplicate C# contract name: ${newName}`);
-      usedNames.add(newName);
-      names.set(info.type, newName);
+    const baseName = names.get(info.type)!;
+    const exclusive = ABSTRACT_UNIONS.has(baseName);
+    if (exclusive) {
+      for (const model of info.models) {
+        if ((unionMembershipCount.get(model) ?? 0) > 1 || isDictionaryModel(model)) {
+          throw new Error(`Abstract union ${baseName} cannot include shared or dictionary variant ${model.name}.`);
+        }
+      }
+      return { ...info, baseName, exclusive };
     }
-    return { ...info, exclusive };
+    const newName = `I${baseName}`;
+    usedNames.delete(baseName);
+    if (usedNames.has(newName)) throw new Error(`Duplicate C# contract name: ${newName}`);
+    usedNames.add(newName);
+    names.set(info.type, newName);
+    return { ...info, baseName, exclusive };
   });
 
   return { names, aliases, handlers, unions };
@@ -296,8 +297,8 @@ function ContractProperty(props: { type: ModelProperty }): Children {
 }
 
 function UnionContract(props: { type: Union; name: string; info: UnionContractInfo }): Children {
-  const { models, discriminator, exclusive } = props.info;
-  const name = `${props.name}JsonConverter`;
+  const { baseName, models, discriminator, exclusive } = props.info;
+  const converterName = `${baseName}JsonConverter`;
   const reference = <cs.Reference refkey={ef.efRefkey(props.type)} />;
   const defaultModel = models.find((model) => model.properties.get(discriminator)!.optional);
   const defaultType = defaultModel ? code`typeof(${<ef.TypeExpression type={defaultModel} />})` : "null";
@@ -306,7 +307,7 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
       {code`Discriminated union selected by the <c>${discriminator}</c> property.`}
     </cs.DocSummary>
   );
-  const converterAttr = <JsonConverterAttribute name={name} />;
+  const converterAttr = <JsonConverterAttribute name={converterName} />;
   return <>
     {exclusive
       ? <cs.ClassDeclaration public abstract name={props.name} refkey={ef.efRefkey(props.type)}
@@ -316,7 +317,7 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
       : <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
           attributes={[converterAttr]} doc={doc} />}
     <hbr /><hbr />
-    <JsonConverterDeclaration name={name}
+    <JsonConverterDeclaration name={converterName}
       baseType={code`DiscriminatedUnionJsonConverter<${reference}>`}
       doc={<cs.DocSummary>{code`JSON converter for the <see cref="${props.name}" /> discriminated union.`}</cs.DocSummary>}
       baseArguments={[
@@ -341,16 +342,12 @@ function ModelContract(props: {
   name: string;
   unions: UnionContractInfo[];
   partial?: boolean;
-  hookRequestKey?: Refkey;
 }): Children {
   const matchingUnions = props.unions.filter((union) => union.models.includes(props.type));
   const exclusiveUnion = matchingUnions.find((union) => union.exclusive);
   const interfaces = matchingUnions
     .filter((union) => !union.exclusive)
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
-  if (props.hookRequestKey) {
-    interfaces.push(<cs.Reference refkey={props.hookRequestKey} />);
-  }
   const unionBaseType = exclusiveUnion ? <cs.Reference refkey={ef.efRefkey(exclusiveUnion.type)} /> : undefined;
   // The framework owns ordinary model declarations. Alloy supplies dictionaries
   // and extension-data members, which the C# framework does not yet expose.
@@ -385,18 +382,12 @@ function GeneratedContracts(): Children {
   const { names, aliases, handlers, unions } = contracts(program);
   const points = resolvePointMetadata(program);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
-  const requestModels = new Set<Model>(points.entries.map((entry) => entry.requestModel));
-  const hookRequestKey = refkey("hook-request-interface");
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
   const approvalRequest = approvalOperation
     ? unwrap([...approvalOperation.parameters.properties.values()][0].type)
     : undefined;
-  const liftableDeny = approvalRequest?.kind === "Model" && approvalRequest.properties.has("verdict")
-    ? unwrap(approvalRequest.properties.get("verdict")!.type)
-    : undefined;
   const partialModels = new Set<Type>(points.entries.map((entry) => entry.responseModel));
   if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
-  if (liftableDeny?.kind === "Model") partialModels.add(liftableDeny);
   const overrides = new Experimental_ComponentOverridesConfig()
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} /> })
     .forTypeKind("Intrinsic", {
@@ -431,16 +422,12 @@ function GeneratedContracts(): Children {
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
         using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
-        <List doubleHardline>
-          <>#nullable enable</>
-          <HookRequestInterface requestModel={points.entries[0].requestModel} refkey={hookRequestKey} />
-          <For each={modelAndUnionContracts} doubleHardline>
-            {([type, name]) => type.kind === "Union"
-              ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
-              : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)}
-                  hookRequestKey={requestModels.has(type) ? hookRequestKey : undefined} />}
-          </For>
-        </List>
+        {"#nullable enable"}<hbr /><hbr />
+        <For each={modelAndUnionContracts} doubleHardline>
+          {([type, name]) => type.kind === "Union"
+            ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
+            : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)} />}
+        </For>
       </cs.SourceFile>
       <cs.SourceFile path="Hooks.g.cs" header={header}
         using={["System.Threading", "System.Threading.Tasks"]}>
@@ -457,12 +444,10 @@ function GeneratedContracts(): Children {
           </For>
         </List>
       </cs.SourceFile>
-      <cs.SourceFile path="Responses.g.cs" header={header}
-        using={["System", "System.Text.Json", "System.Text.Json.Serialization"]}>
+      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json"]}>
         <List doubleHardline>
           <>#nullable enable</>
           <ResponseFactories entries={points.entries} names={names} />
-          {liftableDeny?.kind === "Model" && <LiftableDenyHelpers model={liftableDeny} names={names} />}
           {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={names} />}
         </List>
       </cs.SourceFile>

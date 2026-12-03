@@ -5,7 +5,6 @@
 
 using System;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace AgentHooks.Contracts.Draft;
 
@@ -16,47 +15,24 @@ public sealed partial class AgentStartupHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="AgentStartupHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static AgentStartupHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static AgentStartupHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="AgentStartupHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static AgentStartupHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static AgentStartupHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -65,24 +41,14 @@ public sealed partial class AgentStartupHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="AgentStartupHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static AgentStartupHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static AgentStartupHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 }
 
@@ -91,47 +57,24 @@ public sealed partial class InputHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="InputHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static InputHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static InputHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="InputHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static InputHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static InputHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -140,52 +83,28 @@ public sealed partial class InputHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="InputHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static InputHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static InputHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="input" /> replacing the whole <c>input</c> target.
     /// </summary>
     /// <param name="input">The replacement value for the <c>input</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="InputHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="input" /> is <see langword="null" />.</exception>
-    public static InputHookResponse TransformInput(
-        Input input,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static InputHookResponse TransformInput(Input input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return new() { Verdict = new InputTransformVerdict { Transform = new() { Input = input }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new InputTransformVerdict { Transform = new() { Input = input } } };
     }
 }
 
@@ -194,47 +113,24 @@ public sealed partial class PreModelHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreModelHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static PreModelHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static PreModelHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreModelHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PreModelHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreModelHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -243,52 +139,28 @@ public sealed partial class PreModelHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreModelHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PreModelHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreModelHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="messages" /> replacing the whole <c>messages</c> target.
     /// </summary>
     /// <param name="messages">The replacement value for the <c>messages</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreModelHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="messages" /> is <see langword="null" />.</exception>
-    public static PreModelHookResponse TransformMessages(
-        Message[] messages,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreModelHookResponse TransformMessages(Message[] messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        return new() { Verdict = new PreModelTransformVerdict { Transform = new() { Messages = messages }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new PreModelTransformVerdict { Transform = new() { Messages = messages } } };
     }
 }
 
@@ -297,47 +169,24 @@ public sealed partial class PostModelHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostModelHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static PostModelHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static PostModelHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostModelHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PostModelHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PostModelHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -346,52 +195,28 @@ public sealed partial class PostModelHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostModelHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PostModelHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PostModelHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="response" /> replacing the whole <c>response</c> target.
     /// </summary>
     /// <param name="response">The replacement value for the <c>response</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostModelHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="response" /> is <see langword="null" />.</exception>
-    public static PostModelHookResponse TransformResponse(
-        Response response,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PostModelHookResponse TransformResponse(Response response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        return new() { Verdict = new PostModelTransformVerdict { Transform = new() { Response = response }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new PostModelTransformVerdict { Transform = new() { Response = response } } };
     }
 }
 
@@ -400,47 +225,24 @@ public sealed partial class PreToolHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreToolHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static PreToolHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static PreToolHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreToolHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PreToolHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreToolHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -449,52 +251,28 @@ public sealed partial class PreToolHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreToolHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PreToolHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreToolHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="args" /> replacing the whole <c>args</c> target.
     /// </summary>
     /// <param name="args">The replacement value for the <c>args</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PreToolHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="args" /> is <see langword="null" />.</exception>
-    public static PreToolHookResponse TransformArgs(
-        JsonObject args,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PreToolHookResponse TransformArgs(JsonObject args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        return new() { Verdict = new PreToolTransformVerdict { Transform = new() { Args = args }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new PreToolTransformVerdict { Transform = new() { Args = args } } };
     }
 }
 
@@ -503,47 +281,24 @@ public sealed partial class PostToolHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostToolHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static PostToolHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static PostToolHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostToolHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PostToolHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PostToolHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -552,49 +307,25 @@ public sealed partial class PostToolHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostToolHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static PostToolHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static PostToolHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="value" /> replacing the whole <c>value</c> target.
     /// </summary>
     /// <param name="value">The replacement value for the <c>value</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="PostToolHookResponse" /> carrying a transform verdict.
     /// </returns>
-    public static PostToolHookResponse TransformValue(
-        JsonElement value,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new PostToolTransformVerdict { Transform = new() { Value = value.Clone() }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static PostToolHookResponse TransformValue(JsonElement value) =>
+        new() { Verdict = new PostToolTransformVerdict { Transform = new() { Value = value.Clone() } } };
 }
 
 public sealed partial class OutputHookResponse
@@ -602,47 +333,24 @@ public sealed partial class OutputHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="OutputHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static OutputHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static OutputHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="OutputHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static OutputHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static OutputHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 
     /// <summary>
@@ -651,52 +359,28 @@ public sealed partial class OutputHookResponse
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
     /// <param name="approval">Optional approver-facing metadata; defaults to an empty <see cref="JsonObject" /> when <see langword="null" />.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="OutputHookResponse" /> carrying a liftable <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static OutputHookResponse Escalate(
-        string reason,
-        string? message = null,
-        JsonObject? approval = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static OutputHookResponse Escalate(string reason, string? message = null, JsonObject? approval = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject(), Warnings = warnings, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Approval = approval ?? new JsonObject() } };
     }
 
     /// <summary>
     /// Creates a response that proceeds with <paramref name="output" /> replacing the whole <c>output</c> target.
     /// </summary>
     /// <param name="output">The replacement value for the <c>output</c> target.</param>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="OutputHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="output" /> is <see langword="null" />.</exception>
-    public static OutputHookResponse TransformOutput(
-        Output output,
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static OutputHookResponse TransformOutput(Output output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        return new() { Verdict = new OutputTransformVerdict { Transform = new() { Output = output }, Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+        return new() { Verdict = new OutputTransformVerdict { Transform = new() { Output = output } } };
     }
 }
 
@@ -705,84 +389,24 @@ public sealed partial class AgentShutdownHookResponse
     /// <summary>
     /// Creates a response that allows the action.
     /// </summary>
-    /// <param name="reason">Optional machine-readable reason identifier.</param>
-    /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="resultLabels">Optional labels to persist with the produced data (§5.4).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="AgentShutdownHookResponse" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public static AgentShutdownHookResponse Allow(
-        string? reason = null,
-        string? message = null,
-        Warning[]? warnings = null,
-        string[]? resultLabels = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    ) =>
-        new() { Verdict = new AllowVerdict { Reason = reason, Message = message, Warnings = warnings, ResultLabels = resultLabels, Evidence = evidence }, Extensions = extensions };
+    public static AgentShutdownHookResponse Allow() => new() { Verdict = new AllowVerdict() };
 
     /// <summary>
     /// Creates a response that denies the action.
     /// </summary>
     /// <param name="reason">Machine-readable reason identifier.</param>
     /// <param name="message">Optional human-readable text for the caller.</param>
-    /// <param name="warnings">Optional recorded concerns that do not affect control flow (§5.1).</param>
-    /// <param name="evidence">Optional offline-verifiable evidence attached to the verdict (§14).</param>
-    /// <param name="extensions">Optional namespaced response extensions (§4.6).</param>
     /// <returns>
     /// A new <see cref="AgentShutdownHookResponse" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public static AgentShutdownHookResponse Deny(
-        string reason,
-        string? message = null,
-        Warning[]? warnings = null,
-        Evidence? evidence = null,
-        Extensions? extensions = null
-    )
+    public static AgentShutdownHookResponse Deny(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
-        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message, Warnings = warnings, Evidence = evidence }, Extensions = extensions };
-    }
-}
-
-public sealed partial class LiftableDeny
-{
-    /// <summary>
-    /// Gets the deny reason from <see cref="AdditionalProperties" />, or <see langword="null" /> when absent or not a JSON
-    /// string.
-    /// </summary>
-    [JsonIgnore]
-    public string? Reason
-    {
-        get {
-            return AdditionalProperties.TryGetValue("reason", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-        }
-    }
-
-    /// <summary>
-    /// Gets the human-readable deny message from <see cref="AdditionalProperties" />, or <see langword="null" /> when absent
-    /// or not a JSON string.
-    /// </summary>
-    [JsonIgnore]
-    public string? Message
-    {
-        get {
-            return AdditionalProperties.TryGetValue("message", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-        }
-    }
-
-    /// <summary>
-    /// Gets the approver-facing metadata payload from <see cref="AdditionalProperties" />, or <see langword="null" /> when
-    /// absent.
-    /// </summary>
-    [JsonIgnore]
-    public JsonElement? Approval
-    {
-        get { return AdditionalProperties.TryGetValue("approval", out var value) ? value : null; }
+        return new() { Verdict = new DenyVerdict { Reason = reason, Message = message } };
     }
 }
 

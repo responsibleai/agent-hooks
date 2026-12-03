@@ -428,6 +428,34 @@ public sealed class HookEmitterTests
         Assert.Equal("", bad.Record.SessionId);
     }
 
+    [Theory]
+    [InlineData("9223372036854775808", true)]
+    [InlineData("9223372036854775808", false)]
+    [InlineData("1.0", true)]
+    [InlineData("1.0", false)]
+    public async Task OutOfRangeOrFractionalWireSequenceFailsClosedWithoutThrowing(string sequenceToken, bool withJcs)
+    {
+        var records = new List<Draft.InterceptionRecord>();
+        var calls = 0;
+        var builder = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .WithRecordSink(records.Add);
+        if (!withJcs) builder.WithIdentityProvider(null);
+        var emitter = builder.Build();
+
+        var wire = ContractSerializer.Serialize(PreToolCall());
+        wire["sequence"] = JsonNode.Parse(sequenceToken);
+
+        var result = await emitter.EmitAsync(wire);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Equal(0, calls);
+        var record = Assert.Single(records);
+        Assert.Same(result.Record, record);
+        Assert.Equal(-1, record.Sequence);
+    }
+
     [Fact]
     public async Task HookOutcomeFromJsonStrictlyParsesAndSupportsContinueOnInvalidJson()
     {

@@ -14,33 +14,9 @@ namespace AgentHooks.Contracts.Draft;
 #nullable enable
 
 /// <summary>
-/// Common contract implemented by every per-point hook request envelope.
-/// </summary>
-public interface IHookRequest
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    string Spec { get; }
-
-    string Timestamp { get; }
-
-    long Sequence { get; }
-
-    ContextMetadataAgent Agent { get; }
-
-    ContextMetadataSession Session { get; }
-
-    InterceptionPoint InterceptionPoint { get; }
-
-    Extensions? Extensions { get; }
-}
-
-/// <summary>
 /// Candidate request at agent_startup, with a closed required payload.
 /// </summary>
-public sealed class AgentStartupRequest : IHookRequest
+public sealed class AgentStartupRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -254,7 +230,7 @@ public sealed class AgentInit
 /// <summary>
 /// Candidate request at input, with a closed required payload.
 /// </summary>
-public sealed class InputRequest : IHookRequest
+public sealed class InputRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -344,7 +320,7 @@ public sealed class Input
 /// <summary>
 /// Candidate request at pre_model_call, with a closed required model payload.
 /// </summary>
-public sealed class PreModelCallRequest : IHookRequest
+public sealed class PreModelCallRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -498,7 +474,7 @@ public sealed class Model
 /// <summary>
 /// Candidate request at post_model_call, with closed required object payloads.
 /// </summary>
-public sealed class PostModelCallRequest : IHookRequest
+public sealed class PostModelCallRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -646,7 +622,7 @@ public sealed class ToolCallRequest
 /// <summary>
 /// Candidate request at pre_tool_call, with a closed required payload.
 /// </summary>
-public sealed class PreToolCallRequest : IHookRequest
+public sealed class PreToolCallRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -745,7 +721,7 @@ public sealed class ToolCall
 /// <summary>
 /// Candidate request at post_tool_call, with closed required object payloads.
 /// </summary>
-public sealed class PostToolCallRequest : IHookRequest
+public sealed class PostToolCallRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -844,7 +820,7 @@ public sealed class ToolResult
 /// <summary>
 /// Candidate request at output, with a closed required payload.
 /// </summary>
-public sealed class OutputRequest : IHookRequest
+public sealed class OutputRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -931,7 +907,7 @@ public sealed class Output
 /// <summary>
 /// Candidate request at agent_shutdown, with a closed required payload.
 /// </summary>
-public sealed class AgentShutdownRequest : IHookRequest
+public sealed class AgentShutdownRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -1046,18 +1022,18 @@ public sealed partial class AgentStartupHookResponse
 /// <summary>
 /// Verdict choices for hooks that do not support transforms.
 /// </summary>
-[JsonConverter(typeof(INonTransformVerdictJsonConverter))]
+[JsonConverter(typeof(NonTransformVerdictJsonConverter))]
 public interface INonTransformVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="INonTransformVerdict" /> discriminated union.
 /// </summary>
-internal sealed class INonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<INonTransformVerdict>
+internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<INonTransformVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="INonTransformVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="NonTransformVerdictJsonConverter" /> class.
     /// </summary>
-    public INonTransformVerdictJsonConverter() : base(
+    public NonTransformVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1247,18 +1223,18 @@ public sealed partial class InputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IInputHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(InputHookResponseVerdictJsonConverter))]
 public interface IInputHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IInputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IInputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IInputHookResponseVerdict>
+internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IInputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IInputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="InputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IInputHookResponseVerdictJsonConverter() : base(
+    public InputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1355,18 +1331,18 @@ public sealed partial class PreModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IPreModelHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(PreModelHookResponseVerdictJsonConverter))]
 public interface IPreModelHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IPreModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IPreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreModelHookResponseVerdict>
+internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IPreModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="PreModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IPreModelHookResponseVerdictJsonConverter() : base(
+    public PreModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1463,18 +1439,18 @@ public sealed partial class PostModelHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IPostModelHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(PostModelHookResponseVerdictJsonConverter))]
 public interface IPostModelHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IPostModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IPostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostModelHookResponseVerdict>
+internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostModelHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IPostModelHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="PostModelHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IPostModelHookResponseVerdictJsonConverter() : base(
+    public PostModelHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1571,18 +1547,18 @@ public sealed partial class PreToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IPreToolHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(PreToolHookResponseVerdictJsonConverter))]
 public interface IPreToolHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IPreToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IPreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreToolHookResponseVerdict>
+internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IPreToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="PreToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IPreToolHookResponseVerdictJsonConverter() : base(
+    public PreToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1679,18 +1655,18 @@ public sealed partial class PostToolHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IPostToolHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(PostToolHookResponseVerdictJsonConverter))]
 public interface IPostToolHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IPostToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IPostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostToolHookResponseVerdict>
+internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostToolHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IPostToolHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="PostToolHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IPostToolHookResponseVerdictJsonConverter() : base(
+    public PostToolHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1787,18 +1763,18 @@ public sealed partial class OutputHookResponse
 /// <summary>
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
-[JsonConverter(typeof(IOutputHookResponseVerdictJsonConverter))]
+[JsonConverter(typeof(OutputHookResponseVerdictJsonConverter))]
 public interface IOutputHookResponseVerdict;
 
 /// <summary>
 /// JSON converter for the <see cref="IOutputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class IOutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IOutputHookResponseVerdict>
+internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IOutputHookResponseVerdict>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="IOutputHookResponseVerdictJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="OutputHookResponseVerdictJsonConverter" /> class.
     /// </summary>
-    public IOutputHookResponseVerdictJsonConverter() : base(
+    public OutputHookResponseVerdictJsonConverter() : base(
         "decision",
         new Dictionary<(JsonValueKind, string), Type>
         {
@@ -1922,7 +1898,7 @@ public sealed partial class ApprovalRequest
 /// member is validated against the §5 schema only when its reason is not
 /// host_error:*.
 /// </summary>
-public sealed partial class LiftableDeny
+public sealed class LiftableDeny
 {
     /// <summary>
     /// Gets or sets the fixed wire literal <c>decision</c> value (<c>deny</c>).

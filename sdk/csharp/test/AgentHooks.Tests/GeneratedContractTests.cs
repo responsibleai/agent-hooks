@@ -1,6 +1,5 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -162,151 +161,13 @@ public sealed class GeneratedContractTests
         var method = contract.GetMethod(name);
         Assert.NotNull(method);
         if (contract != typeof(Draft.IApprovalResolver))
-        {
-            Assert.True(typeof(Draft.IHook).IsAssignableFrom(contract));
             Assert.True(contract.IsAssignableFrom(typeof(Draft.IInterceptor)));
-            Assert.True(typeof(Draft.IHookRequest).IsAssignableFrom(request));
-        }
-        else
-        {
-            Assert.False(typeof(Draft.IHook).IsAssignableFrom(contract));
-        }
         Assert.Equal(typeof(Task<>).MakeGenericType(response), method.ReturnType);
         var parameters = method.GetParameters();
         Assert.Equal(2, parameters.Length);
         Assert.Equal(request, parameters[0].ParameterType);
         Assert.Equal(typeof(CancellationToken), parameters[1].ParameterType);
         Assert.True(parameters[1].HasDefaultValue);
-    }
-
-    [Fact]
-    public void HookMarkerAndRequestInterfacesExposeExpectedContracts()
-    {
-        Assert.True(typeof(Draft.IHook).IsAssignableFrom(typeof(Draft.IInterceptor)));
-
-        Draft.IHookRequest request = JsonSerializer.Deserialize<Draft.PreToolCallRequest>(
-            File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
-        Assert.Equal("agent-hooks/draft", request.Spec);
-        Assert.Equal(Draft.InterceptionPoint.PreToolCall, request.InterceptionPoint);
-        Assert.False(string.IsNullOrEmpty(request.Timestamp));
-        Assert.True(request.Sequence >= 0);
-        Assert.NotNull(request.Agent);
-        Assert.NotNull(request.Session);
-        Assert.Null(request.Extensions);
-    }
-
-    [Fact]
-    public void DiscriminatedUnionsUseAbstractClassesWhenExclusiveAndInterfacesWhenShared()
-    {
-        foreach (var exclusive in new[] { typeof(Draft.AgentContext), typeof(Draft.Surface), typeof(Draft.ApprovalResolution) })
-        {
-            Assert.True(exclusive.IsClass && exclusive.IsAbstract);
-            var ctors = exclusive.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            var ctor = Assert.Single(ctors);
-            Assert.True(ctor.IsAssembly);
-            Assert.Empty(ctor.GetParameters());
-        }
-
-        foreach (var shared in new[]
-        {
-            typeof(Draft.INonTransformVerdict),
-            typeof(Draft.IInputHookResponseVerdict),
-            typeof(Draft.IPreModelHookResponseVerdict),
-            typeof(Draft.IPostModelHookResponseVerdict),
-            typeof(Draft.IPreToolHookResponseVerdict),
-            typeof(Draft.IPostToolHookResponseVerdict),
-            typeof(Draft.IOutputHookResponseVerdict),
-        })
-        {
-            Assert.True(shared.IsInterface);
-        }
-    }
-
-    [Fact]
-    public void LiftableDenyHelpersReadAdditionalPropertiesWithoutChangingWireShape()
-    {
-        const string json = """{"decision":"deny","reason":"needs_review","message":"Check recipient","approval":{"scope":"egress"}}""";
-        var deny = JsonSerializer.Deserialize<Draft.LiftableDeny>(json)!;
-        Assert.Equal("needs_review", deny.Reason);
-        Assert.Equal("Check recipient", deny.Message);
-        Assert.NotNull(deny.Approval);
-        Assert.Equal("egress", deny.Approval.Value.GetProperty("scope").GetString());
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(JsonSerializer.Serialize(deny))));
-
-        var minimal = JsonSerializer.Deserialize<Draft.LiftableDeny>("""{"decision":"deny","reason":123,"message":null}""")!;
-        Assert.Null(minimal.Reason);
-        Assert.Null(minimal.Message);
-        Assert.Null(minimal.Approval);
-    }
-
-    [Fact]
-    public void ResponseFactoriesPopulateOptionalVerdictAndResponseMetadata()
-    {
-        Draft.Warning[] warnings = [new() { Reason = "soft_warn", Message = "heads up" }];
-        string[] labels = ["pii_checked"];
-        var evidence = new Draft.Evidence { Artefact = "sha256:" + new string('a', 64) };
-        var extensions = new Draft.Extensions { ["acme"] = JsonSerializer.SerializeToElement(true) };
-
-        var allow = Draft.InputHookResponse.Allow(
-            reason: "clean",
-            message: "ok",
-            warnings: warnings,
-            resultLabels: labels,
-            evidence: evidence,
-            extensions: extensions);
-        var allowVerdict = Assert.IsType<Draft.AllowVerdict>(allow.Verdict);
-        Assert.Equal("clean", allowVerdict.Reason);
-        Assert.Equal("ok", allowVerdict.Message);
-        Assert.Same(warnings, allowVerdict.Warnings);
-        Assert.Same(labels, allowVerdict.ResultLabels);
-        Assert.Same(evidence, allowVerdict.Evidence);
-        Assert.Same(extensions, allow.Extensions);
-
-        var deny = Draft.InputHookResponse.Deny(
-            "blocked",
-            message: "nope",
-            warnings: warnings,
-            evidence: evidence,
-            extensions: extensions);
-        var denyVerdict = Assert.IsType<Draft.DenyVerdict>(deny.Verdict);
-        Assert.Equal("blocked", denyVerdict.Reason);
-        Assert.Equal("nope", denyVerdict.Message);
-        Assert.Same(warnings, denyVerdict.Warnings);
-        Assert.Same(evidence, denyVerdict.Evidence);
-        Assert.Same(extensions, deny.Extensions);
-        Assert.DoesNotContain(typeof(Draft.InputHookResponse).GetMethod("Deny")!.GetParameters(), p => p.Name == "resultLabels");
-
-        var approval = new Draft.JsonObject { ["scope"] = JsonSerializer.SerializeToElement("egress") };
-        var escalate = Draft.InputHookResponse.Escalate(
-            "review",
-            message: "ask",
-            approval: approval,
-            warnings: warnings,
-            evidence: evidence,
-            extensions: extensions);
-        var escalateVerdict = Assert.IsType<Draft.DenyVerdict>(escalate.Verdict);
-        Assert.Same(approval, escalateVerdict.Approval);
-        Assert.Same(warnings, escalateVerdict.Warnings);
-        Assert.Same(evidence, escalateVerdict.Evidence);
-        Assert.Same(extensions, escalate.Extensions);
-        Assert.DoesNotContain(typeof(Draft.InputHookResponse).GetMethod("Escalate")!.GetParameters(), p => p.Name == "resultLabels");
-
-        var transform = Draft.PostToolHookResponse.TransformValue(
-            JsonSerializer.SerializeToElement("sanitized"),
-            reason: "redacted",
-            message: "stripped secret",
-            warnings: warnings,
-            resultLabels: labels,
-            evidence: evidence,
-            extensions: extensions);
-        var transformVerdict = Assert.IsType<Draft.PostToolTransformVerdict>(transform.Verdict);
-        Assert.Equal("sanitized", transformVerdict.Transform.Value.GetString());
-        Assert.Equal("redacted", transformVerdict.Reason);
-        Assert.Equal("stripped secret", transformVerdict.Message);
-        Assert.Same(warnings, transformVerdict.Warnings);
-        Assert.Same(labels, transformVerdict.ResultLabels);
-        Assert.Same(evidence, transformVerdict.Evidence);
-        Assert.Same(extensions, transform.Extensions);
     }
 
     [Fact]
