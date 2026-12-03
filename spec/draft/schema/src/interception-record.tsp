@@ -158,10 +158,10 @@ model InterceptionRecord {
   sequence: safeint;
 
   /**
-   * OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
+   * OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
    * when the context lacked the field.
    */
-  timestamp?: string;
+  timestamp?: utcDateTime;
 
   /**
    * OPTIONAL. W3C Trace Context identifiers echoed from the context's optional
