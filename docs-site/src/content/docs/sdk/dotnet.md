@@ -37,9 +37,7 @@ harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
 
-The examples below alias the generated draft contracts namespace to avoid a
-name collision between `System.Text.Json.Nodes.JsonObject` and
-`AgentHooks.Contracts.Draft.JsonObject`:
+The examples below use these imports:
 
 ```csharp
 using System.Text.Json;
@@ -160,17 +158,19 @@ if (!postModel.Proceeds) return;
 ```
 
 `EmitAsync` never throws for a deny, an unbound point, a validation failure
-(`HostErrors.ContextInvalid`), or cancellation during dispatch — all of those
-fail closed in `EmitResult` and still emit an `InterceptionRecord`:
+(`HostErrors.ContextInvalid`), or observed cancellation during dispatch — all
+of those synthesize a fail-closed deny in `EmitResult` and still emit an
+`InterceptionRecord` (in `Draft.Mode.Enforce`, `Proceeds` is `false`; in
+`Draft.Mode.EvaluateOnly`, `Proceeds` remains `true` with the deny recorded):
 
 - **Unbound points:** Emitting an interception point with no bound interceptor
-  fails closed with `HostErrors.NoInterceptor` in `Draft.Mode.Enforce`
-  (`Proceeds` is `false`). Every emitted point needs at least one binding (or a
-  wildcard `Use(...)` binding).
-- **Cancellation:** Canceling the `CancellationToken` passed to `EmitAsync`
-  does **not** throw `OperationCanceledException` — it fails closed with a
-  non-continuable `HostErrors.InterceptorFailed` deny and still emits an
-  `InterceptionRecord`.
+  synthesizes `HostErrors.NoInterceptor`. Every emitted point needs at least
+  one binding (or a wildcard `Use(...)` binding).
+- **Cancellation:** Observed `CancellationToken` cancellation during dispatch
+  fails closed without throwing `OperationCanceledException`
+  (`HostErrors.InterceptorFailed`, non-continuable; or
+  `HostErrors.ApprovalResolverFailed` if observed during approval consultation)
+  and still emits an `InterceptionRecord`.
 
 `EmitAsync<TRequest>` throws `JsonException` only if the caller-supplied object
 fails strict wire serialization (for example, lone UTF-16 surrogates).
@@ -588,13 +588,11 @@ specification's fail-closed values:
 ```json
 {
   "spec": "agent-hooks/draft",
-  "configuration": {
-    "approval": { "resolver": "operator" }
-  },
   "bindings": [
     {
-      "id": "document-policy",
+      "id": "doc-policy",
       "kind": "example.document_policy",
+      "at": ["pre_tool_call"],
       "config": { "permitted_collection": "public" }
     }
   ]
@@ -667,22 +665,14 @@ payload-free `Findings` carrying RFC 6901 JSON pointers.
 
 ### Wire tri-state with `AgentHooks.Contracts.Optional<T>`
 
-Generated contract properties where JSON omission and explicit `null` have
-distinct meanings use `AgentHooks.Contracts.Optional<T>`, exposing `IsDefined`,
-`Value`, and an implicit conversion from `T`:
-
-- `default` (`IsDefined == false`) omits the member during JSON serialization
-  (for example, inheriting a default timeout). Accessing `Value` when
-  `IsDefined` is `false` throws `InvalidOperationException`.
-- `new Optional<T>(value)` (including `new Optional<T?>(null)`) sets
-  `IsDefined == true` and emits the value or explicit JSON `null` on the wire
-  (for example, an unbounded timeout or `identity_provider: null`).
-
-`Optional<T>` is used on `TimeoutsConfig` (`InterceptorMs`,
-`ApprovalResolverMs`), `Binding.TimeoutMs`, `Binding.Config`,
-`Configuration.IdentityProvider`, and `InterceptionRecord.DecidedBy` (as well
-as `ApprovalConfig.Resolver`, `ApprovalConfig.Redactor`, and
-`RecordsConfig.MaxBuffered`).
+Contract properties where JSON omission and explicit `null` have distinct
+meanings use `AgentHooks.Contracts.Optional<T>` (`IsDefined`, `Value`, and
+implicit conversion from `T`): `default` (`IsDefined == false`) omits the
+property on the wire (reading `Value` throws `InvalidOperationException`), while
+`new Optional<T>(value)` — including `new Optional<T?>(null)` — writes the
+value or explicit `null` (for example, distinguishing an omitted timeout that
+inherits the default from an explicit `null` unbounded timeout, or reading
+`InterceptionRecord.DecidedBy`).
 
 ## Host obligations, DI, and NativeAOT
 
@@ -709,11 +699,9 @@ owns the following runtime obligations:
   the configured `Draft.ToolSeamHostError` (`Continue` or `Terminate`), which
   the host loop must enforce when a `host_error:*` deny occurs at
   `pre_tool_call` or `post_tool_call`.
-- **DI singleton lifetime:** `HookEmitter` is immutable and thread-safe. Build
-  it once at startup and register it as a singleton
-  (`services.AddSingleton(emitter)` or `services.AddSingleton<HookEmitter>(...)`)
-  rather than rebuilding per request or turn.
-- **NativeAOT and trimming posture:** `ResponsibleAI.AgentHooks` currently
-  relies on `JsonSchema.Net` and reflection-based `System.Text.Json`
-  serialization (`ContractSerializer`), and is not currently NativeAOT- or
-  trimming-compatible.
+- **DI singleton lifetime:** `HookEmitter` is immutable and thread-safe —
+  register it as a singleton (ensuring registered hooks, resolvers, and sinks
+  are thread-safe).
+- **NativeAOT and trimming:** `ResponsibleAI.AgentHooks` currently relies on
+  `JsonSchema.Net` and reflection-based `System.Text.Json` serialization, and
+  is not currently NativeAOT- or trimming-compatible.

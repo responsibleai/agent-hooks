@@ -245,12 +245,13 @@ the draft, and export their wire strings and the supported set:
 `SpecVersionDraft` and `SupportedSpecVersions` in Go; beside the current
 declaration version and the accepted set (`DECLARATION_VERSION` and
 `SUPPORTED_DECLARATION_VERSIONS`; `DeclarationVersion` and
-`SupportedDeclarationVersions`). The .NET SDK currently targets the
-draft specification only and exports `HookEmitter.SpecVersion`
-(`"agent-hooks/draft"`). A host names the version when it
-builds its emitter and its context builder, or in its host
-declaration's `spec` member; there is no default, and an emitter
-refuses a context of another version. The version named selects the
+`SupportedDeclarationVersions`). In those SDKs, a host names the version
+when it builds its emitter and its context builder, or in its host
+declaration's `spec` member; there is no default, and an emitter refuses
+a context of another version. The .NET SDK currently targets the draft
+specification only, exports `HookEmitter.SpecVersion`
+(`"agent-hooks/draft"`), and requires `"spec": "agent-hooks/draft"` in
+host declarations. The version named selects the
 rules: `host_warning:*` is reserved, declaration 1.1 is accepted and
 `on_error: continue` exists under the draft only. The draft is never
 claimed. See [VERSIONING.md](VERSIONING.md),

@@ -7,9 +7,7 @@ dotnet add package ResponsibleAI.AgentHooks --prerelease
 ```
 
 The package is fully managed (.NET 8) and targets the draft specification.
-The examples alias `AgentHooks.Contracts.Draft` as `Draft` to avoid a name
-collision between `AgentHooks.Contracts.Draft.JsonObject` and
-`System.Text.Json.Nodes.JsonObject`. A minimal host with one control interceptor:
+A minimal host with one control interceptor:
 
 ```csharp
 using System.Text.Json;
@@ -46,13 +44,10 @@ denied: egress_blocked
 Things to notice:
 
 - Handlers use the generated request/response types; `EmitAsync` never throws
-  for a deny or cancellation. Check `Proceeds` and act on `result.Request`,
-  which carries any enforced transform.
-- Emitting an interception point with no bound interceptor fails closed with
-  `HostErrors.NoInterceptor` in `Draft.Mode.Enforce` mode.
-- Canceling the `CancellationToken` passed to `EmitAsync` does **not** throw
-  `OperationCanceledException` — it fails closed with a non-continuable
-  `HostErrors.InterceptorFailed` deny and still emits an `InterceptionRecord`.
+  for a deny. Check `Proceeds` and act on `result.Request`, which carries any
+  enforced transform.
+- Unbound points fail closed with `HostErrors.NoInterceptor` in
+  `Draft.Mode.Enforce` mode.
 - Every emission produces a payload-free `InterceptionRecord` for the sink.
 - The emitter enforces a 5000 ms default timeout on interceptors and
   resolvers, mapping breaches to the reserved fail-closed reasons.
