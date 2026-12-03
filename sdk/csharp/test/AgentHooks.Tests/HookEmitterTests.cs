@@ -79,7 +79,6 @@ public sealed class HookEmitterTests
         var notice = Assert.Single(notices);
         Assert.Equal(("guard", HostErrors.InterceptorTimeout), (notice.Binding, notice.Reason));
         Assert.Equal("guard: host_error:interceptor_timeout; host continued", Assert.Single(result.Verdict.Warnings).Message);
-        Assert.Equal(HostWarnings.ControlFailed, result.Verdict.Warnings[0].Reason);
         Assert.Equal(HostErrors.ControlFailedWarning, result.Verdict.Warnings[0].Reason);
         Assert.Equal(HostErrors.InterceptorTimeout, result.Record.Verdicts![0].SubstitutedFor!.Value.ToWire());
     }
@@ -554,23 +553,24 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
-    public void EmitterExposesCompositionProfileAndIdentityProviderName()
+    public void EmitterExposesCompositionProfileAndIdentityProvider()
     {
         var defaults = HookEmitter.CreateBuilder().Build();
         Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, defaults.CompositionProfile);
-        Assert.Equal("jcs-sha256", defaults.IdentityProviderName);
+        Assert.Same(IdentityProvider.JcsSha256, defaults.IdentityProvider);
 
+        var provider = new IdentityProvider("acme_hash", _ => "acme:1");
         var custom = HookEmitter.CreateBuilder()
             .WithComposition(Draft.CompositionProfile.ParallelStrictest)
-            .WithIdentityProvider(new IdentityProvider("acme_hash", _ => "acme:1"))
+            .WithIdentityProvider(provider)
             .Build();
         Assert.Equal(Draft.CompositionProfile.ParallelStrictest, custom.CompositionProfile);
-        Assert.Equal("acme_hash", custom.IdentityProviderName);
+        Assert.Same(provider, custom.IdentityProvider);
 
         var unbound = HookEmitter.CreateBuilder()
             .WithIdentityProvider(null)
             .Build();
-        Assert.Null(unbound.IdentityProviderName);
+        Assert.Null(unbound.IdentityProvider);
     }
 
     internal static Draft.PreToolCallRequest PreToolCall() =>

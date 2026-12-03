@@ -1,0 +1,4 @@
+# Enforce ConfigureAwait(false) across library code under src/ without affecting tests.
+
+[*.cs]
+dotnet_diagnostic.CA2007.severity = error

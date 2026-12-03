@@ -77,7 +77,7 @@ public static class Runner
         if (emitter is null) run = new(RunOutcome.Error, null, []);
         else
         {
-            try { run = await harness.RunAsync(Scenario.FromWire(vector["scenario"]!.AsObject()), emitter, cancellationToken); }
+            try { run = await harness.RunAsync(Scenario.FromWire(vector["scenario"]!.AsObject()), emitter, cancellationToken).ConfigureAwait(false); }
             catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 return Result("fail", "", [$"harness.RunAsync raised: {e}"]);

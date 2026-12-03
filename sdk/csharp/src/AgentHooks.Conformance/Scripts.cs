@@ -77,7 +77,7 @@ internal sealed class Scripts
                 case "raise":
                     throw new InvalidOperationException("ctk scripted fault: raise");
                 case "hang":
-                    await Task.Delay(HangGrace, cancellationToken);
+                    await Task.Delay(HangGrace, cancellationToken).ConfigureAwait(false);
                     return Respond(new JsonObject { ["decision"] = "allow" });
                 case "cancel":
                     return HookOutcome.Cancellation;

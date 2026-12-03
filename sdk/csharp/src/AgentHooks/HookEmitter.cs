@@ -95,10 +95,10 @@ public sealed partial class HookEmitter
     public Draft.CompositionProfile CompositionProfile => _profile;
 
     /// <summary>
-    /// Gets the configured context identity provider name (§10.1), or <see langword="null" /> when no identity
+    /// Gets the configured context identity provider (§10.1), or <see langword="null" /> when no identity
     /// provider is configured.
     /// </summary>
-    public string? IdentityProviderName => _identity?.Name;
+    public IdentityProvider? IdentityProvider => _identity;
 
     /// <summary>Gets the host's posture when a tool seam yields a host error (§7.7.3).</summary>
     public Draft.ToolSeamHostError ToolSeamPosture { get; }

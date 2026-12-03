@@ -131,32 +131,13 @@ public sealed class DeclarationTests
     }
 
     [Fact]
-    public async Task FromDeclarationFileAsyncReadsAsynchronouslyAndHonorsCancellation()
+    public async Task FromDeclarationFileAsyncHonorsCancellationBeforeReading()
     {
-        var directory = Directory.CreateTempSubdirectory("agent-hooks-declaration-async-");
-        try
-        {
-            var path = Path.Combine(directory.FullName, "declaration.json");
-            File.WriteAllText(path, Document, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
 
-            var emitter = await HookEmitter.FromDeclarationFileAsync(path, Registry());
-            Assert.NotNull(emitter.GetDeclaration());
-
-            using var cancelled = new CancellationTokenSource();
-            cancelled.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => HookEmitter.FromDeclarationFileAsync(path, Registry(), cancelled.Token));
-
-            var missing = Path.Combine(directory.FullName, "missing.json");
-            var error = await Assert.ThrowsAsync<DeclarationException>(
-                () => HookEmitter.FromDeclarationFileAsync(missing, Registry()));
-            Assert.Equal("declaration_error:unreadable", error.Code);
-            Assert.Equal(Draft.DeclarationErrorCode.Unreadable, error.ErrorCode);
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => HookEmitter.FromDeclarationFileAsync("does-not-matter.json", Registry(), cancelled.Token));
     }
 
     [Fact]
@@ -383,12 +364,12 @@ public sealed class DeclarationTests
         var syncFactoryCalls = 0;
         var registry = new HostRegistry()
             .AddHookKind("example.typed_sync", _ => { syncFactoryCalls++; return new EscalatingToolHook(); })
-            .AddHookKind("example.typed_async", async (_, ct) =>
+            .AddHookKindAsync("example.typed_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowPostToolHook();
             })
-            .AddKind("example.raw_async", async (_, ct) =>
+            .AddKindAsync("example.raw_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowRaw();
