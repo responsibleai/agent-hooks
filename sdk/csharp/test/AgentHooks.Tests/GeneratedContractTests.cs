@@ -32,15 +32,15 @@ public sealed class GeneratedContractTests
     private static Type VerdictType(string path)
     {
         var json = JsonNode.Parse(File.ReadAllText(path))!;
-        if (json["decision"]!.GetValue<string>() != "transform") return typeof(Draft.NonTransformVerdict);
+        if (json["decision"]!.GetValue<string>() != "transform") return typeof(Draft.INonTransformVerdict);
         return json["transform"]!.AsObject().Single().Key switch
         {
-            "input" => typeof(Draft.TransformVerdictInputHookTransform),
-            "messages" => typeof(Draft.TransformVerdictPreModelHookTransform),
-            "response" => typeof(Draft.TransformVerdictPostModelHookTransform),
-            "args" => typeof(Draft.TransformVerdictPreToolHookTransform),
-            "value" => typeof(Draft.TransformVerdictPostToolHookTransform),
-            "output" => typeof(Draft.TransformVerdictOutputHookTransform),
+            "input" => typeof(Draft.InputTransformVerdict),
+            "messages" => typeof(Draft.PreModelTransformVerdict),
+            "response" => typeof(Draft.PostModelTransformVerdict),
+            "args" => typeof(Draft.PreToolTransformVerdict),
+            "value" => typeof(Draft.PostToolTransformVerdict),
+            "output" => typeof(Draft.OutputTransformVerdict),
             var key => throw new InvalidOperationException($"Unexpected transform example: {key}"),
         };
     }
@@ -134,7 +134,7 @@ public sealed class GeneratedContractTests
     {
         var response = JsonSerializer.Deserialize<Draft.InputHookResponse>(
             """{"verdict":{"decision":"transform","transform":{"input":{"role":"user","content":["redacted"]}}}}""")!;
-        var transform = Assert.IsType<Draft.TransformVerdictInputHookTransform>(response.Verdict);
+        var transform = Assert.IsType<Draft.InputTransformVerdict>(response.Verdict);
         Assert.Equal(Draft.InputRole.User, transform.Transform.Input.Role);
         Assert.Equal("redacted", transform.Transform.Input.Content[0].GetString());
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.AgentStartupHookResponse>(

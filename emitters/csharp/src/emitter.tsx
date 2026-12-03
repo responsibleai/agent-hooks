@@ -26,8 +26,17 @@ export const $lib = createTypeSpecLibrary({
   diagnostics: {},
 });
 
+/** Discriminated unions emitted as closed abstract classes rather than I-prefixed interfaces. */
+const ABSTRACT_UNIONS = new Set(["AgentContext", "Surface", "ApprovalResolution"]);
+
 type Declaration = Model | Enum | Union;
-type UnionContractInfo = ReturnType<typeof unionInfo>;
+interface UnionContractInfo {
+  readonly type: Union;
+  readonly baseName: string;
+  readonly models: Model[];
+  readonly discriminator: string;
+  readonly exclusive: boolean;
+}
 
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
@@ -49,6 +58,10 @@ function closed(type: Model): boolean {
   return type.indexer !== undefined && isNeverType(type.indexer.value);
 }
 
+function isDictionaryModel(type: Model): boolean {
+  return !closed(type) && type.properties.size === 0;
+}
+
 /**
  * An anonymous `{ ...Named; ...Record<never> }` closes a named model for
  * validation only; C# reuses the named contract.
@@ -58,6 +71,25 @@ function closedProjection(type: Type): Model | undefined {
   const sources = new Set([...type.properties.values()].map((property) => property.sourceProperty?.model));
   const [source] = sources;
   return sources.size === 1 && source?.name && source.properties.size === type.properties.size ? source : undefined;
+}
+
+function modelBaseName(type: Declaration, hint: string, policy: ReturnType<typeof cs.createCSharpNamePolicy>): string {
+  if (type.kind === "Model") {
+    const templateArguments = type.templateMapper?.args;
+    if (templateArguments) {
+      const argNames = templateArguments.map((arg) => {
+        if (!("name" in arg) || typeof arg.name !== "string" || !arg.name) {
+          throw new Error("Unsupported unnamed template argument.");
+        }
+        return arg.name;
+      });
+      if (type.name === "TransformVerdict" && argNames.length === 1) {
+        return policy.getName(`${argNames[0].replace(/(?:Hook)?Transform$/, "")}TransformVerdict`, "class");
+      }
+      return policy.getName(`${type.name}${argNames.join("")}`, "class");
+    }
+  }
+  return policy.getName(type.name || hint, "class");
 }
 
 /**
@@ -86,17 +118,7 @@ function contracts(program: Program) {
       return visit(projected, hint);
     }
     if (names.has(type)) return;
-    const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.name;
-    const name = policy.getName(
-      templateArguments
-        ? `${sourceName}${templateArguments.map((arg) => {
-          if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
-          return arg.name;
-        }).join("")}`
-        : sourceName || hint,
-      "class",
-    );
+    const name = modelBaseName(type, hint, policy);
     if (usedNames.has(name)) throw new Error(`Duplicate C# contract name: ${name}`);
     usedNames.add(name);
     if (type.kind === "Enum") {
@@ -152,10 +174,39 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { names, aliases, handlers };
+
+  const rawUnions = [...names.keys()]
+    .filter((type): type is Union => type.kind === "Union")
+    .map(unionBaseInfo);
+  const unionMembershipCount = new Map<Model, number>();
+  for (const info of rawUnions) {
+    for (const model of info.models) {
+      unionMembershipCount.set(model, (unionMembershipCount.get(model) ?? 0) + 1);
+    }
+  }
+  const unions: UnionContractInfo[] = rawUnions.map((info) => {
+    const baseName = names.get(info.type)!;
+    const exclusive = ABSTRACT_UNIONS.has(baseName);
+    if (exclusive) {
+      for (const model of info.models) {
+        if ((unionMembershipCount.get(model) ?? 0) > 1 || isDictionaryModel(model)) {
+          throw new Error(`Abstract union ${baseName} cannot include shared or dictionary variant ${model.name}.`);
+        }
+      }
+      return { ...info, baseName, exclusive };
+    }
+    const newName = `I${baseName}`;
+    usedNames.delete(baseName);
+    if (usedNames.has(newName)) throw new Error(`Duplicate C# contract name: ${newName}`);
+    usedNames.add(newName);
+    names.set(info.type, newName);
+    return { ...info, baseName, exclusive };
+  });
+
+  return { names, aliases, handlers, unions };
 }
 
-function unionInfo(type: Union) {
+function unionBaseInfo(type: Union) {
   const models = [...type.variants.values()].map((variant) => unwrap(variant.type));
   if (!models.every((variant): variant is Model => variant.kind === "Model")) {
     throw new Error(`Unsupported non-model union: ${type.name}`);
@@ -253,8 +304,8 @@ function ContractProperty(props: { type: ModelProperty }): Children {
 }
 
 function UnionContract(props: { type: Union; name: string; info: UnionContractInfo }): Children {
-  const { models, discriminator } = props.info;
-  const name = `${props.name}JsonConverter`;
+  const { baseName, models, discriminator, exclusive } = props.info;
+  const converterName = `${baseName}JsonConverter`;
   const reference = <cs.Reference refkey={ef.efRefkey(props.type)} />;
   const defaultModel = models.find((model) => model.properties.get(discriminator)!.optional);
   const defaultType = defaultModel ? code`typeof(${<ef.TypeExpression type={defaultModel} />})` : "null";
@@ -263,11 +314,17 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
       {code`Discriminated union selected by the <c>${discriminator}</c> property.`}
     </cs.DocSummary>
   );
+  const converterAttr = <JsonConverterAttribute name={converterName} />;
   return <>
-    <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
-      attributes={[<JsonConverterAttribute name={name} />]} doc={doc} />
+    {exclusive
+      ? <cs.ClassDeclaration public abstract name={props.name} refkey={ef.efRefkey(props.type)}
+          attributes={[converterAttr]} doc={doc}>
+          <cs.Constructor internal />
+        </cs.ClassDeclaration>
+      : <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
+          attributes={[converterAttr]} doc={doc} />}
     <hbr /><hbr />
-    <JsonConverterDeclaration name={name}
+    <JsonConverterDeclaration name={converterName}
       baseType={code`DiscriminatedUnionJsonConverter<${reference}>`}
       doc={<cs.DocSummary>{code`JSON converter for the <see cref="${props.name}" /> discriminated union.`}</cs.DocSummary>}
       baseArguments={[
@@ -287,20 +344,31 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
   </>;
 }
 
-function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
-  const interfaces = props.unions.filter((union) => union.models.includes(props.type))
+function ModelContract(props: {
+  type: Model;
+  name: string;
+  unions: UnionContractInfo[];
+  partial?: boolean;
+}): Children {
+  const matchingUnions = props.unions.filter((union) => union.models.includes(props.type));
+  const exclusiveUnion = matchingUnions.find((union) => union.exclusive);
+  const interfaces = matchingUnions
+    .filter((union) => !union.exclusive)
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
+  const unionBaseType = exclusiveUnion ? <cs.Reference refkey={ef.efRefkey(exclusiveUnion.type)} /> : undefined;
   // The framework owns ordinary model declarations. Alloy supplies dictionaries
   // and extension-data members, which the C# framework does not yet expose.
   if (closed(props.type)) {
     return <ef.ClassDeclaration public sealed partial={props.partial} type={props.type} name={props.name}
-      jsonAttributes interfaceTypes={interfaces}
+      jsonAttributes baseType={unionBaseType} interfaceTypes={interfaces}
       attributes={[<cs.Attribute name="JsonUnmappedMemberHandling" args={["JsonUnmappedMemberHandling.Disallow"]} />]} />;
   }
-  const dictionary = props.type.properties.size === 0;
-  return <cs.ClassDeclaration public sealed name={props.name} refkey={ef.efRefkey(props.type)}
-    interfaceTypes={interfaces}
-    baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
+  const dictionary = isDictionaryModel(props.type);
+  const baseType = dictionary
+    ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>`
+    : unionBaseType;
+  return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
+    baseType={baseType} interfaceTypes={interfaces}
     doc={xmlDocComments(props.type)}>
     <For each={[...props.type.properties.values()]} doubleHardline>
       {(property) => <ef.Property type={property} jsonAttributes />}
@@ -318,9 +386,8 @@ const header = "// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-gen
 
 function GeneratedContracts(): Children {
   const { program } = useTsp();
-  const { names, aliases, handlers } = contracts(program);
+  const { names, aliases, handlers, unions } = contracts(program);
   const points = resolvePointMetadata(program);
-  const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
   const approvalRequest = approvalOperation
