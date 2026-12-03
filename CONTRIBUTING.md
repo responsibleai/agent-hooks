@@ -103,7 +103,8 @@ differs from the generated text.
   `@typespec/json-schema` emits Draft 2020-12 directly. It is a dependency
   of `spec/draft/package.json` and, for the released bundles, of the
   repository root. Use Node.js 22 or later for this tooling.
-- Use `integer` for integer fields and `float64` for fractional values,
+- Use `safeint` for integer fields (matching the I-JSON `±(2^53 − 1)` domain)
+  and `float64` for fractional values,
   `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@format`,
   `@minLength`, `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems`
   for other constraints. Optional properties use `?`; nullable values

@@ -58,7 +58,7 @@ model VerdictSlot {
   ...Record<never>;
 
   @minValue(0)
-  index: integer;
+  index: safeint;
 
   decision: Decision;
   reason?: string;
@@ -155,7 +155,7 @@ model InterceptionRecord {
   session_id: string;
 
   /** ctx.sequence — total order of records within the session (§12.2.3). */
-  sequence: integer;
+  sequence: safeint;
 
   /**
    * OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
@@ -175,7 +175,7 @@ model InterceptionRecord {
    * host-synthesized verdict.
    */
   @minValue(0)
-  decided_by?: integer | null;
+  decided_by?: safeint | null;
 
   /** The composition profile and knobs in effect for this emission (§7.1). */
   composition: {
@@ -209,5 +209,5 @@ model InterceptionRecord {
 
   /** Number of interceptors registered at emission time (§10.3). */
   @minValue(0)
-  interceptors_registered: integer;
+  interceptors_registered: safeint;
 }

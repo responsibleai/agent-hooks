@@ -331,7 +331,8 @@ function GeneratedContracts(): Children {
     .forTypeKind("Scalar", {
       reference: ({ type, default: fallback }) => {
         const { $ } = useTsp();
-        return $.scalar.getStdBase(type)?.name === "integer" ? "long" : fallback;
+        const std = $.scalar.getStdBase(type)?.name;
+        return std === "safeint" || std === "integer" ? "long" : fallback;
       },
     });
   for (const [type] of names) {
