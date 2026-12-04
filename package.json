@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build",
+    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build && tsp compile conformance/draft",
     "check-for-changed-files": "node scripts/check-for-changed-files.js",
     "check:schema:equivalence": "pnpm --dir spec/scripts run check:schema:equivalence"
   }

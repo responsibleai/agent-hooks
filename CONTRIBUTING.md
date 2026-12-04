@@ -93,6 +93,15 @@ what validators, the conformance kit and the SDK mirrors consume. Do not
 edit it by hand; the `lint` and `drift` checks fail on any byte that
 differs from the generated text.
 
+The draft conformance vector schema is independently defined in
+`conformance/draft/schema/src/vectors.tsp`. After the spec build,
+`pnpm generate` compiles `conformance/draft/main.tsp` with its own
+`tspconfig.yaml`, emitting the existing `conformance/draft/vectors.schema.json`
+directly. It uses spec schema references, not copied spec definitions, and
+does not run language emitters. Commit its source and generated JSON together;
+the same `drift` check covers both. See
+[`conformance/draft/schema/README.md`](conformance/draft/schema/README.md).
+
 - Draft payload sources are TypeSpec models, enums, scalars and unions:
   `agent-context.tsp`, `verdict.tsp`, `hook-responses.tsp`, `approval.tsp`,
   `interception-record.tsp`, `host-declaration.tsp`, plus shared types.
@@ -122,7 +131,7 @@ differs from the generated text.
   through native property defaults (`property?: Type = value`), not runtime
   default insertion.
 - `spec/draft/main.tsp` and `spec/draft/tspconfig.yaml` are the single
-  compilation entry point for every draft output: the native JSON Schema
+  compilation entry point for every draft spec output: the native JSON Schema
   emitter and any language emitter under `emitters/`
   ([emitters/README.md](emitters/README.md)). `spec/draft` is a private
   workspace package, `@agent-hooks/spec-draft`, that depends on every
@@ -139,12 +148,12 @@ differs from the generated text.
 ```bash
 pnpm install
 pnpm build                    # build everything, including every SDK, in dependency order
-pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
+pnpm generate                 # emitters/*, spec/draft, and the draft conformance vector schema
 pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
 ```
 
-Every generated folder is rebuilt from scratch, so output for a removed type
+Every generated spec folder is rebuilt from scratch, so output for a removed type
 disappears: each language emitter empties its own output folder, and the
 `spec/draft` build clears `spec/draft/schema/generated/` (the JSON Schema
 emitter never deletes) before compiling. The `drift` job runs

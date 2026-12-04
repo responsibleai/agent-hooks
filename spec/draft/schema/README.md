@@ -54,6 +54,11 @@ pnpm run check:schema:equivalence --old <git-ref> --structural-diff
 script of `spec/draft/package.json`: it clears `generated/` (the JSON Schema
 emitter never deletes stale files), then runs the native CLI, `tsp compile .`;
 nothing parses or transforms emitted JSON.
+The root command then independently compiles the draft conformance vector
+schema from `conformance/draft/schema/src/vectors.tsp` to its existing
+`conformance/draft/vectors.schema.json` path. That compilation uses only the
+JSON Schema emitter and is covered by the same drift check; conformance
+types do not become spec schemas or SDK contracts.
 `tsp compile spec/X.Y --emit @typespec/json-schema` regenerates a released
 TypeSpec bundle. The `drift` check runs `pnpm generate`, then
 `pnpm check-for-changed-files`, which fails if the working tree has any
