@@ -552,7 +552,8 @@ UTF-16 surrogates, non-finite numbers, and excessive depth),
 `Jcs.Canonicalize(JsonNode?)`, and `Jcs.ContextIdentity(JsonObject)`. Like the
 other SDKs, `Jcs` enforces the I-JSON ±(2^53−1) integer domain and throws
 `HookException(HostErrors.ContextInvalid, ...)` rather than silently rounding
-64-bit integers. `HookEmitter.SpecVersion` exposes `"agent-hooks/draft"`.
+64-bit integers. `HookEmitter.LatestSpecVersion` returns `SpecVersion.Draft`
+(`"agent-hooks/draft"` on the wire).
 
 ## Host declarations
 

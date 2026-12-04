@@ -63,8 +63,8 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   typed in-process `HookVerdict` (`Decision`, `Reason`, untruncated `Message`,
   `Warnings`, `ResultLabels`, `Evidence`, `IsLiftable`, and `Raw`), and the
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
-  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
-  `"agent-hooks/draft"`.
+  flow at the wire JSON level. `HookEmitter.LatestSpecVersion` returns
+  `SpecVersion.Draft` (`"agent-hooks/draft"` on the wire).
 - `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so
