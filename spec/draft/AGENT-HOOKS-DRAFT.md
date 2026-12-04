@@ -1369,7 +1369,7 @@ the bound itself never blocks canonicalisation.
 `profiles` values are objects whose only members are the knobs that
 profile consults, each a non-empty set of supported values. An absent
 knob member means the default value only. The capability list is the
-`conformance/draft/vectors.schema.json` enum with `buffered_output` removed
+`conformance/draft/schema/generated/vectors.schema.json` enum with `buffered_output` removed
 (it is the boolean member above) and `host_declaration` added
 (§7.7.9).
 
@@ -2140,7 +2140,7 @@ A host claims conformance by:
 3. Passing 100% of non-skipped vectors and attaching the report.
 
 Vectors are language-agnostic JSON under `conformance/draft/vectors/` validated by
-`conformance/draft/vectors.schema.json`; vectors that exercise composition
+`conformance/draft/schema/generated/vectors.schema.json`; vectors that exercise composition
 carry the profile/knobs they apply to. The golden identity vectors
 apply only when the declared provider is `jcs-sha256`. Per-language CTK
 runners are provided under `sdk/<lang>/`.

@@ -462,7 +462,7 @@
                 "incremental_output",
                 "host_declaration"
             ],
-            "description": "The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
+            "description": "The conformance capability vocabulary (§13.1, conformance/draft/schema/generated/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
         },
         "ProfileSupport": {
             "type": "object",
