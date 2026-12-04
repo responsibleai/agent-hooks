@@ -104,9 +104,11 @@ differs from the generated text.
   of `spec/draft/package.json` and, for the released bundles, of the
   repository root. Use Node.js 22 or later for this tooling.
 - Use `integer` for integer fields and `float64` for fractional values,
-  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@format`,
-  `@minLength`, `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems`
-  for other constraints. Optional properties use `?`; nullable values
+  and native TypeSpec scalars such as `utcDateTime` instead of `@format`
+  on `string` where one exists. Use `@minValue`/`@maxValue` for numeric
+  bounds, and `@pattern`, `@minLength`, `@maxLength`, `@minItems`,
+  `@maxItems` and `@uniqueItems` for other constraints; reserve `@format`
+  for formats without a native scalar. Optional properties use `?`; nullable values
   explicitly include `| null`. Close individual models with
   `...Record<never>`, not global object sealing. Use `Record<unknown>` for
   explicitly open objects.
