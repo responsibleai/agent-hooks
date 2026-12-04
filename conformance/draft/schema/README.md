@@ -1,16 +1,20 @@
 # Draft vector schema source
 
 Edit [`src/vectors.tsp`](src/vectors.tsp), not the generated
-[`../vectors.schema.json`](../vectors.schema.json). Run `pnpm generate`
+[`generated/vectors.schema.json`](generated/vectors.schema.json). Run `pnpm generate`
 at the repository root and commit both source and output. The existing
 `schema-drift` workflow regenerates this schema alongside the spec outputs
 and fails on uncommitted changes with `pnpm check-for-changed-files`.
-The frozen `conformance/0.1/` bundle is not regenerated.
+The layout mirrors `spec/draft/schema/` (`src/` and `generated/`).
+This schema validates the draft suite, `conformance/draft/vectors/`; the
+frozen `conformance/0.1/` bundle keeps its own committed schema and is not
+regenerated. `pnpm generate` clears `generated/` before compiling, so no
+stale output survives.
 
 `conformance/draft/main.tsp` and `tspconfig.yaml` use the same native
 `@typespec/json-schema` emitter as `spec/draft/`, but compile independently
 and emit no SDK contracts. The root model's escaped name, `vectors.schema`,
-keeps the existing output filename and schema identity. Only that root uses
+keeps the output filename and the draft schema identity (`$id`). Only that root uses
 `@jsonSchema`; helper types remain in its `$defs`. To regenerate this schema
 alone, run `pnpm exec tsp compile conformance/draft`.
 
@@ -25,7 +29,9 @@ without copying spec models into conformance tooling.
 
 This is a source-format refactor with one deliberate vector contract
 narrowing (below). The native
-emitter changes the JSON representation, so output is not byte-identical:
+emitter changes the JSON representation, so output is not byte-identical,
+and the file moves from `conformance/draft/vectors.schema.json` to
+`conformance/draft/schema/generated/vectors.schema.json`:
 
 - Formatting uses four spaces, reordered keywords and no final newline.
 - Named helpers and enums move into `$defs`, with corresponding local

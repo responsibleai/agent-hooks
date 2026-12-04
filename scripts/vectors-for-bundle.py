@@ -4,8 +4,10 @@
 """List one versioned conformance suite or print its committed grammar.
 
 Released suites live under conformance/<MAJOR.MINOR>/; the draft suite
-lives under conformance/draft/. No grammar rewriting or fixture relabeling
-is needed: each suite already names its matching specification bundle.
+lives under conformance/draft/, with its grammar generated at
+conformance/draft/schema/generated/vectors.schema.json. No grammar rewriting or
+fixture relabeling is needed: each suite already names its matching
+specification bundle.
 
 Usage: vectors-for-bundle.py (list|grammar) <bundle> [--root <repository-root>]
 """
@@ -41,11 +43,17 @@ def vectors_of(root: Path, bundle: str) -> list[Path]:
     return paths
 
 
+def grammar_path(root: Path, bundle: str) -> Path:
+    """Where the bundle's vector grammar is committed."""
+    if bundle == DRAFT:
+        return root / "conformance" / DRAFT / "schema" / "generated" / "vectors.schema.json"
+    return root / "conformance" / bundle / "vectors.schema.json"
+
+
 def grammar_for(root: Path, bundle: str) -> dict:
     """The committed grammar for the selected bundle."""
     check_bundle(root, bundle)
-    path = root / "conformance" / bundle / "vectors.schema.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(grammar_path(root, bundle).read_text(encoding="utf-8"))
 
 
 def main(argv: list[str]) -> int:

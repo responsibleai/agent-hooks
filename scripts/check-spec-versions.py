@@ -291,7 +291,11 @@ def check_conformance(root: Path, versions: set[str]) -> list[str]:
     for version in sorted(versions | {"draft"}):
         suite = conformance / version
         rel_suite = suite.relative_to(root).as_posix()
-        schema_path = suite / "vectors.schema.json"
+        schema_path = (
+            conformance / "draft/schema/generated/vectors.schema.json"
+            if version == "draft"
+            else suite / "vectors.schema.json"
+        )
         schema = load(schema_path)
         expected_id = ID_ORIGIN + (
             "draft/conformance/vectors.schema.json"

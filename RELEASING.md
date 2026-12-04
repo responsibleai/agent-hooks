@@ -78,9 +78,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    pnpm --filter @agent-hooks/docs build
    for version in 0.1 draft; do
      root="spec/$version/schema/generated"
+     schema="conformance/$version/vectors.schema.json"
+     [ "$version" = draft ] && schema="conformance/draft/schema/generated/vectors.schema.json"
      mapfile -t refs < <(find "$root" -name '*.json' | sed 's/^/-r=/')
      pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-       -s "conformance/$version/vectors.schema.json" "${refs[@]}" \
+       -s "$schema" "${refs[@]}" \
        -d "conformance/$version/vectors/*.json"
    done
    cd spec/scripts

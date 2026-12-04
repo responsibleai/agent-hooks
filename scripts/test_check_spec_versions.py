@@ -77,6 +77,13 @@ def bundle(root: Path, name: str, layout: str) -> Path:
     return folder
 
 
+def vector_schema(version: str) -> str:
+    """The suite's vector schema; the draft's is generated outside its suite."""
+    if version == "draft":
+        return "conformance/draft/schema/generated/vectors.schema.json"
+    return f"conformance/{version}/vectors.schema.json"
+
+
 def conformance(root: Path) -> None:
     """Versioned suites plus released golden files."""
     (root / "conformance/golden").mkdir(parents=True)
@@ -87,8 +94,9 @@ def conformance(root: Path) -> None:
         suite = root / "conformance" / version
         (suite / "vectors").mkdir(parents=True)
         published = "draft" if version == "draft" else f"v{version}"
+        (root / vector_schema(version)).parent.mkdir(parents=True, exist_ok=True)
         write(
-            f"conformance/{version}/vectors.schema.json",
+            vector_schema(version),
             {"$id": f"{ID_ORIGIN}{published}/conformance/vectors.schema.json"},
         )
         write(
@@ -123,7 +131,8 @@ def add_suite(root: Path, version: str) -> None:
     suite = root / "conformance" / version
     (suite / "vectors").mkdir(parents=True, exist_ok=True)
     published = "draft" if version == "draft" else f"v{version}"
-    (suite / "vectors.schema.json").write_text(
+    (root / vector_schema(version)).parent.mkdir(parents=True, exist_ok=True)
+    (root / vector_schema(version)).write_text(
         json.dumps({"$id": f"{ID_ORIGIN}{published}/conformance/vectors.schema.json"}),
         encoding="utf-8",
     )
