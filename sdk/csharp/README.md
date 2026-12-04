@@ -173,7 +173,7 @@ HookEmitter emitter = HookEmitter.FromDeclarationFile("agent-hooks.json", regist
 
 `HookEmitter.ValidateDeclaration` / `ValidateDeclarationFile` validates and
 resolves defaults (including optional `validateConfig` callbacks) without
-invoking factories, and `emitter.Declaration` exposes the resolved typed
+invoking factories, and `emitter.GetDeclaration()` returns a copy of the resolved typed
 `Draft.HostDeclaration`. `HookEmitter.FromDeclaration` / `FromDeclarationAsync`
 also accept JSON text, file paths, or a generated `Draft.HostDeclaration`, and
 `HostRegistry` supports `AddKind`, `AddHookKind`, `AddKindAsync`,

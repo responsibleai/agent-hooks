@@ -435,10 +435,11 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Gets a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
+    /// Returns a new copy of the resolved typed declaration (every default filled), or <see langword="null" />
     /// when built programmatically.
     /// </summary>
-    public Draft.HostDeclaration? Declaration =>
+    /// <returns>A fresh, caller-owned <see cref="Draft.HostDeclaration" /> on each call.</returns>
+    public Draft.HostDeclaration? GetDeclaration() =>
         _resolvedDeclarationJson is null
             ? null
             : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
