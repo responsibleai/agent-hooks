@@ -128,8 +128,7 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  @format("date-time")
-  timestamp: string;
+  timestamp: utcDateTime;
 
   @minValue(0)
   sequence: integer;
@@ -148,8 +147,7 @@ model ContextMetadata {
     @minLength(1)
     id: string;
 
-    @format("date-time")
-    started_at?: string;
+    started_at?: offsetDateTime;
 
     @minValue(0)
     turn?: integer;

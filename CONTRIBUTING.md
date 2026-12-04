@@ -43,7 +43,8 @@
 ## Node.js tooling
 
 Use Node.js 22 or later and pnpm at the version pinned in the root
-`package.json` (`npm install --global pnpm@12.21.0` if needed). From
+`package.json`; mise installs that version from its `packageManager`
+field (see [Local toolchain setup](#local-toolchain-setup)). From
 the repository root, run `pnpm install` once for the workspace. Commit
 dependency updates in the root `pnpm-lock.yaml`. CI uses `.github/actions/setup`
 to configure Node.js 26.13.1, the pinned pnpm version, and caching, then
@@ -86,9 +87,11 @@ differs from the generated text.
   of `spec/draft/package.json` and, for the released bundles, of the
   repository root. Use Node.js 22 or later for this tooling.
 - Use `integer` for integer fields and `float64` for fractional values,
-  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@format`,
-  `@minLength`, `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems`
-  for other constraints. Optional properties use `?`; nullable values
+  and native TypeSpec scalars such as `utcDateTime` instead of `@format`
+  on `string` where one exists. Use `@minValue`/`@maxValue` for numeric
+  bounds, and `@pattern`, `@minLength`, `@maxLength`, `@minItems`,
+  `@maxItems` and `@uniqueItems` for other constraints; reserve `@format`
+  for formats without a native scalar. Optional properties use `?`; nullable values
   explicitly include `| null`. Close individual models with
   `...Record<never>`, not global object sealing. Use `Record<unknown>` for
   explicitly open objects.
@@ -148,6 +151,8 @@ With [mise](https://mise.jdx.dev/) installed, run from the repository root:
 ```bash
 mise trust
 mise install
+pnpm install
+pnpm build
 ```
 
 Activate mise in your shell, or prefix commands with `mise exec --`.

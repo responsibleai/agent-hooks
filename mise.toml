@@ -5,3 +5,6 @@ node = "22.23.5"
 python = "3.12.16"
 dotnet = "8.0.428"
 uv = "0.13.8"
+[settings]
+# pnpm comes from the packageManager field of the root package.json.
+idiomatic_version_file_enable_tools = ["pnpm"]

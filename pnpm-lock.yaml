@@ -353,6 +353,12 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  sdk/csharp:
+    devDependencies:
+      '@agent-hooks/spec-draft':
+        specifier: workspace:*
+        version: link:../../spec/draft
+
 packages:
 
   '@alloy-js/babel-plugin-jsx-dom-expressions@0.40.0':
