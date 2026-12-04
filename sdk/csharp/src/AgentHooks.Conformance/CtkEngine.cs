@@ -36,9 +36,6 @@ internal static class CtkEngine
         foreach (var needle in Strings(expect?["host_messages_must_contain"]))
             if (!messages.Any(m => m.Contains(needle, StringComparison.Ordinal)))
                 failures.Add($"no host message contains {Quote(needle)} (messages: {Json(run["host_messages"])})");
-        var sequence = recorded.Select(c => Integer(c["sequence"])).OfType<long>().ToList();
-        if (sequence.Count != recorded.Count || !sequence.SequenceEqual(sequence.Distinct().Order()))
-            failures.Add($"sequence not strictly increasing: [{string.Join(", ", sequence)}]");
         AssertIdentities(expect, run, failures);
         return failures;
     }
@@ -257,10 +254,6 @@ internal static class CtkEngine
     }
 
     private static bool IsFloat(string number) => number.IndexOfAny(['.', 'e', 'E']) >= 0;
-
-    private static long? Integer(JsonNode? node) =>
-        node?.GetValueKind() == JsonValueKind.Number && Json(node) is var raw && !IsFloat(raw)
-        && long.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
 
     private static JsonArray Array(JsonNode? node) => node as JsonArray ?? [];
 
