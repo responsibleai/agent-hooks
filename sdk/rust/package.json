@@ -1,0 +1,7 @@
+{
+  "name": "@agent-hooks/sdk-rust",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --locked --workspace --release"
+  }
+}
