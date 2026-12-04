@@ -53,8 +53,7 @@ model `vectors.schema` {
   /**
    * The first specification version whose test set ships this vector. Absent means the vector is part of the released set, which the gating runs use against the newest released version. `draft` marks a vector of the working test set for the next version: it runs under agent-hooks/draft only, and a harness under a released version skips it with the reason "draft-only vector; see #188".
    */
-  @pattern("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$|^draft$")
-  introduced_in?: string;
+  introduced_in?: IntroducedIn;
 
   /** Enforcement mode the harness MUST set for this run (§8). */
   mode?: Mode = Mode.Enforce;
@@ -365,6 +364,12 @@ model Expect {
      */
     present?: string[];
   }[];
+}
+
+/** Specification versions a vector may name in introduced_in; extend when a version is released. */
+enum IntroducedIn {
+  V0_1: "0.1",
+  Draft: "draft",
 }
 
 enum Mode {

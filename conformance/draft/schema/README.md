@@ -23,7 +23,8 @@ without copying spec models into conformance tooling.
 
 ## Migration equivalence
 
-This is a source-format refactor, not a vector contract change. The native
+This is a source-format refactor with one deliberate vector contract
+narrowing (below). The native
 emitter changes the JSON representation, so output is not byte-identical:
 
 - Formatting uses four spaces, reordered keywords and no final newline.
@@ -42,8 +43,11 @@ emitter changes the JSON representation, so output is not byte-identical:
   constants and null. Posture outcome enums gain the redundant
   `type: "string"`.
 
-Schema identity, external references, accepted values, required properties,
-defaults, titles and descriptions are preserved.
+Schema identity, external references, required properties, defaults, titles
+and descriptions are preserved. Accepted values are preserved except for one
+deliberate narrowing: `introduced_in` was any `MAJOR.MINOR` string or
+`draft`; it is now the `IntroducedIn` enum, exactly `"0.1"` or `"draft"`.
+Add a member to that enum when a specification version is released.
 
 The draft vector contract already references
 `https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json`,
