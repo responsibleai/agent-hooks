@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace AgentHooks.Contracts.Draft;
@@ -33,7 +34,8 @@ public sealed class AgentStartupRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -119,7 +121,8 @@ public sealed class ContextMetadataSession
 
     [JsonPropertyName("started_at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? StartedAt { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public DateTimeOffset? StartedAt { get; set; }
 
     [JsonPropertyName("turn")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -249,7 +252,8 @@ public sealed class InputRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -340,7 +344,8 @@ public sealed class PreModelCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -449,11 +454,6 @@ public sealed class ToolDecl
 }
 
 /// <summary>
-/// An open JSON object, not an arbitrary JSON value.
-/// </summary>
-public sealed class JsonObject : Dictionary<string, JsonElement> {}
-
-/// <summary>
 /// Conditional payload of pre_model_call and post_model_call (§4.2).
 /// </summary>
 public sealed class Model
@@ -495,7 +495,8 @@ public sealed class PostModelCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -646,7 +647,8 @@ public sealed class PreToolCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -746,7 +748,8 @@ public sealed class PostToolCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -846,7 +849,8 @@ public sealed class OutputRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -934,7 +938,8 @@ public sealed class AgentShutdownRequest
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -1985,7 +1990,8 @@ public sealed class AgentStartupContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2060,7 +2066,8 @@ public sealed class InputContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2133,7 +2140,8 @@ public sealed class PreModelCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2219,7 +2227,8 @@ public sealed class PostModelCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2305,7 +2314,8 @@ public sealed class PreToolCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2380,7 +2390,8 @@ public sealed class PostToolCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2458,7 +2469,8 @@ public sealed class OutputContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2531,7 +2543,8 @@ public sealed class AgentShutdownContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    public required string Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public required DateTimeOffset Timestamp { get; set; }
 
     [JsonPropertyName("sequence")]
     [JsonConverter(typeof(BigIntegerJsonConverter))]
@@ -2645,12 +2658,13 @@ public sealed class InterceptionRecord
     public required BigInteger Sequence { get; set; }
 
     /// <summary>
-    /// OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
+    /// OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
     /// when the context lacked the field.
     /// </summary>
     [JsonPropertyName("timestamp")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Timestamp { get; set; }
+    [JsonConverter(typeof(DateTimeJsonConverter))]
+    public DateTimeOffset? Timestamp { get; set; }
 
     /// <summary>
     /// OPTIONAL. W3C Trace Context identifiers echoed from the context's optional
