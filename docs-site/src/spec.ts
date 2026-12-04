@@ -65,7 +65,7 @@ export function specPages(root: string): SpecPage[] {
  * Maps each published path under /schema/ to its source file: every JSON
  * document with an $id in a bundle (outside src/, examples/ and installed
  * node_modules/), each released conformance/<bundle>/vectors.schema.json, the
- * draft's conformance/draft/schema/generated/vectors.schema.json, and the
+ * draft's conformance/schema/generated/vectors.schema.json, and the
  * bundle's path grammar.
  */
 export function schemaFiles(root: string): Map<string, string> {
@@ -115,7 +115,7 @@ export function schemaFiles(root: string): Map<string, string> {
     if (existsSync(grammar)) publish(`${prefix}/path-grammar.abnf`, grammar);
     publishById(
       bundle === "draft"
-        ? join(root, "conformance", "draft", "schema", "generated", "vectors.schema.json")
+        ? join(root, "conformance", "schema", "generated", "vectors.schema.json")
         : join(root, "conformance", bundle, "vectors.schema.json"),
     );
   }

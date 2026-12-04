@@ -4,5 +4,5 @@ emit:
   - "@typespec/json-schema"
 options:
   "@typespec/json-schema":
-    emitter-output-dir: "{project-root}/schema/generated"
+    emitter-output-dir: "{project-root}/../schema/generated"
     file-type: json

@@ -54,7 +54,7 @@ class VectorsForBundleTest(unittest.TestCase):
     def test_each_grammar_is_its_committed_file(self) -> None:
         paths = {
             "0.1": "conformance/0.1/vectors.schema.json",
-            "draft": "conformance/draft/schema/generated/vectors.schema.json",
+            "draft": "conformance/schema/generated/vectors.schema.json",
         }
         for bundle, relative in paths.items():
             path = self.root / relative
