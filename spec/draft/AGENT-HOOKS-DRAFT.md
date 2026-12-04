@@ -2053,7 +2053,6 @@ tools concurrently. The contract is per tool call, not per batch:
    concurrently and MAY interleave. Within a single emission the
    declared composition profile (§7) governs dispatch; a sequential
    profile's fold remains strictly sequential.
-3. Interceptors MUST tolerate concurrent invocation across emissions
    within a session. A stateful interceptor (rate limiter, budget
    counter) owns its own synchronization; the host does not serialize
    emissions on its behalf.
