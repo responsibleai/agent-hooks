@@ -39,9 +39,9 @@ This proposal takes the existing `ContextMetadata` fields and proposes which fie
 | `timestamp` | Keep | Identifies when the context was created. |
 | `sequence` | Remove | May be known at the harness, but cannot be known at other execution layers. Moreover this is creating a false session, which should not be relied upon. | 
 | `agent.id` | Remove | Agent/workload identity must be established through verified tokens, not an identifier asserted in hook context. The existing agent-definition ID is not proof of authenticated identity. |
-| `agent.framework` | Update | Describes the runtime invoking the hook: an agent harness, gateway, or agent runtime layer. This is descriptive metadata, not an authenticated principal. |
+| `agent.framework` | Remove | The upstream agent framework may be unknown at the hook's execution layer, so it cannot be reliably populated or interpreted across hosts. |
 | `agent.name` | Remove | This field doesn't make sense outside the context of an agent harness |
-| `agent.version` | Update | Describes the version of the runtime invoking the hook, not its authenticated identity. |
+| `agent.version` | Remove | The upstream framework and its version may be unknown at the hook's execution layer, and a version without a framework is ambiguous. |
 | `session.id` | Remove | Unlikely to be known at other execution layers, Moreover this is creating a false session, which hook implementors cannot rely upon, since there ar eno clear semantics around session create |
 | `session.started_at` | Remove | same issues as session id. | 
 |`session.turn` | Remove | same issue as session id. |
@@ -59,11 +59,6 @@ model ContextMetadata {
   spec: "agent-hooks/draft";
   @format("date-time")
   timestamp: string;
-  agent: {
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-    version?: string;
-  };
   trace?: {
     trace_id?: string;
     span_id?: string;
@@ -71,7 +66,7 @@ model ContextMetadata {
 }
 ```
 
-The `agent` member now describes only the runtime framework and version. No identity object, credential, role, or claim fields are added to `HooksRequest`:
+`agent` is no longer defined context metadata. No identity object, credential, role, or claim fields are added to `HooksRequest`:
 
 ```typespec
 model HooksRequest {
@@ -90,6 +85,8 @@ schema-valid values with verified identity. It also prevents implementers from
 relying on spoofed or unverified identity information.
 
 The Sesssion & Sequence information is being removed because stateless gateways cannot reliably maintain or propagate session state across hook invocations. Additionally there are not well defined session or sequence semantics which will lead to divergent implementations and make these fields unreliable. MCP recently had this issue with sessions as well.
+
+The agent framework and version are removed because a gateway or other intermediary may not know which framework initiated the request or its version. Treating the intermediary itself as the framework would change the fields' meaning between execution layers.
 
 We are removing the Budget fields because we don't have a clear use case to validate these fields as we lead to 1.0. We will revisit adding these fields either to the context or as an extension.
 
@@ -112,10 +109,10 @@ this proposal does not define that integration.
 ### Recommendation (for discussion)
 
 Prefer **B**. Remove `agent.id`, `tenant.*`, and `actor.*` without adding a
-replacement identity object or token field. Keep runtime framework/version and
-trace identifiers solely as descriptive and correlation metadata. Authentication
-requirements, token formats, and verification profiles remain outside this
-proposal; hook context is not an authentication interface.
+replacement identity object or token field. Keep trace identifiers solely as
+correlation metadata. Authentication requirements, token formats, and
+verification profiles remain outside this proposal; hook context is not an
+authentication interface.
 
 ### Related decisions (optional)
 
@@ -137,8 +134,7 @@ validate the evidence for the identity on which a policy relies.
 Do not place authentication tokens or copied identity claims in context metadata
 or use extensions as a substitute for verified authentication. Keeping them out
 of serialized hook context reduces accidental exposure through logs and records.
-Runtime framework/version and trace IDs MUST NOT be treated as authentication
-or authorization evidence.
+Trace IDs MUST NOT be treated as authentication or authorization evidence.
 
 This change does not define a new authentication flow, change the host trust
 model, or change hook verdicts and the configured `on_error` behavior.
@@ -152,3 +148,11 @@ or authorization must use verified token-based identity outside hook context
 instead. The draft schemas and generated C# contracts change in this PR;
 released `spec/0.1/` and `conformance/0.1/` remain unchanged. The .NET SDK is
 migrated here; the other handwritten SDKs remain a follow-up.
+
+Removing `agent.framework` from the required projection changes every draft
+`jcs-sha256` context identity. `agent.version` was optional and did not
+participate in that projection.
+
+Request schemas remain open, so a legacy `agent` member can still be accepted
+as unrecognized data; it has no defined meaning and is excluded from the
+identity projection.

@@ -323,7 +323,6 @@ public sealed class HookEmitterTests
     {
         var calls = 0;
         var rawRequest = ContractSerializer.Serialize(PreToolCall());
-        rawRequest["agent"]!["version"] = "v-\uD800";
         rawRequest["timestamp"] = "2026-01-01T00:00:00Z\uD800";
         rawRequest["trace"] = new JsonObject { ["trace_id"] = "t-\uD800", ["span_id"] = "s-\uD800" };
         var requestEmitter = HookEmitter.CreateBuilder()
@@ -409,17 +408,17 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
-    public async Task RawWireEnvelopeHandlesNonObjectAgentAndTrace()
+    public async Task RawWireEnvelopePreservesRemovedAgentMetadataAndRejectsNonObjectTrace()
     {
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(Allow()))
             .Build();
 
-        var badAgent = ContractSerializer.Serialize(PreToolCall());
-        badAgent["agent"] = "not-an-object";
-        var bad = await emitter.EmitAsync(badAgent);
-        Assert.False(bad.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, bad.Verdict.Reason);
+        var legacyAgent = ContractSerializer.Serialize(PreToolCall());
+        legacyAgent["agent"] = new JsonObject { ["version"] = 1 };
+        var emitted = await emitter.EmitAsync(legacyAgent);
+        Assert.True(emitted.Proceeds);
+        Assert.Equal(1, emitted.Request["agent"]!["version"]!.GetValue<int>());
 
         var badTrace = ContractSerializer.Serialize(PreToolCall());
         badTrace["trace"] = "not-an-object";
@@ -487,7 +486,6 @@ public sealed class HookEmitterTests
             ["spec"] = HookEmitter.SpecVersion,
             ["interception_point"] = "post_model_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
-            ["agent"] = new JsonObject { ["framework"] = "test" },
             ["model"] = new JsonObject { ["id"] = "gpt-5" },
             ["response"] = new JsonObject { ["content"] = "hi" },
         };
@@ -510,7 +508,6 @@ public sealed class HookEmitterTests
             ["spec"] = HookEmitter.SpecVersion,
             ["interception_point"] = "post_tool_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
-            ["agent"] = new JsonObject { ["framework"] = "test" },
             ["tool_call"] = new JsonObject { ["id"] = "tc", ["name"] = "t", ["args"] = new JsonObject() },
             ["tool_result"] = new JsonObject { ["value"] = null, ["is_error"] = false, ["duration_ms"] = -42 },
         };

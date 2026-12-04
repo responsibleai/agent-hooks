@@ -128,17 +128,6 @@ model ContextMetadata {
   @format("date-time")
   timestamp: string;
 
-  /**
-   * The runtime invoking the hook: an agent harness, gateway or agent
-   * runtime. Descriptive metadata, not an authenticated principal.
-   */
-  agent: {
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-
-    /** Version of the invoking runtime. */
-    version?: string;
-  };
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
     trace_id?: string;

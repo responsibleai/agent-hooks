@@ -231,8 +231,7 @@ Every `HooksRequest` MUST contain the following required core fields:
 {
   "spec": "agent-hooks/draft",
   "interception_point": "<one of §3>",
-  "timestamp": "2026-06-19T14:03:11.123Z",
-  "agent":   { "framework": "string" }
+  "timestamp": "2026-06-19T14:03:11.123Z"
 }
 ```
 
@@ -241,7 +240,6 @@ Every `HooksRequest` MUST contain the following required core fields:
 | `spec` | string | MUST be `agent-hooks/draft`, this version's wire string. A released version's contexts carry its own, `agent-hooks/<major>.<minor>`; a host validates each context by the version it names. |
 | `interception_point` | string | MUST be one of the eight values in §3. |
 | `timestamp` | string | RFC 3339 UTC instant at which the host constructed the context. |
-| `agent.framework` | string | Lowercase identifier of the runtime invoking the hook — an agent harness, gateway, or agent runtime — matching `^[a-z0-9_-]+$` (e.g., `langchain`, `openai-agents`, `semantic-kernel`). Descriptive metadata, not an authenticated principal. |
 
 The following well-known metadata fields are OPTIONAL at every interception
 point:
@@ -251,15 +249,13 @@ data; their absence is conformant.
 
 | Field | Type | Constraint |
 | --- | --- | --- |
-| `agent.version` | string | Version of the runtime named by `agent.framework`. |
 | `trace.trace_id`, `trace.span_id` | string | W3C Trace Context hexadecimal identifiers. Correlation identifiers only. |
 
 Context metadata carries no identity. Agent, tenant, caller, and user
 identity, roles, and authorization claims are established by verified
 authentication outside the hook context (§1.4, §7), not by
-request-supplied fields. `agent.framework`, `agent.version`, and
-`trace` MUST NOT be treated as authentication or authorization
-evidence, and a host MUST NOT place authentication tokens or copied
+request-supplied fields. `trace` MUST NOT be treated as authentication or
+authorization evidence, and a host MUST NOT place authentication tokens or copied
 identity claims in context metadata or `extensions`.
 
 ### 4.2 Per Hook Fields
@@ -1298,7 +1294,7 @@ order carries no meaning are sets; `bindings` is an ordered list.
 | `bindings` | array of §7.7.5 envelopes, 0 to 256 | yes | none |
 | `extensions` | object, keys `^[a-z][a-z0-9_]*$` | no | `{}` |
 
-`host.name` follows the `agent.framework` grammar (§4.1). `extensions`
+`host.name` MUST match `^[a-z0-9_-]{1,64}$`. `extensions`
 is kept verbatim and never read by the loader, which checks the key
 grammar only and does not check namespaces; the reserved namespaces of
 §4.4 bind the writer of the document, not the loader. This differs
@@ -1758,8 +1754,7 @@ where:
 - `ctx_rc` is the **closed** required+conditional projection of `ctx`
   for its interception point: exactly the fields marked required in
   the per-point `*Request.json` schemas under `spec/draft/schema/generated/`, including
-  the nested subfield whitelists (`agent.{framework}`,
-  `model.{id}`, `tool_call.{id,name,args}`,
+  the nested subfield whitelists (`model.{id}`, `tool_call.{id,name,args}`,
   `tool_result.{value,is_error}`,
   `response.{content,tool_calls,finish_reason}`, `input.{content,role}`,
   `agent_init.{tools_registered}`, `output.{content}`,

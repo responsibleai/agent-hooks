@@ -2,9 +2,6 @@
   "spec": "agent-hooks/draft",
   "interception_point": "pre_model_call",
   "timestamp": "2026-10-30T16:00:02Z",
-  "agent": {
-    "framework": "example_host"
-  },
   "model": {
     "id": "example-model",
     "vendor": "example",

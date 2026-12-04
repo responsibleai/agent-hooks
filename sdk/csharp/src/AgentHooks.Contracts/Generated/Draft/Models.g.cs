@@ -36,13 +36,6 @@ public sealed class AgentStartupRequest
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -69,25 +62,6 @@ public sealed class AgentStartupRequest
 
     [JsonPropertyName("agent_init")]
     public required AgentInit AgentInit { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-public sealed class ContextMetadataAgent
-{
-    [JsonPropertyName("framework")]
-    public required string Framework { get; set; }
-
-    /// <summary>
-    /// Version of the invoking runtime.
-    /// </summary>
-    [JsonPropertyName("version")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Version { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -154,13 +128,6 @@ public sealed class InputRequest
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -233,13 +200,6 @@ public sealed class PreModelCallRequest
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -378,13 +338,6 @@ public sealed class PostModelCallRequest
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -517,13 +470,6 @@ public sealed class PreToolCallRequest
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -603,13 +549,6 @@ public sealed class PostToolCallRequest
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -693,13 +632,6 @@ public sealed class OutputRequest
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -767,13 +699,6 @@ public sealed class AgentShutdownRequest
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1808,13 +1733,6 @@ public sealed class AgentStartupContext : AgentContext
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -1871,13 +1789,6 @@ public sealed class InputContext : AgentContext
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -1930,13 +1841,6 @@ public sealed class PreModelCallContext : AgentContext
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2006,13 +1910,6 @@ public sealed class PostModelCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -2080,13 +1977,6 @@ public sealed class PreToolCallContext : AgentContext
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -2141,13 +2031,6 @@ public sealed class PostToolCallContext : AgentContext
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2209,13 +2092,6 @@ public sealed class OutputContext : AgentContext
     public required string Timestamp { get; set; }
 
     /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
     /// </summary>
     [JsonPropertyName("trace")]
@@ -2268,13 +2144,6 @@ public sealed class AgentShutdownContext : AgentContext
 
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; set; }
-
-    /// <summary>
-    /// The runtime invoking the hook: an agent harness, gateway or agent
-    /// runtime. Descriptive metadata, not an authenticated principal.
-    /// </summary>
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2844,7 +2713,7 @@ public sealed class Binding
 public sealed class Host
 {
     /// <summary>
-    /// Same grammar as agent.framework (§4.1).
+    /// Lowercase host identifier, 1 to 64 characters.
     /// </summary>
     [JsonPropertyName("name")]
     public required string Name { get; set; }

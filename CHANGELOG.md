@@ -129,9 +129,9 @@ version is refused as before.
 
 - Proposed required-context reduction
   ([P-270](docs/proposals/P-270-hooks-required-context.md), Draft): the
-  draft context requires only `spec`, `timestamp`, `agent.framework`, and
-  `interception_point`. It removes `sequence`, `session.*`, `agent.id`,
-  `agent.name`, `tenant.*`, `actor.*`, and `budgets.*`; records drop
+  draft context requires only `spec`, `timestamp`, and
+  `interception_point`. It removes `sequence`, `session.*`, `agent.*`,
+  `tenant.*`, `actor.*`, and `budgets.*`; records drop
   `session_id` and `sequence`, so draft `jcs-sha256` context identities
   change. Authenticated identity comes from verified tokens outside hook
   context. Released 0.1 is unchanged.

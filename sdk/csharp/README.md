@@ -49,7 +49,6 @@ var emitter = HookEmitter.CreateBuilder()
 var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Agent = new() { Framework = "quickstart" },
     ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") } },
 });
 if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");

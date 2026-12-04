@@ -42,23 +42,6 @@
                     "type": "string",
                     "format": "date-time"
                 },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
-                },
                 "trace": {
                     "type": "object",
                     "properties": {
@@ -85,7 +68,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "agent_init"
             ],
@@ -102,23 +84,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -146,7 +111,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "input"
             ],
@@ -163,23 +127,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -222,7 +169,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "model",
                 "messages"
@@ -240,23 +186,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -293,7 +222,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "model",
                 "response"
@@ -311,23 +239,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -355,7 +266,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "tool_call"
             ],
@@ -372,23 +282,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -419,7 +312,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "tool_call",
                 "tool_result"
@@ -437,23 +329,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -481,7 +356,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "output"
             ],
@@ -498,23 +372,6 @@
                 "timestamp": {
                     "type": "string",
                     "format": "date-time"
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "version": {
-                            "type": "string",
-                            "description": "Version of the invoking runtime."
-                        }
-                    },
-                    "required": [
-                        "framework"
-                    ],
-                    "description": "The runtime invoking the hook: an agent harness, gateway or agent\nruntime. Descriptive metadata, not an authenticated principal."
                 },
                 "trace": {
                     "type": "object",
@@ -542,7 +399,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "agent",
                 "interception_point",
                 "summary"
             ],

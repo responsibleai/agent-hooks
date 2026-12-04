@@ -87,7 +87,6 @@ var emitter = HookEmitter.CreateBuilder()
 var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Agent = new() { Framework = "my-host" },
     ToolCall = new()
     {
         Id = "t-1",
@@ -115,7 +114,6 @@ if (!result.Proceeds)
 var preModel = await emitter.EmitAsync(new Draft.PreModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Agent = new() { Framework = "my-host" },
     Model = new() { Id = "gpt-5" },
     Messages =
     [
@@ -132,7 +130,6 @@ if (!preModel.Proceeds) return;
 var postModel = await emitter.EmitAsync(new Draft.PostModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Agent = new() { Framework = "my-host" },
     Model = new() { Id = "gpt-5" },
     Response = new()
     {
@@ -387,7 +384,6 @@ var guard = new EgressGuard();
 var request = new Draft.PreToolCallRequest
 {
     Timestamp = "2026-07-21T09:14:03.120Z",
-    Agent = new() { Framework = "xunit" },
     ToolCall = new()
     {
         Id = "t-1",
