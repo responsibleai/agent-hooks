@@ -552,6 +552,27 @@ public sealed class HookEmitterTests
         Assert.False(missingCall.TryGetTarget(out _));
     }
 
+    [Fact]
+    public void EmitterExposesCompositionProfileAndIdentityProvider()
+    {
+        var defaults = HookEmitter.CreateBuilder().Build();
+        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, defaults.CompositionProfile);
+        Assert.Same(IdentityProvider.JcsSha256, defaults.IdentityProvider);
+
+        var provider = new IdentityProvider("acme_hash", _ => "acme:1");
+        var custom = HookEmitter.CreateBuilder()
+            .WithComposition(Draft.CompositionProfile.ParallelStrictest)
+            .WithIdentityProvider(provider)
+            .Build();
+        Assert.Equal(Draft.CompositionProfile.ParallelStrictest, custom.CompositionProfile);
+        Assert.Same(provider, custom.IdentityProvider);
+
+        var unbound = HookEmitter.CreateBuilder()
+            .WithIdentityProvider(null)
+            .Build();
+        Assert.Null(unbound.IdentityProvider);
+    }
+
     internal static Draft.PreToolCallRequest PreToolCall() =>
         ContractSerializer.Deserialize<Draft.PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 

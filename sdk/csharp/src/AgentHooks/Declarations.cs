@@ -19,7 +19,11 @@ namespace AgentHooks;
 /// <param name="ToolSeamPosture">The tool-seam host-error posture implemented by the host.</param>
 public sealed record HostSurface(IReadOnlySet<Draft.Capability> Capabilities, Draft.ToolSeamHostError ToolSeamPosture = Draft.ToolSeamHostError.Continue)
 {
-    /// <summary>Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output, and <see cref="Draft.ToolSeamHostError.Continue" />.</summary>
+    /// <summary>
+    /// Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output
+    /// (inferred from the absence of <see cref="Draft.Capability.Streaming" />), and
+    /// <see cref="Draft.ToolSeamHostError.Continue" />.
+    /// </summary>
     public static HostSurface Default { get; } = new(new HashSet<Draft.Capability>
     {
         Draft.Capability.HostDeclaration, Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.ParallelToolCalls,
@@ -226,8 +230,10 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Sets the notifier invoked before an <c>on_error: continue</c> substitution takes effect.</summary>
     /// <param name="notifier">Callback invoked with each <see cref="ControlFailureNotice" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="notifier" /> is <see langword="null" />.</exception>
     public HostRegistry OnControlFailure(Action<ControlFailureNotice> notifier)
     {
+        ArgumentNullException.ThrowIfNull(notifier);
         Notifier = notifier;
         return this;
     }
@@ -235,8 +241,10 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <summary>Sets the sink that receives every emitted <see cref="Draft.InterceptionRecord" />.</summary>
     /// <param name="sink">Callback invoked once per emission.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="sink" /> is <see langword="null" />.</exception>
     public HostRegistry WithRecordSink(Action<Draft.InterceptionRecord> sink)
     {
+        ArgumentNullException.ThrowIfNull(sink);
         Sink = sink;
         return this;
     }
@@ -262,6 +270,13 @@ public sealed class DeclarationException(string code, IReadOnlyList<DeclarationF
 {
     /// <summary>Gets the <c>declaration_error:*</c> refusal class (§7.7.6).</summary>
     public string Code { get; } = code;
+
+    /// <summary>
+    /// Gets the parsed <see cref="Draft.DeclarationErrorCode" /> for <see cref="Code" />, or <see langword="null" />
+    /// when <see cref="Code" /> is not a recognized wire error code.
+    /// </summary>
+    public Draft.DeclarationErrorCode? ErrorCode { get; } =
+        Draft.DeclarationErrorCodeExtensions.TryParseWire(code, out var parsed) ? parsed : null;
 
     /// <summary>Gets the payload-free findings explaining why the declaration was refused.</summary>
     public IReadOnlyList<DeclarationFinding> Findings { get; } = findings;
@@ -389,7 +404,7 @@ public sealed partial class HookEmitter
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
-        return (await Declarations.LoadAsync(json, registry, cancellationToken)).Build();
+        return (await Declarations.LoadAsync(json, registry, cancellationToken).ConfigureAwait(false)).Build();
     }
 
     /// <summary>
@@ -398,7 +413,7 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
-    /// <param name="cancellationToken">A token that cancels asynchronous kind factory invocations.</param>
+    /// <param name="cancellationToken">A token checked before reading the file and forwarded to asynchronous kind factory invocations.</param>
     /// <returns>A task resolving to an immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
@@ -410,6 +425,7 @@ public sealed partial class HookEmitter
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
+        cancellationToken.ThrowIfCancellationRequested();
         return FromDeclarationAsync(Declarations.ReadDocument(path), registry, cancellationToken);
     }
 
@@ -435,10 +451,14 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Gets a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
+    /// Returns a defensive copy of the resolved typed declaration (every default filled), or <see langword="null" />
     /// when built programmatically.
     /// </summary>
-    public Draft.HostDeclaration? Declaration =>
+    /// <returns>
+    /// A freshly deserialized <see cref="Draft.HostDeclaration" /> representing the resolved declaration, or
+    /// <see langword="null" /> if this emitter was built programmatically.
+    /// </returns>
+    public Draft.HostDeclaration? GetDeclaration() =>
         _resolvedDeclarationJson is null
             ? null
             : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
@@ -597,7 +617,7 @@ internal static class Declarations
             else if (registration.AsyncInterceptorFactory is { } asyncInterceptor)
             {
                 IHookInterceptor? interceptor;
-                try { interceptor = await asyncInterceptor(definition, cancellationToken); }
+                try { interceptor = await asyncInterceptor(definition, cancellationToken).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");
@@ -621,7 +641,7 @@ internal static class Declarations
             else
             {
                 object? hook;
-                try { hook = await registration.AsyncHookFactory!(definition, cancellationToken); }
+                try { hook = await registration.AsyncHookFactory!(definition, cancellationToken).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     throw RejectBinding(i, $"the {definition.Kind} factory rejected the binding: {e.GetType().Name}");

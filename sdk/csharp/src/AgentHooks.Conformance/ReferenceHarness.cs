@@ -23,7 +23,7 @@ public sealed class ReferenceHarness : IHarness
         var requests = new RequestFactory("ref-agent", "reference-agent", Guid.NewGuid().ToString());
         var tools = new List<JsonObject>();
         async Task<EmitResult> Emit(Draft.InterceptionPoint point, JsonObject body) =>
-            await emitter.EmitAsync(requests.Create(point, body), cancellationToken);
+            await emitter.EmitAsync(requests.Create(point, body), cancellationToken).ConfigureAwait(false);
         static Exception Blocked() => new BlockedException();
 
         var outcome = RunOutcome.Completed;
@@ -31,9 +31,9 @@ public sealed class ReferenceHarness : IHarness
         try
         {
             var registered = new JsonArray(scenario.Tools.Keys.Order(StringComparer.Ordinal).Select(k => (JsonNode)k).ToArray());
-            if (!(await Emit(Draft.InterceptionPoint.AgentStartup, new() { ["agent_init"] = new JsonObject { ["tools_registered"] = registered } })).Proceeds)
+            if (!(await Emit(Draft.InterceptionPoint.AgentStartup, new() { ["agent_init"] = new JsonObject { ["tools_registered"] = registered } }).ConfigureAwait(false)).Proceeds)
                 throw Blocked();
-            var inputResult = await Emit(Draft.InterceptionPoint.Input, new() { ["input"] = scenario.Input.DeepClone() });
+            var inputResult = await Emit(Draft.InterceptionPoint.Input, new() { ["input"] = scenario.Input.DeepClone() }).ConfigureAwait(false);
             if (!inputResult.Proceeds) throw Blocked();
             var input = inputResult.Request["input"]!.AsObject();
 
@@ -41,7 +41,7 @@ public sealed class ReferenceHarness : IHarness
             foreach (var response in scenario.ModelScript)
             {
                 var model = new JsonObject { ["id"] = "mock" };
-                var pre = await Emit(Draft.InterceptionPoint.PreModelCall, new() { ["model"] = model.DeepClone(), ["messages"] = messages.DeepClone() });
+                var pre = await Emit(Draft.InterceptionPoint.PreModelCall, new() { ["model"] = model.DeepClone(), ["messages"] = messages.DeepClone() }).ConfigureAwait(false);
                 if (!pre.Proceeds) throw Blocked();
                 messages = pre.Request["messages"]!.DeepClone().AsArray();
 
@@ -54,7 +54,7 @@ public sealed class ReferenceHarness : IHarness
                         ["tool_calls"] = response.ToolCalls.DeepClone(),
                         ["finish_reason"] = response.FinishReason,
                     },
-                });
+                }).ConfigureAwait(false);
                 if (!post.Proceeds) throw Blocked();
                 var effective = post.Request["response"]!.AsObject();
                 var toolCalls = effective["tool_calls"] as JsonArray ?? [];
@@ -65,7 +65,7 @@ public sealed class ReferenceHarness : IHarness
                 }
                 foreach (var call in toolCalls.Select(c => c!.AsObject()))
                 {
-                    var result = await CallToolAsync(call);
+                    var result = await CallToolAsync(call).ConfigureAwait(false);
                     messages.Add(new JsonObject { ["role"] = "tool", ["content"] = result });
                 }
                 messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = effective["content"]?.DeepClone() ?? "" });
@@ -73,7 +73,7 @@ public sealed class ReferenceHarness : IHarness
 
             if (final is not null)
             {
-                var output = await Emit(Draft.InterceptionPoint.Output, new() { ["output"] = new JsonObject { ["content"] = final } });
+                var output = await Emit(Draft.InterceptionPoint.Output, new() { ["output"] = new JsonObject { ["content"] = final } }).ConfigureAwait(false);
                 if (!output.Proceeds) throw Blocked();
                 final = output.Request["output"]?["content"]?.DeepClone();
             }
@@ -88,7 +88,7 @@ public sealed class ReferenceHarness : IHarness
         await Emit(Draft.InterceptionPoint.AgentShutdown, new()
         {
             ["summary"] = new JsonObject { ["reason"] = outcome == RunOutcome.Completed ? "completed" : "error" },
-        });
+        }).ConfigureAwait(false);
         return new(outcome, final, tools);
 
         // A denied tool seam is reported to the model and the loop continues (tool_seam_host_error: continue).
@@ -98,7 +98,7 @@ public sealed class ReferenceHarness : IHarness
             var identity = new JsonObject { ["id"] = call["id"]!.DeepClone(), ["name"] = name };
             var toolCall = (JsonObject)identity.DeepClone();
             toolCall["args"] = call["args"]!.DeepClone();
-            var pre = await Emit(Draft.InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall });
+            var pre = await Emit(Draft.InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall }).ConfigureAwait(false);
             if (!pre.Proceeds) return $"blocked: {pre.Verdict.Reason}";
 
             var args = pre.Request["tool_call"]!["args"]!.DeepClone().AsObject();
@@ -111,7 +111,7 @@ public sealed class ReferenceHarness : IHarness
             {
                 ["tool_call"] = executed,
                 ["tool_result"] = new JsonObject { ["value"] = value?.DeepClone(), ["is_error"] = isError },
-            });
+            }).ConfigureAwait(false);
             return post.Proceeds ? post.Request["tool_result"]!["value"]?.DeepClone() : $"blocked: {post.Verdict.Reason}";
         }
     }

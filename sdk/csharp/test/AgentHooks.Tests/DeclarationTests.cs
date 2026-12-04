@@ -37,10 +37,11 @@ public sealed class DeclarationTests
     }
 
     [Theory]
-    [InlineData("spec", "\"agent-hooks/0.1\"", "declaration_error:spec_unsupported", "/spec")]
-    [InlineData("surprise", "true", "declaration_error:unknown_field", "/surprise")]
-    [InlineData("bindings", "{}", "declaration_error:invalid_field", "/bindings")]
-    public void MalformedDeclarationsAreRefusedWithPointers(string member, string value, string code, string pointer)
+    [InlineData("spec", "\"agent-hooks/0.1\"", "declaration_error:spec_unsupported", Draft.DeclarationErrorCode.SpecUnsupported, "/spec")]
+    [InlineData("surprise", "true", "declaration_error:unknown_field", Draft.DeclarationErrorCode.UnknownField, "/surprise")]
+    [InlineData("bindings", "{}", "declaration_error:invalid_field", Draft.DeclarationErrorCode.InvalidField, "/bindings")]
+    public void MalformedDeclarationsAreRefusedWithPointers(
+        string member, string value, string code, Draft.DeclarationErrorCode expectedErrorCode, string pointer)
     {
         var document = JsonNode.Parse(Document)!.AsObject();
         document[member] = JsonNode.Parse(value);
@@ -48,6 +49,7 @@ public sealed class DeclarationTests
         var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
 
         Assert.Equal(code, error.Code);
+        Assert.Equal(expectedErrorCode, error.ErrorCode);
         Assert.Contains(error.Findings, f => f.Pointer == pointer);
     }
 
@@ -126,6 +128,25 @@ public sealed class DeclarationTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task FromDeclarationFileAsyncHonorsCancellationBeforeReading()
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => HookEmitter.FromDeclarationFileAsync("does-not-matter.json", Registry(), cancelled.Token));
+    }
+
+    [Fact]
+    public void DeclarationExceptionErrorCodeIsNullForUnrecognizedWireCode()
+    {
+        var custom = new DeclarationException("declaration_error:custom_unknown", [new("", "custom")]);
+
+        Assert.Equal("declaration_error:custom_unknown", custom.Code);
+        Assert.Null(custom.ErrorCode);
     }
 
     [Theory]
@@ -222,7 +243,7 @@ public sealed class DeclarationTests
         Assert.Null(resolved["bindings"]![0]!["config"]);
         Assert.IsType<JsonObject>(resolved["bindings"]![1]!["config"]);
 
-        var typed = emitter.Declaration!;
+        var typed = emitter.GetDeclaration()!;
         Assert.Equal("ops-host", typed.Id);
         Assert.Equal("example-host", typed.Host!.Name);
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
@@ -230,7 +251,8 @@ public sealed class DeclarationTests
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
         typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.Declaration!.Configuration!.Mode);
+        Assert.Equal(Draft.Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
+        Assert.Null(HookEmitter.CreateBuilder().Build().GetDeclaration());
     }
 
     [Fact]
@@ -276,11 +298,13 @@ public sealed class DeclarationTests
     }
 
     [Fact]
-    public void AddIdentityProviderRejectsNullProvider()
+    public void HostRegistryRejectsNullArguments()
     {
-        var error = Assert.Throws<ArgumentNullException>(() => new HostRegistry().AddIdentityProvider(null!));
+        var registry = new HostRegistry();
 
-        Assert.Equal("provider", error.ParamName);
+        Assert.Equal("provider", Assert.Throws<ArgumentNullException>(() => registry.AddIdentityProvider(null!)).ParamName);
+        Assert.Equal("notifier", Assert.Throws<ArgumentNullException>(() => registry.OnControlFailure(null!)).ParamName);
+        Assert.Equal("sink", Assert.Throws<ArgumentNullException>(() => registry.WithRecordSink(null!)).ParamName);
     }
 
     [Fact]
@@ -358,8 +382,9 @@ public sealed class DeclarationTests
 
         var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
         Assert.Equal(1, syncFactoryCalls);
-        Assert.NotNull(emitter.Declaration);
-        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.Declaration!, registry));
+        var declaration = emitter.GetDeclaration();
+        Assert.NotNull(declaration);
+        Assert.NotNull(await HookEmitter.FromDeclarationAsync(declaration, registry));
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);

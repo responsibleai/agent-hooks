@@ -305,7 +305,11 @@ public sealed partial class HookEmitterBuilder
         where TResponse : notnull
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return Use(async (call, ct) => ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<TRequest>(call.Request), ct)), options, point);
+        return Use(
+            async (call, ct) => ContractSerializer.Serialize(
+                await handler(ContractSerializer.Deserialize<TRequest>(call.Request), ct).ConfigureAwait(false)),
+            options,
+            point);
     }
 
     private static void CheckTimeout(TimeSpan value, string name)
@@ -325,6 +329,7 @@ public sealed partial class HookEmitterBuilder
     internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> handler) : IRawApprovalResolver
     {
         public async Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
-            ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));
+            ContractSerializer.Serialize(
+                await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken).ConfigureAwait(false));
     }
 }
