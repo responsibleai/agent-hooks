@@ -239,7 +239,7 @@ Every `HooksRequest` MUST contain the following required core fields:
 | --- | --- | --- |
 | `spec` | string | MUST be `agent-hooks/draft`, this version's wire string. A released version's contexts carry its own, `agent-hooks/<major>.<minor>`; a host validates each context by the version it names. |
 | `interception_point` | string | MUST be one of the eight values in §3. |
-| `timestamp` | string | RFC 3339 UTC instant at which the host constructed the context. |
+| `timestamp` | `utcDateTime` | RFC 3339 UTC instant at which the host constructed the context. |
 
 The following well-known metadata fields are OPTIONAL at every interception
 point:
@@ -1848,7 +1848,7 @@ of the record.
 | `input_identity` | Provider output on the context **before** dispatch. `null` iff `identity_provider` is `null` **or the emission was rejected before dispatch** (the envelope failed §4 validation, or the provider rejected/failed per §10.1–§10.2) — in the rejection case the combined verdict is the corresponding `host_error:context_invalid` deny, so a null identity under a declared provider is never ambiguous. |
 | `enforced_identity` | Provider output after composition completes (post-fold in sequential profiles). Equal to `input_identity` when no transform was applied, and always equal in `evaluate_only` mode. |
 | `identity_provider` | The declared provider (§10.1). |
-| `timestamp` | OPTIONAL. The context's RFC 3339 `timestamp`, copied verbatim — the event time audit/SIEM sinks index on. Absent when the context lacked the field. |
+| `timestamp` | OPTIONAL. The context's RFC 3339 UTC `timestamp`, as an instant — the event time audit/SIEM sinks index on. Absent when the context lacked the field. |
 | `trace` | OPTIONAL. `{trace_id?, span_id?}` echoed from the context's optional `trace` block (§4.1, W3C Trace Context). Payload-free identifiers only; absent when the context carried neither member. Lets a record join the host's distributed trace without out-of-band stitching. |
 | `decided_by` | Registration index of the interceptor whose verdict won the aggregation (§7.3) or whose liftable deny was consulted (§7.6). A §6.3 failure deny (`interceptor_failed`, `interceptor_timeout`, `verdict_invalid`) carries the **failing interceptor's** index, in every profile. A §6.3.1 substituted allow follows the pure-allow rule: it never carries the failing index, and an emission where every verdict is an allow has `decided_by: null`. `null` is reserved for pure-allow combinations, §5.1.2.4 transform-application failures, and profile-synthesized verdicts (`transform_conflict`, `composition_disagreement`, `no_interceptor`, identity-provider rejection). |
 | `composition` | The profile and knobs in effect (§7.1). REQUIRED. Knob members the profile consults MUST be present with their **resolved** values (the §7.2 defaults filled in when the host left them unset); knobs the profile never consults MUST be absent. |

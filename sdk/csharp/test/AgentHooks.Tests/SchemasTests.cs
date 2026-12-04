@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -12,12 +13,12 @@ public sealed class SchemasTests
 {
     private static JsonObject ValidPreToolCallRequest() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
     {
-        Timestamp = "2026-01-01T00:00:00Z",
+        Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
         ToolCall = new Draft.ToolCall
         {
             Id = "tc-1",
             Name = "search",
-            Args = new Draft.JsonObject { ["q"] = JsonSerializer.SerializeToElement("hello") },
+            Args = new JsonObject { ["q"] = "hello" },
         },
     });
 

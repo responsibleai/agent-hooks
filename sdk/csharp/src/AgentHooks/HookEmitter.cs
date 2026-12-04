@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Globalization;
 using Draft = AgentHooks.Contracts.Draft;
 using static AgentHooks.Contracts.Draft.CompositionProfileExtensions;
 using static AgentHooks.Contracts.Draft.ConflictResolutionExtensions;
@@ -267,7 +268,9 @@ public sealed partial class HookEmitter
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,
         };
-        if (SafeString(request["timestamp"]) is { } timestamp) record["timestamp"] = timestamp;
+        if (SafeString(request["timestamp"]) is { } timestamp
+            && DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            record["timestamp"] = timestamp;
         if (request["trace"] is JsonObject trace)
         {
             var correlation = new JsonObject();

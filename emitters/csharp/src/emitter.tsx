@@ -29,6 +29,11 @@ export const $lib = createTypeSpecLibrary({
 type Declaration = Model | Enum | Union;
 type UnionContractInfo = ReturnType<typeof unionInfo>;
 
+/** TypeSpec models in AgentHooks mapped directly to built-in .NET types. */
+const BUILT_IN_MODELS: Readonly<Record<string, string>> = {
+  JsonObject: "JsonObject",
+};
+
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
   return type.kind === "Union" ? ef.getNullableUnionInnerType(type) : undefined;
@@ -69,7 +74,8 @@ function contracts(program: Program) {
   if (!namespace) throw new Error("Missing AgentHooks namespace.");
   const names = new Map<Declaration, string>();
   const aliases = new Map<Model, Model>();
-  const usedNames = new Set<string>(POINT_METADATA_TYPE_NAMES);
+  const builtIns = new Map<Model, string>();
+  const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
@@ -79,6 +85,10 @@ function contracts(program: Program) {
     if (type.kind !== "Model" && type.kind !== "Union" && type.kind !== "Enum") return;
     if (type.kind === "Model" && type.name === "Array" && type.indexer) {
       return visit(type.indexer.value, `${hint}Item`);
+    }
+    if (type.kind === "Model" && type.namespace === namespace && Object.hasOwn(BUILT_IN_MODELS, type.name)) {
+      builtIns.set(type, BUILT_IN_MODELS[type.name]);
+      return;
     }
     const projected = closedProjection(type);
     if (projected) {
@@ -152,7 +162,7 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { names, aliases, handlers };
+  return { names, aliases, builtIns, handlers };
 }
 
 function unionInfo(type: Union) {
@@ -204,8 +214,11 @@ function ContractProperty(props: { type: ModelProperty }): Children {
       attributes.push(<cs.Attribute name="JsonRequired" />);
     }
     const scalar = nullableInner(type) ?? type;
-    if (scalar.kind === "Scalar" && $.scalar.getStdBase(scalar)?.name === "integer") {
+    const base = scalar.kind === "Scalar" ? $.scalar.getStdBase(scalar)?.name : undefined;
+    if (base === "integer") {
       attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
+    } else if (base === "utcDateTime" || base === "offsetDateTime") {
+      attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
   const expression = <ef.TypeExpression type={type} />;
@@ -318,7 +331,7 @@ const header = "// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-gen
 
 function GeneratedContracts(): Children {
   const { program } = useTsp();
-  const { names, aliases, handlers } = contracts(program);
+  const { names, aliases, builtIns, handlers } = contracts(program);
   const points = resolvePointMetadata(program);
   const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
@@ -345,6 +358,9 @@ function GeneratedContracts(): Children {
   for (const [type, source] of aliases) {
     overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(source)} /> });
   }
+  for (const [type, name] of builtIns) {
+    overrides.forType(type, { reference: () => name });
+  }
   const enumContracts = [...names.entries()].filter((entry): entry is [Enum, string] => entry[0].kind === "Enum");
   const modelAndUnionContracts = [...names.entries()].filter(
     (entry): entry is [Model | Union, string] => entry[0].kind !== "Enum",
@@ -361,7 +377,7 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
@@ -384,7 +400,7 @@ function GeneratedContracts(): Children {
           </For>
         </List>
       </cs.SourceFile>
-      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json"]}>
+      <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json", "System.Text.Json.Nodes"]}>
         <List doubleHardline>
           <>#nullable enable</>
           <ResponseFactories entries={points.entries} names={names} />

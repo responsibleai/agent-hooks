@@ -125,8 +125,7 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  @format("date-time")
-  timestamp: string;
+  timestamp: utcDateTime;
 
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {

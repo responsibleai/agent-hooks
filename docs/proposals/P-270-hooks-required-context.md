@@ -57,8 +57,7 @@ Each `HooksRequest` includes `ContextMetadata`. The following illustrative TypeS
 ```typespec
 model ContextMetadata {
   spec: "agent-hooks/draft";
-  @format("date-time")
-  timestamp: string;
+  timestamp: utcDateTime;
   trace?: {
     trace_id?: string;
     span_id?: string;
