@@ -215,9 +215,7 @@ function ContractProperty(props: { type: ModelProperty }): Children {
     }
     const scalar = nullableInner(type) ?? type;
     const base = scalar.kind === "Scalar" ? $.scalar.getStdBase(scalar)?.name : undefined;
-    if (base === "integer") {
-      attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
-    } else if (base === "utcDateTime" || base === "offsetDateTime") {
+    if (base === "utcDateTime" || base === "offsetDateTime") {
       attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
@@ -349,7 +347,8 @@ function GeneratedContracts(): Children {
     .forTypeKind("Scalar", {
       reference: ({ type, default: fallback }) => {
         const { $ } = useTsp();
-        return $.scalar.getStdBase(type)?.name === "integer" ? "BigInteger" : fallback;
+        const std = $.scalar.getStdBase(type)?.name;
+        return std === "safeint" || std === "integer" ? "long" : fallback;
       },
     });
   for (const [type] of names) {
@@ -377,7 +376,7 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"

@@ -51,10 +51,10 @@ model Response {
 /** Token usage of a model call (§4.3). */
 model Usage {
   @minValue(0)
-  prompt_tokens?: integer;
+  prompt_tokens?: safeint;
 
   @minValue(0)
-  completion_tokens?: integer;
+  completion_tokens?: safeint;
 }
 
 /** Conditional payload of pre_tool_call and post_tool_call (§4.2). */
@@ -104,10 +104,10 @@ model Summary {
   reason: SummaryReason;
 
   @minValue(0)
-  tool_calls?: integer;
+  tool_calls?: safeint;
 
   @minValue(0)
-  errors?: integer;
+  errors?: safeint;
 
   @minValue(0)
   duration_seconds?: float64;
@@ -131,7 +131,7 @@ model ContextMetadata {
   timestamp: utcDateTime;
 
   @minValue(0)
-  sequence: integer;
+  sequence: safeint;
 
   agent: {
     @minLength(1)
@@ -150,7 +150,7 @@ model ContextMetadata {
     started_at?: offsetDateTime;
 
     @minValue(0)
-    turn?: integer;
+    turn?: safeint;
   };
   trace?: {
     trace_id?: string;

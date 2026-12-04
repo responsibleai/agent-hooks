@@ -428,6 +428,59 @@ public sealed class HookEmitterTests
         Assert.Equal("", bad.Record.SessionId);
     }
 
+    [Theory]
+    [InlineData("9223372036854775808", true)]
+    [InlineData("9223372036854775808", false)]
+    [InlineData("1.0", true)]
+    [InlineData("1.0", false)]
+    public async Task RawWireSequenceOverflowOrFractionalTokenFailsClosedWithoutThrowing(string sequenceToken, bool useDefaultIdentity)
+    {
+        var calls = 0;
+        var records = new List<Draft.InterceptionRecord>();
+        var builder = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .WithRecordSink(records.Add);
+        if (!useDefaultIdentity)
+            builder.WithIdentityProvider(null);
+        var emitter = builder.Build();
+
+        var raw = ContractSerializer.Serialize(PreToolCall());
+        raw["sequence"] = JsonNode.Parse(sequenceToken);
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Equal(0, calls);
+        var record = Assert.Single(records);
+        Assert.Same(result.Record, record);
+        Assert.Equal(-1L, record.Sequence);
+        Assert.Null(record.InputIdentity);
+    }
+
+    [Theory]
+    [InlineData("9223372036854775808")]
+    [InlineData("1.0")]
+    public async Task RawWireOptionalIntegerOverflowOrFractionalTokenFailsClosedWithoutThrowing(string token)
+    {
+        var calls = 0;
+        var records = new List<Draft.InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .WithIdentityProvider(null)
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var raw = JsonNode.Parse(File.ReadAllText(Example("AgentContext/post-model-call-with-usage.json")))!.AsObject();
+        raw["usage"]!["prompt_tokens"] = JsonNode.Parse(token);
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Equal(0, calls);
+        var record = Assert.Single(records);
+        Assert.Equal(3L, record.Sequence);
+    }
+
     [Fact]
     public async Task HookOutcomeFromJsonStrictlyParsesAndSupportsContinueOnInvalidJson()
     {
