@@ -97,6 +97,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
       - name: Install locked dependencies, then the package itself
         # requirements-dev.lock pins every transitive dep including the
         # maturin build backend (uv pip compile); --no-build-isolation
@@ -104,11 +106,10 @@ jobs:
         # fetching a floating one, and [tool.maturin] locked=true pins
         # the Rust side via Cargo.lock.
         run: |
-          uv pip install --system -r sdk/python/requirements-dev.lock
-          uv pip install --system --no-deps --no-build-isolation -e ./sdk/python
-      - run: ruff format --check sdk/python scripts && ruff check sdk/python scripts
+          pnpm --filter @agent-hooks/sdk-python run setup
+      - run: pnpm --filter @agent-hooks/sdk-python run lint
       # The required set: the tests marked draft run in draft-tests.
-      - run: pytest sdk/python/tests -p no:agent_hooks_ctk -m "not draft" -v
+      - run: pnpm --filter @agent-hooks/sdk-python test
 
   typescript:
     runs-on: ubuntu-latest
@@ -210,22 +211,14 @@ jobs:
             echo "::warning::the draft schemas drift from the $VERSION release: $DISAGREEMENTS instance(s) judged differently ($NARROWED narrowed; $SPEC_ONLY more by the spec member alone, not counted), $DIFFERING differing path(s); see the job summary"
             exit 1
           fi
-      - run: cargo fetch --locked
-        # napi-cli does not forward --locked; fetching first pins the
-        # graph, and the build below resolves offline-consistent.
-        working-directory: sdk/typescript
-      - run: pnpm run build:native:debug
-        working-directory: sdk/typescript
+      - run: pnpm --filter @responsibleai/agent-hooks run build:debug
       - name: Generated-binding drift (mirrors schema-drift)
         run: git diff --exit-code -- binding.js binding.d.ts
-        working-directory: sdk/typescript
-      - run: pnpm exec tsc
         working-directory: sdk/typescript
       # All test files, never an allowlist: the emitter suite shipped
       # ~100 tests before first running in CI because this line named
       # two files. test/draft/ is the advisory set, run in draft-tests.
-      - run: node --test test/*.mjs
-        working-directory: sdk/typescript
+      - run: pnpm --filter @responsibleai/agent-hooks run test:released
 
   rust:
     runs-on: ubuntu-latest
@@ -233,13 +226,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable, components: "clippy, rustfmt" }
-      - run: cargo fmt --all --check
-        working-directory: sdk/rust
-      - run: cargo clippy --locked --workspace --all-features -- -D warnings
-        working-directory: sdk/rust
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
+      - run: pnpm --filter @agent-hooks/sdk-rust lint
       # Both draft_only_* and draft_suite* tests run in draft-tests.
-      - run: cargo test --locked --workspace --all-features -- --skip draft_
-        working-directory: sdk/rust
+      - run: pnpm --filter @agent-hooks/sdk-rust test
 
   dotnet:
     runs-on: ubuntu-latest
@@ -247,20 +238,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
-      - run: dotnet restore
-        working-directory: sdk/csharp
-      - run: dotnet format --no-restore --verify-no-changes
-        working-directory: sdk/csharp
-      - run: dotnet build --no-restore -warnaserror
-        working-directory: sdk/csharp
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter '@agent-hooks/sdk-csharp...' run build
+      - run: pnpm --filter @agent-hooks/sdk-csharp lint
       - name: Test
         # The required set: the Category=draft tests run in draft-tests.
-        run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
-        working-directory: sdk/csharp
+        run: pnpm --filter @agent-hooks/sdk-csharp test
       - name: Verify NuGet package shape
         shell: bash
         run: |
-          dotnet pack src/AgentHooks --no-restore -c Release -o dist -warnaserror
+          pnpm run pack
           test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
           pkg=$(find dist -name '*.nupkg')
           if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
@@ -282,19 +269,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - name: Build ffi cdylib
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
       - name: Build and test
         run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::gofmt violations"; exit 1; }
-          go build ./...
-          go vet ./...
+          pnpm --filter '@agent-hooks/sdk-go...' run build
+          pnpm --filter @agent-hooks/sdk-go lint
           # The required set: the TestDraftSuite* tests run in draft-tests.
-          go test ./... -skip 'DraftSuite' -v
-        working-directory: sdk/go
+          pnpm --filter @agent-hooks/sdk-go test
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
@@ -312,8 +296,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - run: cargo test --locked --workspace --all-features -- --skip draft_
-        working-directory: sdk/rust
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
+      - run: pnpm --filter @agent-hooks/sdk-rust test
 
   dotnet-xplat:
     timeout-minutes: 25
@@ -326,11 +311,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
-      - run: dotnet restore
-        working-directory: sdk/csharp
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter '@agent-hooks/sdk-csharp...' run build
       - name: Test
-        run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
-        working-directory: sdk/csharp
+        run: pnpm --filter @agent-hooks/sdk-csharp test
 
   # The advisory `draft-tests` job runs every vector in
   # `conformance/draft/` under the draft, including IDs also present in
@@ -367,41 +351,33 @@ jobs:
       - name: Rust draft suite tests
         id: rust
         continue-on-error: true
-        run: cargo test --locked --workspace --all-features -- draft_
-        working-directory: sdk/rust
+        run: pnpm --filter @agent-hooks/sdk-rust run test:draft
       - name: Build ffi cdylib
         id: ffi
         continue-on-error: true
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+        run: pnpm --filter @agent-hooks/sdk-rust build
       - name: Python draft suite tests
         id: python
         continue-on-error: true
         run: |
-          uv pip install --system -r sdk/python/requirements-dev.lock
-          uv pip install --system --no-deps --no-build-isolation -e ./sdk/python
-          pytest sdk/python/tests -p no:agent_hooks_ctk -m draft -v
+          pnpm --filter @agent-hooks/sdk-python run setup
+          pnpm --filter @agent-hooks/sdk-python run test:draft
       - name: TypeScript draft suite tests
         id: typescript
         continue-on-error: true
         run: |
-          cargo fetch --locked
-          pnpm run build:native:debug
-          pnpm exec tsc
-          node --test test/draft/*.mjs
-        working-directory: sdk/typescript
+          pnpm --filter @responsibleai/agent-hooks run build:debug
+          pnpm --filter @responsibleai/agent-hooks run test:draft
       - name: .NET draft suite tests
         id: dotnet
         continue-on-error: true
         run: |
-          dotnet restore
-          dotnet test test/AgentHooks.Tests/ --nologo --filter "Category=draft"
-        working-directory: sdk/csharp
+          pnpm --filter '@agent-hooks/sdk-csharp...' run build
+          pnpm --filter @agent-hooks/sdk-csharp run test:draft
       - name: Go draft suite tests
         id: go
         continue-on-error: true
-        run: go test ./... -run 'DraftSuite' -v
-        working-directory: sdk/go
+        run: pnpm --filter @agent-hooks/sdk-go run test:draft
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
@@ -518,14 +494,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
       - name: Install and test
         # requirements-dev.lock is compiled on Linux and is not portable;
         # this advisory job installs the package (Rust side still pinned
         # via [tool.maturin] locked=true) plus the test dependencies.
         shell: bash
         run: |
-          uv pip install --system ./sdk/python "pytest>=9.1.1" "jsonschema>=4.26.0"
-          pytest sdk/python/tests -p no:agent_hooks_ctk -m "not draft"
+          pnpm --filter @agent-hooks/sdk-python run setup:xplat
+          pnpm --filter @agent-hooks/sdk-python test
 
   typescript-xplat:
     strategy:
@@ -544,11 +522,8 @@ jobs:
         # dist/ (the tests import dist/index.js), then the full suite runs.
         shell: bash
         run: |
-          cargo fetch --locked
-          pnpm run build:native:debug
-          pnpm exec tsc
-          node --test test/*.mjs
-        working-directory: sdk/typescript
+          pnpm --filter @responsibleai/agent-hooks run build:debug
+          pnpm --filter @responsibleai/agent-hooks run test:released
 
   go-xplat:
     # The Windows leg builds the ffi crate for x86_64-pc-windows-gnu:
@@ -580,12 +555,10 @@ jobs:
         shell: bash
         run: rustup target add ${{ matrix.target }}
         working-directory: sdk/rust
-      - name: Build ffi cdylib
-        shell: bash
-        run: cargo build --locked -p agent-hooks-ffi --release --target ${{ matrix.target }}
-        working-directory: sdk/rust
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
       - name: Expose native library to the per-OS loader
         # GITHUB_PATH covers the Windows DLL search path;
         # DYLD_LIBRARY_PATH below covers the Mach-O loader.
@@ -594,9 +567,9 @@ jobs:
       - name: Build and test
         shell: bash
         run: |
-          go build ./...
-          go test ./... -skip 'DraftSuite'
-        working-directory: sdk/go
+          pnpm --filter '@agent-hooks/sdk-go...' run build
+          pnpm --filter @agent-hooks/sdk-go test
         env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release -lagent_hooks_ffi
           DYLD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release

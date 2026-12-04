@@ -199,20 +199,46 @@ pins together. These tools do not replace the per-SDK dependency
 installation steps below or a native C/C++ toolchain for FFI and cgo.
 The protected Windows FFI build still uses its separate pinned nightly.
 
-## Local test matrix
+## Shared SDK commands
+
+CI uses the same package scripts as local development. Build a package
+and its dependencies with pnpm's trailing `...` filter; use `^...` to
+build only its dependencies before a separate packaging command:
 
 ```bash
-# Rust core + FFI
-cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace -- -D warnings
-# Python (rebuild bindings when core changed)
-cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
-# TypeScript (rebuild native when core changed)
-pnpm install && pnpm --dir sdk/typescript test
-# .NET (managed-only; no Rust build required)
-cd sdk/csharp && dotnet test
-# Go
-cd sdk/go && CGO_ENABLED=1 go test ./...
+pnpm --filter '@agent-hooks/sdk-csharp...' run build
+pnpm --filter '@agent-hooks/sdk-go...' run build
+pnpm --filter @agent-hooks/sdk-rust lint
+pnpm --filter @agent-hooks/sdk-csharp test
+pnpm --filter @agent-hooks/sdk-go test
+pnpm --filter @agent-hooks/sdk-rust run test:draft
+pnpm --filter @agent-hooks/sdk-csharp run pack
 ```
+
+The SDK `test` scripts run released tests; `test:draft` runs the advisory
+draft set. TypeScript's `test` also rebuilds; CI builds once with
+`build:debug`, checks generated-binding drift, then runs `test:released`
+without rebuilding. `build:native --target <triple>` builds a release
+binding for a specific target. Native builds fetch Cargo's locked graph
+before invoking napi.
+
+Python's `build` and `pack` constrain the isolated maturin build backend
+with `requirements-dev.lock`; Cargo remains locked by `pyproject.toml`.
+For tests and lint, run `pnpm --filter @agent-hooks/sdk-python run setup`
+first. It creates `sdk/python/.venv`, installs the locked development
+dependencies and builds the editable package without build isolation.
+Then run that package's `test`, `test:draft` or `lint` script. The lock
+is compiled on Linux; the advisory macOS/Windows jobs use `setup:xplat`
+instead, retaining their portable, unlocked test dependencies.
+
+Go's `lint` checks formatting and runs vet. Cross-target Go builds set
+`CARGO_BUILD_TARGET` for the Rust dependency and point `CGO_LDFLAGS` and
+the platform's loader path at that target's release directory. GitHub
+Actions owns those platform settings, runners and artifact checks; pnpm
+owns the build order. No recursive all-SDK build is needed in each job.
+Native-only jobs use the setup action's `install: "false"` input, which
+also disables pnpm's automatic install before scripts; they need no
+JavaScript dependencies.
 
 ## Style
 

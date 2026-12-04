@@ -270,9 +270,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
       - name: Package (verifies the publishable crate)
-        run: cargo package --locked -p agent-hooks-sdk
-        working-directory: sdk/rust
+        run: pnpm --filter @agent-hooks/sdk-rust run pack
       - name: SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -324,11 +325,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build native binding for ${{ matrix.target }}
         shell: bash
-        run: |
-          cargo fetch --locked
-          pnpm exec napi build --release --platform --target ${{ matrix.target }} \
-            --js binding.js --dts binding.d.ts
-        working-directory: sdk/typescript
+        run: pnpm --filter @responsibleai/agent-hooks run build:native --target ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binding-${{ matrix.target }}
@@ -354,11 +351,7 @@ jobs:
       - name: Distribute binaries into platform packages
         # napi artifacts copies each downloaded *.node into the matching
         # committed npm/<platform>/ package dir (napi create-npm-dirs).
-        run: |
-          pnpm exec napi artifacts -d artifacts
-          pnpm exec tsc
-          npm pack
-        working-directory: sdk/typescript
+        run: pnpm --filter @responsibleai/agent-hooks run pack:artifacts
       - name: Compute the npm dist-tags and rehearse the publish
         # Every version publishes under `latest`. A pre-release also
         # gets a channel tag from its label: alpha, beta, rc, or next
@@ -468,10 +461,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
+      - uses: ./.github/actions/setup
       - run: |
-          dotnet restore
-          dotnet pack src/AgentHooks --no-restore -c Release -o dist
-        working-directory: sdk/csharp
+          pnpm --filter '@agent-hooks/sdk-csharp^...' run build
+          pnpm --filter @agent-hooks/sdk-csharp run pack
       - name: Assert the single NuGet package is managed-only and bundles contracts, README, and XML docs
         shell: bash
         run: |
@@ -519,12 +512,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
-      - run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
-      - run: go build ./... && go test ./... -skip 'DraftOnly'
-        working-directory: sdk/go
+      - uses: ./.github/actions/setup
+        with: { install: "false" }
+      - run: |
+          pnpm --filter '@agent-hooks/sdk-go...' run build
+          pnpm --filter @agent-hooks/sdk-go test
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release

@@ -2,6 +2,12 @@
   "name": "@agent-hooks/sdk-python",
   "private": true,
   "scripts": {
-    "build": "uv build --wheel"
+    "build": "uv build --wheel --build-constraints requirements-dev.lock",
+    "setup": "uv venv --allow-existing && uv pip install --python .venv -r requirements-dev.lock && uv pip install --python .venv --no-deps --no-build-isolation -e .",
+    "setup:xplat": "uv venv --allow-existing && uv pip install --python .venv . \"pytest>=9.1.1\" \"jsonschema>=4.26.0\"",
+    "lint": "uv run --no-project ruff format --check . ../../scripts && uv run --no-project ruff check . ../../scripts",
+    "test": "uv run --no-project pytest tests -p no:agent_hooks_ctk -m \"not draft\" -v",
+    "test:draft": "uv run --no-project pytest tests -p no:agent_hooks_ctk -m draft -v",
+    "pack": "uv build --build-constraints requirements-dev.lock"
   }
 }
