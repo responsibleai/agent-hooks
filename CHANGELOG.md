@@ -6,6 +6,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
+  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
+  methods themselves are synchronous, so the `Async` suffix was misleading.
+
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
   the point transforms, a whole-target `Transform<Member>` factory, e.g.
