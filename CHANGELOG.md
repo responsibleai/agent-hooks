@@ -6,6 +6,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
+  each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
+  `JsonElement` snapshot instead of a mutable `JsonObject`.
+
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
   the point transforms, a whole-target `Transform<Member>` factory, e.g.

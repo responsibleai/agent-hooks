@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Draft = AgentHooks.Contracts.Draft;
 
@@ -205,7 +206,7 @@ public sealed record ControlFailureNotice(
 /// <param name="ResultLabels">Unioned result labels across permitting verdicts, or empty on a deny.</param>
 /// <param name="Evidence">Optional offline-verifiable evidence attached to the deciding verdict.</param>
 /// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Draft.Decision.Deny" /> and an <c>approval</c> object is present.</param>
-/// <param name="Raw">The full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
+/// <param name="Raw">An immutable snapshot of the full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
 public sealed record HookVerdict(
     Draft.Decision Decision,
     string? Reason,
@@ -214,7 +215,7 @@ public sealed record HookVerdict(
     IReadOnlyList<string> ResultLabels,
     Draft.Evidence? Evidence,
     bool IsLiftable,
-    JsonObject Raw);
+    JsonElement Raw);
 
 /// <summary>The outcome of one emission at the wire JSON level.</summary>
 /// <param name="Proceeds">
