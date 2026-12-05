@@ -22,6 +22,24 @@ cargo build --release --manifest-path sdk/rust/Cargo.toml -p agent-hooks-ffi
 cd sdk/go && CGO_ENABLED=1 go build ./...
 ```
 
+## Generated draft contracts
+
+Import `github.com/responsibleai/agent-hooks/sdk/go/contracts/draft` for the
+TypeSpec-generated draft request, response, and callback types. This package
+uses the Go standard library and does not require cgo or the Rust library.
+Run `pnpm generate` from the repository root to regenerate its source.
+
+For example, decode a `draft.PreToolCallRequest` with `encoding/json` before
+passing it to a typed `draft.PreToolCallHook`. Use `draft.ParseRawJSON`
+when constructing arbitrary JSON values, such as entries in tool arguments,
+to avoid converting large integer tokens to `float64`.
+
+These are standalone JSON contracts, not another host runtime. They track the
+mutable draft and are outside the SDK's SemVer guarantee. Bound input size
+before decoding; codec limits can differ by language. Use the
+[draft JSON Schemas](../../spec/draft/schema/README.md) for normative validation.
+The `agenthooks` emitter and its existing callbacks are unchanged.
+
 ## Usage
 
 ```go
