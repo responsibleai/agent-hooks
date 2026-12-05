@@ -6,6 +6,7 @@ emit:
   - "@typespec/json-schema"
   - "@agent-hooks/emitter-csharp"
   - "@agent-hooks/emitter-go"
+  - "@agent-hooks/emitter-rust"
 options:
   "@typespec/json-schema":
     emitter-output-dir: "{project-root}/schema/generated"
@@ -14,3 +15,5 @@ options:
     emitter-output-dir: "{project-root}/../../sdk/csharp/src/AgentHooks.Contracts/Generated/Draft"
   "@agent-hooks/emitter-go":
     emitter-output-dir: "{project-root}/../../sdk/go/contracts/draft"
+  "@agent-hooks/emitter-rust":
+    emitter-output-dir: "{project-root}/../../sdk/rust/core/src/contracts/draft"

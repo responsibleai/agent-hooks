@@ -119,16 +119,19 @@ of specification constraints.
 The [C# SDK README](../../../sdk/csharp/README.md)
 describes the generated API.
 
-## Go contract generation
+## Go and Rust contract generation
 
 The same TypeSpec compilation produces standalone typed draft JSON contracts
-and callback signatures for [Go](../../../sdk/go/README.md#generated-draft-contracts).
-The Go emitter owns its output directory; regenerate it with `pnpm generate`
-instead of editing it by hand.
+for [Go](../../../sdk/go/README.md#generated-draft-contracts) and
+[Rust](../../../sdk/rust/README.md#generated-draft-contracts). Their emitters
+share a graph of public schema roots and logical hook operations, but generate
+native JSON types and callback signatures separately. The output directories
+are owned by their emitters; regenerate them with `pnpm generate` instead of
+editing them by hand.
 
-The generated draft API preserves wire shape but does not replace normative
-JSON Schema checks or host policy. The frozen 0.1 SDK and current Go dispatch
-path are unchanged.
+These versions are draft only. Generated APIs preserve wire shape but do not
+replace normative JSON Schema checks or host policy. The frozen 0.1 SDKs and
+the current Go and Rust dispatch paths are unchanged.
 
 ## Logical operations
 
