@@ -334,13 +334,14 @@ jobs:
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
 
-  # The advisory `draft-tests` job runs every vector in
-  # `conformance/draft/` under the draft, including IDs also present in
-  # the released suite, and does not block the required 0.1 SDK checks.
-  # It also runs SDK tests that read draft-only files (the draft's
-  # inventories, examples and schemas). Every step continues on error
-  # and the last step writes the outcomes to the step summary. Binding
-  # tests to a draft revision is #188.
+  # The `draft-tests` job runs every vector in `conformance/draft/`
+  # under the draft, including IDs also present in the released suite,
+  # and does not block the required 0.1 SDK checks. It also runs SDK
+  # tests that read draft-only files (the draft's inventories, examples
+  # and schemas). Draft vector schema validation is enforced: if it
+  # fails, the Summary step fails the job. The SDK steps stay advisory.
+  # Every step continues on error so all outcomes reach the step summary.
+  # Binding tests to a draft revision is #188.
   draft-tests:
     runs-on: ubuntu-latest
     steps:
@@ -408,6 +409,7 @@ jobs:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
       - name: Summary
+        if: always()
         env:
           VECTORS: ${{ steps.vectors.outcome }}
           RUST: ${{ steps.rust.outcome }}
@@ -418,12 +420,19 @@ jobs:
           GO: ${{ steps.go.outcome }}
         run: |
           {
-            echo "## Draft suite tests (advisory)"
-            echo "Every vector in the working test set for the next specification version runs under draft, alongside SDK tests that read draft-only files. Not required; see #188."
+            echo "## Draft suite tests"
+            echo "Every vector in the working test set for the next specification version runs under draft, alongside SDK tests that read draft-only files; see #188."
+            echo
+            echo "### Enforced"
             echo
             echo "| Step | Outcome |"
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
+            echo
+            echo "### Advisory (non-blocking)"
+            echo
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
             echo "| Rust draft_* tests | $RUST |"
             echo "| FFI build for Go | $FFI |"
             echo "| Python draft tests | $PYTHON |"
@@ -431,12 +440,16 @@ jobs:
             echo "| .NET Category=draft tests | $DOTNET |"
             echo "| Go draft suite tests | $GO |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for outcome in "$VECTORS" "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO"; do
+          for outcome in "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO"; do
             if [ "$outcome" != "success" ]; then
-              echo "::warning::a draft advisory step did not succeed; see the job summary (non-blocking)"
+              echo "::warning::a draft advisory SDK step did not succeed; see the job summary (non-blocking)"
               break
             fi
           done
+          if [ "$VECTORS" != "success" ]; then
+            echo "::error::draft vector schema validation did not succeed (enforced); see the vectors step"
+            exit 1
+          fi
 
   # Workflow files were ungated until a duplicate mapping key invalidated
   # release.yml for every event (PR #25) — actionlint gates them now, and
