@@ -26,8 +26,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Regenerate every draft output
         run: pnpm generate
-      - name: Test the Go contract generator
-        run: pnpm --filter @agent-hooks/draft-contract-model --filter @agent-hooks/emitter-go --fail-if-no-match run test
+      - name: Test the Go and Rust contract generators
+        run: pnpm --filter @agent-hooks/draft-contract-model --filter @agent-hooks/emitter-go --filter @agent-hooks/emitter-rust --fail-if-no-match run test
       - name: Check for changed files
         run: pnpm check-for-changed-files
 

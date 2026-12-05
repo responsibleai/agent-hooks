@@ -8,6 +8,7 @@
   "devDependencies": {
     "@agent-hooks/emitter-csharp": "workspace:*",
     "@agent-hooks/emitter-go": "workspace:*",
+    "@agent-hooks/emitter-rust": "workspace:*",
     "@typespec/compiler": "catalog:",
     "@typespec/json-schema": "catalog:",
     "rimraf": "catalog:"

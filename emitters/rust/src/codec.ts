@@ -1,0 +1,459 @@
+// Copyright (c) Microsoft. All rights reserved.
+
+// Fixed support code for the generated JSON-only Serde implementations.
+export const codec = String.raw`use serde::de::{Error as _, MapAccess, Visitor};
+use serde::ser::{Error as _, SerializeMap};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::value::RawValue;
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::str::FromStr;
+
+/// A structural error in draft contract JSON. It does not contain wire data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WireError(&'static str);
+
+impl fmt::Display for WireError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
+
+impl std::error::Error for WireError {}
+
+type WireResult<T> = Result<T, WireError>;
+
+trait Wire: Sized {
+    fn decode(raw: &RawValue) -> WireResult<Self>;
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+struct Checked<'a, T>(&'a T);
+
+impl<T: Wire> Serialize for Checked<'_, T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer)
+    }
+}
+
+fn from_json<T: Wire>(raw: &RawValue) -> WireResult<T> {
+    check_strings_and_depth(raw.get())?;
+    T::decode(raw)
+}
+
+macro_rules! json_serde {
+    ($name:ident) => {
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                self.encode(serializer)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let raw = Box::<RawValue>::deserialize(deserializer)
+                    .map_err(|_| D::Error::custom("expected draft contract JSON"))?;
+                from_json(&raw).map_err(D::Error::custom)
+            }
+        }
+    };
+}
+
+// RawValue captures JSON syntax without decoding strings. Rust strings
+// guarantee UTF-8; check surrogate escapes once at the entry point, including
+// inside opaque values. Apply a depth limit even to containers skipped by
+// serde_json's RawValue parser. Nested Wire::decode calls reuse checked input.
+fn check_strings_and_depth(text: &str) -> WireResult<()> {
+    let bytes = text.as_bytes();
+    let mut in_string = false;
+    let mut depth = 0usize;
+    let mut index = 0;
+    while let Some(&byte) = bytes.get(index) {
+        index += 1;
+        match byte {
+            b'"' => in_string = !in_string,
+            b'\\' if in_string => {
+                let escape = bytes
+                    .get(index)
+                    .ok_or(WireError("incomplete JSON escape"))?;
+                index += 1;
+                if *escape == b'u' {
+                    let code = hex_quad(bytes, index)?;
+                    index += 4;
+                    match code {
+                        0xd800..=0xdbff => {
+                            if bytes.get(index..index + 2) != Some(b"\\u")
+                                || !(0xdc00..=0xdfff).contains(&hex_quad(bytes, index + 2)?)
+                            {
+                                return Err(WireError("unpaired JSON surrogate"));
+                            }
+                            index += 6;
+                        }
+                        0xdc00..=0xdfff => return Err(WireError("unpaired JSON surrogate")),
+                        _ => {}
+                    }
+                }
+            }
+            b'{' | b'[' if !in_string => {
+                depth += 1;
+                if depth >= 128 {
+                    return Err(WireError("draft contract JSON recursion limit exceeded"));
+                }
+            }
+            b'}' | b']' if !in_string => {
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or(WireError("invalid JSON container"))?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn hex_quad(bytes: &[u8], index: usize) -> WireResult<u16> {
+    let digits = bytes
+        .get(index..index + 4)
+        .ok_or(WireError("incomplete JSON unicode escape"))?;
+    digits.iter().try_fold(0, |result, &byte| {
+        let digit = match byte {
+            b'0'..=b'9' => byte - b'0',
+            b'a'..=b'f' => byte - b'a' + 10,
+            b'A'..=b'F' => byte - b'A' + 10,
+            _ => return Err(WireError("invalid JSON unicode escape")),
+        };
+        Ok((result << 4) | u16::from(digit))
+    })
+}
+
+/// An opaque, validated JSON token. Use its text to retain numeric precision.
+#[derive(Clone, Debug)]
+pub struct Json(Box<RawValue>);
+
+impl Json {
+    pub fn as_str(&self) -> &str {
+        self.0.get()
+    }
+}
+
+impl FromStr for Json {
+    type Err = WireError;
+
+    fn from_str(text: &str) -> WireResult<Self> {
+        let raw: Box<RawValue> =
+            serde_json::from_str(text).map_err(|_| WireError("expected one JSON value"))?;
+        check_strings_and_depth(raw.get())?;
+        Ok(Self(raw))
+    }
+}
+
+impl Wire for Json {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        Ok(Self(raw.to_owned()))
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+json_serde!(Json);
+
+/// A JSON number with integral mathematical value and its original spelling.
+#[derive(Clone, Debug)]
+pub struct Integer(Box<RawValue>);
+
+impl Integer {
+    pub fn as_str(&self) -> &str {
+        self.0.get()
+    }
+}
+
+impl FromStr for Integer {
+    type Err = WireError;
+
+    fn from_str(text: &str) -> WireResult<Self> {
+        let raw: Box<RawValue> =
+            serde_json::from_str(text).map_err(|_| WireError("expected one JSON number"))?;
+        Self::decode(&raw)
+    }
+}
+
+impl Wire for Integer {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        if !is_integer(raw.get()) {
+            return Err(WireError("expected a JSON integer"));
+        }
+        Ok(Self(raw.to_owned()))
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+json_serde!(Integer);
+
+// RawValue has already validated number grammar. Count places and trailing
+// zeros without a floating-point conversion, large powers, or an unbounded
+// exponent accumulator.
+fn is_integer(text: &str) -> bool {
+    let mut digits = text.bytes().peekable();
+    if digits.peek() == Some(&b'-') {
+        digits.next();
+    }
+    if !matches!(digits.peek(), Some(b'0'..=b'9')) {
+        return false;
+    }
+    let mut after_dot = false;
+    let mut fraction = 0usize;
+    let mut trailing_zeros = 0usize;
+    let mut nonzero = false;
+    for digit in digits.by_ref() {
+        match digit {
+            b'e' | b'E' => break,
+            b'.' => after_dot = true,
+            b'0'..=b'9' => {
+                fraction += usize::from(after_dot);
+                if digit == b'0' {
+                    trailing_zeros += 1;
+                } else {
+                    trailing_zeros = 0;
+                    nonzero = true;
+                }
+            }
+            _ => return false,
+        }
+    }
+    if !nonzero {
+        return true;
+    }
+    let negative = digits.peek() == Some(&b'-');
+    if matches!(digits.peek(), Some(b'+' | b'-')) {
+        digits.next();
+    }
+    let cap = text.len().saturating_add(1);
+    let mut exponent = 0usize;
+    for digit in digits {
+        if !digit.is_ascii_digit() {
+            return false;
+        }
+        exponent = exponent
+            .saturating_mul(10)
+            .saturating_add(usize::from(digit - b'0'))
+            .min(cap);
+    }
+    if negative {
+        trailing_zeros
+            .checked_sub(fraction)
+            .is_some_and(|places| exponent <= places)
+    } else {
+        exponent >= fraction.saturating_sub(trailing_zeros)
+    }
+}
+
+macro_rules! json_primitive {
+    ($type:ty) => {
+        impl Wire for $type {
+            fn decode(raw: &RawValue) -> WireResult<Self> {
+                serde_json::from_str(raw.get())
+                    .map_err(|_| WireError(concat!("expected JSON ", stringify!($type))))
+            }
+
+            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                self.serialize(serializer)
+            }
+        }
+    };
+}
+
+json_primitive!(String);
+json_primitive!(bool);
+json_primitive!(());
+
+impl Wire for f64 {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        let result = raw
+            .get()
+            .parse::<Self>()
+            .map_err(|_| WireError("expected a representable JSON float"))?;
+        let underflow = result == 0.0
+            && raw
+                .get()
+                .bytes()
+                .take_while(|digit| !matches!(digit, b'e' | b'E'))
+                .any(|digit| matches!(digit, b'1'..=b'9'));
+        if !result.is_finite() || underflow {
+            return Err(WireError("expected a representable JSON float"));
+        }
+        Ok(result)
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if !self.is_finite() {
+            return Err(S::Error::custom("nonfinite draft contract float"));
+        }
+        serializer.serialize_f64(*self)
+    }
+}
+
+impl<T: Wire> Wire for Option<T> {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        if raw.get() == "null" {
+            Ok(None)
+        } else {
+            T::decode(raw).map(Some)
+        }
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Some(value) => serializer.serialize_some(&Checked(value)),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+impl<T: Wire> Wire for Vec<T> {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        let items: Vec<Box<RawValue>> =
+            serde_json::from_str(raw.get()).map_err(|_| WireError("expected a JSON array"))?;
+        items.iter().map(|value| T::decode(value)).collect()
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.iter().map(Checked))
+    }
+}
+
+impl<T: Wire> Wire for BTreeMap<String, T> {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        Object::parse(raw)?.additional()
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.iter().map(|(key, value)| (key, Checked(value))))
+    }
+}
+
+macro_rules! wire_literal {
+    ($name:ident, $base:ty, $value:expr $(,)?) => {
+        /// A single fixed wire value.
+        #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+        pub struct $name;
+
+        impl Wire for $name {
+            fn decode(raw: &RawValue) -> WireResult<Self> {
+                if <$base>::decode(raw)? != $value {
+                    return Err(WireError("wrong draft contract literal"));
+                }
+                Ok(Self)
+            }
+
+            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                $value.serialize(serializer)
+            }
+        }
+
+        json_serde!($name);
+    };
+}
+
+enum Tag {
+    Missing,
+    Boolean(bool),
+    Text(String),
+}
+
+struct Object(HashMap<String, Box<RawValue>>);
+
+impl Object {
+    fn parse(raw: &RawValue) -> WireResult<Self> {
+        serde_json::from_str(raw.get())
+            .map_err(|_| WireError("expected a JSON object with unique keys"))
+    }
+
+    fn tag(&self, key: &str) -> WireResult<Tag> {
+        let Some(value) = self.0.get(key) else {
+            return Ok(Tag::Missing);
+        };
+        match value.get().as_bytes().first() {
+            Some(b't') => Ok(Tag::Boolean(true)),
+            Some(b'f') => Ok(Tag::Boolean(false)),
+            Some(b'"') => String::decode(value).map(Tag::Text),
+            _ => Err(WireError("invalid draft contract tag type")),
+        }
+    }
+
+    fn required<T: Wire>(&mut self, key: &str) -> WireResult<T> {
+        let value = self
+            .0
+            .remove(key)
+            .ok_or(WireError("missing required draft contract field"))?;
+        T::decode(&value)
+    }
+
+    fn optional<T: Wire>(&mut self, key: &str) -> WireResult<Option<T>> {
+        self.0
+            .remove(key)
+            .map(|value| T::decode(&value))
+            .transpose()
+    }
+
+    fn closed(self) -> WireResult<()> {
+        if self.0.is_empty() {
+            Ok(())
+        } else {
+            Err(WireError("unexpected draft contract field"))
+        }
+    }
+
+    fn additional<T: Wire>(self) -> WireResult<BTreeMap<String, T>> {
+        self.0
+            .into_iter()
+            .map(|(key, value)| Ok((key, T::decode(&value)?)))
+            .collect()
+    }
+}
+
+impl<'de> Deserialize<'de> for Object {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor;
+
+        impl<'de> Visitor<'de> for ObjectVisitor {
+            type Value = Object;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object with unique keys")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Object, A::Error> {
+                let mut fields = HashMap::new();
+                while let Some(key) = access.next_key::<String>()? {
+                    match fields.entry(key) {
+                        Entry::Vacant(slot) => slot.insert(access.next_value::<Box<RawValue>>()?),
+                        Entry::Occupied(_) => {
+                            return Err(A::Error::custom("duplicate draft contract field"));
+                        }
+                    };
+                }
+                Ok(Object(fields))
+            }
+        }
+
+        deserializer.deserialize_map(ObjectVisitor)
+    }
+}
+
+fn reject_collisions<T, E: serde::ser::Error>(
+    fields: &BTreeMap<String, T>,
+    known: &[&str],
+) -> Result<(), E> {
+    if known.iter().any(|key| fields.contains_key(*key)) {
+        return Err(E::custom(
+            "additional field collides with draft contract field",
+        ));
+    }
+    Ok(())
+}`;

@@ -20,6 +20,24 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
+## Generated draft contracts
+
+Enable the Cargo feature `unstable-draft-contracts` to use
+`agent_hooks::contracts::draft` for TypeSpec-generated JSON payloads and
+callback traits. They use Serde without the FFI crate. Run `pnpm generate`
+from the repository root to regenerate the module.
+
+For example, deserialize a `draft::PreToolCallRequest` with
+`serde_json::from_slice` before passing it to a typed
+`draft::PreToolCallHook`. Parse arbitrary JSON payload values into
+`draft::Json` directly to preserve their numeric tokens.
+
+This module tracks the mutable draft and is outside the SDK's SemVer
+guarantee. Bound input size before decoding; codec limits can differ by
+language. The [draft JSON Schemas](../../spec/draft/schema/README.md) remain
+normative. This module does not replace host validation, context ownership,
+or enforcement; the existing `InterceptionEmitter` and callbacks are unchanged.
+
 ## Host usage
 
 ```rust

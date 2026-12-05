@@ -405,6 +405,29 @@ jobs:
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
+      - name: Go and Rust generated draft wire interoperability
+        id: generated-wire
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          export AGENT_HOOKS_WIRE_OUT
+          AGENT_HOOKS_WIRE_OUT=$(mktemp -d "$RUNNER_TEMP/agent-hooks-wire.XXXXXXXX")
+          manifest=(go-{request,allow,deny,transform}.json rust-{request,allow,deny,transform}.json)
+          trap 'cd "$AGENT_HOOKS_WIRE_OUT"; rm -f -- "${manifest[@]}" generated-wire-receipt.txt; rmdir -- "$AGENT_HOOKS_WIRE_OUT"' EXIT
+          (cd sdk/go && CGO_ENABLED=0 timeout 8m go test ./contracts/drafttest -count=1 -run '^TestDraftOnlyDraftSuiteGeneratedWireExport$')
+          (cd sdk/rust && timeout 15m cargo test --locked -p agent-hooks-sdk --features unstable-draft-contracts \
+            --test draft_contracts draft_generated_wire_export -- --ignored --exact)
+          for fixture in "${manifest[@]}"; do
+            test -f "$AGENT_HOOKS_WIRE_OUT/$fixture"
+            test -s "$AGENT_HOOKS_WIRE_OUT/$fixture"
+          done
+          (cd sdk/csharp && timeout 15m dotnet test test/AgentHooks.Tests/ --nologo \
+            --filter 'Category=draft&FullyQualifiedName~GeneratedWireContractTests' \
+            -- RunConfiguration.TreatNoTestsAsError=true)
+          (cd "$AGENT_HOOKS_WIRE_OUT"
+            diff -u <(sha256sum -- "${manifest[@]}") generated-wire-receipt.txt
+            cat generated-wire-receipt.txt)
       - name: Summary
         env:
           VECTORS: ${{ steps.vectors.outcome }}
@@ -414,6 +437,7 @@ jobs:
           TYPESCRIPT: ${{ steps.typescript.outcome }}
           DOTNET: ${{ steps.dotnet.outcome }}
           GO: ${{ steps.go.outcome }}
+          GENERATED_WIRE: ${{ steps.generated-wire.outcome }}
         run: |
           {
             echo "## Draft suite tests (advisory)"
@@ -428,8 +452,9 @@ jobs:
             echo "| TypeScript test/draft | $TYPESCRIPT |"
             echo "| .NET Category=draft tests | $DOTNET |"
             echo "| Go draft suite tests | $GO |"
+            echo "| Go and Rust generated draft wire interoperability | $GENERATED_WIRE |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for outcome in "$VECTORS" "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO"; do
+          for outcome in "$VECTORS" "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO" "$GENERATED_WIRE"; do
             if [ "$outcome" != "success" ]; then
               echo "::warning::a draft advisory step did not succeed; see the job summary (non-blocking)"
               break
