@@ -1,0 +1,23 @@
+{
+  "name": "@agent-hooks/emitter-rust",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/emitter.js",
+  "exports": "./dist/emitter.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@agent-hooks/draft-contract-model": "workspace:*",
+    "@typespec/compiler": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -119,6 +119,14 @@ of specification constraints.
 The [C# SDK README](../../../sdk/csharp/README.md)
 describes the generated API.
 
+## Rust contract generation
+
+The same TypeSpec compilation generates standalone Rust draft JSON types and
+callback traits. Run `pnpm generate` instead of editing the output by hand.
+The opt-in module preserves wire shapes without replacing schema validation or
+host policy. It does not change Rust SDK dispatch or the frozen 0.1 contract.
+See the [Rust SDK README](../../../sdk/rust/README.md#generated-draft-contracts).
+
 ## Logical operations
 
 `src/operations.tsp` describes the request/response pairings from the

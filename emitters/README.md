@@ -1,7 +1,8 @@
 # TypeSpec emitters
 
 Each folder is a TypeSpec emitter that generates one language's contracts from
-`spec/draft`.
+`spec/draft`, except `draft-contract-model`, the private graph and output
+helper used by the Rust emitter.
 
 An emitter in `emitters/<lang>/`:
 

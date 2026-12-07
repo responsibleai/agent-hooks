@@ -323,6 +323,38 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  emitters/draft-contract-model:
+    dependencies:
+      '@typespec/compiler':
+        specifier: 'catalog:'
+        version: 1.18.0(@types/node@26.6.11)
+      '@typespec/json-schema':
+        specifier: 'catalog:'
+        version: 1.18.0(@typespec/compiler@1.18.0(@types/node@26.6.11))
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  emitters/rust:
+    dependencies:
+      '@agent-hooks/draft-contract-model':
+        specifier: workspace:*
+        version: link:../draft-contract-model
+      '@typespec/compiler':
+        specifier: 'catalog:'
+        version: 1.18.0(@types/node@26.6.11)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   sdk/csharp:
     devDependencies:
       '@agent-hooks/spec-draft':
@@ -365,6 +397,9 @@ importers:
       '@agent-hooks/emitter-csharp':
         specifier: workspace:*
         version: link:../../emitters/csharp
+      '@agent-hooks/emitter-rust':
+        specifier: workspace:*
+        version: link:../../emitters/rust
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.11)

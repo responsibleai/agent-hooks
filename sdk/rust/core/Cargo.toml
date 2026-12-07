@@ -34,8 +34,14 @@ criterion = { version = "0.8", default-features = false }
 name = "emission"
 harness = false
 
+[[test]]
+name = "draft_contracts"
+required-features = ["unstable-draft-contracts"]
+
 [features]
 default = []
+# Standalone generated types that track the mutable draft, not SDK SemVer.
+unstable-draft-contracts = []
 # The CTK runner and reference harness. Pulls in tokio-timeout so the
 # reference harness is a bounded build and can honour a declared
 # interceptor timeout (spec section 7.7.6).
