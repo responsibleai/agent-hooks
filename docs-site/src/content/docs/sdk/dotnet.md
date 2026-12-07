@@ -575,7 +575,7 @@ var registry = new HostRegistry(surface)
             if (binding.Config?["permitted_collection"] is null)
                 throw new InvalidOperationException("permitted_collection is required");
         })
-    .AddKindAsync("example.remote_policy", async (binding, ct) => await RemotePolicy.ConnectAsync(binding.Config, ct))
+    .AddKind("example.remote_policy", async (binding, ct) => await RemotePolicy.ConnectAsync(binding.Config, ct))
     .AddIdentityProvider(new IdentityProvider("host-hash", ComputeHostIdentity))
     .AddApprovalResolver("operator", new OperatorResolver())
     .AddApprovalRedactor("strip-secrets", RedactContext)
@@ -602,10 +602,10 @@ catch (DeclarationException ex)
 }
 ```
 
-`HostRegistry` supports four kind registrations — `AddKind` (`IHookInterceptor`),
-`AddHookKind` (typed hook implementing generated per-point interfaces),
-`AddKindAsync`, and `AddHookKindAsync` — each accepting an optional
-`validateConfig` callback. Each factory receives a
+`HostRegistry` supports two kind registrations — `AddKind` (`IHookInterceptor`)
+and `AddHookKind` (typed hook implementing generated per-point interfaces) —
+each with a sync `(binding)` and async `(binding, ct)` factory overload and an
+optional `validateConfig` callback. Each factory receives a
 `BindingDefinition(Id, Kind, Config)` where `Config` is a deep clone of the
 binding's `config` JSON value (defaulting to an empty JSON object).
 `AddApprovalResolver` accepts a `Draft.IApprovalResolver`, a typed delegate, or

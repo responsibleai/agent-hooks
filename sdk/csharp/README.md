@@ -173,8 +173,8 @@ resolves defaults (including optional `validateConfig` callbacks) without
 invoking factories, and `emitter.Declaration` exposes the resolved typed
 `Draft.HostDeclaration`. `HookEmitter.FromDeclaration` / `FromDeclarationAsync`
 also accept JSON text, file paths, or a generated `Draft.HostDeclaration`, and
-`HostRegistry` supports `AddKind`, `AddHookKind`, `AddKindAsync`,
-`AddHookKindAsync`, a custom `HostSurface`, `AddIdentityProvider`,
+`HostRegistry` supports `AddKind` and `AddHookKind` (each with sync and
+async factory overloads), a custom `HostSurface`, `AddIdentityProvider`,
 `AddApprovalResolver` (`Draft.IApprovalResolver`, delegate, or
 `IRawApprovalResolver`), `AddApprovalRedactor`, and `OnControlFailure`. A
 refused document throws `DeclarationException` with `Code`
