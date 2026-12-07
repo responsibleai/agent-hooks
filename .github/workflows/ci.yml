@@ -367,7 +367,8 @@ jobs:
       - name: Rust draft suite tests
         id: rust
         continue-on-error: true
-        run: cargo test --locked --workspace --all-features -- draft_
+        # Report every test binary even if an earlier one fails.
+        run: cargo test --locked --workspace --all-features --no-fail-fast -- draft_
         working-directory: sdk/rust
       - name: Build ffi cdylib
         id: ffi
