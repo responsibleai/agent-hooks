@@ -150,9 +150,15 @@ internal static partial class CtkEngine
 
     private static void AssertRun(JsonNode? expect, JsonObject run, List<string> failures)
     {
-        var want = ExpectedOutcome(expect, run, failures);
-        var outcome = (string)run["outcome"]!;
-        if (outcome != want) failures.Add($"run_outcome == {Quote(outcome)}, want {Quote(want)}");
+        var count = expect?["model_invocation_count"];
+        if (count is not null && !Equal(run["model_invocation_count"], count))
+            failures.Add($"model_invocation_count == {Json(run["model_invocation_count"])}, want {Json(count)}");
+        if (count is null || expect?["run_outcome"] is not null || expect?["run_outcome_by_posture"] is not null)
+        {
+            var want = ExpectedOutcome(expect, run, failures);
+            var outcome = (string)run["outcome"]!;
+            if (outcome != want) failures.Add($"run_outcome == {Quote(outcome)}, want {Quote(want)}");
+        }
         if (expect is JsonObject e && e.ContainsKey("final_output") && !Equal(run["final_output"], e["final_output"]))
             failures.Add($"final_output == {Json(run["final_output"])}, want {Json(e["final_output"])}");
         var invocations = Array(run["tool_invocations"]);

@@ -137,6 +137,34 @@
         {
             "if": {
                 "required": [
+                    "expect"
+                ],
+                "properties": {
+                    "expect": {
+                        "type": "object",
+                        "required": [
+                            "model_invocation_count"
+                        ]
+                    }
+                }
+            },
+            "then": {
+                "required": [
+                    "capabilities"
+                ],
+                "properties": {
+                    "capabilities": {
+                        "type": "array",
+                        "contains": {
+                            "const": "model_invocation_count"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "if": {
+                "required": [
                     "host_declaration"
                 ],
                 "not": {
@@ -201,6 +229,7 @@
             "type": "string",
             "enum": [
                 "model_calls",
+                "model_invocation_count",
                 "tool_calls",
                 "parallel_tool_calls",
                 "streaming",
@@ -449,6 +478,12 @@
                         "type": "string"
                     }
                 },
+                "model_invocation_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295,
+                    "description": "Number of calls received by the scripted model, including calls whose result the host discarded."
+                },
                 "host_messages_must_contain": {
                     "type": "array",
                     "items": {
@@ -579,6 +614,17 @@
                         "interceptions",
                         "run_outcome"
                     ]
+                },
+                {
+                    "required": [
+                        "interceptions",
+                        "model_invocation_count"
+                    ],
+                    "not": {
+                        "required": [
+                            "run_outcome_by_posture"
+                        ]
+                    }
                 },
                 {
                     "required": [

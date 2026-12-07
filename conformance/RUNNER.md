@@ -32,6 +32,13 @@ version; binding tests to a draft revision is #188.
 The runner selects the suite for `harness.spec`; required SDK checks use
 the released 0.1 suite, while the advisory job separately selects draft.
 
+`model_invocation_count` is a draft CTK capability, not a host declaration
+field. The C# reference harness reports it; Rust-backed runners do not and
+skip vectors that require it. Compare the expected count with the reported
+count. Missing evidence is not zero. A vector that asserts the count can
+omit `run_outcome` unless it also specifies `run_outcome_by_posture`. When
+it specifies both an outcome and a count, check both.
+
 Under the draft suite the runner must follow the typed hook contract
 (HARNESS.md, "Typed hook contract"): a scripted `return` is the whole
 `<Hook>HookResponse` envelope and is handed to the host unchanged, a rule
@@ -76,6 +83,7 @@ for each vector file in conformance/{bundle_for(harness.spec)}/vectors/*.json:
   5.  yield ctk_assert(vector, recorded,
                        {outcome:rr.outcome, final_output:rr.final_output,
                         tool_invocations:rr.tool_invocations, error:rr.error,
+                        model_invocation_count:rr.model_invocation_count, # when required
                         host_messages:rr.host_messages, # when required by the selected suite
                         identities:rr.identities,      # (input, enforced) per emission
                         records:rr.records,            # wire-shaped §10.3 records

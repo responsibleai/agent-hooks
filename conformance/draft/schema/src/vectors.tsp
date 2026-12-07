@@ -21,6 +21,13 @@ namespace AgentHooks.Conformance;
   "allOf",
   #[
     #{
+      `if`: #{ required: #["expect"], properties: #{ expect: #{ type: "object", required: #["model_invocation_count"] } } },
+      then: #{
+        required: #["capabilities"],
+        properties: #{ capabilities: #{ type: "array", contains: #{ `const`: "model_invocation_count" } } },
+      },
+    },
+    #{
       `if`: #{
         required: #["host_declaration"],
         not: #{
@@ -111,6 +118,8 @@ model `vectors.schema` {
  */
 enum Capability {
   model_calls,
+  /** CTK-only: the harness can count actual mock-model invocations. */
+  model_invocation_count,
   tool_calls,
   parallel_tool_calls,
   streaming,
@@ -325,6 +334,10 @@ union ApprovalResolve {
   #[
     #{ required: #["interceptions", "run_outcome"] },
     #{
+      required: #["interceptions", "model_invocation_count"],
+      not: #{ required: #["run_outcome_by_posture"] },
+    },
+    #{
       required: #["load"],
       properties: #{
         load: #{
@@ -366,6 +379,9 @@ model Expect {
     args: AgentHooks.JsonObject;
   }[];
   tool_not_invoked?: string[];
+
+  /** Number of calls received by the scripted model, including calls whose result the host discarded. */
+  model_invocation_count?: uint32;
 
   /**
    * Substrings that MUST each appear in at least one entry of RunRecord.host_messages, the host messages the harness reports the host delivered to the principal during the run, in order (§6.3.1 principal notification: a continuation must name the binding and the host_error:* reason and say the action continued). Same needle caveat as context_must_contain. A vector that omits it asserts nothing about host messages.

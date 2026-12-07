@@ -12,6 +12,7 @@ package conformance
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -100,6 +101,8 @@ func TestReferenceHarnessConformance(t *testing.T) {
 // TestDraftSuiteVectorsPassUnderTheDraft is advisory (the draft-tests
 // job): the full draft suite runs under the draft.
 func TestDraftSuiteVectorsPassUnderTheDraft(t *testing.T) {
+	expectedSkips := maps.Clone(capabilitySkips)
+	expectedSkips["AH-CTK-162"] = struct{}{} // The Rust-backed runner doesn't report mock-model invocations.
 	vectors, err := LoadVectors(filepath.Join("..", "..", "..", "conformance", "draft", "vectors"))
 	if err != nil {
 		t.Fatalf("LoadVectors: %v", err)
@@ -112,7 +115,7 @@ func TestDraftSuiteVectorsPassUnderTheDraft(t *testing.T) {
 		}
 		if r.Status == "skip" {
 			skipped[r.ID] = struct{}{}
-			if !expectedSkip(r.ID) {
+			if _, ok := expectedSkips[r.ID]; !ok {
 				t.Errorf("%s: unexpected skip: %s", r.ID, r.Detail)
 			}
 			continue
@@ -121,10 +124,10 @@ func TestDraftSuiteVectorsPassUnderTheDraft(t *testing.T) {
 			t.Errorf("%s: %s %s\n  - %s", r.ID, r.Status, r.Detail, strings.Join(r.Failures, "\n  - "))
 		}
 	}
-	if len(skipped) != len(capabilitySkips) {
-		t.Errorf("draft capability skip set: got %v, want %v", skipped, capabilitySkips)
+	if len(skipped) != len(expectedSkips) {
+		t.Errorf("draft capability skip set: got %v, want %v", skipped, expectedSkips)
 	}
-	for id := range capabilitySkips {
+	for id := range expectedSkips {
 		if _, ok := skipped[id]; !ok {
 			t.Errorf("expected-but-not-skipped vector %s: capabilitySkips manifest is stale", id)
 		}

@@ -31,6 +31,27 @@ function expectValidity(validate, value, expected, message) {
   assert.equal(valid, expected, `${message}: ${JSON.stringify(validate.errors)}`);
 }
 
+test("a model invocation count can pin the action without pinning the run outcome", async () => {
+  const vector = JSON.parse(await readFile(path.join(root,
+    "conformance/draft/vectors/AH-CTK-162-typed-deny-pre-model.json"), "utf8"));
+  const validate = validator();
+  expectValidity(validate, vector, true, "pre-model deny");
+  vector.capabilities = vector.capabilities.filter(c => c !== "model_invocation_count");
+  expectValidity(validate, vector, false, "unsupported observation could be ignored");
+  vector.capabilities.push("model_invocation_count");
+  vector.expect.run_outcome_by_posture = {
+    posture: "tool_seam_host_error", outcomes: { continue: "completed", terminate: "blocked" },
+  };
+  expectValidity(validate, vector, false, "posture still needs a default outcome");
+  delete vector.expect.run_outcome_by_posture;
+  vector.expect.model_invocation_count = -1;
+  expectValidity(validate, vector, false, "negative count");
+  delete vector.expect.model_invocation_count;
+  expectValidity(validate, vector, false, "neither count nor outcome");
+  vector.expect.run_outcome = "blocked";
+  expectValidity(validate, vector, true, "ordinary outcome");
+});
+
 test("unmarked scripted returns must match each hook's response schema", () => {
   const validate = validator("#/$defs/InterceptorRule");
   const points = [
