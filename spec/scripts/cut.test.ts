@@ -140,6 +140,16 @@ function child(root: string, preload?: string) {
     "0.8", "--root", root, "--date", date], { cwd: root, encoding: "utf8" });
 }
 
+function stopAfterLink(root: string, ...paths: string[]) {
+  const preload = join(root, "stop.mjs");
+  put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
+    const link = fs.linkSync;
+    fs.linkSync = (a,b) => { link(a,b); if (${JSON.stringify(paths)}.includes(b)) process.exit(37); };
+    syncBuiltinESMExports();`);
+  const result = child(root, preload);
+  assert.equal(result.status, 37, result.stderr);
+}
+
 test("the documented CLI cuts CRLF markdown without editing the draft", t => {
   const f = fixture(t);
   const crlf = draft.replaceAll("\n", "\r\n");
@@ -237,13 +247,7 @@ test("CLI reports the offending vector when invoked outside the repository", t =
 
 test("resume after process death without claiming replacements or changed staged files", t => {
   const f = fixture(t);
-  const preload = join(f.root, "stop.mjs");
-  put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
-    const link = fs.linkSync;
-    fs.linkSync = (a,b) => { link(a,b); if (b === ${JSON.stringify(join(f.spec, releaseDoc))}) process.exit(37); };
-    syncBuiltinESMExports();`);
-  const result = child(f.root, preload);
-  assert.equal(result.status, 37, result.stderr);
+  stopAfterLink(f.root, join(f.spec, releaseDoc));
   assert(existsSync(f.spec) && !existsSync(f.suite));
   assert.throws(() => cut(f.root, "0.8", "2026-12-08"), /not the pending cut/);
   const saved = join(f.root, "saved");
@@ -275,4 +279,49 @@ test("resume after process death without claiming replacements or changed staged
   f.retry();
   checkCut("0.8", f.root);
   assert(!readdirSync(f.root).some(n => n.startsWith(".cut-")));
+});
+
+test("resume an owned partial subtree but leave an operator's empty directory untouched", t => {
+  const f = fixture(t);
+  const folder = "appendices/nested";
+  const files = ["a.md", "b.md"];
+  for (const name of files) put(join(dirname(f.doc), folder, name), name);
+  const nested = join(f.spec, folder);
+  stopAfterLink(f.root, ...files.map(name => join(nested, name)));
+  assert.equal(files.filter(name => existsSync(join(nested, name))).length, 1);
+  assert(!existsSync(f.suite));
+  const saved = join(f.root, "saved");
+  renameSync(nested, saved);
+  mkdirSync(nested);
+  const before = lstatSync(nested, { bigint: true });
+  assert.throws(f.retry, /refusing recovery.*move it outside the numbered folders/);
+  const after = lstatSync(nested, { bigint: true });
+  assert.equal(after.ino, before.ino);
+  assert.equal(after.ctimeNs, before.ctimeNs);
+  assert.deepEqual(readdirSync(nested), []);
+  assert(!existsSync(f.suite));
+  rmdirSync(nested);
+  renameSync(saved, nested);
+  f.retry();
+  for (const name of files) assert.equal(text(join(nested, name)), name);
+  for (const bundle of [f.spec, f.suite]) {
+    assert(!readdirSync(bundle, { recursive: true, encoding: "utf8" }).some(p => p.includes(".cut-owner-")));
+  }
+  checkCut(release, f.root);
+});
+
+test("a stop during marker removal names the folder to move aside", t => {
+  const f = fixture(t);
+  const dir = join(f.spec, "schema");
+  const preload = join(f.root, "stop.mjs");
+  put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
+    const unlink = fs.unlinkSync;
+    fs.unlinkSync = p => { unlink(p); if (p.startsWith(${JSON.stringify(join(dir, ".cut-owner-"))})) process.exit(37); };
+    syncBuiltinESMExports();`);
+  const result = child(f.root, preload);
+  assert.equal(result.status, 37, result.stderr);
+  assert.throws(f.retry, e => e instanceof Error && e.message.includes(dir + "; refusing recovery"));
+  renameSync(dir, join(f.root, "saved"));
+  f.retry();
+  checkCut(release, f.root);
 });

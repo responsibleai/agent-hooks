@@ -143,6 +143,9 @@ class InstallAttempt {
   private readonly dirs = new Map<string, NonNullable<ReturnType<typeof info>>>();
   private readonly handles: Dir[] = [];
   private readonly undo: (() => void)[] = [];
+  private readonly markers: string[] = [];
+
+  constructor(private readonly stage: string, private readonly journal: string) {}
 
   private checkDirectory(path: string): void {
     const original = this.dirs.get(path);
@@ -153,7 +156,8 @@ class InstallAttempt {
         current.birthtimeNs !== original.birthtimeNs) throw new Error(`unexpected directory at ${path}`);
   }
 
-  directory(path: string, create = false): void {
+  directory(path: string, create = false) {
+    this.checkDirectory(dirname(path));
     if (create) mkdirSync(path);
     const stat = info(path);
     if (!stat?.isDirectory()) throw new Error(`unexpected directory at ${path}`);
@@ -163,15 +167,47 @@ class InstallAttempt {
       rmdirSync(path); // Never remove foreign children.
     });
     this.handles.push(opendirSync(path));
+    return stat;
   }
 
   link(src: string, dst: string): void {
+    this.checkDirectory(dirname(dst));
     linkSync(src, dst);
     this.undo.push(() => {
       this.checkDirectory(dirname(dst));
       if (!sameFile(src, dst)) throw new Error(`unexpected file at ${dst}`);
       unlinkSync(dst);
     });
+  }
+
+  nestedDirectory(src: string, dst: string): string {
+    const create = !info(dst);
+    const stat = this.directory(dst, create);
+    // Bind the journal link to this directory and its intended place in the bundle.
+    const id = createHash("sha256").update(JSON.stringify([
+      relative(this.stage, src), String(stat.dev), String(stat.ino), String(stat.birthtimeNs),
+    ])).digest("hex");
+    const name = `.cut-owner-${id}`;
+    const marker = join(dst, name);
+    if (info(join(src, name))) throw new Error(`reserved cutter filename: ${join(src, name)}`);
+    if (create) this.link(this.journal, marker);
+    else if (!sameFile(this.journal, marker)) {
+      throw new Error(`unexpected directory at ${dst}; refusing recovery. Inspect it and move it outside the numbered folders before retrying.`);
+    }
+    this.markers.push(marker);
+    return name;
+  }
+
+  retireMarkers(): void {
+    for (const marker of this.markers) {
+      this.checkDirectory(dirname(marker));
+      if (!sameFile(this.journal, marker)) throw new Error(`unexpected ownership marker at ${marker}`);
+      unlinkSync(marker);
+      this.undo.push(() => {
+        this.checkDirectory(dirname(marker));
+        linkSync(this.journal, marker);
+      });
+    }
   }
 
   rollback(error: unknown): never {
@@ -198,17 +234,17 @@ function installBundle(source: string, target: string, witness: string, attempt:
   if (!info(target)?.isDirectory() || !sameFile(join(source, witness), join(target, witness))) {
     throw new Error(`unexpected destination ${target}; refusing recovery`);
   }
-  function installDirectory(src: string, dst: string): void {
+  function installDirectory(src: string, dst: string, marker?: string): void {
     const entries = readdirSync(src, { withFileTypes: true });
     const names = new Set(entries.map(e => e.name));
     for (const entry of readdirSync(dst)) {
+      if (entry === marker) continue;
       if (!names.has(entry)) throw new Error(`unexpected file ${join(dst, entry)}; refusing recovery`);
     }
     for (const entry of entries) {
       const a = join(src, entry.name), b = join(dst, entry.name);
       if (entry.isDirectory()) {
-        attempt.directory(b, !info(b));
-        installDirectory(a, b);
+        installDirectory(a, b, attempt.nestedDirectory(a, b));
       } else if (entry.isFile()) {
         if (!info(b)) attempt.link(a, b);
         else if (!sameFile(a, b)) throw new Error(`unexpected file at ${b}; refusing recovery`);
@@ -267,9 +303,10 @@ export function cut(root: string, version: string, date: string): void {
       throw new Error(`unexpected destination ${target}; refusing recovery`);
     }
   }
-  const attempt = new InstallAttempt();
+  const attempt = new InstallAttempt(stage, join(stage, "install.json"));
   try {
     for (const p of parents) installBundle(join(stage, p, version), join(root, p, version), witness[p], attempt);
+    attempt.retireMarkers();
     if (!sameFile(join(stage, "install.json"), pending)) throw new Error(`unexpected journal at ${pending}`);
     unlinkSync(pending);
   } catch (error) {

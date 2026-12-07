@@ -39,9 +39,12 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    folder until the command succeeds. On an install error, the cutter
    rolls back the files and directories it created during that attempt.
    Rerun with the same version and date. After an abrupt stop, the cutter
-   checks the journal and existing links before it resumes. If it can't
-   identify a destination (such as an empty folder left by a crash just
-   before its first link), inspect it and move it aside before retrying.
+   checks the journal and existing links before it resumes. Each nested
+   folder has a temporary `.cut-owner-*` link to the journal. If the
+   cutter stops before it writes a marker or while it removes the markers,
+   it can't identify that folder on restart. Inspect the folder named in
+   the error and move it outside the numbered trees before retrying.
+   The same rule applies to a numbered folder missing its first file.
    Don't delete the pending journal or its staging folder. An exit before
    installation or after both bundles are complete can leave an unused
    `.cut-stage-*` folder.
