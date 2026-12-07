@@ -9,11 +9,14 @@ Usage: cut-spec-version.py <MAJOR.MINOR> [--date YYYY-MM-DD] [--root <repository
 from __future__ import annotations
 
 import argparse
+import ctypes
 import datetime as dt
 import json
+import os
 import re
 import runpy
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -143,14 +146,115 @@ def write_suite(root: Path, target: Path, version: str) -> None:
             ):
                 raise SystemExit(f"{path}: unknown introduced_in version {since!r}")
         declaration = vector.get("host_declaration")
-        if isinstance(declaration, dict):
+        if (
+            isinstance(declaration, dict)
+            and vector.get("host_declaration_invalid") is not True
+        ):
             if declaration.get("spec") == DRAFT_WIRE:
                 declaration["spec"] = f"agent-hooks/{version}"
-            elif vector.get("host_declaration_invalid") is not True:
+            else:
                 raise SystemExit(f"{path}: host_declaration.spec must name the draft")
         (vectors / path.name).write_text(
             json.dumps(vector, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
+
+
+def move_new(source: Path, target: Path) -> None:
+    """Unlike POSIX rename(), never replace even an empty directory."""
+    if os.name == "nt":
+        source.rename(target)
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == "linux" and hasattr(libc, "renameat2"):
+        result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(target), 1)
+    elif sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+        result = libc.renamex_np(os.fsencode(source), os.fsencode(target), 4)
+    else:
+        raise SystemExit("this platform lacks an exclusive directory rename")
+    if result:
+        errno = ctypes.get_errno()
+        raise OSError(errno, os.strerror(errno), str(target))
+
+
+def directory_id(path: Path) -> list[int] | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISDIR(info.st_mode):
+        raise SystemExit(f"{path} is not a directory; leaving it untouched")
+    return [info.st_dev, info.st_ino]
+
+
+def witness(parent: str, version: str) -> str:
+    return f"AGENT-HOOKS-{version}.md" if parent == "spec" else "vectors.schema.json"
+
+
+def install(root: Path, pending: Path, retired: Path, version: str, date: str) -> None:
+    # The journal travels with the validated directories. Never infer ownership
+    # from a destination's name or contents, or take paths from the journal.
+    if hasattr(os, "getuid") and pending.lstat().st_uid != os.getuid():
+        raise SystemExit(f"{pending} belongs to another user; leaving it untouched")
+    directory_id(pending)
+    journal = pending / "install.json"
+    if not stat.S_ISREG(journal.lstat().st_mode):
+        raise SystemExit(f"unexpected journal at {journal}")
+    record = json.loads(journal.read_text(encoding="utf-8"))
+    if (
+        not isinstance(record, dict)
+        or record.get("cut") != [version, date]
+        or record.get("stage") != directory_id(pending)
+    ):
+        raise SystemExit(f"{pending}: not the pending cut for {version} on {date}")
+    moves = []
+    for parent in ("spec", "conformance"):
+        source, target = pending / parent / version, root / parent / version
+        directory_id(source.parent)
+        expected = record.get(parent)
+        here, there = directory_id(source), directory_id(target)
+        if expected is not None and here == expected and there is None:
+            bundle = source
+            moves.append((source, target))
+        elif expected is not None and here is None and there == expected:
+            bundle = target
+        else:
+            raise SystemExit(
+                f"unexpected directory at {source} or {target}; refusing recovery"
+            )
+        # A deleted directory's inode can be reused. The hard link keeps an
+        # original file alive so a replacement directory isn't mistaken for ours.
+        original = (pending / f"{parent}.link").lstat()
+        if not stat.S_ISREG(original.st_mode) or not os.path.samestat(
+            original, (bundle / witness(parent, version)).lstat()
+        ):
+            raise SystemExit(f"{bundle} no longer matches the pending cut")
+    try:
+        if moves:
+            print(
+                f"Installing the two bundles separately. If interrupted, rerun with "
+                f"{version} --date {date} before using either bundle.",
+                file=sys.stderr,
+            )
+        for source, target in moves:
+            move_new(source, target)
+    except (OSError, KeyboardInterrupt):
+        source, target = pending / "spec" / version, root / "spec" / version
+        if (
+            (source, target) in moves
+            and directory_id(target) == record["spec"]
+            and directory_id(root / "conformance" / version) != record["conformance"]
+        ):
+            move_new(target, source)
+        raise
+    if set(p.name for p in pending.iterdir()) != {
+        "spec",
+        "conformance",
+        "install.json",
+        "spec.link",
+        "conformance.link",
+    } or any(any((pending / parent).iterdir()) for parent in ("spec", "conformance")):
+        raise SystemExit(f"unexpected files in {pending}; leaving it untouched")
+    move_new(pending, retired)
 
 
 def cut(root: Path, version: str, date: str) -> list[str]:
@@ -163,32 +267,57 @@ def cut(root: Path, version: str, date: str) -> list[str]:
     except ValueError as exc:
         raise SystemExit(f"{date!r} is not a calendar date") from exc
     spec, suite = (root / parent / version for parent in ("spec", "conformance"))
-    for target in (spec, suite):
-        if target.exists() or target.is_symlink():
-            raise SystemExit(f"{target} already exists; released folders are immutable")
+    pending = root / f".cut-{version}.pending"
     try:
         with tempfile.TemporaryDirectory(dir=root, prefix=".cut-") as directory:
-            staged = Path(directory)
-            staged_spec, staged_suite = (
-                staged / p.relative_to(root) for p in (spec, suite)
-            )
-            write_spec(root / "spec/draft", staged_spec, version, date)
-            write_suite(root, staged_suite, version)
-            subprocess.run(
-                [
-                    "node",
-                    str(ROOT / "spec/scripts/check-cut.mjs"),
-                    version,
-                    str(staged),
-                ],
-                check=True,
-            )
-            staged_spec.rename(spec)
-            try:
-                staged_suite.rename(suite)
-            except OSError:
-                spec.rename(staged_spec)
-                raise
+            staged = Path(directory) / "bundle"
+            if not os.path.lexists(pending):
+                for target in (spec, suite):
+                    if os.path.lexists(target):
+                        raise SystemExit(
+                            f"{target} already exists; released folders are immutable"
+                        )
+                staged_spec, staged_suite = (
+                    staged / p.relative_to(root) for p in (spec, suite)
+                )
+                staged.mkdir(mode=0o700)
+                write_spec(root / "spec/draft", staged_spec, version, date)
+                write_suite(root, staged_suite, version)
+                subprocess.run(
+                    [
+                        "node",
+                        str(ROOT / "spec/scripts/check-cut.mjs"),
+                        version,
+                        str(staged),
+                    ],
+                    check=True,
+                )
+                (staged / "install.json").write_text(
+                    json.dumps(
+                        {
+                            "cut": [version, date],
+                            "stage": directory_id(staged),
+                            "spec": directory_id(staged_spec),
+                            "conformance": directory_id(staged_suite),
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                for parent, bundle in (
+                    ("spec", staged_spec),
+                    ("conformance", staged_suite),
+                ):
+                    os.link(
+                        bundle / witness(parent, version), staged / f"{parent}.link"
+                    )
+                move_new(staged, pending)
+            else:
+                print(f"checking interrupted cut at {pending}", file=sys.stderr)
+            install(root, pending, staged, version, date)
+    except KeyboardInterrupt:
+        raise SystemExit(
+            f"cut interrupted; retry with version {version} and date {date}"
+        ) from None
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"could not cut {version}: {exc}") from exc
     return [

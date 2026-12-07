@@ -6,9 +6,13 @@ in a temporary directory."""
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_SPEC = importlib.util.spec_from_file_location(
     "cut_spec_version", Path(__file__).with_name("cut-spec-version.py")
@@ -149,6 +153,113 @@ class CutTest(unittest.TestCase):
             cut.cut(self.root, "0.8", "2026-12-01")
         self.assertTrue(existing.is_dir())
         self.assertFalse((self.root / "spec/0.8").exists())
+
+    def test_interrupted_install_rolls_back_without_replacing_a_destination(
+        self,
+    ) -> None:
+        spec, suite = (self.root / parent / "0.8" for parent in ("spec", "conformance"))
+        move = cut.move_new
+
+        def interrupt(source, target):
+            if target == suite:
+                raise KeyboardInterrupt
+            move(source, target)
+
+        with (
+            patch.object(cut, "move_new", interrupt),
+            self.assertRaisesRegex(SystemExit, "retry"),
+        ):
+            cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertFalse(spec.exists())
+        self.assertFalse(suite.exists())
+        suite.mkdir()
+        with self.assertRaisesRegex(SystemExit, "refusing recovery"):
+            cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertEqual(list(suite.iterdir()), [])
+        self.assertFalse(spec.exists())
+        suite.rmdir()
+        cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertTrue((suite / "vectors" / self.vector.name).is_file())
+
+    def test_process_death_after_first_install_resumes_only_its_own_cut(self) -> None:
+        program = """
+import os, runpy, sys
+from pathlib import Path
+cut = runpy.run_path(sys.argv[1])["cut"]
+root = Path(sys.argv[2])
+move = cut.__globals__["move_new"]
+def stop(source, target):
+    move(source, target)
+    if target == root / "spec/0.8":
+        os._exit(37)
+cut.__globals__["move_new"] = stop
+cut(root, "0.8", "2026-12-01")
+"""
+        child = subprocess.run([sys.executable, "-c", program, cut.__file__, self.root])
+        self.assertEqual(child.returncode, 37)
+        spec, suite = (self.root / parent / "0.8" for parent in ("spec", "conformance"))
+        self.assertTrue(spec.is_dir())
+        self.assertFalse(suite.exists())
+        with self.assertRaisesRegex(SystemExit, "not the pending cut"):
+            cut.cut(self.root, "0.8", "2026-12-02")
+        saved = self.root / "saved"
+        spec.rename(saved)
+        spec.mkdir()
+        with self.assertRaisesRegex(SystemExit, "refusing recovery"):
+            cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertEqual(list(spec.iterdir()), [])
+        self.assertFalse(suite.exists())
+        spec.rmdir()
+        saved.rename(spec)
+        cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertTrue((suite / "vectors" / self.vector.name).is_file())
+        self.assertFalse((self.root / ".cut-0.8.pending").exists())
+
+    def test_exclusive_move_preserves_even_an_empty_directory(self) -> None:
+        source, target = self.root / "source", self.root / "target"
+        source.mkdir()
+        target.mkdir()
+        before = target.stat()
+        with self.assertRaises(OSError):
+            cut.move_new(source, target)
+        self.assertTrue(os.path.samestat(before, target.stat()))
+        self.assertTrue(source.is_dir())
+
+    def test_checks_nested_schema_resources_in_their_own_scope(self) -> None:
+        grammar = json.loads(self.grammar.read_text())
+        grammar["$defs"]["Nested"] = {
+            "$id": "sub/resource",
+            "$defs": {"Inner": {"$id": "../../../v0.1/old", "type": "string"}},
+        }
+        for ref in (cut.ID_ORIGIN + "v0.1/old", cut.ID_ORIGIN + "draft/x.schema.json"):
+            with self.subTest(ref=ref):
+                grammar["properties"]["payload"] = {"$ref": ref}
+                self.grammar.write_text(json.dumps(grammar))
+                with self.assertRaises(SystemExit):
+                    cut.cut(self.root, "0.8", "2026-12-01")
+                self.assertFalse((self.root / "spec/0.8").exists())
+                self.assertFalse((self.root / "conformance/0.8").exists())
+        grammar["$defs"]["Nested"]["$defs"]["Inner"]["$id"] = (
+            "https://example.org/inner"
+        )
+        grammar["properties"]["payload"] = {"$ref": "https://example.org/inner#"}
+        grammar["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+        grammar["examples"] = [{"$id": cut.ID_ORIGIN + "v0.1/old"}]
+        self.grammar.write_text(json.dumps(grammar))
+        self.vector.write_text(
+            json.dumps(
+                {
+                    "payload": "draft",
+                    "host_declaration_invalid": True,
+                    "host_declaration": {"spec": "agent-hooks/draft"},
+                }
+            )
+        )
+        cut.cut(self.root, "0.8", "2026-12-01")
+        frozen = self.root / "conformance/0.8/vectors" / self.vector.name
+        self.assertEqual(
+            json.loads(frozen.read_text()), json.loads(self.vector.read_text())
+        )
 
     def test_cut_writes_the_released_copy_and_leaves_the_draft(self) -> None:
         follow_ups = cut.cut(self.root, "0.2", "2026-12-01")

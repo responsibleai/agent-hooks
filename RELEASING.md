@@ -28,6 +28,15 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD
    ```
 
+   Run one cutter at a time in a private checkout. The two directories
+   appear separately. If you interrupt the install, the cutter tries to
+   move its spec back into staging. A killed process can leave just the
+   spec visible. Don't edit or stage either bundle until the command
+   succeeds. Rerun it with the same version and date: it uses the
+   validated directories recorded in `.cut-X.Y.pending` and refuses
+   an unexpected destination. An abrupt exit can also leave a private
+   scratch directory; the next cut doesn't use it.
+
 2. Regenerate the copy's schemas under their own id path,
    `https://responsibleai.github.io/agent-hooks/schema/vX.Y/`. The
    version cut sets the TypeSpec `@baseUri`.

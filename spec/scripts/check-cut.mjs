@@ -6,24 +6,37 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
 const [version, root = "."] = process.argv.slice(2);
-const base = `https://responsibleai.github.io/agent-hooks/schema/v${version}/`;
+const project = "https://responsibleai.github.io/agent-hooks/schema/";
+const base = `${project}v${version}/`;
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 const ajv = new Ajv2020();
 addFormats(ajv);
 
 // AJV compiles reachable schemas. Check refs in unused definitions too, but
 // don't treat a literal "$ref" in a const, default or example as a schema.
+function resolve(value, parent) {
+  const uri = new URL(value, parent).href;
+  if (uri.startsWith(project) && !uri.startsWith(base)) {
+    throw new Error(`expected a reference or identifier under ${base}, got ${uri}`);
+  }
+  return uri;
+}
+
 function checkRefs(schema, parent) {
-  const uri = schema.$id ? new URL(schema.$id, parent).href : parent;
-  if (typeof schema.$ref === "string") {
-    const ref = new URL(schema.$ref, uri).href;
-    if (!ajv.getSchema(ref)) throw new Error(`unresolved $ref ${ref} in ${uri}`);
+  const uri = schema.$id === undefined ? parent : resolve(schema.$id, parent);
+  for (const key of ["$ref", "$dynamicRef", "$recursiveRef"]) {
+    if (typeof schema[key] !== "string") continue;
+    const ref = resolve(schema[key], uri);
+    if (!ajv.getSchema(ref)) throw new Error(`unresolved ${key} ${ref} in ${uri}`);
   }
   for (const key of ["$defs", "definitions", "properties", "patternProperties", "dependentSchemas"]) {
     for (const child of Object.values(schema[key] ?? {})) checkRefs(child, uri);
   }
   for (const key of ["allOf", "anyOf", "oneOf", "prefixItems"]) {
     for (const child of schema[key] ?? []) checkRefs(child, uri);
+  }
+  for (const child of Object.values(schema.dependencies ?? {})) {
+    if (!Array.isArray(child)) checkRefs(child, uri);
   }
   for (const key of ["not", "if", "then", "else", "items", "contains", "propertyNames",
     "additionalProperties", "unevaluatedProperties", "unevaluatedItems", "contentSchema"]) {
