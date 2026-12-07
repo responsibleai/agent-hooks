@@ -1,0 +1,7 @@
+{
+  "name": "@agent-hooks/sdk-python",
+  "private": true,
+  "scripts": {
+    "build": "uv build --wheel"
+  }
+}

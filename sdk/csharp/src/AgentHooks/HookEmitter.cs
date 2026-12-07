@@ -179,19 +179,15 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="point">The interception point at which request construction failed.</param>
     /// <param name="detail">Optional payload-free diagnostic detail attached to the synthesized deny message.</param>
-    /// <param name="sessionId">Optional session identifier, if known.</param>
-    /// <param name="sequence">Optional non-negative sequence number; omitted or negative values are recorded as <c>-1</c>.</param>
     /// <param name="timestamp">Optional RFC 3339 timestamp string, if known.</param>
     /// <returns>The projected <see cref="Draft.InterceptionRecord" /> carrying a <see cref="HostErrors.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
     /// <remarks>
     /// This method records the failure only; the host must still fail the guarded action closed.
     /// </remarks>
     public Draft.InterceptionRecord RecordHostFailure(
-        Draft.InterceptionPoint point, string? detail = null, string? sessionId = null, long? sequence = null, string? timestamp = null)
+        Draft.InterceptionPoint point, string? detail = null, string? timestamp = null)
     {
         var basis = new JsonObject { ["interception_point"] = Points.Wire(point) };
-        if (sessionId is not null) basis["session"] = new JsonObject { ["id"] = sessionId };
-        if (sequence is { } s) basis["sequence"] = s;
         if (timestamp is not null) basis["timestamp"] = timestamp;
         var registered = _bindings.Count(b => b.Points?.Contains(point) ?? true);
         return Finalize(basis, point, false, Outcome.Synthesized(HostErrors.ContextInvalid, detail), null, registered).Record;
@@ -219,10 +215,6 @@ public sealed partial class HookEmitter
 
     private static string? IntegerFieldProblem(JsonObject request)
     {
-        if (!TryGetNonNegativeInt64(request["sequence"], out _))
-            return "$.sequence: must be a non-negative 64-bit integer (see spec §4)";
-        if (CheckOptionalInt64(request, "session", "turn") is { } sessionProblem)
-            return sessionProblem;
         if (CheckOptionalInt64(request, "usage", "prompt_tokens") is { } promptProblem)
             return promptProblem;
         if (CheckOptionalInt64(request, "usage", "completion_tokens") is { } completionProblem)
@@ -310,9 +302,6 @@ public sealed partial class HookEmitter
         static string? SafeString(JsonNode? node) =>
             node is JsonValue v && v.TryGetValue(out string? text) && UnicodeValidation.IsValidString(text) ? text : null;
 
-        static long SafeSequence(JsonNode? node) =>
-            TryGetNonNegativeInt64(node, out var sequence) ? sequence : -1;
-
         var record = new JsonObject
         {
             ["interception_point"] = point is { } p ? Points.Wire(p) : Points.Wire(Draft.InterceptionPoint.AgentStartup),
@@ -321,8 +310,6 @@ public sealed partial class HookEmitter
             ["input_identity"] = inputIdentity,
             ["enforced_identity"] = enforcedIdentity,
             ["identity_provider"] = _identity?.Name,
-            ["session_id"] = SafeString((request["session"] as JsonObject)?["id"]) ?? "",
-            ["sequence"] = SafeSequence(request["sequence"]),
             ["decided_by"] = decidedBy,
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,

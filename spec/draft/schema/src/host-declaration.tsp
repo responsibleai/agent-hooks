@@ -122,7 +122,7 @@ enum DeclarationErrorCode {
 model Host {
   ...Record<never>;
 
-  /** Same grammar as agent.framework (§4.1). */
+  /** Lowercase host identifier, 1 to 64 characters. */
   @pattern("^[a-z0-9_-]{1,64}$")
   name: string;
 

@@ -174,20 +174,20 @@ public sealed class GeneratedContractTests
     public void IntegersAndOpenMetadataAreLossless()
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
-        const long sequence = long.MaxValue;
         const string bigInteger = "1844674407370955161600001";
-        json["sequence"] = sequence;
-        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) };
+        json["trace"] = new JsonObject { ["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) } };
         json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(bigInteger), ["empty"] = null };
         var context = Assert.IsType<Draft.PreToolCallContext>(
             JsonSerializer.Deserialize<Draft.AgentContext>(json.ToJsonString()));
-        Assert.Equal(sequence, context.Sequence);
-        Assert.Equal(bigInteger, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
+        Assert.NotNull(context.Trace);
+        Assert.Equal(bigInteger, context.Trace.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
         Assert.IsType<JsonObject>(context.ToolCall.Args);
         Assert.Equal(bigInteger, context.ToolCall.Args["n"]!.ToJsonString());
         Assert.True(context.ToolCall.Args.ContainsKey("empty"));
         Assert.Null(context.ToolCall.Args["empty"]);
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.AgentContext>(context))));
+        var maxUsage = JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":9223372036854775807}""")!;
+        Assert.Equal(long.MaxValue, maxUsage.PromptTokens);
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0.5}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":9223372036854775808}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.PreToolHookTransform>("""{"args":[1,2]}"""));
