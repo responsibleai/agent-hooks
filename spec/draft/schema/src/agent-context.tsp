@@ -113,14 +113,11 @@ model Summary {
   duration_seconds?: float64;
 }
 
-/** Who acts (§4.5). */
-enum ActorKind {
-  Human: "human",
-  Service: "service",
-  Agent: "agent",
-}
-
-/** Metadata available at every interception point. */
+/**
+ * Metadata available at every interception point. Carries no identity:
+ * authenticated agent, tenant and caller identity come from verified tokens
+ * outside hook context (§4.1).
+ */
 model ContextMetadata {
   /**
    * This version's wire string (§4.1). A released version's contexts
@@ -128,49 +125,12 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  @format("date-time")
-  timestamp: string;
+  timestamp: utcDateTime;
 
-  @minValue(0)
-  sequence: integer;
-
-  agent: {
-    @minLength(1)
-    id: string;
-
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-
-    name?: string;
-    version?: string;
-  };
-  session: {
-    @minLength(1)
-    id: string;
-
-    @format("date-time")
-    started_at?: string;
-
-    @minValue(0)
-    turn?: integer;
-  };
+  /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
     trace_id?: string;
     span_id?: string;
-  };
-  tenant?: {
-    id?: string;
-    name?: string;
-  };
-  actor?: {
-    id?: string;
-    kind?: ActorKind;
-  };
-  budgets?: {
-    tool_call_count?: float64;
-    token_count?: float64;
-    elapsed_seconds?: float64;
-    cost_usd?: float64;
   };
 }
 

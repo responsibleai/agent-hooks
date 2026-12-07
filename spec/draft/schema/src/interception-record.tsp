@@ -86,9 +86,8 @@ enum ResolvedBy {
 /**
  * Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
  * identities (when a provider is declared) bind the record to the exact
- * pre/post-composition context; session_id/sequence/decided_by provide ordering
- * and attribution; composition makes the record interpretable without
- * out-of-band host configuration.
+ * pre/post-composition context; decided_by provides attribution; composition
+ * makes the record interpretable without out-of-band host configuration.
  *
  * Two rules relate members and cannot be typed, so they are written as JSON
  * Schema in the allOf extension below and copied through by the emitter: verdicts
@@ -151,17 +150,11 @@ model InterceptionRecord {
   @pattern("^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$")
   identity_provider: string | null;
 
-  /** ctx.session.id — correlates records across a session. */
-  session_id: string;
-
-  /** ctx.sequence — total order of records within the session (§12.2.3). */
-  sequence: integer;
-
   /**
-   * OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
+   * OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
    * when the context lacked the field.
    */
-  timestamp?: string;
+  timestamp?: utcDateTime;
 
   /**
    * OPTIONAL. W3C Trace Context identifiers echoed from the context's optional

@@ -7,7 +7,6 @@ using System.Text.Json.Nodes;
 using AgentHooks.Contracts;
 using AgentHooks.Contracts.Draft;
 using Draft = AgentHooks.Contracts.Draft;
-using JsonObject = System.Text.Json.Nodes.JsonObject;
 using Xunit;
 
 namespace AgentHooks.Tests;
@@ -175,16 +174,20 @@ public sealed class GeneratedContractTests
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;
         const string integer = "1844674407370955161600001";
-        json["sequence"] = JsonNode.Parse(integer);
-        json["agent"]!["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(integer) };
+        json["trace"] = new JsonObject { ["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(integer) } };
         json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(integer), ["empty"] = null };
         var context = Assert.IsType<Draft.PreToolCallContext>(
             JsonSerializer.Deserialize<Draft.AgentContext>(json.ToJsonString()));
-        Assert.Equal(BigInteger.Parse(integer), context.Sequence);
-        Assert.Equal(integer, context.Agent.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
-        Assert.Equal(integer, context.ToolCall.Args["n"].GetRawText());
+        Assert.NotNull(context.Trace);
+        Assert.Equal(integer, context.Trace.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
+        Assert.IsType<JsonObject>(context.ToolCall.Args);
+        Assert.Equal(integer, context.ToolCall.Args["n"]!.ToJsonString());
+        Assert.True(context.ToolCall.Args.ContainsKey("empty"));
+        Assert.Null(context.ToolCall.Args["empty"]);
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.AgentContext>(context))));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0.5}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.PreToolHookTransform>("""{"args":[1,2]}"""));
+        Assert.Null(typeof(Draft.AgentContext).Assembly.GetType("AgentHooks.Contracts.Draft.JsonObject"));
     }
 
     [Fact]
