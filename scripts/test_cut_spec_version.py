@@ -246,20 +246,48 @@ cut(root, "0.8", "2026-12-01")
         grammar["$schema"] = "https://json-schema.org/draft/2020-12/schema"
         grammar["examples"] = [{"$id": cut.ID_ORIGIN + "v0.1/old"}]
         self.grammar.write_text(json.dumps(grammar))
-        self.vector.write_text(
-            json.dumps(
-                {
-                    "payload": "draft",
-                    "host_declaration_invalid": True,
-                    "host_declaration": {"spec": "agent-hooks/draft"},
-                }
-            )
-        )
         cut.cut(self.root, "0.8", "2026-12-01")
-        frozen = self.root / "conformance/0.8/vectors" / self.vector.name
-        self.assertEqual(
-            json.loads(frozen.read_text()), json.loads(self.vector.read_text())
+
+    def test_numbered_refusal_vectors_reach_the_intended_load_error(self) -> None:
+        # A numbered loader checks spec before it checks for unknown members.
+        cases = (
+            (
+                {"spec": "agent-hooks/draft", "policy": "agent-hooks/draft"},
+                "unknown_field",
+            ),
+            ({"spec": "agent-hooks/9.0"}, "spec_unsupported"),
+            ({}, "spec_unsupported"),
         )
+        for i, (fields, error) in enumerate(cases, 1):
+            (self.vector.parent / f"AH-CTK-{i:03}.json").write_text(
+                json.dumps(
+                    {
+                        "host_declaration_invalid": True,
+                        "host_declaration": {"bindings": [], **fields},
+                        "expect": {"load": {"class": f"declaration_error:{error}"}},
+                        "payload": {"spec": "agent-hooks/draft"},
+                    }
+                )
+            )
+        cut.cut(self.root, "0.8", "2026-12-01")
+        for path in self.vector.parent.iterdir():
+            with self.subTest(vector=path.name):
+                source = json.loads(path.read_text())
+                frozen = self.root / "conformance/0.8/vectors" / path.name
+                vector = json.loads(frozen.read_text())
+                decl = vector["host_declaration"]
+                if decl.get("spec") != "agent-hooks/0.8":
+                    error = "spec_unsupported"
+                elif "policy" in decl:
+                    error = "unknown_field"
+                else:
+                    self.fail("expected the numbered loader to refuse the declaration")
+                self.assertEqual(
+                    f"declaration_error:{error}", vector["expect"]["load"]["class"]
+                )
+                if error == "unknown_field":
+                    source["host_declaration"]["spec"] = "agent-hooks/0.8"
+                self.assertEqual(vector, source)
 
     def test_cut_writes_the_released_copy_and_leaves_the_draft(self) -> None:
         follow_ups = cut.cut(self.root, "0.2", "2026-12-01")

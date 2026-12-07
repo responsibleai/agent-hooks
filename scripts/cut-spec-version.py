@@ -146,13 +146,10 @@ def write_suite(root: Path, target: Path, version: str) -> None:
             ):
                 raise SystemExit(f"{path}: unknown introduced_in version {since!r}")
         declaration = vector.get("host_declaration")
-        if (
-            isinstance(declaration, dict)
-            and vector.get("host_declaration_invalid") is not True
-        ):
+        if isinstance(declaration, dict):
             if declaration.get("spec") == DRAFT_WIRE:
                 declaration["spec"] = f"agent-hooks/{version}"
-            else:
+            elif vector.get("host_declaration_invalid") is not True:
                 raise SystemExit(f"{path}: host_declaration.spec must name the draft")
         (vectors / path.name).write_text(
             json.dumps(vector, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
