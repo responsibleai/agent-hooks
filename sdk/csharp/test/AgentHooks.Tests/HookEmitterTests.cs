@@ -541,7 +541,7 @@ public sealed class HookEmitterTests
 
         var negativeDuration = new JsonObject
         {
-            ["spec"] = HookEmitter.SpecVersion,
+            ["spec"] = HookEmitter.LatestSpecWire,
             ["interception_point"] = "post_tool_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
             ["tool_call"] = new JsonObject { ["id"] = "tc", ["name"] = "t", ["args"] = new JsonObject() },
