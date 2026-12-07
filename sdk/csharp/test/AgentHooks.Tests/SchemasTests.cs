@@ -14,9 +14,6 @@ public sealed class SchemasTests
     private static JsonObject ValidPreToolCallRequest() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
     {
         Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-        Sequence = 0,
-        Agent = new Draft.ContextMetadataAgent { Id = "agent-1", Framework = "reference" },
-        Session = new Draft.ContextMetadataSession { Id = "session-1" },
         ToolCall = new Draft.ToolCall
         {
             Id = "tc-1",
@@ -38,6 +35,23 @@ public sealed class SchemasTests
         });
         Assert.True(Schemas.IsValid(response, nameof(Draft.PreToolHookResponse)));
         Assert.Empty(Schemas.Errors(response, nameof(Draft.PreToolHookResponse)));
+    }
+
+    [Fact]
+    public void RemovedAgentMetadataIsUnconstrainedOnOpenRequests()
+    {
+        var request = ValidPreToolCallRequest();
+        Assert.False(request.ContainsKey("agent"));
+        Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
+
+        request["agent"] = new JsonObject { ["version"] = 1 };
+        Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
+        var typed = ContractSerializer.Deserialize<Draft.PreToolCallRequest>(request);
+        Assert.Equal(1, typed.AdditionalProperties["agent"].GetProperty("version").GetInt32());
+        Assert.True(JsonNode.DeepEquals(request, ContractSerializer.Serialize(typed)));
+
+        request["agent"] = "legacy";
+        Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
     }
 
     [Fact]
