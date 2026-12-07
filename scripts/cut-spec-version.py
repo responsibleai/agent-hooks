@@ -1,22 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) Microsoft. All rights reserved.
 
-"""Cut a specification version from the draft.
-
-Copies spec/draft/ to spec/<MAJOR.MINOR>/, without the draft's
-workspace package (package.json, node_modules/), renames the text to
-AGENT-HOOKS-<MAJOR.MINOR>.md, sets its title and header to Released,
-the version and the date, and drops the draft banner. In every text
-file of the copy it rewrites the spec/draft/ self-references to the new
-folder, the schema id base from schema/draft/ to schema/v<MAJOR.MINOR>/
-(schemas and inventories alike) and the draft wire string
-agent-hooks/draft to agent-hooks/<MAJOR.MINOR>, so the copy is a
-version of its own. The draft itself does not change: it keeps its own
-wire string, agent-hooks/draft, before and after the cut. The script
-then prints what remains by hand: confirm the copy's schemas, point the
-draft banner at the new version, add the spec/README.md row and the
-CHANGELOG section, and tag after merge. RELEASING.md has the full
-procedure.
+"""Cut matching specification and conformance bundles from the draft.
 
 Usage: cut-spec-version.py <MAJOR.MINOR> [--date YYYY-MM-DD] [--root <repository-root>]
 """
@@ -25,9 +10,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
+import runpy
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +34,7 @@ TEXT_SUFFIXES = {".md", ".json", ".ts", ".tsp", ".abnf", ".txt"}
 # copy is not a package: a second package of the same name would break the
 # workspace, and only the JSON Schema emitter regenerates a release (#225).
 DRAFT_PACKAGE = {"package.json", "node_modules"}
+SUITES = runpy.run_path(str(Path(__file__).with_name("vectors-for-bundle.py")))
 
 
 def released_text(draft_text: str, version: str, date: str) -> str:
@@ -67,16 +57,7 @@ def released_text(draft_text: str, version: str, date: str) -> str:
     return text.replace(DRAFT_WIRE, f"agent-hooks/{version}")
 
 
-def cut(root: Path, version: str, date: str) -> list[str]:
-    """Create spec/<version>/ from spec/draft/ and return the manual follow-ups."""
-    if not VERSION.fullmatch(version):
-        raise SystemExit(f"{version!r} is not a MAJOR.MINOR version")
-    if not DATE.fullmatch(date):
-        raise SystemExit(f"{date!r} is not a YYYY-MM-DD date")
-    draft = root / "spec" / "draft"
-    target = root / "spec" / version
-    if target.exists():
-        raise SystemExit(f"{target} already exists; released folders are immutable")
+def write_spec(draft: Path, target: Path, version: str, date: str) -> None:
     draft_file = draft / "AGENT-HOOKS-DRAFT.md"
     if not draft_file.is_file():
         raise SystemExit(f"{draft_file} is missing")
@@ -96,14 +77,123 @@ def cut(root: Path, version: str, date: str) -> list[str]:
     for path in sorted(target.rglob("*")):
         if path.is_file() and path.suffix in TEXT_SUFFIXES:
             text = path.read_text(encoding="utf-8")
-            updated = text.replace("spec/draft/", f"spec/{version}/")
+            updated = re.sub(r"spec/draft/(?!package\.json)", f"spec/{version}/", text)
+            updated = updated.replace(
+                "AGENT-HOOKS-DRAFT.md", f"AGENT-HOOKS-{version}.md"
+            )
+            updated = updated.replace("conformance/draft/", f"conformance/{version}/")
+            updated = updated.replace(
+                "conformance/schema/generated/vectors.schema.json",
+                f"conformance/{version}/vectors.schema.json",
+            )
             updated = updated.replace(f"{ID_ORIGIN}draft/", f"{ID_ORIGIN}v{version}/")
             updated = updated.replace(DRAFT_WIRE, wire)
             if updated != text:
                 path.write_text(updated, encoding="utf-8")
+
+
+def write_suite(root: Path, target: Path, version: str) -> None:
+    grammar = SUITES["grammar_for"](root, "draft")
+    if (
+        not isinstance(grammar, dict)
+        or grammar.get("$id") != ID_ORIGIN + "draft/conformance/vectors.schema.json"
+    ):
+        raise SystemExit("the draft vector grammar has the wrong $id")
+    # Only the introduction field uses "draft" as a release marker.
+    properties = grammar.get("properties", {})
+    marker = properties.get("introduced_in", {}) if isinstance(properties, dict) else {}
+    if isinstance(marker, dict) and "$ref" in marker:
+        ref = marker["$ref"]
+        if (
+            isinstance(ref, str)
+            and ref.startswith("#/$defs/")
+            and isinstance(grammar.get("$defs"), dict)
+        ):
+            marker = grammar.get("$defs", {}).get(ref.removeprefix("#/$defs/"), {})
+    if isinstance(marker, dict) and isinstance(marker.get("enum"), list):
+        labels = marker["enum"]
+        if "draft" in labels:
+            if version in labels:
+                labels.remove("draft")
+            else:
+                labels[labels.index("draft")] = version
+
+    vectors = target / "vectors"
+    vectors.mkdir(parents=True)
+    frozen = (
+        json.dumps(grammar, indent=2, ensure_ascii=False)
+        .replace(ID_ORIGIN + "draft/", ID_ORIGIN + f"v{version}/")
+        .replace("AGENT-HOOKS-DRAFT", f"AGENT-HOOKS-{version}")
+    )
+    (target / "vectors.schema.json").write_text(frozen + "\n", encoding="utf-8")
+    for path in SUITES["vectors_of"](root, "draft"):
+        vector = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(vector, dict):
+            raise SystemExit(f"{path}: expected a vector object")
+        if vector.get("introduced_in") == "draft":
+            vector["introduced_in"] = version
+        elif "introduced_in" in vector:
+            since = vector["introduced_in"]
+            if (
+                not isinstance(since, str)
+                or not VERSION.fullmatch(since)
+                or (since != version and not (root / "spec" / since).is_dir())
+                or tuple(map(int, since.split(".")))
+                > tuple(map(int, version.split(".")))
+            ):
+                raise SystemExit(f"{path}: unknown introduced_in version {since!r}")
+        declaration = vector.get("host_declaration")
+        if isinstance(declaration, dict):
+            if declaration.get("spec") == DRAFT_WIRE:
+                declaration["spec"] = f"agent-hooks/{version}"
+            elif vector.get("host_declaration_invalid") is not True:
+                raise SystemExit(f"{path}: host_declaration.spec must name the draft")
+        (vectors / path.name).write_text(
+            json.dumps(vector, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+
+def cut(root: Path, version: str, date: str) -> list[str]:
+    if not VERSION.fullmatch(version):
+        raise SystemExit(f"{version!r} is not a MAJOR.MINOR version")
+    if not DATE.fullmatch(date):
+        raise SystemExit(f"{date!r} is not a YYYY-MM-DD date")
+    try:
+        dt.date.fromisoformat(date)
+    except ValueError as exc:
+        raise SystemExit(f"{date!r} is not a calendar date") from exc
+    spec, suite = (root / parent / version for parent in ("spec", "conformance"))
+    for target in (spec, suite):
+        if target.exists() or target.is_symlink():
+            raise SystemExit(f"{target} already exists; released folders are immutable")
+    try:
+        with tempfile.TemporaryDirectory(dir=root, prefix=".cut-") as directory:
+            staged = Path(directory)
+            staged_spec, staged_suite = (
+                staged / p.relative_to(root) for p in (spec, suite)
+            )
+            write_spec(root / "spec/draft", staged_spec, version, date)
+            write_suite(root, staged_suite, version)
+            subprocess.run(
+                [
+                    "node",
+                    str(ROOT / "spec/scripts/check-cut.mjs"),
+                    version,
+                    str(staged),
+                ],
+                check=True,
+            )
+            staged_spec.rename(spec)
+            try:
+                staged_suite.rename(suite)
+            except OSError:
+                spec.rename(staged_spec)
+                raise
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"could not cut {version}: {exc}") from exc
     return [
         f"stage the copy and confirm its schemas match their source under schema/v{version}/: "
-        f"git add spec/{version} && rm -rf spec/{version}/schema/generated "
+        f"git add spec/{version} conformance/{version} && rm -rf spec/{version}/schema/generated "
         f"&& pnpm exec tsp compile spec/{version} --emit @typespec/json-schema "
         f"&& git diff --exit-code spec/{version} "
         f'&& test -z "$(git ls-files --others --exclude-standard spec/{version})"',
@@ -124,7 +214,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--root", default=str(ROOT), help="the repository root")
     args = parser.parse_args(argv[1:])
     follow_ups = cut(Path(args.root).resolve(), args.version, args.date)
-    print(f"cut spec/{args.version} from spec/draft; still to do:")
+    print(f"cut spec/{args.version} and conformance/{args.version}; still to do:")
     for step in follow_ups:
         print(f"  - {step}")
     return 0

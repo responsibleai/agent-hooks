@@ -5,6 +5,7 @@
 in a temporary directory."""
 
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,6 +63,92 @@ class CutTest(unittest.TestCase):
             EXAMPLE, encoding="utf-8"
         )
         (self.root / "spec/0.1").mkdir()
+        self.suite = self.root / "conformance/draft"
+        (self.suite / "vectors").mkdir(parents=True)
+        grammar_path = next(
+            path.relative_to(cut.ROOT)
+            for path in (cut.ROOT / "conformance").rglob("vectors.schema.json")
+            if json.loads(path.read_text())["$id"]
+            == cut.ID_ORIGIN + "draft/conformance/vectors.schema.json"
+        )
+        self.grammar = self.root / grammar_path
+        self.grammar.parent.mkdir(parents=True, exist_ok=True)
+        self.grammar.write_text(
+            json.dumps(
+                {
+                    "$id": cut.ID_ORIGIN + "draft/conformance/vectors.schema.json",
+                    "type": "object",
+                    "properties": {
+                        "introduced_in": {"$ref": "#/$defs/IntroducedIn"},
+                        "payload": {"$ref": cut.ID_ORIGIN + "draft/x.schema.json"},
+                    },
+                    "required": ["payload"],
+                    "$defs": {"IntroducedIn": {"enum": ["0.1", "draft"]}},
+                }
+            )
+        )
+        self.vector = self.suite / "vectors/AH-CTK-001.json"
+        self.vector.write_text('{"introduced_in":"draft","payload":"draft"}')
+
+    def test_freezes_matching_grammar_and_promotes_only_draft_markers(self) -> None:
+        vectors = self.vector.parent
+        (vectors / "AH-CTK-002.json").write_text('{"introduced_in":"0.1","payload":2}')
+        (vectors / "AH-CTK-003.json").write_text('{"payload":3}')
+        cut.cut(self.root, "0.8", "2026-12-01")
+        released = self.root / "conformance/0.8/vectors"
+        self.assertEqual(
+            json.loads((released / self.vector.name).read_text()),
+            {"introduced_in": "0.8", "payload": "draft"},
+        )
+        for name in ("AH-CTK-002.json", "AH-CTK-003.json"):
+            self.assertEqual(
+                json.loads((released / name).read_text()),
+                json.loads((vectors / name).read_text()),
+            )
+        self.assertEqual(json.loads(self.vector.read_text())["introduced_in"], "draft")
+
+    def test_rejects_bad_inputs_before_installing_either_bundle(self) -> None:
+        grammar = self.grammar.read_text()
+        for path, data in (
+            (self.grammar, None),
+            (self.grammar, "{"),
+            (self.grammar, grammar.replace("x.schema.json", "absent.json")),
+            (
+                self.grammar,
+                grammar.replace(
+                    '"payload": {',
+                    '"payload": {"$defs":{"unused":{"$ref":"#/missing"}},',
+                ),
+            ),
+            (
+                self.grammar,
+                grammar.replace(
+                    '"IntroducedIn": {',
+                    '"Unused": {"$ref":"#/missing"}, "IntroducedIn": {',
+                ),
+            ),
+            (self.grammar, grammar.replace('"type": "object"', '"type": "typo"')),
+            (self.vector, '{"introduced_in":"draft"}'),
+        ):
+            with self.subTest(path=path, data=data):
+                original = path.read_bytes()
+                if data is None:
+                    path.unlink()
+                else:
+                    path.write_text(data)
+                with self.assertRaises(SystemExit):
+                    cut.cut(self.root, "0.8", "2026-12-01")
+                for parent in ("spec", "conformance"):
+                    self.assertFalse((self.root / parent / "0.8").exists())
+                path.write_bytes(original)
+
+    def test_preserves_an_existing_conformance_destination(self) -> None:
+        existing = self.root / "conformance/0.8"
+        existing.mkdir()
+        with self.assertRaisesRegex(SystemExit, "immutable"):
+            cut.cut(self.root, "0.8", "2026-12-01")
+        self.assertTrue(existing.is_dir())
+        self.assertFalse((self.root / "spec/0.8").exists())
 
     def test_cut_writes_the_released_copy_and_leaves_the_draft(self) -> None:
         follow_ups = cut.cut(self.root, "0.2", "2026-12-01")

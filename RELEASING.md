@@ -15,16 +15,17 @@ A specification version `X.Y` is a frozen copy of the draft. Pick `X.Y`
 from the bump table in VERSIONING.md: MINOR for an additive draft,
 MAJOR for a breaking one. Cut it in one spec-only pull request.
 
-1. Run the cut script. It copies `spec/draft/` to `spec/X.Y/`, renames
-   the text to `AGENT-HOOKS-X.Y.md`, sets the title and the header line
-   to Released, `X.Y` and the date, drops the draft banner, rewrites the
-   draft wire string `agent-hooks/draft` to `agent-hooks/X.Y` in every
-   text file of the copy, and rewrites the copy's `spec/draft/`
-   self-references. The draft itself does not change; it keeps
-   `agent-hooks/draft`. The script prints what remains.
+1. Agree on the draft revision and the vectors that belong in this release
+   before running the cutter. It freezes the whole suite at that revision.
+   The numbered spec and conformance suite use their own schema IDs and wire
+   version. A vector marked `introduced_in: draft` gets `X.Y` in the copy;
+   earlier and absent markers stay as they are. The cutter compiles the
+   numbered schemas and validates every vector before it installs either
+   folder. If validation fails, fix the draft input and rerun the cut.
 
    ```bash
-   python3 scripts/cut-spec-version.py X.Y
+   pnpm install --frozen-lockfile
+   python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD
    ```
 
 2. Regenerate the copy's schemas under their own id path,
@@ -83,10 +84,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
        -s "conformance/$version/vectors.schema.json" "${refs[@]}" \
        -d "conformance/$version/vectors/*.json"
    done
-   cd spec/scripts
-   node check-schema-examples.mjs
-   cd ../..
+   node spec/scripts/check-schema-examples.mjs
    git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"
+   node spec/scripts/check-cut.mjs X.Y
    ```
 
    Each suite validates only against its matching schema bundle. SDK
@@ -102,10 +102,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    merge base and diffs the result against the pull request:
 
    ```bash
-   git worktree add /tmp/cut-check origin/main
-   (cd /tmp/cut-check && python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD \
-     && pnpm install && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
-   diff -r /tmp/cut-check/spec/X.Y spec/X.Y && echo reproducible
+   git worktree add --detach ../cut-check "$(git merge-base origin/main HEAD)"
+   (cd ../cut-check && pnpm install --frozen-lockfile \
+     && python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD \
+     && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
+   diff -r ../cut-check/spec/X.Y spec/X.Y && diff -r ../cut-check/conformance/X.Y conformance/X.Y
    ```
 
    0.1 was not cut from the draft but built from the last SDK tag that
