@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using AgentHooks.Contracts.Serialization;
 
@@ -17,7 +18,7 @@ namespace AgentHooks.Contracts;
 /// meaning unbounded).
 /// </remarks>
 [JsonConverter(typeof(OptionalJsonConverterFactory))]
-public readonly struct Optional<T>
+public readonly record struct Optional<T>
 {
     private readonly T _value;
 
@@ -36,8 +37,31 @@ public readonly struct Optional<T>
     /// <exception cref="InvalidOperationException"><see cref="IsDefined" /> is <see langword="false" />.</exception>
     public T Value => IsDefined ? _value : throw new InvalidOperationException("The property is absent.");
 
+    /// <summary>Attempts to read the present value.</summary>
+    /// <param name="value">The present value when defined; otherwise, <see langword="default" />.</param>
+    /// <returns><see langword="true" /> if defined; otherwise, <see langword="false" />.</returns>
+    public bool TryGetValue([MaybeNullWhen(false)] out T value)
+    {
+        if (IsDefined)
+        {
+            value = _value;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <summary>Returns the present value when defined; otherwise, <paramref name="defaultValue" />.</summary>
+    /// <param name="defaultValue">Fallback value used when <see cref="IsDefined" /> is <see langword="false" />.</param>
+    /// <returns>The present value (including explicit <see langword="null" />) if defined; otherwise, <paramref name="defaultValue" />.</returns>
+    public T? GetValueOrDefault(T? defaultValue = default) => IsDefined ? _value : defaultValue;
+
     /// <summary>Wraps <paramref name="value" /> as a defined <see cref="Optional{T}" />.</summary>
     /// <param name="value">The value to wrap as present.</param>
     /// <returns>An <see cref="Optional{T}" /> with <see cref="IsDefined" /> set to <see langword="true" />.</returns>
     public static implicit operator Optional<T>(T value) => new(value);
+
+    /// <inheritdoc />
+    public override string ToString() => IsDefined ? _value?.ToString() ?? "null" : "<undefined>";
 }

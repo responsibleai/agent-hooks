@@ -196,8 +196,6 @@ Within a single session a host MUST emit interception points such that:
    emits concurrent model calls SHOULD populate it.
 5. Each `pre_tool_call` is followed by exactly one `post_tool_call` for the
    same `tool_call.id` unless the tool call is blocked per §6.
-6. `sequence` (§4.1) is strictly increasing across all interception points in a
-   session.
 
 A host that supports multi-turn sessions MAY emit multiple
 `input` → … → `output` cycles between a single `agent_startup` and
@@ -233,10 +231,7 @@ Every `HooksRequest` MUST contain the following required core fields:
 {
   "spec": "agent-hooks/draft",
   "interception_point": "<one of §3>",
-  "timestamp": "2026-06-19T14:03:11.123Z",
-  "sequence": 0,
-  "agent":   { "id": "string", "framework": "string" },
-  "session": { "id": "string" }
+  "timestamp": "2026-06-19T14:03:11.123Z"
 }
 ```
 
@@ -245,10 +240,6 @@ Every `HooksRequest` MUST contain the following required core fields:
 | `spec` | string | MUST be `agent-hooks/draft`, this version's wire string. A released version's contexts carry its own, `agent-hooks/<major>.<minor>`; a host validates each context by the version it names. |
 | `interception_point` | string | MUST be one of the eight values in §3. |
 | `timestamp` | `utcDateTime` | RFC 3339 UTC instant at which the host constructed the context. |
-| `sequence` | integer ≥ 0 | MUST be strictly increasing within `session.id`. Starts at 0 on `agent_startup`. |
-| `agent.id` | nonempty string | Stable identifier for the agent definition. MUST be stable across sessions of the same agent. |
-| `agent.framework` | string | Lowercase identifier of the host framework, matching `^[a-z0-9_-]+$` (e.g., `langchain`, `openai-agents`, `semantic-kernel`). |
-| `session.id` | nonempty string | Stable identifier for the run/conversation. MUST be stable across all hooks in one session. |
 
 The following well-known metadata fields are OPTIONAL at every interception
 point:
@@ -258,13 +249,14 @@ data; their absence is conformant.
 
 | Field | Type | Constraint |
 | --- | --- | --- |
-| `agent.name`, `agent.version` | string | Name and version of the agent definition. |
-| `session.started_at` | `offsetDateTime` | RFC 3339 timestamp for the start of the session. |
-| `session.turn` | integer ≥ 0 | Turn number within the session. |
-| `trace.trace_id`, `trace.span_id` | string | W3C Trace Context hexadecimal identifiers. |
-| `tenant.id`, `tenant.name` | string | Tenant identifiers and display name. |
-| `actor.id`, `actor.kind` | string | Actor identity; `actor.kind` MUST be `human`, `service`, or `agent`. |
-| `budgets.tool_call_count`, `budgets.token_count`, `budgets.elapsed_seconds`, `budgets.cost_usd` | number | Host-provided budget counters. |
+| `trace.trace_id`, `trace.span_id` | string | W3C Trace Context hexadecimal identifiers. Correlation identifiers only. |
+
+Context metadata carries no identity. Agent, tenant, caller, and user
+identity, roles, and authorization claims are established by verified
+authentication outside the hook context (§1.4, §7), not by
+request-supplied fields. `trace` MUST NOT be treated as authentication or
+authorization evidence, and a host MUST NOT place authentication tokens or copied
+identity claims in context metadata or `extensions`.
 
 ### 4.2 Per Hook Fields
 
@@ -1302,7 +1294,7 @@ order carries no meaning are sets; `bindings` is an ordered list.
 | `bindings` | array of §7.7.5 envelopes, 0 to 256 | yes | none |
 | `extensions` | object, keys `^[a-z][a-z0-9_]*$` | no | `{}` |
 
-`host.name` follows the `agent.framework` grammar (§4.1). `extensions`
+`host.name` MUST match `^[a-z0-9_-]{1,64}$`. `extensions`
 is kept verbatim and never read by the loader, which checks the key
 grammar only and does not check namespaces; the reserved namespaces of
 §4.4 bind the writer of the document, not the loader. This differs
@@ -1762,8 +1754,7 @@ where:
 - `ctx_rc` is the **closed** required+conditional projection of `ctx`
   for its interception point: exactly the fields marked required in
   the per-point `*Request.json` schemas under `spec/draft/schema/generated/`, including
-  the nested subfield whitelists (`agent.{id,framework}`,
-  `session.{id}`, `model.{id}`, `tool_call.{id,name,args}`,
+  the nested subfield whitelists (`model.{id}`, `tool_call.{id,name,args}`,
   `tool_result.{value,is_error}`,
   `response.{content,tool_calls,finish_reason}`, `input.{content,role}`,
   `agent_init.{tools_registered}`, `output.{content}`,
@@ -1834,8 +1825,6 @@ of the record.
   "input_identity": "<string>" | null,
   "enforced_identity": "<string>" | null,
   "identity_provider": "jcs-sha256" | "<host-defined>" | null,
-  "session_id": "string",
-  "sequence": 0,
   "timestamp": "2026-06-19T14:03:11.123Z",             // absent when the context lacked it
   "trace": { "trace_id": "<hex>", "span_id": "<hex>" }, // absent when the context carried none
   "decided_by": 0 | null,
@@ -1859,7 +1848,6 @@ of the record.
 | `input_identity` | Provider output on the context **before** dispatch. `null` iff `identity_provider` is `null` **or the emission was rejected before dispatch** (the envelope failed §4 validation, or the provider rejected/failed per §10.1–§10.2) — in the rejection case the combined verdict is the corresponding `host_error:context_invalid` deny, so a null identity under a declared provider is never ambiguous. |
 | `enforced_identity` | Provider output after composition completes (post-fold in sequential profiles). Equal to `input_identity` when no transform was applied, and always equal in `evaluate_only` mode. |
 | `identity_provider` | The declared provider (§10.1). |
-| `session_id`, `sequence` | Copied from the context; records are totally ordered within a session. |
 | `timestamp` | OPTIONAL. The context's RFC 3339 UTC `timestamp`, as an instant — the event time audit/SIEM sinks index on. Absent when the context lacked the field. |
 | `trace` | OPTIONAL. `{trace_id?, span_id?}` echoed from the context's optional `trace` block (§4.1, W3C Trace Context). Payload-free identifiers only; absent when the context carried neither member. Lets a record join the host's distributed trace without out-of-band stitching. |
 | `decided_by` | Registration index of the interceptor whose verdict won the aggregation (§7.3) or whose liftable deny was consulted (§7.6). A §6.3 failure deny (`interceptor_failed`, `interceptor_timeout`, `verdict_invalid`) carries the **failing interceptor's** index, in every profile. A §6.3.1 substituted allow follows the pure-allow rule: it never carries the failing index, and an emission where every verdict is an allow has `decided_by: null`. `null` is reserved for pure-allow combinations, §5.1.2.4 transform-application failures, and profile-synthesized verdicts (`transform_conflict`, `composition_disagreement`, `no_interceptor`, identity-provider rejection). |
@@ -1886,12 +1874,8 @@ failure **type or path only**, never the content that failed to
 project (§14); `input_identity` and `enforced_identity` `null` under
 the declared provider (the rejection shape above); `decided_by:
 null`, no `verdicts` entries, and `interceptors_registered` reporting
-the registration count — no interceptor ran. The envelope members
-carry what the host still knows: `session_id` and `sequence` SHOULD
-be the values the failed emission would have carried — the host
-SHOULD consume the next sequence number for it, so records stay
-totally ordered within the session — and are `""`/`-1` when unknown;
-`timestamp` is present when the host has one. The record is produced
+the registration count — no interceptor ran. `timestamp` is present
+when the host has one. The record is produced
 in both enforcement modes; in `evaluate_only` it documents the host
 fault without implying enforcement (§8) — the action failed on its
 own, not on a verdict. SDK emitters expose this as the
@@ -2069,10 +2053,6 @@ tools concurrently. The contract is per tool call, not per batch:
    concurrently and MAY interleave. Within a single emission the
    declared composition profile (§7) governs dispatch; a sequential
    profile's fold remains strictly sequential.
-3. `sequence` values MUST be unique and totally ordered within the
-   session; hosts MUST assign them atomically (they establish the
-   audit order of records under concurrency).
-4. Interceptors MUST tolerate concurrent invocation across emissions
    within a session. A stateful interceptor (rate limiter, budget
    counter) owns its own synchronization; the host does not serialize
    emissions on its behalf.
