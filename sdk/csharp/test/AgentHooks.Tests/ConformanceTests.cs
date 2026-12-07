@@ -51,4 +51,40 @@ public sealed class ConformanceTests
         }
         Assert.True(result.Passed, $"[{id}] {result.Title}\n{string.Join("\n", result.Failures.Select(f => $"  - {f}"))}");
     }
+
+    [Theory]
+    [InlineData("tool_call.args.amount")]
+    [InlineData("tool_call.args.parts[1]")]
+    public async Task ApprovalMasksOnlyTheSelectedValue(string path)
+    {
+        var vector = All["AH-CTK-099"].DeepClone().AsObject();
+        var args = vector["scenario"]!["model_script"]![0]!["respond"]!["tool_calls"]![0]!["args"]!;
+        args["parts"] = new JsonArray(4, 6);
+        vector["expect"]!["tool_invocations"]![0]!["args"] = args.DeepClone();
+        vector["expect"]!["identities_equal"] = true;
+        vector["redact_for_approval"] = new JsonArray(path);
+        var presented = args.DeepClone();
+        if (path.EndsWith("amount", StringComparison.Ordinal)) presented["amount"] = "[redacted]";
+        else presented["parts"]![1] = "[redacted]";
+        vector["approval_script"]![0]!["match"] = new JsonObject { ["tool_call.args"] = presented };
+
+        var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
+        Assert.True(result.Passed, string.Join("\n", result.Failures));
+    }
+
+    [Theory]
+    [InlineData("target.amount")]
+    [InlineData("tool_call.args..amount")]
+    [InlineData("tool_call.args.missing")]
+    public async Task UnresolvedRedactionRejectsBeforeApproval(string path)
+    {
+        var vector = All["AH-CTK-099"].DeepClone().AsObject();
+        vector["redact_for_approval"] = new JsonArray(path);
+        vector["approval_script"]![0]!.AsObject().Remove("match");
+        vector["expect"] = All["AH-CTK-073"]["expect"]!.DeepClone();
+        vector["expect"]!["records"]![0]!["assert"]!["verdict.reason"] = "host_error:approval_resolver_failed";
+
+        var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
+        Assert.True(result.Passed, string.Join("\n", result.Failures));
+    }
 }
