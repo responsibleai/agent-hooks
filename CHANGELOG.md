@@ -6,6 +6,9 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
+  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
+  methods themselves are synchronous, so the `Async` suffix was misleading.
 - Breaking (C#): the draft context no longer carries `sequence`, `session`,
   or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
   `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
