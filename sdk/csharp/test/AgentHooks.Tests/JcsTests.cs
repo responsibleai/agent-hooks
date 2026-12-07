@@ -55,6 +55,30 @@ public sealed class JcsTests
             Jcs.ContextIdentity(ContractSerializer.Serialize(Make(1.0))));
     }
 
+    [Theory]
+    [Trait("Category", "draft")]
+    [InlineData("2026-01-01T00:00:00.000Z")]
+    [InlineData("2026-01-01T00:00:00.000+00:00")]
+    [InlineData("2026-01-01T05:30:00.000+05:30")]
+    public void TypedRoundTripPreservesTimestampIdentityUntilReassigned(string timestamp)
+    {
+        var raw = new JsonObject
+        {
+            ["spec"] = "agent-hooks/draft", ["interception_point"] = "agent_startup",
+            ["timestamp"] = timestamp, ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
+        };
+        var request = ContractSerializer.Deserialize<Draft.AgentStartupRequest>(raw);
+        var wire = ContractSerializer.Serialize(request);
+        Assert.True(JsonNode.DeepEquals(raw, wire));
+        Assert.Equal(Jcs.ContextIdentity(raw), Jcs.ContextIdentity(wire));
+
+        var instant = request.Timestamp;
+        request.Timestamp = instant;
+        var fresh = new Draft.AgentStartupRequest { Timestamp = instant, AgentInit = request.AgentInit };
+        Assert.True(JsonNode.DeepEquals(ContractSerializer.Serialize(fresh), ContractSerializer.Serialize(request)));
+        Assert.NotEqual(Jcs.ContextIdentity(raw), Jcs.ContextIdentity(ContractSerializer.Serialize(fresh)));
+    }
+
     [Fact]
     public void DuplicateMembersInParsedJsonNodeFailClosed()
     {

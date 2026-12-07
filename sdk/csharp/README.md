@@ -62,6 +62,9 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
   flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
   `"agent-hooks/draft"`.
+- When you read a typed request from JSON and write it back, the SDK keeps
+  the original `timestamp` text so the request identity stays the same.
+  If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
 - `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so

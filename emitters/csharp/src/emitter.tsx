@@ -218,6 +218,18 @@ function ContractProperty(props: { type: ModelProperty }): Children {
     if (base === "integer") {
       attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
     } else if (base === "utcDateTime" || base === "offsetDateTime") {
+      if (property.name === "timestamp" && !property.optional && !nullable) {
+        return <>
+          <cs.Property public required name="Timestamp" type="DateTimeOffset"
+            attributes={[...attributes, <cs.Attribute name="JsonIgnore" />]}
+            get={code`return SerializedTimestamp.Value;`} set={code`SerializedTimestamp = new WireTimestamp(value);`}
+            doc={xmlDocComments(property)} />
+          <hbr />
+          <cs.Property internal name="SerializedTimestamp" type="WireTimestamp"
+            attributes={[...attributes, <cs.Attribute name="JsonInclude" />, <cs.Attribute name="JsonRequired" />]}
+            get set />
+        </>;
+      }
       attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
