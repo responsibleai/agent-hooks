@@ -5,12 +5,9 @@ import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-const [version, root = path.resolve(import.meta.dirname, "../..")] = process.argv.slice(2);
-const project = "https://responsibleai.github.io/agent-hooks/schema/";
-const base = `${project}v${version}/`;
+export const project = "https://responsibleai.github.io/agent-hooks/schema/";
+export const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
-const ajv = new Ajv2020();
-addFormats(ajv);
 
 const maps = ["$defs", "definitions", "properties", "patternProperties", "dependentSchemas"] as const;
 const lists = ["allOf", "anyOf", "oneOf", "prefixItems"] as const;
@@ -29,7 +26,7 @@ interface SchemaObject
 
 type NumberedSchema = SchemaObject & { $id: string };
 
-function register(file: string): NumberedSchema {
+function register(file: string, base: string, ajv: Ajv2020): NumberedSchema {
   const schema = read(file);
   if (!schema || typeof schema !== "object" || !("$id" in schema) ||
       typeof schema.$id !== "string" || !schema.$id.startsWith(base)) {
@@ -43,7 +40,7 @@ function register(file: string): NumberedSchema {
 
 // AJV compiles reachable schemas. Check refs in unused definitions too, but
 // don't treat a literal "$ref" in a const, default or example as a schema.
-function resolve(value: string, parent: string): string {
+function resolve(value: string, parent: string, base: string): string {
   const uri = new URL(value, parent).href;
   if (uri.startsWith(project) && !uri.startsWith(base)) {
     throw new Error(`expected a reference or identifier under ${base}, got ${uri}`);
@@ -51,47 +48,51 @@ function resolve(value: string, parent: string): string {
   return uri;
 }
 
-function checkRefs(schema: Schema, parent: string): void {
+function checkRefs(schema: Schema, parent: string, base: string, ajv: Ajv2020): void {
   if (typeof schema === "boolean") return;
-  const uri = schema.$id === undefined ? parent : resolve(schema.$id, parent);
+  const uri = schema.$id === undefined ? parent : resolve(schema.$id, parent, base);
+  const visit = (child: Schema) => checkRefs(child, uri, base, ajv);
   for (const key of ["$ref", "$dynamicRef", "$recursiveRef"] as const) {
     const value = schema[key];
     if (typeof value !== "string") continue;
-    const ref = resolve(value, uri);
+    const ref = resolve(value, uri, base);
     if (!ajv.getSchema(ref)) throw new Error(`unresolved ${key} ${ref} in ${uri}`);
   }
   for (const key of maps) {
-    for (const child of Object.values(schema[key] ?? {})) checkRefs(child, uri);
+    Object.values(schema[key] ?? {}).forEach(visit);
   }
   for (const key of lists) {
-    for (const child of schema[key] ?? []) checkRefs(child, uri);
+    schema[key]?.forEach(visit);
   }
   for (const child of Object.values(schema.dependencies ?? {})) {
-    if (!Array.isArray(child)) checkRefs(child, uri);
+    if (!Array.isArray(child)) visit(child);
   }
   for (const key of singles) {
-    if (schema[key] !== undefined) checkRefs(schema[key], uri);
+    if (schema[key] !== undefined) visit(schema[key]);
   }
 }
 
-function check(): void {
-  if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+export function checkCut(version: string, root: string): void {
+  if (!versionPattern.test(version)) {
     throw new Error("usage: tsx check-cut.ts MAJOR.MINOR [repository-root]");
   }
+  const base = `${project}v${version}/`;
+  const ajv = new Ajv2020();
+  addFormats(ajv);
   const generated = path.join(root, "spec", version, "schema/generated");
   const files = readdirSync(generated, { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".json"));
   if (!files.length) throw new Error(`no schemas in ${generated}`);
-  const schemas = files.map((f) => register(path.join(generated, f)));
+  const schemas = files.map((f) => register(path.join(generated, f), base, ajv));
   const suite = path.join(root, "conformance", version);
-  const grammar = register(path.join(suite, "vectors.schema.json"));
+  const grammar = register(path.join(suite, "vectors.schema.json"), base, ajv);
   if (grammar.$id !== base + "conformance/vectors.schema.json") {
     throw new Error(`unexpected vector grammar $id: ${grammar.$id}`);
   }
   // Compile each root, including schemas that no vector happens to use.
   for (const schema of [...schemas, grammar]) {
     ajv.getSchema(schema.$id);
-    checkRefs(schema, schema.$id);
+    checkRefs(schema, schema.$id, base, ajv);
   }
   const validate = ajv.getSchema(grammar.$id);
   if (!validate) throw new Error(`unresolved grammar ${grammar.$id}`);
@@ -105,9 +106,11 @@ function check(): void {
   }
 }
 
-try {
-  check();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+if (path.resolve(process.argv[1] ?? "") === import.meta.filename) {
+  try {
+    checkCut(process.argv[2] ?? "", process.argv[3] ?? path.resolve(import.meta.dirname, "../.."));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }

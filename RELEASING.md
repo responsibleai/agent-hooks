@@ -28,17 +28,21 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 
    ```bash
    pnpm install --frozen-lockfile
-   python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD
+   pnpm --dir spec/scripts run cut X.Y --date YYYY-MM-DD
    ```
 
-   Run one cutter at a time in a private checkout. The two directories
-   appear separately. If you interrupt the install, the cutter tries to
-   move its spec back into staging. A killed process can leave just the
-   spec visible. Don't edit or stage either bundle until the command
-   succeeds. Rerun it with the same version and date: it uses the
-   validated directories recorded in `.cut-X.Y.pending` and refuses
-   an unexpected destination. An abrupt exit can also leave a private
-   scratch directory; the next cut doesn't use it.
+   Use this command in place of `python3 scripts/cut-spec-version.py`.
+   Finish any pending Python cut with its original checkout before switching.
+   Run one cutter at a time in a private checkout on a filesystem that
+   supports hard links. The cutter validates both bundles in staging, then
+   links their files into the numbered folders. Don't edit or stage either
+   folder until the command succeeds. If it stops during installation,
+   rerun with the same version and date. The cutter checks the journal
+   and existing links before it resumes. If it can't identify a destination
+   (including an empty folder left just before its first link), inspect it
+   and move it aside before retrying. Don't delete the pending journal or
+   its staging folder. An exit before installation or after both bundles
+   are complete can leave an unused `.cut-stage-*` folder.
 
 2. Regenerate the copy's schemas under their own id path,
    `https://responsibleai.github.io/agent-hooks/schema/vX.Y/`. The
@@ -87,6 +91,8 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    python3 scripts/check-version-consistency.py
    python3 scripts/check-file-headers.py
    python3 -m unittest discover -s scripts -p "test_*.py"
+   pnpm --dir spec/scripts run typecheck:cut
+   pnpm --dir spec/scripts test
    pnpm --filter @agent-hooks/docs test
    pnpm --filter @agent-hooks/docs build
    for version in 0.1 draft; do
@@ -116,7 +122,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    ```bash
    git worktree add --detach ../cut-check "$(git merge-base origin/main HEAD)"
    (cd ../cut-check && pnpm install --frozen-lockfile \
-     && python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD \
+     && pnpm --dir spec/scripts run cut X.Y --date YYYY-MM-DD \
      && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
    diff -r ../cut-check/spec/X.Y spec/X.Y && diff -r ../cut-check/conformance/X.Y conformance/X.Y
    ```
