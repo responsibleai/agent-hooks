@@ -170,11 +170,7 @@ model Scenario {
 model InterceptorRule {
   ...Record<never>;
 
-  @extension(
-    "$ref",
-    "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-  )
-  at: unknown;
+  at: AgentHooks.InterceptionPoint;
 
   /** Dotted-path -> expected-value predicates against the AgentContext. All must match. */
   match?: Record<unknown>;
@@ -241,11 +237,7 @@ model ApprovalRule {
 model Expect {
   ...Record<never>;
   interceptions?: {
-    @extension(
-      "$ref",
-      "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-    )
-    interception_point: unknown;
+    interception_point: AgentHooks.InterceptionPoint;
 
     /** Dotted-path -> expected-value assertions against the recorded AgentContext. */
     context?: Record<unknown>;
@@ -264,13 +256,7 @@ model Expect {
   }[];
   sequence_strict?: boolean = true;
 
-  @extension(
-    "items",
-    #{
-      $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json",
-    }
-  )
-  interceptions_absent?: unknown[];
+  interceptions_absent?: AgentHooks.InterceptionPoint[];
 
   tool_invocations?: {
     name: string;
@@ -343,11 +329,7 @@ model Expect {
   records?: {
     ...Record<never>;
 
-    @extension(
-      "$ref",
-      "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-    )
-    interception_point: unknown;
+    interception_point: AgentHooks.InterceptionPoint;
 
     /**
      * Dotted-path -> expected-value assertions against the wire-shaped InterceptionRecord (§10.3): verdict.*, composition.*, verdicts[i].* (including verdicts[i].substituted_for, §6.3.1), verdict.warnings[i].*, fold_truncated, resolved_by, identity_provider, input_identity/enforced_identity (null for the null provider). A path may name declaration (§7.7.8).

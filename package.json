@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build && node -e \"require('fs').rmSync('conformance/schema/generated',{recursive:true,force:true})\" && tsp compile conformance/draft",
+    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build && node -e \"require('fs').rmSync('conformance/schema/generated',{recursive:true,force:true})\" && tsp compile conformance/draft && node -e \"const fs=require('fs'),d='conformance/schema/generated';for(const f of fs.readdirSync(d))if(f!=='vectors.schema.json')fs.rmSync(d+'/'+f)\"",
     "check-for-changed-files": "node scripts/check-for-changed-files.js",
     "check:schema:equivalence": "pnpm --dir spec/scripts run check:schema:equivalence"
   }
