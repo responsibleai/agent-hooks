@@ -6,8 +6,7 @@ use serde::Serialize;
 use serde_json::{from_str, to_string, Value};
 use std::io;
 
-const PRE_TOOL: &str =
-    include_str!("../../../../spec/draft/schema/examples/AgentContext/pre-tool-call.json");
+mod common;
 
 fn round_trip<T: DeserializeOwned + Serialize>(json: &str) -> Value {
     let value: T = from_str(json).unwrap();
@@ -19,7 +18,7 @@ fn reject<T: DeserializeOwned>(json: &str) {
 }
 
 #[test]
-fn draft_schema_roots_and_paired_hook_traits() {
+fn contracts_codec_schema_roots_and_paired_hook_traits() {
     fn wire<T: DeserializeOwned + Serialize>() {}
     macro_rules! roots {
         ($($root:ident),+ $(,)?) => {{
@@ -117,7 +116,7 @@ fn draft_schema_roots_and_paired_hook_traits() {
 }
 
 #[test]
-fn draft_surface_uses_exact_optional_boolean_tag() {
+fn contracts_codec_surface_uses_exact_optional_boolean_tag() {
     fn declaration(surface: &str) -> String {
         format!(r#"{{"spec":"agent-hooks/draft","bindings":[],"surface":{surface}}}"#)
     }
@@ -150,7 +149,7 @@ fn draft_surface_uses_exact_optional_boolean_tag() {
 }
 
 #[test]
-fn draft_required_nullable_identity_and_host_liftable_deny() {
+fn contracts_codec_required_nullable_identity_and_host_liftable_deny() {
     for identity in ["null", r#""opaque:identity""#] {
         let request = format!(
             r#"{{"context_identity":{identity},"interception_point":"pre_tool_call",
@@ -196,7 +195,7 @@ fn draft_required_nullable_identity_and_host_liftable_deny() {
 }
 
 #[test]
-fn draft_presence_distinguishes_empty_false_zero_and_null() {
+fn contracts_codec_presence_distinguishes_empty_false_zero_and_null() {
     let absent = round_trip::<DenyVerdict>(r#"{"decision":"deny","message":""}"#);
     assert_eq!(absent["message"], "");
     assert!(absent.get("approval").is_none());
@@ -236,12 +235,16 @@ fn draft_presence_distinguishes_empty_false_zero_and_null() {
 }
 
 #[test]
-fn draft_closed_projections_and_open_payloads() {
+fn draft_only_pre_tool_fixture_has_open_context_and_closed_request() {
+    let pre_tool = common::spec_file(
+        agent_hooks::SpecVersion::Draft,
+        "schema/examples/AgentContext/pre-tool-call.json",
+    );
     assert_eq!(
-        round_trip::<PreToolCallRequest>(PRE_TOOL)["tool_call"]["id"],
+        round_trip::<PreToolCallRequest>(&pre_tool)["tool_call"]["id"],
         "search-001"
     );
-    let extended = PRE_TOOL.replace(
+    let extended = pre_tool.replace(
         r#""name": "search_documents","#,
         r#""name": "search_documents", "tool_extra": 9007199254740993,"#,
     );
@@ -251,12 +254,16 @@ fn draft_closed_projections_and_open_payloads() {
         .contains(r#""tool_extra":9007199254740993"#));
     reject::<PreToolCallRequest>(&extended);
     let timestamp = r#""timestamp": "2026-10-30T16:00:04Z","#;
-    reject::<PreToolCallRequest>(&PRE_TOOL.replace(timestamp, ""));
-    reject::<PreToolCallRequest>(&PRE_TOOL.replace(
+    reject::<PreToolCallRequest>(&pre_tool.replace(timestamp, ""));
+    reject::<PreToolCallRequest>(&pre_tool.replace(
         timestamp,
         r#""timestamp": "2026-10-30T16:00:04Z", "\u0074imestamp": "2026-10-30T16:00:04Z","#,
     ));
+    reject::<PreToolCallRequest>(&format!("{pre_tool}{{}}"));
+}
 
+#[test]
+fn contracts_codec_closed_projections_and_open_payloads() {
     let mut open: ToolCall = from_str(r#"{"id":"call","name":"read","args":{}}"#).unwrap();
     open.additional
         .insert("content_hash".into(), "true".parse().unwrap());
@@ -275,7 +282,7 @@ fn draft_closed_projections_and_open_payloads() {
 }
 
 #[test]
-fn draft_hook_specific_verdicts_and_exact_wire_strings() {
+fn contracts_codec_hook_specific_verdicts_and_exact_wire_strings() {
     let transform = r#"{"verdict":{"transform":{"args":{}},"decision":"transform"}}"#;
     assert_eq!(
         round_trip::<PreToolHookResponse>(transform)["verdict"]["decision"],
@@ -304,7 +311,7 @@ fn draft_hook_specific_verdicts_and_exact_wire_strings() {
 }
 
 #[test]
-fn draft_integer_precision_fractional_exponents_and_frames() {
+fn contracts_codec_integer_precision_fractional_exponents() {
     for token in [
         "0",
         "9007199254740993",
@@ -351,11 +358,10 @@ fn draft_integer_precision_fractional_exponents_and_frames() {
         reject::<Integer>(token);
         assert!(token.parse::<Integer>().is_err());
     }
-    reject::<PreToolCallRequest>(&format!("{PRE_TOOL}{{}}"));
 }
 
 #[test]
-fn draft_raw_json_strings_depth_and_finite_floats() {
+fn contracts_codec_raw_json_strings_depth_and_finite_floats() {
     let raw = r#"{"nested":["\uD83D\uDE00",18446744073709551616,"\\uD800"]}"#;
     assert_eq!(raw.parse::<Json>().unwrap().as_str(), raw);
     let text = format!(r#"{{"value":{raw},"is_error":false,"duration_ms":0.5}}"#);
@@ -389,4 +395,30 @@ fn draft_raw_json_strings_depth_and_finite_floats() {
     assert!(serde_json::from_slice::<ToolResult>(invalid_utf8).is_err());
     let deep = format!("{}null{}", "[".repeat(128), "]".repeat(128));
     assert!(deep.parse::<Json>().is_err());
+}
+
+#[test]
+fn contracts_codec_requires_unique_keys_in_opaque_json() {
+    let duplicate = r#"{"items":[{"count":1,"\u0063ount":2}]}"#;
+    assert_eq!(
+        duplicate.parse::<Json>().unwrap_err().to_string(),
+        "duplicate draft contract field"
+    );
+    reject::<Json>(duplicate);
+    for response in [
+        format!(r#"{{"verdict":{{"decision":"allow"}},"extensions":{{"sample":{duplicate}}}}}"#),
+        format!(
+            r#"{{"verdict":{{"decision":"transform","transform":{{"args":{{"sample":{duplicate}}}}}}}}}"#
+        ),
+    ] {
+        let error = from_str::<PreToolHookResponse>(&response).unwrap_err();
+        assert!(error.to_string().contains("duplicate draft contract field"));
+    }
+
+    let distinct = r#"{"items":[{"count":18446744073709551616},{"count":1e400}],"label":"count:"}"#;
+    assert_eq!(distinct.parse::<Json>().unwrap().as_str(), distinct);
+    let response =
+        format!(r#"{{"verdict":{{"decision":"allow"}},"extensions":{{"sample":{distinct}}}}}"#);
+    let response = from_str::<PreToolHookResponse>(&response).unwrap();
+    assert!(to_string(&response).unwrap().contains(distinct));
 }

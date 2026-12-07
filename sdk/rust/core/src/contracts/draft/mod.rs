@@ -19,7 +19,7 @@ use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::str::FromStr;
 
@@ -51,7 +51,7 @@ impl<T: Wire> Serialize for Checked<'_, T> {
 }
 
 fn from_json<T: Wire>(raw: &RawValue) -> WireResult<T> {
-    check_strings_and_depth(raw.get())?;
+    check_json(raw.get())?;
     T::decode(raw)
 }
 
@@ -73,20 +73,35 @@ macro_rules! json_serde {
     };
 }
 
-// RawValue captures JSON syntax without decoding strings. Rust strings
-// guarantee UTF-8; check surrogate escapes once at the entry point, including
-// inside opaque values. Apply a depth limit even to containers skipped by
-// serde_json's RawValue parser. Nested Wire::decode calls reuse checked input.
-fn check_strings_and_depth(text: &str) -> WireResult<()> {
+// RawValue checks syntax but doesn't decode strings or check key uniqueness.
+// Check both once at the entry point without parsing or copying number tokens.
+fn check_json(text: &str) -> WireResult<()> {
     let bytes = text.as_bytes();
-    let mut in_string = false;
-    let mut depth = 0usize;
+    let mut string_start = None;
+    let mut containers = Vec::<Option<HashSet<String>>>::new();
     let mut index = 0;
     while let Some(&byte) = bytes.get(index) {
         index += 1;
         match byte {
-            b'"' => in_string = !in_string,
-            b'\\' if in_string => {
+            b'"' => {
+                if let Some(start) = string_start.take() {
+                    if let Some(Some(keys)) = containers.last_mut() {
+                        let next = bytes[index..]
+                            .iter()
+                            .find(|&&byte| !byte.is_ascii_whitespace());
+                        if next == Some(&b':') {
+                            let key = serde_json::from_str::<String>(&text[start..index])
+                                .map_err(|_| WireError("invalid JSON object key"))?;
+                            if !keys.insert(key) {
+                                return Err(WireError("duplicate draft contract field"));
+                            }
+                        }
+                    }
+                } else {
+                    string_start = Some(index - 1);
+                }
+            }
+            b'\\' if string_start.is_some() => {
                 let escape = bytes
                     .get(index)
                     .ok_or(WireError("incomplete JSON escape"))?;
@@ -108,15 +123,15 @@ fn check_strings_and_depth(text: &str) -> WireResult<()> {
                     }
                 }
             }
-            b'{' | b'[' if !in_string => {
-                depth += 1;
-                if depth >= 128 {
+            b'{' | b'[' if string_start.is_none() => {
+                if containers.len() >= 127 {
                     return Err(WireError("draft contract JSON recursion limit exceeded"));
                 }
+                containers.push((byte == b'{').then(HashSet::new));
             }
-            b'}' | b']' if !in_string => {
-                depth = depth
-                    .checked_sub(1)
+            b'}' | b']' if string_start.is_none() => {
+                containers
+                    .pop()
                     .ok_or(WireError("invalid JSON container"))?;
             }
             _ => {}
@@ -156,7 +171,7 @@ impl FromStr for Json {
     fn from_str(text: &str) -> WireResult<Self> {
         let raw: Box<RawValue> =
             serde_json::from_str(text).map_err(|_| WireError("expected one JSON value"))?;
-        check_strings_and_depth(raw.get())?;
+        check_json(raw.get())?;
         Ok(Self(raw))
     }
 }

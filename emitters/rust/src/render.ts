@@ -109,7 +109,7 @@ function list(prefix: string, items: readonly string[], suffix: string, width = 
 class Renderer {
   readonly #graph: ContractGraph;
   readonly #names = new Set(
-    "WireError WireResult Wire Checked Json Integer Tag Object SCHEMA_ROOTS RawValue Entry BTreeMap HashMap Box Vec Option Some None Result Ok Err String Deserialize Deserializer Serialize Serializer SerializeMap MapAccess Visitor FromStr Send Sync Sized".split(" "),
+    "WireError WireResult Wire Checked Json Integer Tag Object SCHEMA_ROOTS RawValue Entry BTreeMap HashMap HashSet Box Vec Option Some None Result Ok Err String Deserialize Deserializer Serialize Serializer SerializeMap MapAccess Visitor FromStr Send Sync Sized".split(" "),
   );
   readonly #declarations = new Map<string, { type: Declaration; name: string }>();
   readonly #literals = new Map<WireLiteral, string>();

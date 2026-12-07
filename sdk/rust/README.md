@@ -30,7 +30,9 @@ from the repository root to regenerate the module.
 For example, deserialize a `draft::PreToolCallRequest` with
 `serde_json::from_slice` before passing it to a typed
 `draft::PreToolCallHook`. Parse arbitrary JSON payload values into
-`draft::Json` directly to preserve their numeric tokens.
+`draft::Json` directly to preserve their numeric tokens. The draft codec
+rejects duplicate object keys at every depth, including inside raw payloads
+and extension values.
 
 This module tracks the mutable draft and is outside the SDK's SemVer
 guarantee. Bound input size before decoding; codec limits can differ by
