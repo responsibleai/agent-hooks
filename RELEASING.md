@@ -34,17 +34,18 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    Use this command in place of `python3 scripts/cut-spec-version.py`.
    Finish any pending Python cut with its original checkout before switching.
    Run one cutter at a time in a private checkout on a filesystem that
-   supports hard links. The cutter validates both bundles in staging, then
-   links their files into the numbered folders. Don't edit or stage either
-   folder until the command succeeds. On an install error, the cutter
-   rolls back the files and directories it created during that attempt.
+   supports hard links, stable inode numbers and birth times. The cutter
+   validates both bundles in staging, then copies their files without
+   overwriting anything. Don't edit or stage either numbered folder until
+   the command succeeds. On an install error, the cutter rolls back the
+   entries it created during that attempt if it can still identify them.
    Rerun with the same version and date. After an abrupt stop, the cutter
-   checks the journal and existing links before it resumes. Each nested
-   folder has a temporary `.cut-owner-*` link to the journal. If the
-   cutter stops before it writes a marker or while it removes the markers,
-   it can't identify that folder on restart. Inspect the folder named in
-   the error and move it outside the numbered trees before retrying.
-   The same rule applies to a numbered folder missing its first file.
+   checks both numbered trees against its ownership journal before writing
+   to either one. Each output directory must still have its recorded
+   identity and its temporary `.cut-owner` link. If the cutter can't
+   identify an entry, inspect it and move it outside both numbered trees
+   before retrying. You can keep that copy; its files won't share writes
+   with the numbered release.
    Don't delete the pending journal or its staging folder. An exit before
    installation or after both bundles are complete can leave an unused
    `.cut-stage-*` folder.

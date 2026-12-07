@@ -140,11 +140,14 @@ function child(root: string, preload?: string) {
     "0.8", "--root", root, "--date", date], { cwd: root, encoding: "utf8" });
 }
 
-function stopAfterLink(root: string, ...paths: string[]) {
+function stopAfterCopy(root: string, ...paths: string[]) {
   const preload = join(root, "stop.mjs");
   put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
-    const link = fs.linkSync;
-    fs.linkSync = (a,b) => { link(a,b); if (${JSON.stringify(paths)}.includes(b)) process.exit(37); };
+    const copy = fs.copyFileSync;
+    let stop = false;
+    fs.copyFileSync = (a,b,flags) => { copy(a,b,flags); stop = ${JSON.stringify(paths)}.includes(b); };
+    const append = fs.appendFileSync;
+    fs.appendFileSync = (...args) => { append(...args); if (stop) process.exit(37); };
     syncBuiltinESMExports();`);
   const result = child(root, preload);
   assert.equal(result.status, 37, result.stderr);
@@ -167,29 +170,29 @@ test("the documented CLI cuts CRLF markdown without editing the draft", t => {
   assert.equal(text(join(f.spec, "link.md")), "See spec/0.8/schema/\n");
 });
 
-function failLink(t: TestContext, root: string, path: string, retry: () => void, interrupt?: () => void) {
-  const link = fs.linkSync;
-  const fault = t.mock.method(fs, "linkSync", (a: string, b: string) => {
+function failCopy(t: TestContext, root: string, path: string, retry: () => void, interrupt?: () => void) {
+  const copy = fs.copyFileSync;
+  const fault = t.mock.method(fs, "copyFileSync", (a: string, b: string, flags: number) => {
     if (b === join(root, path)) {
       interrupt?.();
-      throw new Error("simulated link failure");
+      throw new Error("simulated copy failure");
     }
-    link(a, b);
+    copy(a, b, flags);
   });
   syncBuiltinESMExports();
   try {
-    assert.throws(retry, /simulated link failure/);
+    assert.throws(retry, /simulated copy failure/);
   } finally {
     fault.mock.restore();
     syncBuiltinESMExports();
   }
 }
 
-test("roll back links and directories created by a failed install, then retry", t => {
+test("roll back copies and directories created by a failed install, then retry", t => {
   for (const path of [`spec/0.8/${releaseDoc}`, "spec/0.8/schema/generated/x.json",
     "conformance/0.8/vectors.schema.json", "conformance/0.8/vectors/AH-CTK-001.json"]) {
     const f = fixture(t);
-    failLink(t, f.root, path, f.retry);
+    failCopy(t, f.root, path, f.retry);
     assert(!existsSync(f.spec), path);
     assert(!existsSync(f.suite), path);
     f.retry();
@@ -202,15 +205,15 @@ test("rollback leaves an operator's file and replacement empty directory alone",
   const f = fixture(t);
   const doc = join(f.spec, releaseDoc);
   let replacement: number | undefined;
-  failLink(t, f.root, "conformance/0.8/vectors.schema.json", f.retry, () => {
+  failCopy(t, f.root, "conformance/0.8/vectors.schema.json", f.retry, () => {
     fs.unlinkSync(doc);
     put(doc, "operator copy");
-    rmdirSync(f.suite);
+    renameSync(f.suite, join(f.root, "saved-suite"));
     mkdirSync(f.suite);
     replacement = lstatSync(f.suite).ino;
   });
   assert.equal(text(doc), "operator copy");
-  assert.deepEqual(readdirSync(f.spec), [releaseDoc]);
+  assert.deepEqual(readdirSync(f.spec).filter(n => n !== ".cut-owner"), [releaseDoc]);
   assert.deepEqual(readdirSync(f.suite), []);
   assert.equal(lstatSync(f.suite).ino, replacement);
   assert.throws(f.retry, /refusing recovery/);
@@ -245,9 +248,9 @@ test("CLI reports the offending vector when invoked outside the repository", t =
   f.untouched();
 });
 
-test("resume after process death without claiming replacements or changed staged files", t => {
+test("resume after process death without claiming replacements or changed output files", t => {
   const f = fixture(t);
-  stopAfterLink(f.root, join(f.spec, releaseDoc));
+  stopAfterCopy(f.root, join(f.spec, releaseDoc));
   assert(existsSync(f.spec) && !existsSync(f.suite));
   assert.throws(() => cut(f.root, "0.8", "2026-12-08"), /not the pending cut/);
   const saved = join(f.root, "saved");
@@ -260,17 +263,17 @@ test("resume after process death without claiming replacements or changed staged
   const doc = join(f.spec, releaseDoc);
   const original = text(doc);
   const inode = lstatSync(doc).ino;
-  failLink(t, f.root, "conformance/0.8/vectors.schema.json", f.retry);
+  failCopy(t, f.root, "conformance/0.8/vectors.schema.json", f.retry);
   assert.equal(lstatSync(doc).ino, inode);
-  assert.deepEqual(readdirSync(f.spec), [releaseDoc]);
+  assert.deepEqual(readdirSync(f.spec).filter(n => n !== ".cut-owner"), [releaseDoc]);
   assert(!existsSync(f.suite));
   put(doc, "my edits");
-  assert.throws(f.retry, /staged files have changed/);
+  assert.throws(f.retry, /refusing recovery/);
   assert.equal(text(doc), "my edits");
   put(doc, original);
   const foreign = join(f.spec, "my-notes");
   put(foreign, "keep me");
-  assert.throws(f.retry, /unexpected file/);
+  assert.throws(f.retry, /refusing recovery/);
   assert.equal(text(foreign), "keep me");
   rmSync(foreign);
   mkdirSync(f.suite);
@@ -281,47 +284,108 @@ test("resume after process death without claiming replacements or changed staged
   assert(!readdirSync(f.root).some(n => n.startsWith(".cut-")));
 });
 
-test("resume an owned partial subtree but leave an operator's empty directory untouched", t => {
+test("resume an owned subtree but refuse a replacement holding all the original entries", t => {
   const f = fixture(t);
   const folder = "appendices/nested";
   const files = ["a.md", "b.md"];
   for (const name of files) put(join(dirname(f.doc), folder, name), name);
   const nested = join(f.spec, folder);
-  stopAfterLink(f.root, ...files.map(name => join(nested, name)));
+  stopAfterCopy(f.root, ...files.map(name => join(nested, name)));
   assert.equal(files.filter(name => existsSync(join(nested, name))).length, 1);
   assert(!existsSync(f.suite));
   const saved = join(f.root, "saved");
   renameSync(nested, saved);
   mkdirSync(nested);
+  // Even transferring every entry (including the genuine marker) doesn't transfer the directory.
+  for (const name of readdirSync(saved)) renameSync(join(saved, name), join(nested, name));
+  const names = readdirSync(nested);
   const before = lstatSync(nested, { bigint: true });
   assert.throws(f.retry, /refusing recovery.*move it outside the numbered folders/);
   const after = lstatSync(nested, { bigint: true });
   assert.equal(after.ino, before.ino);
   assert.equal(after.ctimeNs, before.ctimeNs);
-  assert.deepEqual(readdirSync(nested), []);
+  assert.deepEqual(readdirSync(nested), names);
+  for (const name of names) renameSync(join(nested, name), join(saved, name));
   assert(!existsSync(f.suite));
   rmdirSync(nested);
   renameSync(saved, nested);
   f.retry();
   for (const name of files) assert.equal(text(join(nested, name)), name);
   for (const bundle of [f.spec, f.suite]) {
-    assert(!readdirSync(bundle, { recursive: true, encoding: "utf8" }).some(p => p.includes(".cut-owner-")));
+    assert(!readdirSync(bundle, { recursive: true, encoding: "utf8" }).some(p => p.includes(".cut-owner")));
   }
   checkCut(release, f.root);
 });
 
 test("a stop during marker removal names the folder to move aside", t => {
   const f = fixture(t);
-  const dir = join(f.spec, "schema");
+  const dir = f.spec;
   const preload = join(f.root, "stop.mjs");
   put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
     const unlink = fs.unlinkSync;
-    fs.unlinkSync = p => { unlink(p); if (p.startsWith(${JSON.stringify(join(dir, ".cut-owner-"))})) process.exit(37); };
+    fs.unlinkSync = p => { unlink(p); if (p === ${JSON.stringify(join(dir, ".cut-owner"))}) process.exit(37); };
     syncBuiltinESMExports();`);
   const result = child(f.root, preload);
   assert.equal(result.status, 37, result.stderr);
   assert.throws(f.retry, e => e instanceof Error && e.message.includes(dir + "; refusing recovery"));
-  renameSync(dir, join(f.root, "saved"));
+  const saved = join(f.root, "saved");
+  renameSync(dir, saved);
+  f.retry();
+  const published = join(dir, releaseDoc), backup = join(saved, releaseDoc);
+  const bytes = text(published);
+  put(backup, "operator edits");
+  assert.equal(text(published), bytes);
+  put(published, "independent numbered copy");
+  assert.equal(text(backup), "operator edits");
+  put(published, bytes);
+  checkCut(release, f.root);
+});
+
+test("preflight refuses a replaced second bundle before rebuilding the first", t => {
+  const f = fixture(t);
+  stopAfterCopy(f.root, join(f.suite, "vectors.schema.json"));
+  renameSync(f.spec, join(f.root, "saved-spec"));
+  const saved = join(f.root, "saved-suite");
+  renameSync(f.suite, saved);
+  mkdirSync(f.suite);
+  for (const name of readdirSync(saved)) renameSync(join(saved, name), join(f.suite, name));
+  put(join(f.suite, "keep"), "operator data");
+  const parent = lstatSync(dirname(f.spec), { bigint: true });
+  const result = child(f.root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /refusing recovery/);
+  assert.equal(lstatSync(dirname(f.spec), { bigint: true }).ctimeNs, parent.ctimeNs);
+  assert(!existsSync(f.spec));
+  assert.equal(text(join(f.suite, "keep")), "operator data");
+  assert(existsSync(join(f.suite, ".cut-owner")));
+});
+
+test("a copy interrupted before its ownership record needs inspection", t => {
+  const f = fixture(t), preload = join(f.root, "stop.mjs");
+  const path = join(f.spec, releaseDoc);
+  put(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
+    const copy = fs.copyFileSync;
+    fs.copyFileSync = (...args) => { copy(...args); if (args[1] === ${JSON.stringify(path)}) process.exit(37); };
+    syncBuiltinESMExports();`);
+  assert.equal(child(f.root, preload).status, 37);
+  const bytes = text(path);
+  assert.throws(f.retry, /refusing recovery/);
+  assert.equal(text(path), bytes);
+  renameSync(path, join(f.root, "saved.md"));
   f.retry();
   checkCut(release, f.root);
+});
+
+test("a replacement staging tree cannot inherit ownership from the journal", t => {
+  const f = fixture(t);
+  stopAfterCopy(f.root, join(f.spec, releaseDoc));
+  const stage = join(f.root, readdirSync(f.root).find(n => n.startsWith(".cut-stage-"))!);
+  const saved = join(f.root, "saved-stage");
+  renameSync(stage, saved);
+  mkdirSync(stage);
+  for (const name of readdirSync(saved)) renameSync(join(saved, name), join(stage, name));
+  const before = lstatSync(stage, { bigint: true });
+  assert.throws(f.retry, /staged files or directories have changed/);
+  assert.equal(lstatSync(stage, { bigint: true }).ctimeNs, before.ctimeNs);
+  assert(!existsSync(f.suite));
 });

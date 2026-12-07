@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 import {
-  cpSync, type Dir, linkSync, lstatSync, mkdirSync, mkdtempSync, opendirSync, readdirSync, readFileSync,
+  appendFileSync, constants, copyFileSync, cpSync, type Dir, linkSync, lstatSync, mkdirSync, mkdtempSync, opendirSync, readdirSync, readFileSync,
   renameSync, rmSync, rmdirSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -10,7 +10,6 @@ import { createHash } from "node:crypto";
 import { checkCut, project, versionPattern } from "./check-cut.ts";
 
 const parents = ["spec", "conformance"] as const;
-type Parent = typeof parents[number];
 const draftWire = "agent-hooks/draft";
 const textExtensions = new Set([".md", ".json", ".ts", ".tsp", ".abnf", ".txt"]);
 const object = (v: unknown): v is Record<string, unknown> =>
@@ -122,136 +121,130 @@ function sameFile(a: string, b: string): boolean {
   return !!x?.isFile() && !!y?.isFile() && x.dev === y.dev && x.ino === y.ino;
 }
 
-function fingerprint(stage: string, version: string): string {
-  const hash = createHash("sha256");
-  for (const p of parents) {
-    const src = join(stage, p, version);
-    if (!info(join(stage, p))?.isDirectory() || !info(src)?.isDirectory()) throw new Error(`unexpected staging path ${src}`);
-    for (const entry of readdirSync(src, { recursive: true, encoding: "utf8" }).sort()) {
-      const file = join(src, entry), stat = info(file);
-      if (!stat || !(stat.isFile() || stat.isDirectory())) throw new Error(`unexpected staging file ${file}`);
-      hash.update(JSON.stringify([p, entry, stat.isDirectory() ? "dir" : stat.size.toString()]));
-      if (stat.isFile()) hash.update(readFileSync(file));
-    }
-  }
-  return hash.digest("hex");
+const marker = ".cut-owner";
+type Stat = NonNullable<ReturnType<typeof info>>;
+function identity(stat: Stat): string {
+  if (!stat.ino || !stat.birthtimeNs) throw new Error("cut requires filesystem inode and birth time support");
+  return [stat.dev, stat.ino, stat.birthtimeNs].join(":");
 }
 
-// Keep directory inodes alive until rollback finishes. A replacement can
-// otherwise reuse the inode of a directory removed before its first link.
-class InstallAttempt {
-  private readonly dirs = new Map<string, NonNullable<ReturnType<typeof info>>>();
-  private readonly handles: Dir[] = [];
-  private readonly undo: (() => void)[] = [];
-  private readonly markers: string[] = [];
-
-  constructor(private readonly stage: string, private readonly journal: string) {}
-
-  private checkDirectory(path: string): void {
-    const original = this.dirs.get(path);
-    if (!original) return;
-    this.checkDirectory(dirname(path));
-    const current = info(path);
-    if (!current?.isDirectory() || current.dev !== original.dev || current.ino !== original.ino ||
-        current.birthtimeNs !== original.birthtimeNs) throw new Error(`unexpected directory at ${path}`);
+function stagePlan(root: string, stage: string, version: string) {
+  const entries = new Map<string, Stat>();
+  const hash = createHash("sha256");
+  function record(key: string, stat: Stat) {
+    hash.update(JSON.stringify([key, identity(stat), stat.isDirectory() ? "dir" : String(stat.size)]));
   }
+  function visit(key: string) {
+    const path = join(stage, key), stat = info(path);
+    if (!stat || !(stat.isDirectory() || (stat.isFile() && stat.nlink === 1n)) || basename(key) === marker) {
+      throw new Error(`unexpected staging entry: ${path}`);
+    }
+    entries.set(key, stat);
+    record(key, stat);
+    if (stat.isDirectory()) for (const name of readdirSync(path).sort()) visit(join(key, name));
+    else hash.update(readFileSync(path));
+  }
+  record(".", info(stage)!);
+  for (const p of parents) {
+    record("output:" + p, info(join(root, p))!);
+    const dir = join(stage, p);
+    if (!info(dir)?.isDirectory() || !info(join(dir, version))?.isDirectory() ||
+        readdirSync(dir).join() !== version) throw new Error(`unexpected staging path ${dir}`);
+    record(p, info(dir)!);
+    visit(join(p, version));
+  }
+  return { entries, digest: hash.digest("hex") };
+}
 
-  directory(path: string, create = false) {
-    this.checkDirectory(dirname(path));
-    if (create) mkdirSync(path);
+function refuse(path: string): never {
+  throw new Error(`unexpected entry at ${path}; refusing recovery. Inspect it and move it outside the numbered folders before retrying.`);
+}
+
+function install(root: string, stage: string, pending: string, entries: Map<string, Stat>, owned: Map<string, string>) {
+  const journal = join(stage, "install.json");
+  const source = (key: string) => join(stage, key);
+  const target = (key: string) => join(root, key);
+  const handles: Dir[] = [];
+  const undo: (() => void)[] = [];
+  const directories = new Map<string, string>();
+  function checkDir(path: string): void {
+    const id = directories.get(path);
+    if (!id) return;
+    checkDir(dirname(path));
     const stat = info(path);
-    if (!stat?.isDirectory()) throw new Error(`unexpected directory at ${path}`);
-    this.dirs.set(path, stat);
-    if (create) this.undo.push(() => {
-      this.checkDirectory(path);
-      rmdirSync(path); // Never remove foreign children.
-    });
-    this.handles.push(opendirSync(path));
-    return stat;
+    if (!stat?.isDirectory() || identity(stat) !== id) refuse(path);
   }
-
-  link(src: string, dst: string): void {
-    this.checkDirectory(dirname(dst));
-    linkSync(src, dst);
-    this.undo.push(() => {
-      this.checkDirectory(dirname(dst));
-      if (!sameFile(src, dst)) throw new Error(`unexpected file at ${dst}`);
-      unlinkSync(dst);
-    });
+  function remember(key: string, id: string) {
+    if (!sameFile(journal, pending)) throw new Error(`unexpected journal at ${pending}`);
+    appendFileSync(pending, JSON.stringify([key, id]) + "\n");
   }
-
-  nestedDirectory(src: string, dst: string): string {
-    const create = !info(dst);
-    const stat = this.directory(dst, create);
-    // Bind the journal link to this directory and its intended place in the bundle.
-    const id = createHash("sha256").update(JSON.stringify([
-      relative(this.stage, src), String(stat.dev), String(stat.ino), String(stat.birthtimeNs),
-    ])).digest("hex");
-    const name = `.cut-owner-${id}`;
-    const marker = join(dst, name);
-    if (info(join(src, name))) throw new Error(`reserved cutter filename: ${join(src, name)}`);
-    if (create) this.link(this.journal, marker);
-    else if (!sameFile(this.journal, marker)) {
-      throw new Error(`unexpected directory at ${dst}; refusing recovery. Inspect it and move it outside the numbered folders before retrying.`);
+  function checkFile(key: string, id: string) {
+    const stat = info(target(key));
+    if (!stat?.isFile() || stat.nlink !== 1n || identity(stat) !== id ||
+        !readFileSync(source(key)).equals(readFileSync(target(key)))) refuse(target(key));
+  }
+  // Inspect BOTH complete destination trees before creating or retiring anything.
+  // Never infer ownership from a matching filename, contents or journal link.
+  for (const [key, src] of entries) {
+    const dst = target(key), stat = info(dst);
+    if (!stat) continue;
+    if (identity(stat) !== owned.get(key)) refuse(dst);
+    if (src.isDirectory()) {
+      if (!stat.isDirectory() || !sameFile(journal, join(dst, marker))) refuse(dst);
+      for (const name of readdirSync(dst)) {
+        if (name !== marker && !entries.has(join(key, name))) refuse(join(dst, name));
+      }
+    } else checkFile(key, identity(stat));
+  }
+  try {
+    for (const p of parents) directories.set(target(p), identity(info(target(p))!));
+    for (const [key, src] of entries) {
+      const dst = target(key);
+      checkDir(dirname(dst));
+      const current = info(dst);
+      if (current && identity(current) !== owned.get(key)) refuse(dst);
+      if (src.isDirectory()) {
+        if (!current) mkdirSync(dst);
+        const id = identity(info(dst)!);
+        directories.set(dst, id);
+        if (!current) undo.push(() => { checkDir(dst); rmdirSync(dst); });
+        handles.push(opendirSync(dst)); // Pin the inode until rollback finishes.
+        if (current) continue;
+        const proof = join(dst, marker);
+        linkSync(journal, proof);
+        undo.push(() => {
+          checkDir(dst);
+          if (!sameFile(journal, proof)) refuse(proof);
+          unlinkSync(proof);
+        });
+        remember(key, id);
+      } else if (!current) {
+        copyFileSync(source(key), dst, constants.COPYFILE_EXCL);
+        const id = identity(info(dst)!);
+        undo.push(() => { checkDir(dirname(dst)); checkFile(key, id); unlinkSync(dst); });
+        remember(key, id);
+      }
     }
-    this.markers.push(marker);
-    return name;
-  }
-
-  retireMarkers(): void {
-    for (const marker of this.markers) {
-      this.checkDirectory(dirname(marker));
-      if (!sameFile(this.journal, marker)) throw new Error(`unexpected ownership marker at ${marker}`);
-      unlinkSync(marker);
-      this.undo.push(() => {
-        this.checkDirectory(dirname(marker));
-        linkSync(this.journal, marker);
-      });
+    for (const [key, stat] of entries) {
+      if (!stat.isDirectory()) continue;
+      const dir = target(key), proof = join(dir, marker);
+      checkDir(dir);
+      if (!sameFile(journal, proof)) refuse(proof);
+      unlinkSync(proof);
+      undo.push(() => { checkDir(dir); linkSync(journal, proof); });
     }
-  }
-
-  rollback(error: unknown): never {
+    if (!sameFile(journal, pending)) throw new Error(`unexpected journal at ${pending}`);
+    unlinkSync(pending);
+  } catch (error) {
     const failures: string[] = [];
-    for (const undo of this.undo.reverse()) {
-      try { undo(); } catch (e) { failures.push(String(e)); }
+    for (const action of undo.reverse()) {
+      try { action(); } catch (e) { failures.push(String(e)); }
     }
     if (failures.length) throw new Error(`${error}; incomplete rollback: ${failures.join("; ")}`, { cause: error });
     throw error;
+  } finally {
+    for (const handle of handles) handle.closeSync();
   }
-
-  close(): void {
-    for (const handle of this.handles) handle.closeSync();
-  }
-}
-
-// link() never replaces a destination. The first file doubles as proof that
-// an existing bundle belongs to this cut, even if a directory inode is reused.
-function installBundle(source: string, target: string, witness: string, attempt: InstallAttempt): void {
-  attempt.directory(dirname(target));
-  const create = !info(target);
-  attempt.directory(target, create);
-  if (create) attempt.link(join(source, witness), join(target, witness));
-  if (!info(target)?.isDirectory() || !sameFile(join(source, witness), join(target, witness))) {
-    throw new Error(`unexpected destination ${target}; refusing recovery`);
-  }
-  function installDirectory(src: string, dst: string, marker?: string): void {
-    const entries = readdirSync(src, { withFileTypes: true });
-    const names = new Set(entries.map(e => e.name));
-    for (const entry of readdirSync(dst)) {
-      if (entry === marker) continue;
-      if (!names.has(entry)) throw new Error(`unexpected file ${join(dst, entry)}; refusing recovery`);
-    }
-    for (const entry of entries) {
-      const a = join(src, entry.name), b = join(dst, entry.name);
-      if (entry.isDirectory()) {
-        installDirectory(a, b, attempt.nestedDirectory(a, b));
-      } else if (entry.isFile()) {
-        if (!info(b)) attempt.link(a, b);
-        else if (!sameFile(a, b)) throw new Error(`unexpected file at ${b}; refusing recovery`);
-      } else throw new Error(`unexpected file in staging: ${a}`);
-    }
-  }
-  installDirectory(source, target);
 }
 
 export function cut(root: string, version: string, date: string): void {
@@ -264,6 +257,8 @@ export function cut(root: string, version: string, date: string): void {
   }
   const pending = join(root, `.cut-${version}.pending`);
   let stage: string;
+  let plan: ReturnType<typeof stagePlan>;
+  const owned = new Map<string, string>();
   if (!info(pending)) {
     for (const p of parents) {
       if (info(join(root, p, version))) throw new Error(`${p}/${version} already exists; released folders are immutable`);
@@ -273,8 +268,9 @@ export function cut(root: string, version: string, date: string): void {
       writeSpec(root, stage, version, date);
       writeSuite(root, stage, version);
       checkCut(version, stage);
+      plan = stagePlan(root, stage, version);
       const journal = join(stage, "install.json");
-      writeJson(journal, { version, date, stage: basename(stage), digest: fingerprint(stage, version) });
+      writeFileSync(journal, JSON.stringify({ version, date, stage: basename(stage), digest: plan.digest }) + "\n", { flag: "wx" });
       linkSync(journal, pending);
     } catch (error) {
       rmSync(stage, { recursive: true });
@@ -285,7 +281,9 @@ export function cut(root: string, version: string, date: string): void {
     if (!stat?.isFile() || (process.getuid && stat.uid !== BigInt(process.getuid()))) {
       throw new Error(`unexpected journal at ${pending}`);
     }
-    const record = json(pending);
+    const lines = read(pending).split("\n");
+    if (lines.pop() !== "") throw new Error(`incomplete ownership journal: ${pending}`);
+    const record = JSON.parse(lines.shift()!);
     if (!object(record) || record.version !== version || record.date !== date ||
         typeof record.stage !== "string" || !/^\.cut-stage-[a-zA-Z0-9]{6}$/.test(record.stage)) {
       throw new Error(`${pending}: not the pending cut for ${version} on ${date}`);
@@ -294,50 +292,30 @@ export function cut(root: string, version: string, date: string): void {
     if (!info(stage)?.isDirectory() || !sameFile(join(stage, "install.json"), pending)) {
       throw new Error(`unexpected staging directory: ${stage}`);
     }
-    if (fingerprint(stage, version) !== record.digest) throw new Error("staged files have changed; refusing recovery");
-  }
-  const witness: Record<Parent, string> = { spec: `AGENT-HOOKS-${version}.md`, conformance: "vectors.schema.json" };
-  for (const p of parents) {
-    const target = join(root, p, version);
-    if (info(target) && (!info(target)?.isDirectory() || !sameFile(join(stage, p, version, witness[p]), join(target, witness[p])))) {
-      throw new Error(`unexpected destination ${target}; refusing recovery`);
+    plan = stagePlan(root, stage, version);
+    if (plan.digest !== record.digest) throw new Error("staged files or directories have changed; refusing recovery");
+    for (const line of lines) {
+      const entry: unknown = JSON.parse(line);
+      if (!Array.isArray(entry) || entry.length !== 2 || !plan.entries.has(entry[0]) ||
+          typeof entry[1] !== "string") throw new Error(`invalid ownership record in ${pending}`);
+      owned.set(entry[0], entry[1]);
     }
   }
-  const attempt = new InstallAttempt(stage, join(stage, "install.json"));
+  install(root, stage, pending, plan.entries, owned);
+  // Only remove the staged entries we checked. Leave anything unexpected for inspection.
   try {
-    for (const p of parents) installBundle(join(stage, p, version), join(root, p, version), witness[p], attempt);
-    attempt.retireMarkers();
-    if (!sameFile(join(stage, "install.json"), pending)) throw new Error(`unexpected journal at ${pending}`);
-    unlinkSync(pending);
+    for (const [key, stat] of [...plan.entries].reverse()) {
+      const path = join(stage, key);
+      if (identity(info(path)!) !== identity(stat)) throw new Error(`unexpected staging entry: ${path}`);
+      if (stat.isDirectory()) rmdirSync(path);
+      else unlinkSync(path);
+    }
+    for (const p of parents) rmdirSync(join(stage, p));
+    unlinkSync(join(stage, "install.json"));
+    rmdirSync(stage);
   } catch (error) {
-    attempt.rollback(error);
-  } finally {
-    attempt.close();
-  }
-  // Both releases are committed. A cleanup error must not tell the operator to retry the cut.
-  try {
-    cleanStage(root, stage, version);
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error)) throw error;
     console.warn(`Both bundles are installed. Inspect the remaining staging folder ${stage}: ${error}`);
   }
-}
-
-function cleanStage(root: string, stage: string, version: string): void {
-  for (const p of parents) {
-    const source = join(stage, p, version);
-    const target = join(root, p, version);
-    for (const entry of readdirSync(source, { recursive: true, encoding: "utf8" }).sort().reverse()) {
-      const a = join(source, entry);
-      if (info(a)?.isDirectory()) rmdirSync(a);
-      else if (sameFile(a, join(target, entry))) unlinkSync(a);
-      else throw new Error(`unexpected staging file at ${a}`);
-    }
-    rmdirSync(source);
-    rmdirSync(dirname(source));
-  }
-  unlinkSync(join(stage, "install.json"));
-  rmdirSync(stage);
 }
 
 if (resolve(process.argv[1] ?? "") === import.meta.filename) {
