@@ -84,10 +84,7 @@ var emitter = HookEmitter.CreateBuilder()
 
 var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
 {
-    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 0,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Timestamp = DateTimeOffset.UtcNow,
     ToolCall = new()
     {
         Id = "t-1",
@@ -114,10 +111,7 @@ if (!result.Proceeds)
 ```csharp
 var preModel = await emitter.EmitAsync(new Draft.PreModelCallRequest
 {
-    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 1,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Timestamp = DateTimeOffset.UtcNow,
     Model = new() { Id = "gpt-5" },
     Messages =
     [
@@ -133,10 +127,7 @@ if (!preModel.Proceeds) return;
 // Call your model with preModel.Request.Messages, then emit post_model_call:
 var postModel = await emitter.EmitAsync(new Draft.PostModelCallRequest
 {
-    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 2,
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
+    Timestamp = DateTimeOffset.UtcNow,
     Model = new() { Id = "gpt-5" },
     Response = new()
     {
@@ -186,8 +177,6 @@ example, an adapter fails to serialize a tool payload), record the failure with
 Draft.InterceptionRecord record = emitter.RecordHostFailure(
     Draft.InterceptionPoint.PreToolCall,
     detail: "tool arguments could not be serialized",
-    sessionId: "s-001",
-    sequence: 4,
     timestamp: DateTimeOffset.UtcNow.ToString("O"));
 ```
 
@@ -392,10 +381,7 @@ dependencies, so hooks can be tested directly without spinning up a
 var guard = new EgressGuard();
 var request = new Draft.PreToolCallRequest
 {
-    Timestamp = "2026-07-21T09:14:03.120Z",
-    Sequence = 0,
-    Agent = new() { Id = "test-agent", Framework = "xunit" },
-    Session = new() { Id = "s-test" },
+    Timestamp = DateTimeOffset.Parse("2026-07-21T09:14:03.120Z"),
     ToolCall = new()
     {
         Id = "t-1",

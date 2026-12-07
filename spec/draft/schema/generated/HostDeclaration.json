@@ -143,7 +143,7 @@
                 "name": {
                     "type": "string",
                     "pattern": "^[a-z0-9_-]{1,64}$",
-                    "description": "Same grammar as agent.framework (§4.1)."
+                    "description": "Lowercase host identifier, 1 to 64 characters."
                 },
                 "version": {
                     "type": "string",

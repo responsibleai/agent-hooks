@@ -37,31 +37,12 @@ public sealed class AgentStartupRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_startup</c>).
@@ -91,51 +72,6 @@ public sealed class AgentStartupRequest
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-public sealed class ContextMetadataAgent
-{
-    [JsonPropertyName("id")]
-    public required string Id { get; set; }
-
-    [JsonPropertyName("framework")]
-    public required string Framework { get; set; }
-
-    [JsonPropertyName("name")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Name { get; set; }
-
-    [JsonPropertyName("version")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Version { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-public sealed class ContextMetadataSession
-{
-    [JsonPropertyName("id")]
-    public required string Id { get; set; }
-
-    [JsonPropertyName("started_at")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public DateTimeOffset? StartedAt { get; set; }
-
-    [JsonPropertyName("turn")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public BigInteger? Turn { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
 public sealed class ContextMetadataTrace
 {
     [JsonPropertyName("trace_id")]
@@ -145,65 +81,6 @@ public sealed class ContextMetadataTrace
     [JsonPropertyName("span_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SpanId { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-public sealed class ContextMetadataTenant
-{
-    [JsonPropertyName("id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("name")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Name { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-public sealed class ContextMetadataActor
-{
-    [JsonPropertyName("id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Id { get; set; }
-
-    [JsonPropertyName("kind")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ActorKind? Kind { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-public sealed class ContextMetadataBudgets
-{
-    [JsonPropertyName("tool_call_count")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? ToolCallCount { get; set; }
-
-    [JsonPropertyName("token_count")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? TokenCount { get; set; }
-
-    [JsonPropertyName("elapsed_seconds")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? ElapsedSeconds { get; set; }
-
-    [JsonPropertyName("cost_usd")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? CostUsd { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -255,31 +132,12 @@ public sealed class InputRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>input</c>).
@@ -347,31 +205,12 @@ public sealed class PreModelCallRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_model_call</c>).
@@ -498,31 +337,12 @@ public sealed class PostModelCallRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_model_call</c>).
@@ -650,31 +470,12 @@ public sealed class PreToolCallRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_tool_call</c>).
@@ -751,31 +552,12 @@ public sealed class PostToolCallRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_tool_call</c>).
@@ -852,31 +634,12 @@ public sealed class OutputRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>output</c>).
@@ -941,31 +704,12 @@ public sealed class AgentShutdownRequest
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_shutdown</c>).
@@ -1993,31 +1737,12 @@ public sealed class AgentStartupContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_startup</c>).
@@ -2069,31 +1794,12 @@ public sealed class InputContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>input</c>).
@@ -2143,31 +1849,12 @@ public sealed class PreModelCallContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_model_call</c>).
@@ -2230,31 +1917,12 @@ public sealed class PostModelCallContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_model_call</c>).
@@ -2317,31 +1985,12 @@ public sealed class PreToolCallContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_tool_call</c>).
@@ -2393,31 +2042,12 @@ public sealed class PostToolCallContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_tool_call</c>).
@@ -2472,31 +2102,12 @@ public sealed class OutputContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>output</c>).
@@ -2546,31 +2157,12 @@ public sealed class AgentShutdownContext : AgentContext
     [JsonConverter(typeof(DateTimeJsonConverter))]
     public required DateTimeOffset Timestamp { get; set; }
 
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
-
-    [JsonPropertyName("agent")]
-    public required ContextMetadataAgent Agent { get; set; }
-
-    [JsonPropertyName("session")]
-    public required ContextMetadataSession Session { get; set; }
-
+    /// <summary>
+    /// Correlation identifiers; not authentication or authorization evidence.
+    /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContextMetadataTrace? Trace { get; set; }
-
-    [JsonPropertyName("tenant")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTenant? Tenant { get; set; }
-
-    [JsonPropertyName("actor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataActor? Actor { get; set; }
-
-    [JsonPropertyName("budgets")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataBudgets? Budgets { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_shutdown</c>).
@@ -2603,9 +2195,8 @@ public sealed class AgentShutdownContext : AgentContext
 /// <summary>
 /// Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
 /// identities (when a provider is declared) bind the record to the exact
-/// pre/post-composition context; session_id/sequence/decided_by provide ordering
-/// and attribution; composition makes the record interpretable without
-/// out-of-band host configuration.
+/// pre/post-composition context; decided_by provides attribution; composition
+/// makes the record interpretable without out-of-band host configuration.
 ///
 /// Two rules relate members and cannot be typed, so they are written as JSON
 /// Schema in the allOf extension below and copied through by the emitter: verdicts
@@ -2643,19 +2234,6 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("identity_provider")]
     public required string? IdentityProvider { get; set; }
-
-    /// <summary>
-    /// ctx.session.id — correlates records across a session.
-    /// </summary>
-    [JsonPropertyName("session_id")]
-    public required string SessionId { get; set; }
-
-    /// <summary>
-    /// ctx.sequence — total order of records within the session (§12.2.3).
-    /// </summary>
-    [JsonPropertyName("sequence")]
-    [JsonConverter(typeof(BigIntegerJsonConverter))]
-    public required BigInteger Sequence { get; set; }
 
     /// <summary>
     /// OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
@@ -3148,7 +2726,7 @@ public sealed class Binding
 public sealed class Host
 {
     /// <summary>
-    /// Same grammar as agent.framework (§4.1).
+    /// Lowercase host identifier, 1 to 64 characters.
     /// </summary>
     [JsonPropertyName("name")]
     public required string Name { get; set; }
