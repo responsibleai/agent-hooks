@@ -64,8 +64,10 @@ public sealed class JcsTests
     {
         var raw = new JsonObject
         {
-            ["spec"] = "agent-hooks/draft", ["interception_point"] = "agent_startup",
-            ["timestamp"] = timestamp, ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
+            ["spec"] = "agent-hooks/draft",
+            ["interception_point"] = "agent_startup",
+            ["timestamp"] = timestamp,
+            ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
         };
         var request = ContractSerializer.Deserialize<Draft.AgentStartupRequest>(raw);
         var wire = ContractSerializer.Serialize(request);
