@@ -146,6 +146,22 @@ class CutTest(unittest.TestCase):
                     self.assertFalse((self.root / parent / "0.8").exists())
                 path.write_bytes(original)
 
+    def test_cli_reports_the_invalid_vector_and_removes_staging(self) -> None:
+        self.vector.write_text('{"introduced_in":"draft"}')
+        result = subprocess.run(
+            [sys.executable, cut.__file__, "0.8", "--root", str(self.root)],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            f"{self.vector.name}: data must have required property", result.stderr
+        )
+        self.assertFalse(any(self.root.glob(".cut-*")))
+        for parent in ("spec", "conformance"):
+            self.assertFalse((self.root / parent / "0.8").exists())
+
     def test_preserves_an_existing_conformance_destination(self) -> None:
         existing = self.root / "conformance/0.8"
         existing.mkdir()

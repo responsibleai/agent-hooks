@@ -98,7 +98,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    done
    node spec/scripts/check-schema-examples.mjs
    git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"
-   node spec/scripts/check-cut.mjs X.Y
+   pnpm --dir spec/scripts run check:cut X.Y
    ```
 
    Each suite validates only against its matching schema bundle. SDK

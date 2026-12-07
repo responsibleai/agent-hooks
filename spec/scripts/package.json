@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check:cut": "tsx check-cut.ts",
     "check:schema:equivalence": "tsx schema-equivalence.ts"
   },
   "devDependencies": {

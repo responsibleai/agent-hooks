@@ -283,10 +283,13 @@ def cut(root: Path, version: str, date: str) -> list[str]:
                 subprocess.run(
                     [
                         "node",
-                        str(ROOT / "spec/scripts/check-cut.mjs"),
+                        "--import",
+                        "tsx",
+                        "check-cut.ts",
                         version,
                         str(staged),
                     ],
+                    cwd=ROOT / "spec/scripts",
                     check=True,
                 )
                 (staged / "install.json").write_text(
