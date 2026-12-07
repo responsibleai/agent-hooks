@@ -6,7 +6,7 @@ using TypeSpec.JsonSchema;
 namespace AgentHooks.Conformance;
 
 /**
- * Language-agnostic conformance test case (AGENT-HOOKS-0.1 §13.2). Scripts use the three-verdict vocabulary (§5): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).
+ * Language-agnostic conformance test case for the draft specification (AGENT-HOOKS-DRAFT §13.2). Scripted interceptors return the complete per-hook response envelope {verdict, extensions?} (§5), validated against the <Hook>HookResponse schema selected by the rule's interception point; recorded requests are validated against the matching <Hook>Request schema. Verdicts use the three-decision vocabulary (§5.1): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).
  */
 @summary("Agent Hooks — CTK vector")
 @jsonSchema
@@ -47,7 +47,7 @@ model `vectors.schema` {
 
   title: string;
 
-  /** Section of AGENT-HOOKS-0.1 this vector verifies. */
+  /** Section of AGENT-HOOKS-DRAFT this vector verifies. */
   spec_clause: string;
 
   /**
@@ -91,7 +91,7 @@ model `vectors.schema` {
   part?: string;
 
   /**
-   * §9 redaction seam: the harness MUST register an approval redactor that replaces each listed §5.2 path in the request context's target with the string "[redacted]" (write-back mirrored per §4.3). The request identity is computed over the redacted context.
+   * §9 redaction seam: the harness MUST register an approval redactor (registered name ctk-redact) that replaces the value at each listed dotted path of the request (the same path grammar as match and expect.interceptions[].context, e.g. tool_call.args.amount) with the string "[redacted]" in the context it places in the ApprovalRequest. The request identity is computed over the redacted context. Paths name request members; the legacy $target/$policy_target roots are not part of the draft (§5.1.2.4).
    */
   redact_for_approval?: RedactionPath[];
 
@@ -122,7 +122,7 @@ enum Capability {
   host_declaration,
 }
 
-@pattern("^\\$target(\\.|\\[|$)")
+@pattern("^[a-z_]+(\\.[A-Za-z0-9_-]+|\\[[0-9]+\\])*$")
 scalar RedactionPath extends string;
 
 model Scenario {
@@ -161,27 +161,251 @@ model Scenario {
   }[] = #[];
 }
 
-// References deliberately retain the spec schema identities, including the
-// pre-existing unresolved verdict.schema.json reference; no spec shapes live here.
 @extension("oneOf", #[#{ required: #["return"] }, #{ required: #["fault"] }])
+@extension("dependentRequired", #{ return_invalid: #["return"] })
+@extension(
+  "allOf",
+  #[
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "agent_startup" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{ required: #["at"], properties: #{ at: #{ `const`: "input" } } },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "pre_model_call" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "post_model_call" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "pre_tool_call" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "post_tool_call" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{ required: #["at"], properties: #{ at: #{ `const`: "output" } } },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json",
+            },
+          },
+        },
+      },
+    },
+    #{
+      `if`: #{
+        required: #["at"],
+        properties: #{ at: #{ `const`: "agent_shutdown" } },
+      },
+      then: #{
+        `if`: #{
+          required: #["return_invalid"],
+          properties: #{ return_invalid: #{ `const`: true } },
+        },
+        then: #{
+          properties: #{
+            `return`: #{
+              not: #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json",
+              },
+            },
+          },
+        },
+        `else`: #{
+          properties: #{
+            `return`: #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json",
+            },
+          },
+        },
+      },
+    }
+  ]
+)
 model InterceptorRule {
   ...Record<never>;
 
   at: AgentHooks.InterceptionPoint;
 
-  /** Dotted-path -> expected-value predicates against the AgentContext. All must match. */
+  /** Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match. */
   match?: Record<unknown>;
 
-  @extension(
-    "$ref",
-    "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
-  )
-  `return`?: unknown;
+  /** The complete hook response (§5): {verdict, extensions?}. Validated against the <Hook>HookResponse schema for the rule's `at`. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions. */
+  `return`?: {};
 
   /**
-   * Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a §5-invalid shape (transform decision with no body; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'.
+   * Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({"verdict": {"decision": "transform"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'.
    */
   fault?: InterceptorFault;
+
+  /**
+   * True on a negative vector whose scripted `return` deliberately fails the per-hook response schema for `at`. The vector schema then requires `return` not to validate against that schema. The host reports host_error:verdict_invalid and applies the binding's error posture (§5, §6.3). Only meaningful with return.
+   */
+  return_invalid?: boolean = false;
 }
 
 model ApprovalRule {
@@ -189,14 +413,52 @@ model ApprovalRule {
   match?: Record<unknown>;
 
   @extension("oneOf", #[#{ required: #["outcome"] }, #{ required: #["fault"] }])
+  @extension(
+    "if",
+    #{ required: #["verdict_invalid"], properties: #{ verdict_invalid: #{ `const`: true } } }
+  )
+  @extension(
+    "then",
+    #{
+      required: #["verdict"],
+      properties: #{
+        verdict: #{
+          not: #{
+            anyOf: #[
+              #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict",
+              },
+              #{
+                $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict",
+              }
+            ],
+          },
+        },
+      },
+    }
+  )
+  @extension(
+    "else",
+    #{
+      properties: #{
+        verdict: #{
+          anyOf: #[
+            #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict",
+            },
+            #{
+              $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict",
+            }
+          ],
+        },
+      },
+    }
+  )
   resolve: {
     outcome?: AgentHooks.Outcome;
 
-    @extension(
-      "$ref",
-      "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
-    )
-    verdict?: unknown;
+    /** The resolution verdict (§9): an allow for approve or a deny for reject, validated against the generated ApprovalResolution verdict shapes unless verdict_invalid is true. */
+    verdict?: {};
 
     /**
      * Fault injection: the scripted resolver raises/throws natively (exercises §6.3/§9 host_error:approval_resolver_failed). Mutually exclusive with 'outcome'.
@@ -212,6 +474,11 @@ model ApprovalRule {
      * §9 redaction pinning: the scripted resolver recomputes the jcs-sha256 identity from the request context it actually received and echoes that, so a host that computed the request identity over a different (unredacted) context fails the echo rule. Overrides identity_override.
      */
     echo_recomputed?: boolean;
+
+    /**
+     * True on a negative vector whose resolution verdict deliberately fails both the allow and deny verdict shapes (e.g. a transform), pinning §9 resolution validation step 3 (host_error:verdict_invalid).
+     */
+    verdict_invalid?: boolean = false;
   };
 }
 
@@ -236,9 +503,10 @@ model Expect {
   interceptions?: {
     interception_point: AgentHooks.InterceptionPoint;
 
-    /** Dotted-path -> expected-value assertions against the recorded AgentContext. */
+    /** Dotted-path -> expected-value assertions against the recorded request. Paths name request members (e.g. tool_call.args.url); the draft has no target alias, sequence, or session members. */
     context?: Record<unknown>;
 
+    /** When true (the default), validate the recorded request against the <Hook>Request schema for its interception_point, not only the AgentContext union. */
     context_must_validate?: boolean = true;
 
     /**
