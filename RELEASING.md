@@ -36,13 +36,15 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    Run one cutter at a time in a private checkout on a filesystem that
    supports hard links. The cutter validates both bundles in staging, then
    links their files into the numbered folders. Don't edit or stage either
-   folder until the command succeeds. If it stops during installation,
-   rerun with the same version and date. The cutter checks the journal
-   and existing links before it resumes. If it can't identify a destination
-   (including an empty folder left just before its first link), inspect it
-   and move it aside before retrying. Don't delete the pending journal or
-   its staging folder. An exit before installation or after both bundles
-   are complete can leave an unused `.cut-stage-*` folder.
+   folder until the command succeeds. On an install error, the cutter
+   rolls back the files and directories it created during that attempt.
+   Rerun with the same version and date. After an abrupt stop, the cutter
+   checks the journal and existing links before it resumes. If it can't
+   identify a destination (such as an empty folder left by a crash just
+   before its first link), inspect it and move it aside before retrying.
+   Don't delete the pending journal or its staging folder. An exit before
+   installation or after both bundles are complete can leave an unused
+   `.cut-stage-*` folder.
 
 2. Regenerate the copy's schemas under their own id path,
    `https://responsibleai.github.io/agent-hooks/schema/vX.Y/`. The

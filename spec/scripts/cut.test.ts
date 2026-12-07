@@ -2,6 +2,8 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
   renameSync, rmSync, rmdirSync, writeFileSync,
@@ -138,6 +140,92 @@ function child(root: string, preload?: string) {
     "0.8", "--root", root, "--date", date], { cwd: root, encoding: "utf8" });
 }
 
+test("the documented CLI cuts CRLF markdown without editing the draft", t => {
+  const f = fixture(t);
+  const crlf = draft.replaceAll("\n", "\r\n");
+  put(f.doc, crlf);
+  put(join(dirname(f.doc), "unchanged.md"), "keep these bytes\r\n");
+  put(join(dirname(f.doc), "link.md"), "See spec/draft/schema/\r\n");
+  const result = spawnSync("pnpm", ["--dir", import.meta.dirname, "run", "cut",
+    release, "--root", f.root, "--date", date], { cwd: f.root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  assert.equal(text(f.doc), crlf);
+  assert.equal(text(join(f.spec, releaseDoc)),
+    "# Agent Hooks Specification — Version 0.8\n\n> **Status:** Released · **Version:** `0.8` · **Date:** " +
+    date + "\nSee spec/draft/package.json and spec/0.8/schema/ for agent-hooks/0.8.\n");
+  assert.equal(text(join(f.spec, "unchanged.md")), "keep these bytes\r\n");
+  assert.equal(text(join(f.spec, "link.md")), "See spec/0.8/schema/\n");
+});
+
+function failLink(t: TestContext, root: string, path: string, retry: () => void, interrupt?: () => void) {
+  const link = fs.linkSync;
+  const fault = t.mock.method(fs, "linkSync", (a: string, b: string) => {
+    if (b === join(root, path)) {
+      interrupt?.();
+      throw new Error("simulated link failure");
+    }
+    link(a, b);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(retry, /simulated link failure/);
+  } finally {
+    fault.mock.restore();
+    syncBuiltinESMExports();
+  }
+}
+
+test("roll back links and directories created by a failed install, then retry", t => {
+  for (const path of [`spec/0.8/${releaseDoc}`, "spec/0.8/schema/generated/x.json",
+    "conformance/0.8/vectors.schema.json", "conformance/0.8/vectors/AH-CTK-001.json"]) {
+    const f = fixture(t);
+    failLink(t, f.root, path, f.retry);
+    assert(!existsSync(f.spec), path);
+    assert(!existsSync(f.suite), path);
+    f.retry();
+    checkCut(release, f.root);
+    assert(!readdirSync(f.root).some(n => n.startsWith(".cut-")));
+  }
+});
+
+test("rollback leaves an operator's file and replacement empty directory alone", t => {
+  const f = fixture(t);
+  const doc = join(f.spec, releaseDoc);
+  let replacement: number | undefined;
+  failLink(t, f.root, "conformance/0.8/vectors.schema.json", f.retry, () => {
+    fs.unlinkSync(doc);
+    put(doc, "operator copy");
+    rmdirSync(f.suite);
+    mkdirSync(f.suite);
+    replacement = lstatSync(f.suite).ino;
+  });
+  assert.equal(text(doc), "operator copy");
+  assert.deepEqual(readdirSync(f.spec), [releaseDoc]);
+  assert.deepEqual(readdirSync(f.suite), []);
+  assert.equal(lstatSync(f.suite).ino, replacement);
+  assert.throws(f.retry, /refusing recovery/);
+});
+
+test("the pending journal still permits a retry if committing the install fails", t => {
+  const f = fixture(t);
+  const pending = join(f.root, ".cut-0.8.pending");
+  const unlink = fs.unlinkSync;
+  const fault = t.mock.method(fs, "unlinkSync", (path: string) => {
+    if (path === pending) throw new Error("cannot retire journal");
+    unlink(path);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(f.retry, /cannot retire journal/);
+  } finally {
+    fault.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert(existsSync(pending) && !existsSync(f.spec) && !existsSync(f.suite));
+  f.retry();
+  checkCut(release, f.root);
+});
+
 test("CLI reports the offending vector when invoked outside the repository", t => {
   const f = fixture(t);
   put(f.vector, "{}");
@@ -167,6 +255,11 @@ test("resume after process death without claiming replacements or changed staged
   renameSync(saved, f.spec);
   const doc = join(f.spec, releaseDoc);
   const original = text(doc);
+  const inode = lstatSync(doc).ino;
+  failLink(t, f.root, "conformance/0.8/vectors.schema.json", f.retry);
+  assert.equal(lstatSync(doc).ino, inode);
+  assert.deepEqual(readdirSync(f.spec), [releaseDoc]);
+  assert(!existsSync(f.suite));
   put(doc, "my edits");
   assert.throws(f.retry, /staged files have changed/);
   assert.equal(text(doc), "my edits");

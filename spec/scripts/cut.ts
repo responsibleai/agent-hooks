@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 import {
-  cpSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
+  cpSync, type Dir, linkSync, lstatSync, mkdirSync, mkdtempSync, opendirSync, readdirSync, readFileSync,
   renameSync, rmSync, rmdirSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -56,7 +56,7 @@ function writeSpec(root: string, stage: string, version: string, date: string): 
     if (!textExtensions.has(extname(file))) continue;
     const p = join(dest, file);
     if (!info(p)?.isFile()) continue;
-    const original = read(p);
+    const original = read(p).replaceAll("\r\n", "\n");
     const text = file === name ? releasedText(original, version, date) : original;
     const updated = text.replace(/spec\/draft\/(?!package\.json)/g, `spec/${version}/`)
       .replaceAll("AGENT-HOOKS-DRAFT.md", name)
@@ -137,13 +137,64 @@ function fingerprint(stage: string, version: string): string {
   return hash.digest("hex");
 }
 
+// Keep directory inodes alive until rollback finishes. A replacement can
+// otherwise reuse the inode of a directory removed before its first link.
+class InstallAttempt {
+  private readonly dirs = new Map<string, NonNullable<ReturnType<typeof info>>>();
+  private readonly handles: Dir[] = [];
+  private readonly undo: (() => void)[] = [];
+
+  private checkDirectory(path: string): void {
+    const original = this.dirs.get(path);
+    if (!original) return;
+    this.checkDirectory(dirname(path));
+    const current = info(path);
+    if (!current?.isDirectory() || current.dev !== original.dev || current.ino !== original.ino ||
+        current.birthtimeNs !== original.birthtimeNs) throw new Error(`unexpected directory at ${path}`);
+  }
+
+  directory(path: string, create = false): void {
+    if (create) mkdirSync(path);
+    const stat = info(path);
+    if (!stat?.isDirectory()) throw new Error(`unexpected directory at ${path}`);
+    this.dirs.set(path, stat);
+    if (create) this.undo.push(() => {
+      this.checkDirectory(path);
+      rmdirSync(path); // Never remove foreign children.
+    });
+    this.handles.push(opendirSync(path));
+  }
+
+  link(src: string, dst: string): void {
+    linkSync(src, dst);
+    this.undo.push(() => {
+      this.checkDirectory(dirname(dst));
+      if (!sameFile(src, dst)) throw new Error(`unexpected file at ${dst}`);
+      unlinkSync(dst);
+    });
+  }
+
+  rollback(error: unknown): never {
+    const failures: string[] = [];
+    for (const undo of this.undo.reverse()) {
+      try { undo(); } catch (e) { failures.push(String(e)); }
+    }
+    if (failures.length) throw new Error(`${error}; incomplete rollback: ${failures.join("; ")}`, { cause: error });
+    throw error;
+  }
+
+  close(): void {
+    for (const handle of this.handles) handle.closeSync();
+  }
+}
+
 // link() never replaces a destination. The first file doubles as proof that
 // an existing bundle belongs to this cut, even if a directory inode is reused.
-function installBundle(source: string, target: string, witness: string): void {
-  if (!info(target)) {
-    mkdirSync(target);
-    linkSync(join(source, witness), join(target, witness));
-  }
+function installBundle(source: string, target: string, witness: string, attempt: InstallAttempt): void {
+  attempt.directory(dirname(target));
+  const create = !info(target);
+  attempt.directory(target, create);
+  if (create) attempt.link(join(source, witness), join(target, witness));
   if (!info(target)?.isDirectory() || !sameFile(join(source, witness), join(target, witness))) {
     throw new Error(`unexpected destination ${target}; refusing recovery`);
   }
@@ -156,11 +207,10 @@ function installBundle(source: string, target: string, witness: string): void {
     for (const entry of entries) {
       const a = join(src, entry.name), b = join(dst, entry.name);
       if (entry.isDirectory()) {
-        if (!info(b)) mkdirSync(b);
-        if (!info(b)?.isDirectory()) throw new Error(`unexpected directory at ${b}`);
+        attempt.directory(b, !info(b));
         installDirectory(a, b);
       } else if (entry.isFile()) {
-        if (!info(b)) linkSync(a, b);
+        if (!info(b)) attempt.link(a, b);
         else if (!sameFile(a, b)) throw new Error(`unexpected file at ${b}; refusing recovery`);
       } else throw new Error(`unexpected file in staging: ${a}`);
     }
@@ -217,10 +267,26 @@ export function cut(root: string, version: string, date: string): void {
       throw new Error(`unexpected destination ${target}; refusing recovery`);
     }
   }
-  for (const p of parents) installBundle(join(stage, p, version), join(root, p, version), witness[p]);
-  // Retire the journal before removing staged links. A crash during cleanup
-  // leaves both complete releases and a private, unreferenced staging folder.
-  unlinkSync(pending);
+  const attempt = new InstallAttempt();
+  try {
+    for (const p of parents) installBundle(join(stage, p, version), join(root, p, version), witness[p], attempt);
+    if (!sameFile(join(stage, "install.json"), pending)) throw new Error(`unexpected journal at ${pending}`);
+    unlinkSync(pending);
+  } catch (error) {
+    attempt.rollback(error);
+  } finally {
+    attempt.close();
+  }
+  // Both releases are committed. A cleanup error must not tell the operator to retry the cut.
+  try {
+    cleanStage(root, stage, version);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error)) throw error;
+    console.warn(`Both bundles are installed. Inspect the remaining staging folder ${stage}: ${error}`);
+  }
+}
+
+function cleanStage(root: string, stage: string, version: string): void {
   for (const p of parents) {
     const source = join(stage, p, version);
     const target = join(root, p, version);
