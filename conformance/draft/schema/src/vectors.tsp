@@ -56,7 +56,7 @@ model `vectors.schema` {
   introduced_in?: IntroducedIn;
 
   /** Enforcement mode the harness MUST set for this run (§8). */
-  mode?: Mode = Mode.Enforce;
+  mode?: AgentHooks.Mode = AgentHooks.Mode.Enforce;
 
   capabilities?: Capability[] = #[];
   scenario: Scenario;
@@ -74,10 +74,10 @@ model `vectors.schema` {
    */
   composition?: {
     ...Record<never>;
-    profile: CompositionProfile;
-    on_approval?: OnApproval;
-    on_disagreement?: ConflictResolution;
-    on_transform_conflict?: ConflictResolution;
+    profile: AgentHooks.CompositionProfile;
+    on_approval?: AgentHooks.OnApproval;
+    on_disagreement?: AgentHooks.ConflictResolution;
+    on_transform_conflict?: AgentHooks.ConflictResolution;
   };
 
   /**
@@ -98,7 +98,7 @@ model `vectors.schema` {
   /**
    * §7.7.9: the host declaration document under test. The harness MUST build its emitter from this document and the CTK registry (kind ctk.scripted, a standard interceptor the emitter wraps in its own timer, and kind ctk.managed, the same scripted interceptor registered through the managed-interceptor path of spec 7 so it owns its deadline and reports a typed outcome; both take config {"script": i} selecting interceptor_scripts[i]; identity provider ctk-fault, approval resolver ctk-scripted, redactor ctk-redact) through the loader, and report the load outcome in RunRecord.load. Draft documents validate against the spec-only host-declaration schema unless host_declaration_invalid is true.
    */
-  host_declaration?: {};
+  host_declaration?: AgentHooks.JsonObject;
 
   /**
    * True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, an unknown member, an enum violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load.
@@ -127,15 +127,12 @@ scalar RedactionPath extends string;
 
 model Scenario {
   ...Record<never>;
-  input: {
-    content: unknown;
-    role: InputRole;
-  };
+  input: AgentHooks.Input;
   tools?: {
     name: string;
-    schema?: {};
+    schema?: AgentHooks.JsonObject;
     behavior: {
-      when_args?: {};
+      when_args?: AgentHooks.JsonObject;
       `return`: unknown;
       is_error?: boolean = false;
     }[];
@@ -157,7 +154,7 @@ model Scenario {
       tool_calls: {
         id: string;
         name: string;
-        args: {};
+        args: AgentHooks.JsonObject;
       }[];
       finish_reason: string;
     };
@@ -193,7 +190,7 @@ model ApprovalRule {
 
   @extension("oneOf", #[#{ required: #["outcome"] }, #{ required: #["fault"] }])
   resolve: {
-    outcome?: ApprovalOutcome;
+    outcome?: AgentHooks.Outcome;
 
     @extension(
       "$ref",
@@ -260,7 +257,7 @@ model Expect {
 
   tool_invocations?: {
     name: string;
-    args: {};
+    args: AgentHooks.JsonObject;
   }[];
   tool_not_invoked?: string[];
 
@@ -317,7 +314,7 @@ model Expect {
     outcome: LoadOutcome;
 
     /** The refusal class the loader MUST report (§7.7.6); meaningful with outcome refused. */
-    class?: RefusalClass;
+    class?: AgentHooks.DeclarationErrorCode;
 
     /**
      * Pin that the value, JSON text, file and builder construction paths resolved the document to one canonical form (§7.7.7). The runner proves this on every declaration vector; a divergence always fails.
@@ -354,46 +351,12 @@ enum IntroducedIn {
   Draft: "draft",
 }
 
-enum Mode {
-  Enforce: "enforce",
-  EvaluateOnly: "evaluate_only",
-}
-
-enum CompositionProfile {
-  SequentialFirstDeny: "sequential/first_deny",
-  SequentialRunAll: "sequential/run_all",
-  ParallelStrictest: "parallel/strictest",
-  ParallelUnanimous: "parallel/unanimous",
-}
-
-enum OnApproval {
-  Stop: "stop",
-  Resume: "resume",
-}
-
-enum ConflictResolution {
-  Deny: "deny",
-  Approval: "approval",
-}
-
-enum InputRole {
-  User: "user",
-  System: "system",
-  External: "external",
-}
-
 enum InterceptorFault {
   Raise: "raise",
   MalformedVerdict: "malformed_verdict",
   Mutate: "mutate",
   Hang: "hang",
   Cancel: "cancel",
-}
-
-enum ApprovalOutcome {
-  Approve: "approve",
-  Reject: "reject",
-  Unresolved: "unresolved",
 }
 
 enum ResolverFault {
@@ -415,15 +378,3 @@ enum LoadOutcome {
   Refused: "refused",
 }
 
-enum RefusalClass {
-  Unreadable: "declaration_error:unreadable",
-  Malformed: "declaration_error:malformed",
-  SpecUnsupported: "declaration_error:spec_unsupported",
-  UnknownField: "declaration_error:unknown_field",
-  InvalidField: "declaration_error:invalid_field",
-  Inconsistent: "declaration_error:inconsistent",
-  SurfaceUnsupported: "declaration_error:surface_unsupported",
-  ReferenceUnresolved: "declaration_error:reference_unresolved",
-  KindUnknown: "declaration_error:kind_unknown",
-  BindingRejected: "declaration_error:binding_rejected",
-}

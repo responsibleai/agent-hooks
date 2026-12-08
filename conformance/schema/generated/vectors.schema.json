@@ -111,8 +111,7 @@
             "description": "§9 redaction seam: the harness MUST register an approval redactor that replaces each listed §5.2 path in the request context's target with the string \"[redacted]\" (write-back mirrored per §4.3). The request identity is computed over the redacted context."
         },
         "host_declaration": {
-            "type": "object",
-            "properties": {},
+            "$ref": "#/$defs/JsonObject",
             "description": "§7.7.9: the host declaration document under test. The harness MUST build its emitter from this document and the CTK registry (kind ctk.scripted, a standard interceptor the emitter wraps in its own timer, and kind ctk.managed, the same scripted interceptor registered through the managed-interceptor path of spec 7 so it owns its deadline and reports a typed outcome; both take config {\"script\": i} selecting interceptor_scripts[i]; identity provider ctk-fault, approval resolver ctk-scripted, redactor ctk-redact) through the loader, and report the load outcome in RunRecord.load. Draft documents validate against the spec-only host-declaration schema unless host_declaration_invalid is true."
         },
         "host_declaration_invalid": {
@@ -186,7 +185,8 @@
             "enum": [
                 "enforce",
                 "evaluate_only"
-            ]
+            ],
+            "description": "Enforcement modes (§8)."
         },
         "Capability": {
             "type": "string",
@@ -208,17 +208,7 @@
             "type": "object",
             "properties": {
                 "input": {
-                    "type": "object",
-                    "properties": {
-                        "content": {},
-                        "role": {
-                            "$ref": "#/$defs/InputRole"
-                        }
-                    },
-                    "required": [
-                        "content",
-                        "role"
-                    ]
+                    "$ref": "#/$defs/Input"
                 },
                 "tools": {
                     "type": "array",
@@ -229,8 +219,7 @@
                                 "type": "string"
                             },
                             "schema": {
-                                "type": "object",
-                                "properties": {}
+                                "$ref": "#/$defs/JsonObject"
                             },
                             "behavior": {
                                 "type": "array",
@@ -238,8 +227,7 @@
                                     "type": "object",
                                     "properties": {
                                         "when_args": {
-                                            "type": "object",
-                                            "properties": {}
+                                            "$ref": "#/$defs/JsonObject"
                                         },
                                         "return": {},
                                         "is_error": {
@@ -294,8 +282,7 @@
                                                     "type": "string"
                                                 },
                                                 "args": {
-                                                    "type": "object",
-                                                    "properties": {}
+                                                    "$ref": "#/$defs/JsonObject"
                                                 }
                                             },
                                             "required": [
@@ -377,7 +364,7 @@
                     "type": "object",
                     "properties": {
                         "outcome": {
-                            "$ref": "#/$defs/ApprovalOutcome"
+                            "$ref": "#/$defs/Outcome"
                         },
                         "verdict": {
                             "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/verdict.schema.json"
@@ -474,8 +461,7 @@
                                 "type": "string"
                             },
                             "args": {
-                                "type": "object",
-                                "properties": {}
+                                "$ref": "#/$defs/JsonObject"
                             }
                         },
                         "required": [
@@ -558,7 +544,7 @@
                             "$ref": "#/$defs/LoadOutcome"
                         },
                         "class": {
-                            "$ref": "#/$defs/RefusalClass",
+                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/DeclarationErrorCode.json",
                             "description": "The refusal class the loader MUST report (§7.7.6); meaningful with outcome refused."
                         },
                         "paths_equivalent": {
@@ -648,33 +634,48 @@
                 "sequential/run_all",
                 "parallel/strictest",
                 "parallel/unanimous"
-            ]
+            ],
+            "description": "Composition profiles (§7.1), in §7.2 table order."
         },
         "OnApproval": {
             "type": "string",
             "enum": [
                 "stop",
                 "resume"
-            ]
+            ],
+            "description": "Values of the on_approval knob (§7.2)."
         },
         "ConflictResolution": {
             "type": "string",
             "enum": [
                 "deny",
                 "approval"
-            ]
+            ],
+            "description": "Values of the on_disagreement and on_transform_conflict knobs (§7.2)."
         },
         "RedactionPath": {
             "type": "string",
             "pattern": "^\\$target(\\.|\\[|$)"
         },
-        "InputRole": {
-            "type": "string",
-            "enum": [
-                "user",
-                "system",
-                "external"
-            ]
+        "JsonObject": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "An open JSON object, not an arbitrary JSON value."
+        },
+        "Input": {
+            "type": "object",
+            "properties": {
+                "content": {},
+                "role": {
+                    "$ref": "#/$defs/InputRole"
+                }
+            },
+            "required": [
+                "content",
+                "role"
+            ],
+            "description": "Conditional payload of input (§4.2)."
         },
         "RecordUnknown": {
             "type": "object",
@@ -691,13 +692,14 @@
                 "cancel"
             ]
         },
-        "ApprovalOutcome": {
+        "Outcome": {
             "type": "string",
             "enum": [
                 "approve",
                 "reject",
                 "unresolved"
-            ]
+            ],
+            "description": "How a consultation ended (§9)."
         },
         "ResolverFault": {
             "type": "string",
@@ -726,20 +728,14 @@
                 "refused"
             ]
         },
-        "RefusalClass": {
+        "InputRole": {
             "type": "string",
             "enum": [
-                "declaration_error:unreadable",
-                "declaration_error:malformed",
-                "declaration_error:spec_unsupported",
-                "declaration_error:unknown_field",
-                "declaration_error:invalid_field",
-                "declaration_error:inconsistent",
-                "declaration_error:surface_unsupported",
-                "declaration_error:reference_unresolved",
-                "declaration_error:kind_unknown",
-                "declaration_error:binding_rejected"
-            ]
+                "user",
+                "system",
+                "external"
+            ],
+            "description": "Who produced an input (§4.2)."
         }
     }
 }

@@ -16,10 +16,14 @@ The root model's escaped name, `vectors.schema`,
 keeps the output filename and the draft schema identity (`$id`). Only that root uses
 `@jsonSchema`; helper types remain in its `$defs`.
 
-Interception point fields use the spec's TypeSpec `InterceptionPoint` enum,
-imported from `spec/draft/schema/src/`, so they reference the spec's
-`InterceptionPoint.json` schema rather than copying its values. The emitter also
-writes the imported spec schemas into `conformance/schema/generated/`;
+Fields that mirror spec concepts use the spec's TypeSpec types, imported from
+`spec/draft/schema/src/`, rather than copying their values: `InterceptionPoint`,
+`Mode`, `CompositionProfile`, `OnApproval`, `ConflictResolution`, `Input`
+(with `InputRole`), the approval `Outcome`, `DeclarationErrorCode` for load
+refusal classes, and `JsonObject` for opaque JSON objects. Types with their own
+`@jsonSchema` (such as `InterceptionPoint` and `DeclarationErrorCode`) are
+referenced by their spec schema identities. The emitter also writes the imported
+spec schemas into `conformance/schema/generated/`;
 `pnpm generate` deletes them so only `vectors.schema.json` remains. If you run
 `pnpm exec tsp compile conformance/draft` directly, delete every file except
 `vectors.schema.json` from that folder afterward.
