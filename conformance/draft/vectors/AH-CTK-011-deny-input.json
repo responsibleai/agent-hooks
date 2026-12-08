@@ -39,10 +39,7 @@
         "interception_point": "input"
       },
       {
-        "interception_point": "agent_shutdown",
-        "context": {
-          "summary.reason": "error"
-        }
+        "interception_point": "agent_shutdown"
       }
     ],
     "interceptions_absent": [
