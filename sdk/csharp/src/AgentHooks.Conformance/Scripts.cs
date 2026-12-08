@@ -1,14 +1,12 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
 
 namespace AgentHooks.Conformance;
 
 /// <summary>
-/// The scripted interceptors, resolver and redactor a vector describes (conformance/HARNESS.md), adapted to the
-/// draft wire: scripts return bare verdicts and legacy <c>$target</c> transform paths, which become whole-member
-/// hook responses (§5) here.
+/// The scripted interceptors, resolver and redactor a vector describes (conformance/HARNESS.md). Draft scripts return
+/// the complete per-hook response envelope (§5) and resolution verdicts verbatim; redaction names dotted request paths.
 /// </summary>
 internal sealed class Scripts
 {
@@ -62,15 +60,8 @@ internal sealed class Scripts
     private JsonObject Redact(JsonObject context)
     {
         foreach (var path in _redact)
-        {
-            var split = path.IndexOfAny(['.', '[']);
-            var root = split < 0 ? path : path[..split];
-            var requestPath = root is "$target" or "$policy_target" && LegacyTarget.Path(context) is { } target
-                ? string.Join('.', target) + path[root.Length..]
-                : path;
-            if (!CtkEngine.Redact(context, requestPath))
+            if (!CtkEngine.Redact(context, path))
                 throw new InvalidOperationException("The approval redaction path did not resolve.");
-        }
         return context;
     }
 
@@ -97,8 +88,9 @@ internal sealed class Scripts
                 case "malformed_verdict":
                     return Respond(new JsonObject { ["decision"] = "transform" });
             }
-            var verdict = rule?["return"] as JsonObject ?? new JsonObject { ["decision"] = "allow" };
-            return Respond(LegacyTarget.Translate(call.Request, verdict));
+            return rule?["return"] is JsonObject response
+                ? (JsonObject)response.DeepClone()
+                : Respond(new JsonObject { ["decision"] = "allow" });
         }
 
         private static HookOutcome Respond(JsonObject verdict) => new JsonObject { ["verdict"] = verdict };
@@ -121,67 +113,8 @@ internal sealed class Scripts
                 catch (HookException) { identity = null; }
             }
             var resolution = new JsonObject { ["outcome"] = resolve["outcome"]?.DeepClone(), ["context_identity"] = identity };
-            if (resolve["verdict"] is JsonObject verdict) resolution["verdict"] = LegacyTarget.Translate(context, verdict);
+            if (resolve["verdict"] is JsonObject verdict) resolution["verdict"] = verdict.DeepClone();
             return Task.FromResult(resolution);
         }
-    }
-}
-
-/// <summary>
-/// The vectors still script the superseded <c>target</c> alias: <c>$target.x</c> transform paths and
-/// <c>target.x</c> predicates. This maps them onto the draft request members.
-/// </summary>
-internal static class LegacyTarget
-{
-    /// <summary>The request member the legacy <c>target</c> aliased at each point.</summary>
-    public static string[]? Path(JsonNode? request) => Points.Parse(request?["interception_point"]) switch
-    {
-        Draft.InterceptionPoint.AgentStartup => ["agent_init"],
-        Draft.InterceptionPoint.AgentShutdown => ["summary"],
-        { } point => Points.TransformTarget(point)?.Path,
-        null => null,
-    };
-
-    /// <summary>Rewrites <c>target</c>/<c>target.x</c> to the aliased request path; other paths are returned unchanged.</summary>
-    public static string Resolve(JsonNode? request, string path)
-    {
-        if (!(path == "target" || path.StartsWith("target.", StringComparison.Ordinal) || path.StartsWith("target[", StringComparison.Ordinal))
-            || request?["target"] is not null || Path(request) is not { } target)
-            return path;
-        return string.Join('.', target) + path["target".Length..];
-    }
-
-    /// <summary>Sets a <c>$target.a.b</c> path on <paramref name="request"/> in place; false when it does not resolve.</summary>
-    public static bool TrySet(JsonObject request, string path, JsonNode? value)
-    {
-        var segments = path.Split('.');
-        if (segments[0] is not ("$target" or "$policy_target") || segments.Length < 2 || Path(request) is not { } target)
-            return false;
-        JsonNode? node = request;
-        foreach (var key in target.Concat(segments[1..^1]))
-            node = (node as JsonObject)?[key];
-        if (node is not JsonObject parent) return false;
-        parent[segments[^1]] = value?.DeepClone();
-        return true;
-    }
-
-    /// <summary>
-    /// Turns a scripted path transform <c>{path, value}</c> into the §5 whole-member transform. A path that does not
-    /// resolve, or a point without a transform member, yields an empty transform, which fails the response schema.
-    /// </summary>
-    public static JsonObject Translate(JsonObject request, JsonObject verdict)
-    {
-        verdict = (JsonObject)verdict.DeepClone();
-        if (verdict["transform"] is not JsonObject transform || transform["path"] is not JsonValue path) return verdict;
-        var candidate = (JsonObject)request.DeepClone();
-        var member = new JsonObject();
-        if (TrySet(candidate, (string)path!, transform["value"])
-            && Points.Parse(request["interception_point"]) is { } point
-            && Points.TransformTarget(point) is var (name, memberPath))
-        {
-            member[name] = memberPath.Aggregate((JsonNode?)candidate, (node, key) => node?[key])?.DeepClone();
-        }
-        verdict["transform"] = member;
-        return verdict;
     }
 }
