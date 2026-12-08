@@ -254,6 +254,9 @@ importers:
       '@typespec/json-schema':
         specifier: 'catalog:'
         version: 1.18.0(@typespec/compiler@1.18.0(@types/node@26.6.11))
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
       ajv-cli:
         specifier: 'catalog:'
         version: 5.0.0(ts-node@10.9.2(@types/node@26.6.11)(typescript@7.0.2))
