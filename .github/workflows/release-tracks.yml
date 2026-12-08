@@ -1,101 +1,79 @@
-# Tag-driven release pipeline.
-#
-# Trigger: push a tag `v*` (e.g. v0.1.0-alpha.2). One tag releases all
-# five SDKs together; the specification releases on its own train
-# (VERSIONING.md). The first job checks that the SDKs' supported
-# specification versions name frozen folders. The release-tags
-# ruleset limits `v*` tag creation to repository admins and
-# maintainers. Or run manually: dry_run=true builds everything and
-# skips attestation and every upload; dry_run=false publishes only when
-# the selected ref is a `v*` tag (attestation and every upload step
-# also require github.ref_type == 'tag', as in agent-control-spec), so
-# a dispatch from a branch builds everything and uploads nothing.
-# Every registry leg skips files and versions that already exist, so a
-# non-dry dispatch on a tag is idempotent and can append artifacts to
-# an already-published version (e.g. new platform wheels).
-#
-# Publishing setup (one-time, per registry):
-#   PyPI   — trusted publishing (OIDC): add this repo/workflow as a
-#            publisher for project `agent-hooks-sdk` at
-#            https://pypi.org/manage/project/agent-hooks-sdk/settings/publishing/
-#            (no token; the `id-token: write` permission below is the
-#            credential).
-#   crates — trusted publishing (OIDC): configure the publisher on the
-#            crate (repo responsibleai/agent-hooks, workflow release.yml,
-#            environment release) at
-#            https://crates.io/crates/agent-hooks-sdk/settings ->
-#            Trusted Publishing. No token.
-#   npm    — trusted publishing (OIDC): configure a trusted publisher
-#            on the package (repo responsibleai/agent-hooks, workflow
-#            release.yml, environment release) at
-#            npmjs.com > package > Settings > Trusted Publisher.
-#            No token; every package (the loader + each platform
-#            package) needs its own trusted publisher. A brand-new
-#            platform package cannot be configured before its first
-#            publish, so its leg fails soft (see the npm publish step).
-#            Every version publishes under `latest`; a pre-release
-#            also gets a channel tag (alpha, beta, rc or next) through
-#            `npm dist-tag add`, which trusted publishing allows only
-#            once "Allow npm dist-tag" is on for the package's
-#            publisher. Until then that step warns and the tag is
-#            added by hand (RELEASING.md).
-#   NuGet  — trusted publishing (OIDC): configure a Trusted Publishing
-#            policy on nuget.org (repo responsibleai/agent-hooks,
-#            workflow release.yml, environment release); the NuGet/login
-#            action exchanges the workflow OIDC token for a short-lived
-#            key. Set the non-sensitive NUGET_USER secret to the
-#            nuget.org username that owns the policy.
-#   Go     — no registry: the module proxy serves the git tag directly.
-name: release
-
+# Run only from protected main: never execute a workflow chosen by a pushed tag.
+name: Release selected track
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: Build everything, skip attestation and all uploads
+      commit:
+        description: Full reviewed merge SHA from Release plan
+        type: string
+        required: true
+      tag:
+        description: One exact track tag from Release plan
+        type: string
+        required: true
+      publish:
+        description: Complete the signed release (otherwise pre-tag validation only)
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
 
-env:
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+concurrency:
+  group: release-track-${{ inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
-  # Runs first, on the tag and on every dry run: the SDKs' version
-  # surfaces agree with each other and the SDK tag (when run on a tag),
-  # every supported specification version has a spec/<version>/ folder
-  # and every released one its tag, the
-  # conformance vectors validate against their matching schemas, and examples of
-  # every bundle validate against that bundle's schemas. Every build job
-  # depends on it.
+  authorize:
+    if: >-
+      github.repository == 'responsibleai/agent-hooks' && github.ref == 'refs/heads/main' &&
+      github.event.sender.type == 'User'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      track: ${{ steps.check.outputs.track }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        run: python3 scripts/authorize_release.py
+        env:
+          ENABLED: ${{ vars.TRACK_RELEASES_ENABLED }}
+          GO_PROTECTED: ${{ vars.GO_RELEASE_TAGS_PROTECTED }}
+          RELEASE_OPERATORS: ${{ vars.RELEASE_OPERATORS }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.commit }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+          RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
+
   spec-gate:
+    needs: authorize
     name: Specification gate
+    outputs:
+      track: ${{ needs.authorize.outputs.track }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
           # The tag check below needs the history and the spec/<X.Y> tags.
           fetch-depth: 0
           fetch-tags: true
       - uses: ./.github/actions/setup
-      - name: SDK version surfaces, supported specification versions and their tags agree
-        # Every released version the SDKs support must carry the tag
-        # spec/<X.Y> on an ancestor of this commit, so an SDK tag cannot
-        # claim a specification version that was never released. The
-        # draft is supported too and has no tag.
-        # A tag-triggered run must also match the SDK manifest version;
-        # branch dispatches still rehearse the release without an SDK tag.
+      - name: Check supported specifications (an SDK must not claim an unreleased spec)
+        env:
+          TRACK: ${{ needs.authorize.outputs.track }}
         run: |
-          args=(--require-spec-tags)
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            args+=(--release-tag "$GITHUB_REF_NAME")
-          fi
+          args=()
+          if [[ "$TRACK" != spec && "$TRACK" != csharp ]]; then args+=(--require-spec-tags); fi
           python3 scripts/check-version-consistency.py "${args[@]}"
       - name: Specification folders are complete and references current
         run: python3 scripts/check-spec-versions.py
@@ -105,11 +83,11 @@ jobs:
           validated=0
           for spec_dir in spec/*/; do
             name=$(basename "$spec_dir")
-            [ "$name" = "draft" ] && continue
+            [[ "$name" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || continue
             suite="conformance/$name"
             root="${spec_dir}schema/generated"
             [ -d "$root" ] || root="${spec_dir}schema"
-            [ -d "$root" ] || continue
+            [ -d "$root" ] || { echo "::error::missing schemas in $spec_dir"; exit 1; }
             if [ ! -f "$suite/vectors.schema.json" ] || [ ! -d "$suite/vectors" ]; then
               echo "::error::missing versioned suite at $suite"
               exit 1
@@ -147,6 +125,7 @@ jobs:
   python-wheels:
     name: Python wheel (${{ matrix.platform }})
     needs: spec-gate
+    if: needs.spec-gate.outputs.track == 'python'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +140,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - name: Set up QEMU for Linux ARM64
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -192,10 +174,14 @@ jobs:
   python-sdist:
     runs-on: ubuntu-latest
     needs: spec-gate
+    if: needs.spec-gate.outputs.track == 'python'
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - name: Build source distribution
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
@@ -211,14 +197,18 @@ jobs:
 
   python:
     needs: [python-wheels, python-sdist]
+    if: '!inputs.publish || github.run_attempt == 1'
     runs-on: ubuntu-latest
-    environment: release
+    environment: ${{ inputs.publish && 'release-tracks' || 'release-rehearsal' }}
     permissions:
       contents: read
       id-token: write # PyPI trusted publishing + provenance attestation
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: python-*
@@ -245,29 +235,32 @@ jobs:
           path: sdk/python
           artifact-name: sbom-python.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: dist/*
       - name: Publish to PyPI (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1
         with:
           packages-dir: dist
-          skip-existing: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: python-dist, path: dist/* }
 
   rust:
     runs-on: ubuntu-latest
     needs: spec-gate
-    environment: release
+    if: needs.spec-gate.outputs.track == 'rust' && (!inputs.publish || github.run_attempt == 1)
+    environment: ${{ inputs.publish && 'release-tracks' || 'release-rehearsal' }}
     permissions:
       contents: read
       id-token: write
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
       - name: Package (verifies the publishable crate)
@@ -279,30 +272,24 @@ jobs:
           path: sdk/rust
           artifact-name: sbom-rust.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: sdk/rust/target/package/*.crate
       - name: Authenticate to crates.io (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         id: cratesio-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
       - name: Publish to crates.io
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
-        # Idempotent: skip when this version already exists (sparse index).
-        run: |
-          V=$(cargo pkgid -p agent-hooks-sdk | sed 's/.*[#@]//')
-          if curl -sf https://index.crates.io/ag/en/agent-hooks-sdk | grep -q "\"vers\":\"$V\""; then
-            echo "agent-hooks-sdk $V already on crates.io — skipping"
-          else
-            cargo publish --locked -p agent-hooks-sdk
-          fi
+        if: inputs.publish
+        run: cargo publish --locked -p agent-hooks-sdk --registry crates-io
         working-directory: sdk/rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.cratesio-auth.outputs.token }}
 
   typescript-build:
     needs: spec-gate
+    if: needs.spec-gate.outputs.track == 'typescript'
     strategy:
       fail-fast: false
       matrix:
@@ -317,6 +304,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with:
           toolchain: stable
@@ -337,14 +327,18 @@ jobs:
 
   typescript:
     needs: typescript-build
+    if: '!inputs.publish || github.run_attempt == 1'
     runs-on: ubuntu-latest
-    environment: release
+    environment: ${{ inputs.publish && 'release-tracks' || 'release-rehearsal' }}
     permissions:
       contents: read
       id-token: write # npm --provenance + attestation
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           registry-url: https://registry.npmjs.org
@@ -357,7 +351,6 @@ jobs:
         run: |
           pnpm exec napi artifacts -d artifacts
           pnpm exec tsc
-          npm pack
         working-directory: sdk/typescript
       - name: Compute the npm dist-tags and rehearse the publish
         # Every version publishes under `latest`. A pre-release also
@@ -367,6 +360,14 @@ jobs:
         # fails here and not at upload time. No dist-tag call here.
         run: |
           V=$(node -p "require('./package.json').version")
+          node -e '
+            const fs = require("fs");
+            const p = require("./package.json");
+            const targets = ["linux-x64-gnu","linux-arm64-gnu","darwin-x64","darwin-arm64","win32-x64-msvc"];
+            p.optionalDependencies = Object.fromEntries(targets.map(t => [p.name + "-" + t, p.version]));
+            fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
+          '
+          npm pack
           case "$V" in
             *-alpha.*) CHANNEL=alpha ;;
             *-beta.*)  CHANNEL=beta ;;
@@ -380,6 +381,7 @@ jobs:
             echo "NPM_CHANNEL=$CHANNEL"
           } >> "$GITHUB_ENV"
           for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc .; do
+            if [[ "$dir" != . ]]; then test -f "$dir/$(node -p "require('./$dir/package.json').main")"; fi
             (cd "$dir" && npm publish --dry-run --access public --tag latest)
           done
         working-directory: sdk/typescript
@@ -389,40 +391,18 @@ jobs:
           path: sdk/typescript
           artifact-name: sbom-typescript.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: |
             sdk/typescript/*.tgz
             sdk/typescript/npm/**/*.node
       - name: Publish to npm (platform packages, then the loader package)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
-        # OIDC trusted publishing: no token. Each package (the
-        # platform packages and the loader) has its own trusted
-        # publisher on npmjs.com (repo responsibleai/agent-hooks,
-        # workflow release.yml, environment release). The repo is
-        # public, so npm attaches provenance automatically under
-        # trusted publishing. Every version publishes under `latest`;
-        # a pre-release then gets its channel tag (NPM_CHANNEL, from
-        # the step above). Idempotent: existing versions skip, and
-        # `npm dist-tag add` on an already-tagged version is a no-op.
+        if: inputs.publish
+        # Registry versions are immutable. Never retag an unknown existing
+        # artifact; a partial release needs operator reconciliation.
         run: |
-          npm install -g npm@latest
           V=$NPM_VERSION
-          # The committed loader manifest carries NO optionalDependencies:
-          # pinning platform packages that only exist after this run makes
-          # main unbuildable between a version-bump merge and its publish.
-          # pnpm exec napi version syncs the platform dirs; the block is injected
-          # here from the loader version, so it cannot mismatch.
-          pnpm exec napi version
-          node -e '
-            const fs = require("fs");
-            const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const targets = ["linux-x64-gnu","linux-arm64-gnu","darwin-x64","darwin-arm64","win32-x64-msvc"];
-            p.optionalDependencies = Object.fromEntries(
-              targets.map(t => ["@responsibleai/agent-hooks-" + t, p.version]));
-            fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");
-          '
           channel_packages=()
           for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc .; do
             name=$(node -p "require('./$dir/package.json').name")
@@ -430,27 +410,14 @@ jobs:
               echo "::error::$name has no native artifact"; exit 1
             fi
             if npm view "$name@$V" version >/dev/null 2>&1; then
-              echo "$name@$V already on npm — skipping"
-              channel_packages+=("$name")
-            elif (cd "$dir" && npm publish --access public --tag latest); then
-              channel_packages+=("$name")
-            elif ! npm view "$name" name >/dev/null 2>&1; then
-              # npm trusted publishing cannot be configured for a package
-              # that has never been published, so a brand-new platform
-              # package fails its first OIDC publish. Fail soft: consumers
-              # tolerate a missing optionalDependency; bootstrap the
-              # package manually, then rerun this workflow (idempotent).
-              echo "::warning::$name@$V first publish failed — bootstrap the new package on npmjs.com (one-time token publish), configure its trusted publisher, then rerun"
-            else
+              echo "::error::$name@$V already exists; inspect provenance before recovery"
               exit 1
             fi
+            (cd "$dir" && npm publish --access public --tag latest)
+            channel_packages+=("$name")
           done
           if [ -n "$NPM_CHANNEL" ]; then
-            # A successful publish is eligible even before npm view catches up.
-            # Only explicit first-publication soft failures were left out above.
             for name in "${channel_packages[@]}"; do
-              # is enabled on the trusted publisher of every package; the
-              # command must then fail the job.
               npm dist-tag add "$name@$V" "$NPM_CHANNEL"
             done
           fi
@@ -458,14 +425,18 @@ jobs:
 
   dotnet:
     needs: spec-gate
+    if: needs.spec-gate.outputs.track == 'csharp' && (!inputs.publish || github.run_attempt == 1)
     runs-on: ubuntu-latest
-    environment: release
+    environment: ${{ inputs.publish && 'release-tracks' || 'release-rehearsal' }}
     permissions:
       contents: read
       id-token: write
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
       - run: |
@@ -494,37 +465,65 @@ jobs:
           path: sdk/csharp
           artifact-name: sbom-dotnet.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: sdk/csharp/dist/*.nupkg
       - name: Authenticate to NuGet (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: inputs.publish && vars.CSHARP_NUGET_SOURCE == 'https://api.nuget.org/v3/index.json'
         id: nuget-login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
-      - name: Publish to NuGet
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
-        run: |
-          dotnet nuget push dist/ResponsibleAI.AgentHooks.[0-9]*.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Publish the managed package to the configured NuGet source
+        if: inputs.publish
         working-directory: sdk/csharp
+        env:
+          SOURCE: ${{ vars.CSHARP_NUGET_SOURCE }}
+          PUBLIC_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          PRIVATE_KEY: ${{ vars.CSHARP_NUGET_SOURCE != 'https://api.nuget.org/v3/index.json' && secrets.CSHARP_FEED_API_KEY || '' }}
+          NuGetPackageSourceCredentials_ReleaseFeed: ${{ vars.CSHARP_NUGET_SOURCE != 'https://api.nuget.org/v3/index.json' && secrets.CSHARP_FEED_CREDENTIALS || '' }}
+        run: |
+          python3 -c 'import os, urllib.parse as u; p=u.urlsplit(os.environ["SOURCE"]); assert p.scheme=="https" and p.hostname and not (p.username or p.password or p.query or p.fragment), "configure an explicit authorized HTTPS feed"'
+          pkg=$(realpath dist/ResponsibleAI.AgentHooks.[0-9]*.nupkg)
+          key="$PRIVATE_KEY"
+          if [[ "$SOURCE" == https://api.nuget.org/v3/index.json ]]; then key="$PUBLIC_KEY"; fi
+          : "${key:?configure credentials for the selected destination}"
+          cd "$RUNNER_TEMP"
+          mkdir nuget-push && cd nuget-push
+          echo '<configuration><packageSources><clear/></packageSources></configuration>' > NuGet.Config
+          dotnet nuget add source "$SOURCE" --name ReleaseFeed --configfile NuGet.Config
+          dotnet nuget push "$pkg" --source ReleaseFeed --api-key "$key" --no-symbols
 
   # Go has no upload: the module proxy serves the tag. This job proves
   # the tagged tree builds as a module consumer would see it.
   go:
     runs-on: ubuntu-latest
     needs: spec-gate
+    if: needs.spec-gate.outputs.track == 'go'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
       - run: cargo build --locked -p agent-hooks-ffi --release
         working-directory: sdk/rust
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
-      - run: go build ./... && go test ./... -skip 'DraftOnly'
+      - run: go build ./... && go test ./... -skip 'DraftSuite'
         working-directory: sdk/go
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
+      - name: Build the module without access to sibling source directories
+        run: |
+          mkdir -p "$RUNNER_TEMP/module"
+          git archive HEAD:sdk/go | tar -x -C "$RUNNER_TEMP/module"
+          cd "$RUNNER_TEMP/module"
+          go build ./...
+        env:
+          CGO_ENABLED: "1"
+          CGO_CFLAGS: -I${{ github.workspace }}/sdk/rust/ffi/include
+          CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi

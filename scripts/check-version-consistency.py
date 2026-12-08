@@ -1,41 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) Microsoft. All rights reserved.
 
-"""Fail when the SDK version surfaces disagree (VERSIONING.md).
-
-One tag releases all SDKs together, so the four version manifests
-MUST carry the same version at all times:
-
-  sdk/rust/Cargo.toml            [workspace.package] version  (SemVer)
-  sdk/python/pyproject.toml      [project] version            (PEP 440)
-  sdk/typescript/package.json    version                      (SemVer)
-  sdk/csharp/Directory.Build.props <Version>                  (SemVer)
-
-Go carries no manifest version: the module version is the git tag.
-PEP 440 spells SemVer pre-releases differently (0.1.0-alpha.2 ->
-0.1.0a2), so versions are compared after normalizing both spellings.
-
-The script also checks the legacy host declaration contract versions:
-the Rust DECLARATION_VERSION must be supported and accepted by an SDK
-release row in VERSIONING.md. Each supported released bundle must carry
-the schema for its current contract, which the SDK must support. Draft
-declarations are selected by spec alone and have no contract table.
-
-It also checks the specification versions the SDKs support
-(VERSIONING.md): the four cores carry the same SUPPORTED_SPEC_VERSIONS,
-every entry is a released MAJOR.MINOR version or draft and has a
-spec/<entry>/ folder, at least one entry is released, and the
-VERSIONING.md row for the current SDK version lists the same entries.
-With --require-spec-tags, as the release workflow runs it, every
-released entry must also carry the tag spec/<X.Y> on an ancestor of
-HEAD, so an SDK tag cannot claim a specification version that was
-never released; the draft is cut, never tagged. With --release-tag TAG,
-the SDK tag must match the shared manifest version, using its SemVer
-spelling. With --print-supported the script prints the entries one
-per line, for workflows that loop
-over them. Finally, sdk/typescript/package.json must not commit
-platform pins.
-"""
+"""Validate supported wire versions, declaration versions and loader dependency policy."""
 
 from __future__ import annotations
 
@@ -82,38 +48,6 @@ def error(message: str) -> None:
     print(f"::error::{escape_data(message)}")
 
 
-def normalize(version: str) -> str:
-    """Map a SemVer or PEP 440 pre-release to one canonical spelling."""
-    v = version.strip().lower()
-    # PEP 440: 0.1.0a2 / 0.1.0b2 / 0.1.0rc2  ->  SemVer-ish dashed form.
-    m = re.fullmatch(r"(\d+\.\d+\.\d+)(a|b|rc)(\d+)", v)
-    if m:
-        word = {"a": "alpha", "b": "beta", "rc": "rc"}[m.group(2)]
-        return f"{m.group(1)}-{word}.{m.group(3)}"
-    return v
-
-
-def read_versions(root: Path = ROOT) -> dict[str, str]:
-    cargo = (root / "sdk/rust/Cargo.toml").read_text(encoding="utf-8")
-    m = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.M)
-    assert m, "no workspace version in sdk/rust/Cargo.toml"
-    versions = {"sdk/rust/Cargo.toml": m.group(1)}
-
-    py = (root / "sdk/python/pyproject.toml").read_text(encoding="utf-8")
-    m = re.search(r'^version\s*=\s*"([^"]+)"', py, re.M)
-    assert m, "no version in sdk/python/pyproject.toml"
-    versions["sdk/python/pyproject.toml"] = m.group(1)
-
-    pkg = json.loads((root / "sdk/typescript/package.json").read_text(encoding="utf-8"))
-    versions["sdk/typescript/package.json"] = pkg["version"]
-
-    props = (root / "sdk/csharp/Directory.Build.props").read_text(encoding="utf-8")
-    m = re.search(r"<Version>([^<]+)</Version>", props)
-    assert m, "no <Version> in sdk/csharp/Directory.Build.props"
-    versions["sdk/csharp/Directory.Build.props"] = m.group(1)
-    return versions
-
-
 def check_declaration_versions(root: Path = ROOT) -> int:
     """Check SDK legacy contracts against supported released bundles,
     independently of the spec-only draft declaration format."""
@@ -137,9 +71,7 @@ def check_declaration_versions(root: Path = ROOT) -> int:
             if line.startswith("|") and f"`{current}`" in line
         ]
 
-    # An SDK release row starts with a backticked tag such as
-    # `v0.1.0-beta.2`; the contract-version table never does.
-    release_row = re.compile(r"^\|\s*`v\d+\.\d+\.\d+[^`]*`")
+    release_row = re.compile(r"^\|\s*`current source`")
     if not any(release_row.match(r) for r in rows(release_table)):
         error(f"{release_table} has no SDK release row accepting {current}")
         return 1
@@ -187,13 +119,11 @@ def check_declaration_versions(root: Path = ROOT) -> int:
     return 0
 
 
-def check_spec_versions(root: Path = ROOT, sdk_version: str | None = None) -> int:
+def check_spec_versions(root: Path = ROOT) -> int:
     """The specification versions the SDKs support (VERSIONING.md): the
     four cores agree, every entry is a released MAJOR.MINOR version or
     draft and has a spec/<entry>/ folder, at least one entry is
-    released, and the VERSIONING.md row for the current SDK version
-    lists the same entries. `sdk_version` defaults to the Rust
-    manifest's version."""
+    released, and the current compatibility row lists the same entries."""
     supported_by: dict[str, tuple[str, ...]] = {}
     for path, pattern in SUPPORTED_CONSTANTS.items():
         match = re.search(pattern, (root / path).read_text(encoding="utf-8"))
@@ -225,9 +155,7 @@ def check_spec_versions(root: Path = ROOT, sdk_version: str | None = None) -> in
             "at least one spec/<MAJOR.MINOR>/ beside the draft"
         )
         return 1
-    if sdk_version is None:
-        sdk_version = read_versions(root)["sdk/rust/Cargo.toml"]
-    tag = f"v{sdk_version}"
+    tag = "current source"
     row = next(
         (
             line
@@ -335,12 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--require-spec-tags", action="store_true")
     mode.add_argument("--print-supported", action="store_true")
-    parser.add_argument(
-        "--release-tag", help="SDK tag to compare with the manifest version"
-    )
     args = parser.parse_args([] if argv is None else argv)
-    if args.print_supported and args.release_tag is not None:
-        parser.error("--print-supported cannot be combined with --release-tag")
     if args.print_supported:
         for version in supported_spec_versions():
             print(version)
@@ -353,22 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.require_spec_tags and check_spec_tags() != 0:
         return 1
-    versions = read_versions()
-    normalized = {path: normalize(v) for path, v in versions.items()}
-    if len(set(normalized.values())) == 1:
-        expected_tag = f"v{versions['sdk/rust/Cargo.toml']}"
-        if args.release_tag is not None and args.release_tag != expected_tag:
-            error(
-                f"SDK release tag {args.release_tag!r} does not match "
-                f"manifest version; expected {expected_tag}"
-            )
-            return 1
-        print(f"version surfaces agree: {next(iter(normalized.values()))}")
-        return 0
-    error("SDK version surfaces disagree (VERSIONING.md):")
-    for path, raw in versions.items():
-        print(f"  {path}: {raw} (normalized {normalized[path]})")
-    return 1
+    return 0
 
 
 if __name__ == "__main__":

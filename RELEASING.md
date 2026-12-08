@@ -1,13 +1,6 @@
 # Releasing
 
-Two trains release from this repository on their own schedules
-([VERSIONING.md](VERSIONING.md)): the specification, as a frozen
-`spec/<MAJOR.MINOR>/` folder marked by a `spec/<MAJOR.MINOR>` tag, and
-the five SDKs together, from one root tag `vX.Y.Z[-pre.N]` that the
-release workflow (`.github/workflows/release.yml`) publishes. The
-workflow's header describes the one-time trusted-publisher setup per
-registry; all registries use OIDC, no tokens. Publish jobs run in the
-`release` environment.
+A reviewed release PR selects a spec + conformance cut, individual SDKs, or both. Merging does not publish. See [release authorization](#release-authorization) before creating **any** tag.
 
 ## Release a specification version
 
@@ -138,186 +131,91 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    (`node check-schema-examples.mjs 0.1` from `spec/scripts`). From 0.2 on, the
    byte proof above is the only one.
 
-9. After the merge, tag the merge commit. The tag starts no workflow;
-   Pages publishes on the push to `main`. Only repository admins and
-   maintainers may create it: extend the `release-tags-restricted`
-   ruleset to `refs/tags/spec/*` before the first push. `spec/0.1`
-   goes on the commit that merges the 0.1 folder.
-
-   ```bash
-   git tag -s spec/X.Y <merge-sha> -m "Agent Hooks specification X.Y"
-   git push origin spec/X.Y
-   ```
+9. Include the matching numbered suite in `conformance/X.Y`. The plan recognizes the new pair; neither half alone is releasable. Follow the signed-tag procedure below. This workflow does not create or regenerate either bundle.
 
 ## Release the SDKs
 
-### Before the tag
+| Track | Version to bump | Also update / release contents |
+| --- | --- | --- |
+| typescript | `sdk/typescript/package.json` | binding Cargo manifest/lock, five platform manifests and generated binding.js; loader + five native npm packages |
+| python | `sdk/python/pyproject.toml` | binding Cargo manifest/lock (SemVer spelling); PyPI agent-hooks-sdk wheels + sdist |
+| rust | `sdk/rust/Cargo.toml` workspace | Rust, TS and Python Cargo locks record the local core's version; only agent-hooks-sdk goes to crates.io, not the private FFI or binding crates |
+| go | `sdk/go/VERSION` | module github.com/responsibleai/agent-hooks/sdk/go; v2+ requires the corresponding module path change |
+| csharp | `sdk/csharp/Directory.Build.props` | one managed ResponsibleAI.AgentHooks nupkg with contracts; no native assets |
+| spec | new `spec/X.Y` **and** `conformance/X.Y` | tag spec/X.Y, no registry upload |
 
-1. Bump the version on every surface through one PR, with a
-   `CHANGELOG.md` entry that names the tag (the `Unreleased SDK`
-   section becomes the tag's dated section):
-   - `sdk/rust/Cargo.toml` and `sdk/rust/Cargo.lock`
-   - `sdk/python/Cargo.toml`, `sdk/python/Cargo.lock`,
-     `sdk/python/pyproject.toml`
-   - `sdk/typescript/Cargo.toml`, `sdk/typescript/Cargo.lock`,
-     `sdk/typescript/package.json`,
-     `sdk/typescript/npm/*/package.json`
-   - `sdk/csharp/Directory.Build.props`
-   - install pins in `README.md` and the per-SDK READMEs
+Use stable X.Y.Z or alpha.N, beta.N, rc.N; Python spells these aN, bN, rcN.
+Versions must increase on their own tracks. Refresh affected locks and install
+pins, regenerate the TypeScript loader with the normal native build, and record
+consumer-facing changes in CHANGELOG.md. Changing only Rust selects only Rust,
+even when both binding locks change. Bumping Python and Go selects exactly two
+tags. Draft edits, docs, unmapped files, unchanged versions and initial planner
+installation select nothing. A baseline is not a request to ship beta.4.
 
-   Run `pnpm install` from the repository root to refresh `pnpm-lock.yaml`
-   after manifest changes.
+## Release authorization
 
-   The draft's header says Status Draft and Version DRAFT with the date
-   of its last change; no SDK tag edits it.
+1. Merge an independently approved bump PR into protected main. In its **Release
+   plan** summary, inspect the selected tracks. The main push prints exact
+   commands at the merge SHA; the PR preview uses a placeholder. Squash merge
+   the release PR (or rebase a single-commit PR); refresh it against main before
+   final approval because the approved and merged trees must be identical.
+   The planner compares the
+   reviewed result to its first parent, not a series of intermediate bumps.
+2. Run the printed pre-tag dispatch **from main** and wait for its selected
+   artifact builds and validation. Per the existing gate, a supported released
+   wire version needs an ancestor spec/X.Y tag; bootstrap historical spec/0.1
+   separately at the reviewed commit that landed it, never at today's main.
+   C# uses draft contracts rather than the four cores' supported list.
+3. A maintainer signs the exact printed annotated tag with an approved SSH
+   signing key (`git config gpg.format ssh`, as used by the historical beta.3
+   tag) and pushes that tag alone. Do not copy a tag, retarget it, or sign from a
+   PR head. For Go, **pushing the tag is publication**: proxies can cache it
+   indefinitely before any GitHub job runs. Require the successful pre-tag
+   build and restrict creation, updates and deletions of sdk/go/v* beforehand.
+   An administrator must confirm that setup with `GO_RELEASE_TAGS_PROTECTED=true`
+   for the Go pre-tag check; the variable is not itself a ruleset.
+   A Go module download does not include the sibling Rust crate/header: build
+   and deploy the FFI library and supply CGO_CFLAGS pointing to its matching
+   include directory, in addition to CGO_LDFLAGS and the runtime library path.
+4. A maintainer dispatches the printed completion command on main. The read-only
+   gate checks the merge is on main, the associated main PR had an independent
+   approval of its final head before merge, its version diff selects this tag,
+   and the signed tag names that exact commit and track. Each dispatch builds
+   and completes **one** track. Spec and Go use the signed git tag itself as
+   their release record; no GitHub Release object or follow-on tags are created.
+   Rehearsals never upload to registries. No PR, push, or legacy root tag invokes
+   registry publication.
 
-   An SDK release does not cut a specification version.
-   `SUPPORTED_SPEC_VERSIONS` in the Rust, TypeScript, Python and Go
-   cores names the `spec/<entry>/`
-   folders whose contexts the SDK accepts, released versions and the
-   draft (`["0.1", "draft"]` today). The draft entry is how an SDK
-   carries text no released version holds; a host that wants it names
-   `agent-hooks/draft`. Add or drop an entry in all four cores together,
-   with its rules in the Rust core's `SpecVersion`. The C# SDK compiles
-   against the generated draft contracts and has no such list.
+### One-time maintainer setup (not performed by this change)
 
-   Regenerate `sdk/typescript/binding.js` after the bump (`pnpm run
-   build:native` in `sdk/typescript`); the napi version strings it
-   embeds come from `package.json`, and the CI `typescript` job fails
-   on drift.
-   Add the tag's row to the table in
-   [VERSIONING.md](VERSIONING.md#sdk-releases-and-the-versions-they-support)
-   when the supported specification versions, the accepted host
-   declaration versions or the current one change.
-   Run `python3 scripts/check-version-consistency.py`; the CI `lint`
-   job runs the same check, and the first job of the release workflow
-   reruns it on the tag and on every dry run. It fails when the five
-   SDKs disagree, when a supported entry is neither a `spec/<X.Y>/`
-   folder nor the draft, when no entry is released, when no table row
-   accepts the current declaration version, or when the row for the
-   current SDK version lists other entries than the cores do, and, with
-   `--require-spec-tags`, when a released entry has no `spec/<X.Y>` tag
-   on an ancestor of the tagged commit. So `spec/0.1` must be pushed
-   before the next SDK tag; it goes on the commit that merges the 0.1
-   folder. That job validates each versioned conformance suite against
-   its matching schema bundle, plus the examples of every bundle
-   against that bundle's own schemas, because a release ships against
-   0.1 and the draft.
-2. Run the bench suite and compare against the latency budget in
-   [ARCHITECTURE.md](ARCHITECTURE.md#latency-budget). CI does not gate
-   on it; this step is the regression check.
-
-   ```bash
-   cd sdk/rust && cargo bench -p agent-hooks-sdk
-   ```
-
-3. Dry run: Actions, `release`, Run workflow with `dry_run: true` on
-   `main`. This builds every artifact (five Python wheels and the
-   sdist, the crate package, five napi bindings, the nupkg, and the Go
-   build and tests). It uploads the build
-   artifacts to the run, publishes nothing and attests nothing.
-
-### Tag
-
-Tag the merged version-bump commit on `main` and push the tag. Only
-repository admins and maintainers can create `v*` tags (ruleset
-`release-tags-restricted`). The push starts the release workflow.
-
-```bash
-git tag -s v<version> -m "agent-hooks <version>"
-git push origin v<version>
-```
-
-The release gate requires this tag to be exactly `v` followed by the
-shared SDK version in its SemVer spelling. A mismatch stops the workflow
-before artifact builds or publication. This also applies to manual runs
-on tags, including dry runs; manual branch dry runs do not require a tag.
-
-### What the tag run publishes
-
-- crates.io `agent-hooks-sdk`
-- PyPI `agent-hooks-sdk` (five platform wheels and the sdist)
-- npm `@responsibleai/agent-hooks` plus five platform packages
-  `@responsibleai/agent-hooks-<platform>`. Every version publishes
-  under the `latest` dist-tag, pre-releases included, so a plain
-  `npm install` gets the newest release. A pre-release also gets a
-  channel tag from its label: `alpha` for `-alpha.N`, `beta` for
-  `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
-  versions carry only `latest`.
-- NuGet `ResponsibleAI.AgentHooks`, managed-only. It bundles the generated
-  `AgentHooks.Contracts` assembly, so there is no separate contracts package.
-- Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
-  would see it. See the next section.
-
-Each package gets a provenance attestation and an SBOM. Every leg
-skips versions and files that already exist, so a rerun after a
-partial failure is safe, and a non-dry dispatch on the tag ref appends
-missing artifacts. The workflow creates no GitHub Release object.
-
-### Go module tag
-
-Go resolves a subdirectory module's versions from tags prefixed with
-that directory. The module `github.com/responsibleai/agent-hooks/sdk/go`
-therefore needs a `sdk/go/v<version>` tag per release; the root tag
-does not reach it. No such tag has been pushed for any release, so the
-module proxy lists no versions and consumers pin by commit hash.
-
-Whether to add this tag as a release step is still open. If adopted,
-push it after the root tag, pointing at the same commit:
-
-```bash
-git tag -s sdk/go/v<version> v<version>^{} -m "agent-hooks Go SDK <version>"
-git push origin sdk/go/v<version>
-```
-
-This tag is outside the `release-tags-restricted` ruleset
-(`refs/tags/v*` only) and starts no workflow. It only makes the version
-visible to `go get` and the module proxy. Today any collaborator with
-write access can push `sdk/go/v0.1.0`, Go consumers will resolve it as
-a release, and proxy.golang.org caches it for good; so before the first
-push, extend the ruleset (or add one) to `refs/tags/sdk/go/v*`, and
-keep the rule that the Go tag points at the root tag's commit.
-
-### After the release
-
-Check each registry shows the version:
-
-```bash
-curl -sf https://index.crates.io/ag/en/agent-hooks-sdk | grep -c '"vers":"<version>"'
-curl -sf https://pypi.org/pypi/agent-hooks-sdk/json | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)["releases"]))'
-npm view @responsibleai/agent-hooks versions
-npm dist-tag ls @responsibleai/agent-hooks
-curl -sf https://api.nuget.org/v3-flatcontainer/responsibleai.agenthooks/index.json
-go list -m -versions github.com/responsibleai/agent-hooks/sdk/go
-```
-
-Check the npm dist-tags. The workflow publishes under `latest` and,
-for a pre-release, adds the channel tag on the loader and the five
-platform packages. The channel tag relies on "Allow npm dist-tag" being enabled on the trusted publisher configuration (npmjs.com > package > Settings > Trusted Publisher) of every package, which it is today for
-
-- `@responsibleai/agent-hooks`
-- `@responsibleai/agent-hooks-linux-x64-gnu`
-- `@responsibleai/agent-hooks-linux-arm64-gnu`
-- `@responsibleai/agent-hooks-darwin-x64`
-- `@responsibleai/agent-hooks-darwin-arm64`
-- `@responsibleai/agent-hooks-win32-x64-msvc`
-
-If that setting is ever lost, the dist-tag step fails the release; re-enable it and re-run the tag workflow, or add the tag by hand. Run this from an npm login
-with 2FA, not a stored automation token:
-
-```bash
-V=<version>
-TAG=<alpha|beta|rc|next>
-for p in agent-hooks agent-hooks-linux-x64-gnu agent-hooks-linux-arm64-gnu \
-         agent-hooks-darwin-x64 agent-hooks-darwin-arm64 \
-         agent-hooks-win32-x64-msvc; do
-  npm dist-tag add "@responsibleai/$p@$V" "$TAG"
-done
-```
-
-The same loop with `latest` moves `latest` back when a withdrawn
-version held it (`npm deprecate` marks the version; it does not move
-the tag). Check with `npm dist-tag ls @responsibleai/agent-hooks`.
-
-Then update the supported-versions table in
-[SECURITY.md](SECURITY.md) to the new tag.
+- Restrict `release-tracks` deployments to **main only**, require independent
+  human reviewers and prevent self-review; do not grant any registry rights to
+  `release-rehearsal`. Set repository variable `RELEASE_ALLOWED_SIGNERS` to
+  OpenSSH allowed_signers lines with the **public** signing keys of authorized
+  maintainers, after checking their fingerprints out of band. Restrict each
+  entry to the git namespace; promptly remove revoked or retired keys. Set
+  `RELEASE_OPERATORS` to a space-separated allowlist of human maintainer
+  logins (no bots/service accounts); both dispatch and rerun actors must match.
+  Use `TRACK_RELEASES_ENABLED=true` only after all controls are in place.
+- The existing `refs/tags/v*` creation/update/deletion ruleset covers the four
+  `v-<language>-…` tags, **not** spec/* or sdk/go/v*. Protect both namespaces
+  with equivalent maintainer restrictions. Do not enable a workflow identity
+  to bypass them. Only humans should be allowed to dispatch and approve releases.
+- Revoke the old release.yml trusted publishers and credentials, and remove old
+  tag deployment permissions **before** migration. Old tags/commits contain old
+  workflow code: deleting it from main does not revoke registry access. Configure
+  the new release-tracks.yml + release-tracks environment at PyPI and crates.io,
+  and for the npm loader and all five platform packages (allow channel dist-tags).
+  Bootstrap registry ownership separately if trusted publishing is unavailable.
+- Set `CSHARP_NUGET_SOURCE` in the protected environment to the *explicitly
+  authorized* HTTPS v3 feed. No source means no push. The exact public nuget.org
+  index opts into NuGet trusted publishing with `NUGET_USER`; an internal source
+  uses its own scoped `CSHARP_FEED_API_KEY` and, if required, native NuGet
+  `CSHARP_FEED_CREDENTIALS` for ReleaseFeed. Keep credentials environment-scoped;
+  never infer a destination, fall back to public, or publish symbols implicitly.
+- Do not overwrite or silently accept duplicate registry versions. A retry before
+  upload can reuse the same signed tag in a **fresh dispatch**; Actions job
+  reruns cannot upload. If any file/package was accepted, stop,
+  reconcile registry provenance and missing artifacts, and normally make a new
+  reviewed bump; npm will not retag an existing version. Never delete or move a
+  signed tag to retry.

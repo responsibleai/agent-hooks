@@ -1,0 +1,24 @@
+name: Release plan
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Show selected releases (never tag or publish)
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then args+=(--preview); fi
+          echo '~~~text' >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/release_tracks.py "$GITHUB_SHA^1" "$GITHUB_SHA" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
