@@ -98,7 +98,7 @@ model `vectors.schema` {
   /**
    * §7.7.9: the host declaration document under test. The harness MUST build its emitter from this document and the CTK registry (kind ctk.scripted, a standard interceptor the emitter wraps in its own timer, and kind ctk.managed, the same scripted interceptor registered through the managed-interceptor path of spec 7 so it owns its deadline and reports a typed outcome; both take config {"script": i} selecting interceptor_scripts[i]; identity provider ctk-fault, approval resolver ctk-scripted, redactor ctk-redact) through the loader, and report the load outcome in RunRecord.load. Draft documents validate against the spec-only host-declaration schema unless host_declaration_invalid is true.
    */
-  host_declaration?: AgentHooks.JsonObject;
+  host_declaration?: Record<unknown>;
 
   /**
    * True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, an unknown member, an enum violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load.
@@ -130,9 +130,9 @@ model Scenario {
   input: AgentHooks.Input;
   tools?: {
     name: string;
-    schema?: AgentHooks.JsonObject;
+    schema?: Record<unknown>;
     behavior: {
-      when_args?: AgentHooks.JsonObject;
+      when_args?: Record<unknown>;
       `return`: unknown;
       is_error?: boolean = false;
     }[];

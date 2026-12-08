@@ -20,7 +20,9 @@ Fields that mirror spec concepts use the spec's TypeSpec types, imported from
 `spec/draft/schema/src/`, rather than copying their values: `InterceptionPoint`,
 `Mode`, `CompositionProfile`, `OnApproval`, `ConflictResolution`, `Input`
 (with `InputRole`), the approval `Outcome`, `DeclarationErrorCode` for load
-refusal classes, and `JsonObject` for opaque JSON objects. Types with their own
+refusal classes, and `JsonObject` for tool-call `args`. Fixture data that
+is not a spec value (`host_declaration`, tool `schema`, `when_args`) stays a
+plain `Record<unknown>`. Types with their own
 `@jsonSchema` (such as `InterceptionPoint` and `DeclarationErrorCode`) are
 referenced by their spec schema identities. The emitter also writes the imported
 spec schemas into `conformance/schema/generated/`;

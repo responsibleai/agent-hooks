@@ -111,7 +111,7 @@
             "description": "§9 redaction seam: the harness MUST register an approval redactor that replaces each listed §5.2 path in the request context's target with the string \"[redacted]\" (write-back mirrored per §4.3). The request identity is computed over the redacted context."
         },
         "host_declaration": {
-            "$ref": "#/$defs/JsonObject",
+            "$ref": "#/$defs/RecordUnknown",
             "description": "§7.7.9: the host declaration document under test. The harness MUST build its emitter from this document and the CTK registry (kind ctk.scripted, a standard interceptor the emitter wraps in its own timer, and kind ctk.managed, the same scripted interceptor registered through the managed-interceptor path of spec 7 so it owns its deadline and reports a typed outcome; both take config {\"script\": i} selecting interceptor_scripts[i]; identity provider ctk-fault, approval resolver ctk-scripted, redactor ctk-redact) through the loader, and report the load outcome in RunRecord.load. Draft documents validate against the spec-only host-declaration schema unless host_declaration_invalid is true."
         },
         "host_declaration_invalid": {
@@ -219,7 +219,7 @@
                                 "type": "string"
                             },
                             "schema": {
-                                "$ref": "#/$defs/JsonObject"
+                                "$ref": "#/$defs/RecordUnknown"
                             },
                             "behavior": {
                                 "type": "array",
@@ -227,7 +227,7 @@
                                     "type": "object",
                                     "properties": {
                                         "when_args": {
-                                            "$ref": "#/$defs/JsonObject"
+                                            "$ref": "#/$defs/RecordUnknown"
                                         },
                                         "return": {},
                                         "is_error": {
@@ -657,11 +657,10 @@
             "type": "string",
             "pattern": "^\\$target(\\.|\\[|$)"
         },
-        "JsonObject": {
+        "RecordUnknown": {
             "type": "object",
             "properties": {},
-            "unevaluatedProperties": {},
-            "description": "An open JSON object, not an arbitrary JSON value."
+            "unevaluatedProperties": {}
         },
         "Input": {
             "type": "object",
@@ -677,10 +676,11 @@
             ],
             "description": "Conditional payload of input (§4.2)."
         },
-        "RecordUnknown": {
+        "JsonObject": {
             "type": "object",
             "properties": {},
-            "unevaluatedProperties": {}
+            "unevaluatedProperties": {},
+            "description": "An open JSON object, not an arbitrary JSON value."
         },
         "InterceptorFault": {
             "type": "string",
