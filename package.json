@@ -9,6 +9,7 @@
   "devDependencies": {
     "@typespec/compiler": "catalog:",
     "@typespec/json-schema": "catalog:",
+    "ajv": "catalog:",
     "ajv-cli": "catalog:",
     "ajv-formats": "catalog:"
   },
