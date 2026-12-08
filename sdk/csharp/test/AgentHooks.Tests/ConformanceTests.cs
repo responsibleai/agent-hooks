@@ -26,7 +26,6 @@ public sealed class ConformanceTests
         ["AH-CTK-102"] = "a whole-member pre_tool transform over open args cannot fail to apply (§5)",
         ["AH-CTK-103"] = "scripts an approve resolution carrying a transform; draft ApproveResolution.verdict is AllowVerdict (§7.6)",
         ["AH-CTK-122"] = "asserts verdict.transform.path in the record; the draft projection drops transform (§10.3)",
-        ["AH-CTK-158"] = "binds every point (no `at`) yet strictly expects no interceptions (§7.7.3)",
     };
 
     private static readonly Dictionary<string, JsonObject> All =
