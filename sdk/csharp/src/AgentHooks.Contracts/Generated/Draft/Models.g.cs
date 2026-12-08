@@ -67,7 +67,7 @@ public sealed class AgentStartupRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("agent_init")]
     public required AgentInit AgentInit { get; set; }
@@ -100,7 +100,7 @@ public sealed class ContextMetadataTrace
 /// Namespaced extensions (§4.6): any value under a key that follows the
 /// namespace rule.
 /// </summary>
-public sealed class Extensions : Dictionary<string, JsonElement> {}
+public sealed class ExtensionData : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// Conditional payload of agent_startup (§4.2).
@@ -120,7 +120,7 @@ public sealed class AgentInit
 /// <summary>
 /// Candidate request at input, with a closed required payload.
 /// </summary>
-public sealed class InputRequest
+public sealed class AgentInputRequest
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -168,7 +168,7 @@ public sealed class InputRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("input")]
     public required Input Input { get; set; }
@@ -251,7 +251,7 @@ public sealed class PreModelCallRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("messages")]
     public required Message[] Messages { get; set; }
@@ -391,7 +391,7 @@ public sealed class PostModelCallRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -530,7 +530,7 @@ public sealed class PreToolCallRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
@@ -620,7 +620,7 @@ public sealed class PostToolCallRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
@@ -708,7 +708,7 @@ public sealed class OutputRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("output")]
     public required Output Output { get; set; }
@@ -788,7 +788,7 @@ public sealed class AgentShutdownRequest
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("summary")]
     public required Summary Summary { get; set; }
@@ -838,7 +838,7 @@ public sealed partial class AgentStartupHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -898,7 +898,7 @@ public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdi
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -946,7 +946,7 @@ public sealed class Warning
 /// Offline-verifiable evidence attached to a verdict (§14).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class Evidence
+public sealed class VerdictEvidence
 {
     /// <summary>
     /// Content address (sha256:&lt;hex&gt;) or URI of an offline-verifiable proof.
@@ -997,7 +997,7 @@ public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdic
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1039,7 +1039,7 @@ public sealed partial class InputHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1100,7 +1100,7 @@ public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdi
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1147,7 +1147,7 @@ public sealed partial class PreModelHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1208,7 +1208,7 @@ public sealed class TransformVerdictPreModelHookTransform : IPreModelHookRespons
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1255,7 +1255,7 @@ public sealed partial class PostModelHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1316,7 +1316,7 @@ public sealed class TransformVerdictPostModelHookTransform : IPostModelHookRespo
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1363,7 +1363,7 @@ public sealed partial class PreToolHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1424,7 +1424,7 @@ public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseV
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1471,7 +1471,7 @@ public sealed partial class PostToolHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1532,7 +1532,7 @@ public sealed class TransformVerdictPostToolHookTransform : IPostToolHookRespons
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1579,7 +1579,7 @@ public sealed partial class OutputHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1640,7 +1640,7 @@ public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVer
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     /// <summary>
     /// Interceptor-supplied labels the host MUST persist with the produced data and
@@ -1687,7 +1687,7 @@ public sealed partial class AgentShutdownHookResponse
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -1827,7 +1827,7 @@ public sealed class AgentStartupContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("agent_init")]
     public required AgentInit AgentInit { get; set; }
@@ -1890,7 +1890,7 @@ public sealed class InputContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("input")]
     public required Input Input { get; set; }
@@ -1955,7 +1955,7 @@ public sealed class PreModelCallContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
@@ -2031,7 +2031,7 @@ public sealed class PostModelCallContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("model")]
     public required Model Model { get; set; }
@@ -2107,7 +2107,7 @@ public sealed class PreToolCallContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
@@ -2172,7 +2172,7 @@ public sealed class PostToolCallContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("tool_call")]
     public required ToolCall ToolCall { get; set; }
@@ -2238,7 +2238,7 @@ public sealed class OutputContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("output")]
     public required Output Output { get; set; }
@@ -2303,7 +2303,7 @@ public sealed class AgentShutdownContext : IAgentContext
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 
     [JsonPropertyName("summary")]
     public required Summary Summary { get; set; }
@@ -2373,7 +2373,7 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Trace? Trace { get; set; }
+    public TraceContext? Trace { get; set; }
 
     /// <summary>
     /// Registration index of the interceptor whose verdict won aggregation or whose
@@ -2454,7 +2454,7 @@ public sealed class VerdictProjection
 
     [JsonPropertyName("evidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Evidence? Evidence { get; set; }
+    public VerdictEvidence? Evidence { get; set; }
 
     [JsonPropertyName("result_labels")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2491,7 +2491,7 @@ public sealed class ApprovalPresence {}
 /// (§4.5, §10.3).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class Trace
+public sealed class TraceContext
 {
     [JsonPropertyName("trace_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2569,7 +2569,7 @@ public sealed class HostDeclaration
 {
     [JsonPropertyName("configuration")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Configuration? Configuration { get; set; }
+    public HostConfiguration? Configuration { get; set; }
 
     /// <summary>
     /// Ordered: array order is dispatch order. REQUIRED, so an empty-deny host
@@ -2610,7 +2610,7 @@ public sealed class HostDeclaration
 
     [JsonPropertyName("host")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Host? Host { get; set; }
+    public HostInfo? Host { get; set; }
 
     /// <summary>
     /// The declared surface (§13.1) in file form. OPTIONAL: when absent the host's
@@ -2628,7 +2628,7 @@ public sealed class HostDeclaration
     /// </summary>
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Extensions? Extensions { get; set; }
+    public ExtensionData? Extensions { get; set; }
 }
 
 /// <summary>
@@ -2636,7 +2636,7 @@ public sealed class HostDeclaration
 /// the specification already names and fail closed.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class Configuration
+public sealed class HostConfiguration
 {
     /// <summary>
     /// §8.
@@ -2844,7 +2844,7 @@ public sealed class Binding
 /// OPTIONAL and informative; never checked against code.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class Host
+public sealed class HostInfo
 {
     /// <summary>
     /// Lowercase host identifier, 1 to 64 characters.

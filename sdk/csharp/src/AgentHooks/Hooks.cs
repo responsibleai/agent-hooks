@@ -213,7 +213,7 @@ public sealed record HookVerdict(
     string? Message,
     IReadOnlyList<Draft.WarningProjection> Warnings,
     IReadOnlyList<string> ResultLabels,
-    Draft.Evidence? Evidence,
+    Draft.VerdictEvidence? Evidence,
     bool IsLiftable,
     JsonElement Raw);
 

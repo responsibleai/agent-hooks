@@ -34,6 +34,19 @@ const BUILT_IN_MODELS: Readonly<Record<string, string>> = {
   JsonObject: "JsonObject",
 };
 
+/**
+ * C#-only names for TypeSpec declarations whose names collide with common .NET
+ * types (CS0104 under typical global usings). Schema and wire names are unchanged.
+ */
+const CSHARP_NAMES: Readonly<Record<string, string>> = {
+  Configuration: "HostConfiguration",
+  Evidence: "VerdictEvidence",
+  Extensions: "ExtensionData",
+  Host: "HostInfo",
+  InputRequest: "AgentInputRequest",
+  Trace: "TraceContext",
+};
+
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
   return type.kind === "Union" ? ef.getNullableUnionInnerType(type) : undefined;
@@ -81,6 +94,7 @@ function contracts(program: Program) {
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
+  const renamed = new Set<string>();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
     const inner = nullableInner(type);
@@ -101,7 +115,9 @@ function contracts(program: Program) {
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.name;
+    const sourceName = type.namespace === namespace && type.name && Object.hasOwn(CSHARP_NAMES, type.name)
+      ? CSHARP_NAMES[type.name] : type.name;
+    if (type.name && sourceName !== type.name) renamed.add(type.name);
     const baseName = policy.getName(
       templateArguments
         ? `${sourceName}${templateArguments.map((arg) => {
@@ -142,6 +158,8 @@ function contracts(program: Program) {
     if (!type.name) throw new Error("Unsupported unnamed JSON Schema contract root.");
     visit(type, type.name);
   }
+  const unusedRenames = Object.keys(CSHARP_NAMES).filter((name) => !renamed.has(name));
+  if (unusedRenames.length) throw new Error(`Unused C# name overrides: ${unusedRenames.join(", ")}`);
   const handlers = new Map<string, { iface: Interface; operations: [Operation, string][] }>();
   for (const iface of namespace.interfaces.values()) {
     const interfaceName = `I${policy.getName(iface.name, "class")}`;
