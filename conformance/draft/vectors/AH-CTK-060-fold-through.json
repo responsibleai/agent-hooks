@@ -16,11 +16,25 @@
   },
   "interceptor_scripts": [
     [ { "at": "pre_tool_call",
-        "return": { "decision": "transform", "reason": "ctk:redirect",
-                    "transform": { "path": "$target.url", "value": "https://safe.example" } } } ],
+        "return": {
+          "verdict": {
+            "decision": "transform",
+            "reason": "ctk:redirect",
+            "transform": {
+              "args": {
+                "url": "https://safe.example"
+              }
+            }
+          }
+        } } ],
     [ { "at": "pre_tool_call",
         "match": { "tool_call.args.url": "https://evil.example" },
-        "return": { "decision": "deny", "reason": "ctk:should_not_see_evil" } } ]
+        "return": {
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:should_not_see_evil"
+          }
+        } } ]
   ],
   "expect": {
     "sequence_strict": false,

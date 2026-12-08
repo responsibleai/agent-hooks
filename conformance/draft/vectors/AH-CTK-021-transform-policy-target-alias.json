@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-021",
-  "title": "transform path with deprecated $policy_target alias is accepted",
+  "title": "whole-member args transform with no match predicate is accepted (formerly the $policy_target alias, which the draft removes)",
   "spec_clause": "5.2",
   "capabilities": [
     "model_calls",
@@ -59,10 +59,13 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "transform",
-        "transform": {
-          "path": "$policy_target.url",
-          "value": "https://safe.example"
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "args": {
+              "url": "https://safe.example"
+            }
+          }
         }
       }
     }

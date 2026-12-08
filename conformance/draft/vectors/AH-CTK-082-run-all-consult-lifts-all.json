@@ -55,9 +55,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:approval-a",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:approval-a",
+            "approval": {}
+          }
         }
       }
     ],
@@ -65,9 +67,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:approval-b",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:approval-b",
+            "approval": {}
+          }
         }
       }
     ]

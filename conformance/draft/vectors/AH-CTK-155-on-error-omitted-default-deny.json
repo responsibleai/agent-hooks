@@ -84,8 +84,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "reason": "ctk:second-ran"
+          "verdict": {
+            "decision": "allow",
+            "reason": "ctk:second-ran"
+          }
         }
       }
     ]
