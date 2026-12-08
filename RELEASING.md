@@ -21,7 +21,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    version. A vector marked `introduced_in: draft` gets `X.Y` in the copy;
    earlier markers stay as they are. Every draft vector must carry
    `introduced_in`; the draft source keeps `draft` after the cut, which the
-   schema-lint check accepts while the `X.Y` copy names `X.Y`. The cutter rewrites
+   schema-lint check accepts while the `X.Y` copy names `X.Y`. Before the
+   next cut, add `X.Y` to `IntroducedIn` in
+   `conformance/draft/schema/src/vectors.tsp`, regenerate, and mark those
+   draft vectors `X.Y`. Otherwise the next cut copies them as introduced in
+   the newer version, and schema-lint rejects the false marker. The cutter rewrites
    `host_declaration.spec` when it equals `agent-hooks/draft`, even in
    refusal vectors. A missing or unsupported version stays that way so
    the numbered loader sees the intended error. The cutter compiles the

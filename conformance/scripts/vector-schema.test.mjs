@@ -200,8 +200,27 @@ test("introduced_in check follows the cut lifecycle and rejects false markers", 
   }).join(), /introduced_in 0\.1 but first ships in 0\.2/);
   assert.match(errors({ "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft") }).join(),
     /marked draft but ships in 0\.1 as introduced_in \(absent\)/);
+  // A second cut of a vector still marked draft: the 0.3 copy falsely claims 0.3.
+  const second = errors({
+    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "draft"),
+    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.3"),
+  }).join("\n");
+  assert.match(second, /marked draft but already ships in 0\.2; mark it 0\.2 before cutting 0\.3/);
+  assert.match(second, /0\.3 ships it as introduced_in 0\.3, but it first ships in 0\.2/);
+  // The same second cut after the draft source was marked 0.2 is valid.
+  assert.deepEqual(errors({
+    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+  }), []);
+  assert.match(errors({
+    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.3"),
+  }).join(), /0\.3 ships it as introduced_in 0\.3, but it first ships in 0\.2/);
   assert.match(errors({
     "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft"),
     "0.2/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
-  }).join(), /marked draft but ships in 0\.2 as introduced_in 0\.1/);
+  }).join(), /marked draft but already ships in 0\.1/);
 });

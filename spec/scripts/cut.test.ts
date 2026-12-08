@@ -101,6 +101,29 @@ test("the conformance introduced_in check accepts a fresh cut and still rejects 
     ["AH-CTK-003.json: introduced_in 0.8 but first ships in no released bundle"]);
 });
 
+test("the conformance introduced_in check rejects a second cut of a vector still marked draft", t => {
+  const f = fixture(t);
+  const conformance = join(f.root, "conformance");
+  f.retry();
+  cut(f.root, "0.9", date);
+  assert.equal(JSON.parse(text(join(f.root, "conformance/0.9/vectors/AH-CTK-001.json"))).introduced_in, "0.9");
+  assert.deepEqual(introducedInErrors(conformance), [
+    "AH-CTK-001.json: marked draft but already ships in 0.8; mark it 0.8 before cutting 0.9",
+    "AH-CTK-001.json: 0.9 ships it as introduced_in 0.9, but it first ships in 0.8",
+  ]);
+});
+
+test("the conformance introduced_in check accepts a second cut after the draft source is marked", t => {
+  const f = fixture(t);
+  const conformance = join(f.root, "conformance");
+  f.retry();
+  put(f.schema, JSON.stringify({ ...f.grammar, $defs: { Version: { enum: ["draft", "0.1", "0.8"] } } }));
+  put(f.vector, '{"payload":"draft","introduced_in":"0.8"}');
+  cut(f.root, "0.9", date);
+  assert.equal(JSON.parse(text(join(f.root, "conformance/0.9/vectors/AH-CTK-001.json"))).introduced_in, "0.8");
+  assert.deepEqual(introducedInErrors(conformance), []);
+});
+
 test("reject malformed inputs before publishing or leaving scratch files", t => {
   const f = fixture(t);
   for (const v of ["draft", "0.١", "0.2.0", "02.1"]) assert.throws(() => cut(f.root, v, date), /MAJOR.MINOR/);

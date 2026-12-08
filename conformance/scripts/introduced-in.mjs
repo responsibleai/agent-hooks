@@ -21,10 +21,13 @@ function vectors(dir) {
 // under `conformance` (conformance/<MAJOR.MINOR>/vectors) and returns the errors.
 //
 // A released-version harness runs every vector not marked draft, so a release
-// marker must name the first bundle that actually ships the vector. A draft
-// marker may stay on a vector that a cut has already copied into a bundle:
-// the cutter rewrites the marker only in the copy, so it is accepted when the
-// copy names that bundle's own version.
+// marker must name the first bundle that actually ships the vector, and every
+// bundle's copy must name that same first release. A draft marker may stay on
+// a vector that only one cut has copied: the cutter rewrites the marker only in
+// the copy, which then names that bundle's own version. A second cut of a
+// vector still marked draft would make the later copy claim its own version as
+// the first release, so that is rejected; mark the draft source with the first
+// release before the next cut.
 export function introducedInErrors(conformance) {
   const released = readdirSync(conformance, { withFileTypes: true })
     .filter((e) => e.isDirectory() && releasedVersion.test(e.name)
@@ -35,19 +38,26 @@ export function introducedInErrors(conformance) {
   const errors = [];
   for (const { name, key, since } of vectors(path.join(conformance, "draft", "vectors"))) {
     const shipped = released.filter(([, ids]) => ids.has(key));
+    const first = shipped[0]?.[0];
     if (since === "draft") {
-      for (const [version, ids] of shipped) {
-        const copy = ids.get(key);
-        if (copy !== version) {
-          errors.push(`${name}: marked draft but ships in ${version} as introduced_in ${copy ?? "(absent)"}`);
-        }
+      if (shipped.length > 1) {
+        errors.push(`${name}: marked draft but already ships in ${first}; mark it ${first} before cutting ${shipped[1][0]}`);
       }
     } else if (typeof since === "string" && releasedVersion.test(since)) {
-      const [first, ids] = shipped[0] ?? [];
       if (first !== since) {
         errors.push(`${name}: introduced_in ${since} but first ships in ${first ?? "no released bundle"}`);
-      } else if (ids.get(key) !== undefined && ids.get(key) !== since) {
-        errors.push(`${name}: introduced_in ${since} but ${since} ships it as introduced_in ${ids.get(key)}`);
+        continue;
+      }
+    } else {
+      continue;
+    }
+    // The 0.1 bundle predates the marker, so an absent copy marker is accepted.
+    for (const [version, ids] of shipped) {
+      const copy = ids.get(key);
+      if (copy !== undefined && copy !== first) {
+        errors.push(`${name}: ${version} ships it as introduced_in ${copy}, but it first ships in ${first}`);
+      } else if (copy === undefined && since === "draft") {
+        errors.push(`${name}: marked draft but ships in ${version} as introduced_in (absent)`);
       }
     }
   }
