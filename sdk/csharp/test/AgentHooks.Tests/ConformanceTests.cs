@@ -17,7 +17,7 @@ public sealed class ConformanceTests
     /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];
 
-    /// <summary>Known failures, each tracked by a fix later in the stack; an entry that starts passing fails the test.</summary>
+    /// <summary>Known failures, an entry that starts passing fails the test.</summary>
     private static readonly Dictionary<string, string> Stale = new()
     {
     };
