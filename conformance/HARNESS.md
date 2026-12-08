@@ -115,7 +115,8 @@ vectors still need migration from the released format:
   and the `$target`/`$policy_target` roots are not part of the draft.
 - A negative rule sets `return_invalid: true`; its `return` is meant to
   fail the hook's response schema (a transform at a non-transform hook,
-  a transform naming another hook's member, an unknown envelope member).
+  a transform naming another hook's member, an unknown envelope member,
+  a `host_warning:*` warning reason).
   The vector schema exempts a marked `return` from the per-hook check
   but does not verify that it is invalid.
   The host reports `host_error:verdict_invalid` and applies the binding's
@@ -474,9 +475,7 @@ is pinned by per-SDK unit tests instead:
   `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
   `sdk/go/agenthooks/declaration_test.go`).
 - **Failure posture details a vector cannot express (§6.3.1, §7)**:
-  an interceptor that emits a `host_warning:*` warning reason (the
-  vector schema's verdict or hook-response reference forbids the prefix,
-  so the §5 rejection is a per-SDK gate test); the code registration API's
+  the code registration API's
   per-registration `on_error` with its `deny` default (vectors set
   the posture through a document only); the managed interceptor's
   cleanup-before-`timeout` ordering and the resolved bound it
