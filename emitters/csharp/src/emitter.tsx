@@ -98,7 +98,7 @@ function contracts(program: Program) {
     if (names.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
     const sourceName = type.name;
-    const name = policy.getName(
+    const typeName = policy.getName(
       templateArguments
         ? `${sourceName}${templateArguments.map((arg) => {
           if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
@@ -107,6 +107,7 @@ function contracts(program: Program) {
         : sourceName || hint,
       "class",
     );
+    const name = type.kind === "Union" ? `I${typeName}` : typeName;
     if (usedNames.has(name)) throw new Error(`Duplicate C# contract name: ${name}`);
     usedNames.add(name);
     if (type.kind === "Enum") {

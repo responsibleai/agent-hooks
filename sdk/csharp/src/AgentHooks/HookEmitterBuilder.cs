@@ -214,10 +214,10 @@ public sealed partial class HookEmitterBuilder
     }
 
     /// <summary>Sets a typed approval resolver delegate consulted for liftable denies (§9).</summary>
-    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.ApprovalResolution" />.</param>
+    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.IApprovalResolution" />.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="resolver" /> is <see langword="null" />.</exception>
-    public HookEmitterBuilder WithApprovalResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> resolver)
+    public HookEmitterBuilder WithApprovalResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>> resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         return WithApprovalResolver(new TypedResolver(resolver));
@@ -322,7 +322,7 @@ public sealed partial class HookEmitterBuilder
         public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) => fn(call, cancellationToken);
     }
 
-    internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> handler) : IRawApprovalResolver
+    internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>> handler) : IRawApprovalResolver
     {
         public async Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
             ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));

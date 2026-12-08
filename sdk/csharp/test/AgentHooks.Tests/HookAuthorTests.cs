@@ -263,9 +263,9 @@ public sealed class HookAuthorTests
         Assert.True(liftable.Verdict.IsLiftable);
     }
 
-    private sealed class DecisionResolver(Func<Draft.ApprovalRequest, Draft.ApprovalResolution> decide) : Draft.IApprovalResolver
+    private sealed class DecisionResolver(Func<Draft.ApprovalRequest, Draft.IApprovalResolution> decide) : Draft.IApprovalResolver
     {
-        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.IApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(decide(request));
     }
 
