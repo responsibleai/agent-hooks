@@ -8,7 +8,12 @@
     "model_script": [ { "respond": { "content": "UNREACHED", "tool_calls": [], "finish_reason": "stop" } } ]
   },
   "interceptor_script": [
-    { "at": "agent_startup", "return": { "decision": "deny", "reason": "ctk:startup_blocked" } }
+    { "at": "agent_startup", "return": {
+      "verdict": {
+        "decision": "deny",
+        "reason": "ctk:startup_blocked"
+      }
+    } }
   ],
   "expect": {
     "sequence_strict": true,

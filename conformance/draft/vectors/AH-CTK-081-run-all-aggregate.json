@@ -55,10 +55,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "scrubbed"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "scrubbed"
+              }
+            }
           }
         }
       }
@@ -67,8 +70,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:blocked"
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:blocked"
+          }
         }
       }
     ],
@@ -76,12 +81,14 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:advisory"
-            }
-          ]
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:advisory"
+              }
+            ]
+          }
         }
       }
     ]

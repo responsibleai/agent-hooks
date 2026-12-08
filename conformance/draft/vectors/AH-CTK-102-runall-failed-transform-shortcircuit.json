@@ -1,49 +1,23 @@
 {
   "id": "AH-CTK-102",
-  "title": "run_all: a transform that fails to apply denies with host_error:transform_invalid and short-circuits the fold (§7.4)",
-  "spec_clause": "5.2, 7.4",
+  "title": "run_all: an output transform whose candidate request fails OutputRequest denies with host_error:transform_invalid and short-circuits the fold (§5.1.2.4, §7.4)",
+  "spec_clause": "5.1.2.4, 7.4",
   "part": "composition/sequential_run_all",
   "capabilities": [
-    "model_calls",
-    "tool_calls"
+    "model_calls"
   ],
   "composition": {
     "profile": "sequential/run_all"
   },
   "scenario": {
     "input": {
-      "content": "fetch",
+      "content": "say something",
       "role": "user"
     },
-    "tools": [
-      {
-        "name": "http_get",
-        "behavior": [
-          {
-            "return": "SECRET-RESULT"
-          }
-        ]
-      }
-    ],
     "model_script": [
       {
         "respond": {
-          "content": null,
-          "tool_calls": [
-            {
-              "id": "tc-1",
-              "name": "http_get",
-              "args": {
-                "url": "https://x"
-              }
-            }
-          ],
-          "finish_reason": "tool_calls"
-        }
-      },
-      {
-        "respond": {
-          "content": "done",
+          "content": "SECRET-RESULT",
           "tool_calls": [],
           "finish_reason": "stop"
         }
@@ -53,22 +27,28 @@
   "interceptor_scripts": [
     [
       {
-        "at": "pre_tool_call",
+        "at": "output",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.missing.deep.path",
-            "value": "x"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "output": {
+                "content": "x",
+                "ctk_unknown_member": true
+              }
+            }
           }
         }
       }
     ],
     [
       {
-        "at": "pre_tool_call",
+        "at": "output",
         "return": {
-          "decision": "allow",
-          "reason": "ctk:should-not-run"
+          "verdict": {
+            "decision": "allow",
+            "reason": "ctk:should-not-run"
+          }
         }
       }
     ]
@@ -77,18 +57,12 @@
     "sequence_strict": false,
     "interceptions": [
       {
-        "interception_point": "pre_tool_call"
+        "interception_point": "output"
       }
-    ],
-    "interceptions_absent": [
-      "post_tool_call"
-    ],
-    "tool_not_invoked": [
-      "http_get"
     ],
     "records": [
       {
-        "interception_point": "pre_tool_call",
+        "interception_point": "output",
         "assert": {
           "verdict.decision": "deny",
           "verdict.reason": "host_error:transform_invalid",
@@ -96,10 +70,7 @@
         }
       }
     ],
-    "run_outcome": "completed",
-    "run_outcome_by_posture": {
-      "posture": "tool_seam_host_error",
-      "outcomes": { "continue": "completed", "terminate": "blocked" }
-    }
+    "final_output": null,
+    "run_outcome": "blocked"
   }
 }

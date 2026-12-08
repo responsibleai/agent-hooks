@@ -24,8 +24,10 @@
     {
       "at": "output",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:output_blocked"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:output_blocked"
+        }
       }
     }
   ],

@@ -56,8 +56,10 @@
         "tool_call.name": "delete_files"
       },
       "return": {
-        "decision": "deny",
-        "reason": "ctk:dangerous_tool"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:dangerous_tool"
+        }
       }
     }
   ],
