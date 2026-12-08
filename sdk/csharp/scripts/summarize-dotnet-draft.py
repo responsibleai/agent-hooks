@@ -24,6 +24,7 @@ MARKER = "DRAFT_VECTOR_RESULT "
 ROOT = Path(__file__).resolve().parents[3]
 SYMBOLS = {"pass": "✔", "fail": "✖", "skip": "﹣"}
 MAX_DETAIL = 500
+MAX_SAMPLE = 5
 
 
 def one_line(text: str) -> str:
@@ -80,12 +81,23 @@ def collect(trx: Path, expected: dict[str, str]) -> dict[str, tuple[str, str]]:
         results[identity] = (status, one_line(detail or ""))
 
     if not expected or results.keys() != expected.keys():
-        missing = ", ".join(sorted(expected.keys() - results.keys())) or "none"
-        unexpected = ", ".join(sorted(results.keys() - expected.keys())) or "none"
+        missing = sorted(expected.keys() - results.keys())
+        unexpected = sorted(results.keys() - expected.keys())
         raise ValueError(
-            f"incomplete vector report (missing: {missing}; unexpected: {unexpected})"
+            f"incomplete vector report: {len(missing)} missing, "
+            f"{len(unexpected)} unexpected (missing: {sample(missing)}; "
+            f"unexpected: {sample(unexpected)})"
         )
     return results
+
+
+def sample(ids: list[str]) -> str:
+    """Keep mismatch diagnostics short enough to survive the detail cap."""
+    if not ids:
+        return "none"
+    shown = ", ".join(ids[:MAX_SAMPLE])
+    omitted = len(ids) - MAX_SAMPLE
+    return f"{shown}, … {omitted} more" if omitted > 0 else shown
 
 
 def counts(results: dict[str, tuple[str, str]]) -> dict[str, int]:
@@ -163,7 +175,14 @@ def main() -> int:
         print(log(results, titles))
         report = markdown(results, titles)
         code = 0
-    except (OSError, ET.ParseError, ValueError, KeyError, TypeError, AttributeError) as error:
+    except (
+        OSError,
+        ET.ParseError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as error:
         report = (
             f"### .NET draft vectors\n\nReport unavailable: {one_line(str(error))}\n"
         )

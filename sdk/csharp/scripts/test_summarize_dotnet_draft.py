@@ -142,6 +142,38 @@ class DraftSummaryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing or invalid vector metadata"):
             self.collect()
 
+    def test_mismatch_counts_survive_summary_detail_cap(self):
+        for number in range(1, 8):
+            self.add(f"AH-CTK-{900 + number}")
+        expected = {f"AH-CTK-{number:03d}": "" for number in range(1, 121)}
+        self.collect()
+        destination = Path(self.temporary.name) / "summary.md"
+        argv = ["summary", str(self.trx), "--summary", str(destination)]
+        with (
+            mock.patch("sys.argv", argv),
+            mock.patch.object(summary, "expected_vectors", return_value=expected),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(summary.main(), 1)
+        report = destination.read_text(encoding="utf-8")
+        self.assertIn("incomplete vector report: 120 missing, 7 unexpected", report)
+        self.assertIn(
+            "missing: AH-CTK-001, AH-CTK-002, AH-CTK-003, AH-CTK-004, AH-CTK-005,"
+            " … 115 more;",
+            report,
+        )
+        self.assertIn(
+            "unexpected: AH-CTK-901, AH-CTK-902, AH-CTK-903, AH-CTK-904,"
+            " AH-CTK-905, … 2 more)",
+            report,
+        )
+
+    def test_empty_inventory_is_an_error(self):
+        self.add("AH-CTK-001")
+        self.expected.clear()
+        with self.assertRaisesRegex(ValueError, "0 missing, 1 unexpected"):
+            self.collect()
+
     def test_inventory_uses_vector_ids_not_descriptive_filenames(self):
         directory = Path(self.temporary.name)
         (directory / "AH-CTK-001-basic-loop.json").write_text(
