@@ -55,7 +55,7 @@ Make normative changes in `draft/`. Edit schema shapes in
 `pnpm generate` at the repository root; the generator and its
 drift check target `draft/` by default.
 
-Released folders are immutable records of a release. The `change-class`
+Released folders are immutable records of a release. The `change-class` CI job
 fails a pull request that changes any `MAJOR.MINOR` folder
 that already exists on its base branch, with one exception: a new
 regular `.json` file under `<version>/schema/examples/<Type>/` may be
