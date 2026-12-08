@@ -22,8 +22,10 @@
     {
       "at": "input",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:input_blocked"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:input_blocked"
+        }
       }
     }
   ],

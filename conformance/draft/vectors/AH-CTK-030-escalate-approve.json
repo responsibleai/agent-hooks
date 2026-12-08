@@ -57,9 +57,11 @@
           "tool_call.name": "wire_transfer"
         },
         "return": {
-          "decision": "deny",
-          "reason": "ctk:requires_approval",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:requires_approval",
+            "approval": {}
+          }
         }
       }
     ],
@@ -67,7 +69,9 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ]

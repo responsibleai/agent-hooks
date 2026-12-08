@@ -84,10 +84,12 @@ Equivalent interfaces ship in `sdk/typescript/src/ctk/index.ts`,
 SDK CTK runs currently use `conformance/0.1/` and report against the
 released `agent-hooks/0.1` contract. The separate
 `conformance/draft/` suite tracks work on the next specification
-version and is validated by repository CI. The advisory `draft-tests`
-job runs every vector in `conformance/draft/` under the draft, including
-IDs also present in the released suite, and does not block the required
-0.1 SDK checks. It also runs version-boundary and draft-only runtime unit
+version and is validated by repository CI. The `draft-tests` job
+enforces that every vector in `conformance/draft/` validates against the
+draft vector schema and the draft's generated hook schemas: an invalid
+vector fails the job. Its SDK steps are advisory. They run every draft
+vector under the draft, including IDs also present in the released
+suite, and do not block the required 0.1 SDK checks. The job also runs version-boundary and draft-only runtime unit
 tests. Reference harnesses require an explicit specification version;
 their committed declaration/1.0 document names `agent-hooks/0.1`, and
 contexts follow the specification of the loaded emitter. A claim names a
