@@ -1,11 +1,14 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { introducedInErrors } from "./introduced-in.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const schemaDir = path.join(root, "spec", "draft", "schema", "generated");
@@ -149,38 +152,56 @@ test("every vector names a known introduced_in version", () => {
     expect: { interceptions: [], run_outcome: "completed" },
   };
   expectValidity(validate, vector, false, "missing introduced_in");
-  for (const version of ["0.1", "draft"]) {
+  // The enum grows at each release, so accept whatever it lists today.
+  const versions = vectorSchema.$defs.IntroducedIn.enum;
+  assert.ok(versions.includes("draft"), "IntroducedIn must list draft");
+  for (const version of versions) {
+    assert.match(version, /^(draft|(0|[1-9]\d*)\.(0|[1-9]\d*))$/);
     expectValidity(validate, { ...vector, introduced_in: version }, true, version);
   }
-  for (const version of ["", "0.2", "Draft", null]) {
+  for (const version of ["", "Draft", "v0.1", "0.1.0", 0.1, null]) {
     expectValidity(validate, { ...vector, introduced_in: version }, false, String(version));
   }
 });
 
-// A harness under a released version runs every selected vector unless it is
-// marked draft, so a vector absent from every released bundle must say so.
-test("introduced_in matches the released bundles", async () => {
-  const conformance = path.join(root, "conformance");
-  const released = new Map();
-  for (const entry of await readdir(conformance, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/^\d+\.\d+$/.test(entry.name)) continue;
-    const dir = path.join(conformance, entry.name, "vectors");
-    const ids = new Set();
-    for (const name of await readdir(dir)) {
-      if (name.endsWith(".json")) ids.add(JSON.parse(await readFile(path.join(dir, name), "utf8")).id);
-    }
-    released.set(entry.name, ids);
+test("introduced_in matches the released bundles", () => {
+  assert.deepEqual(introducedInErrors(path.join(root, "conformance")), []);
+});
+
+function bundleTree(t, files) {
+  const dir = mkdtempSync(path.join(tmpdir(), "introduced-in-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [file, vector] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), JSON.stringify(vector));
   }
-  assert.ok(released.size > 0, "no released conformance bundles found");
-  const dir = path.join(conformance, "draft", "vectors");
-  for (const name of (await readdir(dir)).filter((n) => /^AH-CTK-.*\.json$/.test(n))) {
-    const { id, introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
-    if (since === "draft") {
-      for (const [version, ids] of released) {
-        assert.ok(!ids.has(id), `${name}: marked draft but ships in ${version}`);
-      }
-    } else {
-      assert.ok(released.get(since)?.has(id), `${name}: introduced_in ${since} but not in that released bundle`);
-    }
-  }
+  return dir;
+}
+
+test("introduced_in check follows the cut lifecycle and rejects false markers", (t) => {
+  const v = (id, since) => ({ id, ...(since === undefined ? {} : { introduced_in: since }) });
+  const legacy = { "0.1/vectors/AH-CTK-001.json": v("AH-CTK-001") };
+  // After a cut to 0.2: the draft source keeps draft, its copy names 0.2.
+  const cut = bundleTree(t, {
+    ...legacy,
+    "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
+    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "draft"),
+    "draft/vectors/AH-CTK-003.json": v("AH-CTK-003", "draft"),
+    "0.2/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
+    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+  });
+  assert.deepEqual(introducedInErrors(cut), []);
+  const errors = (files) => introducedInErrors(bundleTree(t, { ...legacy, ...files }));
+  assert.match(errors({ "draft/vectors/AH-CTK-178.json": v("AH-CTK-178", "0.1") }).join(),
+    /introduced_in 0\.1 but first ships in no released bundle/);
+  assert.match(errors({
+    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.1"),
+    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
+  }).join(), /introduced_in 0\.1 but first ships in 0\.2/);
+  assert.match(errors({ "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft") }).join(),
+    /marked draft but ships in 0\.1 as introduced_in \(absent\)/);
+  assert.match(errors({
+    "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft"),
+    "0.2/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
+  }).join(), /marked draft but ships in 0\.2 as introduced_in 0\.1/);
 });
