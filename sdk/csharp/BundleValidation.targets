@@ -1,0 +1,614 @@
+<Project>
+  <UsingTask TaskName="ValidateAgentHooksBundleTask"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <RepoRoot ParameterType="System.String" Required="true" />
+      <Bundle ParameterType="System.String" Required="true" />
+      <GeneratedContractsDir ParameterType="System.String" Required="true" />
+      <RequireConformanceVectors ParameterType="System.Boolean" />
+      <InputFingerprint ParameterType="System.String" Output="true" />
+      <OutputFingerprint ParameterType="System.String" Output="true" />
+      <BundleFingerprint ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public sealed class ValidateAgentHooksBundleTask : Task
+{
+    private static readonly Regex BundlePattern = new Regex(@"^(draft|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$", RegexOptions.Compiled);
+    private static readonly Regex WireSpecPattern = new Regex(@"agent-hooks/(draft|(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))", RegexOptions.Compiled);
+    private static readonly Regex SchemaUriPattern = new Regex(@"https://responsibleai\.github\.io/agent-hooks/schema/(draft|v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))/", RegexOptions.Compiled);
+
+    private static readonly string[] AuthoritativeSchemas =
+    {
+        "AgentContext",
+        "AgentShutdownHookResponse",
+        "AgentShutdownRequest",
+        "AgentStartupHookResponse",
+        "AgentStartupRequest",
+        "ApprovalRequest",
+        "ApprovalResolution",
+        "DeclarationErrorCode",
+        "HostDeclaration",
+        "HostErrorReason",
+        "HostWarningReason",
+        "InputHookResponse",
+        "InputRequest",
+        "InterceptionPoint",
+        "InterceptionRecord",
+        "OutputHookResponse",
+        "OutputRequest",
+        "PostModelCallRequest",
+        "PostModelHookResponse",
+        "PostToolCallRequest",
+        "PostToolHookResponse",
+        "PreModelCallRequest",
+        "PreModelHookResponse",
+        "PreToolCallRequest",
+        "PreToolHookResponse",
+    };
+
+    private static readonly HashSet<string> RootSpecSchemas = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "AgentShutdownRequest",
+        "AgentStartupRequest",
+        "HostDeclaration",
+        "InputRequest",
+        "OutputRequest",
+        "PostModelCallRequest",
+        "PostToolCallRequest",
+        "PreModelCallRequest",
+        "PreToolCallRequest",
+    };
+
+    private static readonly string[] GeneratedContractFiles =
+    {
+        "Enums.g.cs",
+        "Hooks.g.cs",
+        "Models.g.cs",
+        "Points.g.cs",
+        "Responses.g.cs",
+    };
+
+    [Required] public string RepoRoot { get; set; }
+    [Required] public string Bundle { get; set; }
+    [Required] public string GeneratedContractsDir { get; set; }
+    public bool RequireConformanceVectors { get; set; }
+    [Output] public string InputFingerprint { get; set; }
+    [Output] public string OutputFingerprint { get; set; }
+    [Output] public string BundleFingerprint { get; set; }
+
+    public override bool Execute()
+    {
+        if (string.IsNullOrEmpty(Bundle) || !BundlePattern.IsMatch(Bundle))
+        {
+            Log.LogError("Invalid AgentHooksSpecBundle '" + Bundle + "'. Expected 'draft' or MAJOR.MINOR (for example, '0.8').");
+            return false;
+        }
+
+        var repoRoot = Path.GetFullPath(RepoRoot);
+        var specRoot = Path.Combine(repoRoot, "spec", Bundle);
+        var srcDir = Path.Combine(specRoot, "schema", "src");
+        var generatedSchemaDir = Path.Combine(specRoot, "schema", "generated");
+        var emitterSrcDir = Path.Combine(repoRoot, "emitters", "csharp", "src");
+        var contractsDir = Path.GetFullPath(GeneratedContractsDir);
+
+        var expectedWire = "agent-hooks/" + Bundle;
+        var expectedUriSegment = Bundle == "draft" ? "draft" : "v" + Bundle;
+        var expectedBaseUri = "https://responsibleai.github.io/agent-hooks/schema/" + expectedUriSegment + "/";
+
+        if (!File.Exists(Path.Combine(srcDir, "main.tsp")))
+        {
+            Log.LogError("Spec bundle 'spec/" + Bundle + "' is missing '" + Path.Combine(srcDir, "main.tsp") + "'.");
+            return false;
+        }
+        if (!Directory.Exists(generatedSchemaDir))
+        {
+            Log.LogError("Spec bundle 'spec/" + Bundle + "' is missing schema directory '" + generatedSchemaDir + "'.");
+            return false;
+        }
+
+        var missingSchemas = AuthoritativeSchemas
+            .Where(name => !File.Exists(Path.Combine(generatedSchemaDir, name + ".json")))
+            .ToList();
+        if (missingSchemas.Count > 0)
+        {
+            Log.LogError("Spec bundle 'spec/" + Bundle + "' is missing authoritative schema file(s): " + string.Join(", ", missingSchemas) + ".");
+            return false;
+        }
+
+        var actualSchemaNames = Directory.EnumerateFiles(generatedSchemaDir, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(p => Path.GetFileNameWithoutExtension(p))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+        var unexpectedSchemas = actualSchemaNames.Except(AuthoritativeSchemas, StringComparer.Ordinal).ToList();
+        if (unexpectedSchemas.Count > 0)
+        {
+            Log.LogError("Spec bundle 'spec/" + Bundle + "' has unexpected schema file(s) outside the authoritative set: " + string.Join(", ", unexpectedSchemas) + ".");
+            return false;
+        }
+
+        foreach (var schemaName in AuthoritativeSchemas)
+        {
+            var schemaPath = Path.Combine(generatedSchemaDir, schemaName + ".json");
+            var bytes = File.ReadAllBytes(schemaPath);
+            var text = Encoding.UTF8.GetString(bytes);
+
+            foreach (Match m in WireSpecPattern.Matches(text))
+            {
+                if (!string.Equals(m.Value, expectedWire, StringComparison.Ordinal))
+                {
+                    Log.LogError("Schema '" + schemaPath + "' carries foreign wire version '" + m.Value + "'; expected '" + expectedWire + "' only.");
+                    return false;
+                }
+            }
+            foreach (Match m in SchemaUriPattern.Matches(text))
+            {
+                if (!string.Equals(m.Groups[1].Value, expectedUriSegment, StringComparison.Ordinal))
+                {
+                    Log.LogError("Schema '" + schemaPath + "' carries foreign schema URI '" + m.Value + "'; expected '" + expectedBaseUri + "'.");
+                    return false;
+                }
+            }
+
+            XElement root;
+            try
+            {
+                root = ParseJsonXml(bytes);
+            }
+            catch (Exception ex)
+            {
+                Log.LogError("Schema '" + schemaPath + "' is invalid JSON: " + ex.Message);
+                return false;
+            }
+            if ((string)root.Attribute("type") != "object")
+            {
+                Log.LogError("Schema '" + schemaPath + "' root must be a JSON object.");
+                return false;
+            }
+
+            var expectedId = expectedBaseUri + schemaName + ".json";
+            var idEl = FindObjectProperty(root, "$id");
+            var actualId = idEl != null && (string)idEl.Attribute("type") == "string" ? idEl.Value : null;
+            if (!string.Equals(actualId, expectedId, StringComparison.Ordinal))
+            {
+                Log.LogError("Schema '" + schemaPath + "' has $id '" + (actualId ?? "<missing>") + "'; expected '" + expectedId + "'.");
+                return false;
+            }
+
+            var specConsts = new List<KeyValuePair<string, string>>();
+            CollectSpecMembers(root, "$", specConsts);
+            foreach (var entry in specConsts)
+            {
+                if (!string.Equals(entry.Value, expectedWire, StringComparison.Ordinal))
+                {
+                    Log.LogError("Schema '" + schemaPath + "' at '" + entry.Key + "' pins spec '" + (entry.Value ?? "<missing>") + "'; expected '" + expectedWire + "'.");
+                    return false;
+                }
+            }
+            if (RootSpecSchemas.Contains(schemaName))
+            {
+                if (!specConsts.Any(s => s.Key == "$.properties.spec"))
+                {
+                    Log.LogError("Schema '" + schemaPath + "' is missing root '$.properties.spec.const' == '" + expectedWire + "'.");
+                    return false;
+                }
+            }
+            else if (schemaName == "AgentContext")
+            {
+                var nestedCount = specConsts.Count(s => s.Key.StartsWith("$.$defs.", StringComparison.Ordinal));
+                if (nestedCount != 8)
+                {
+                    Log.LogError("Schema '" + schemaPath + "' expected 8 nested '$defs.*.properties.spec' discriminators, found " + nestedCount + ".");
+                    return false;
+                }
+            }
+        }
+
+        if (RequireConformanceVectors)
+        {
+            var vectorsDir = Path.Combine(repoRoot, "conformance", Bundle, "vectors");
+            if (!Directory.Exists(vectorsDir) || !Directory.EnumerateFiles(vectorsDir, "AH-CTK-*.json").Any())
+            {
+                Log.LogError("Conformance vectors for bundle '" + Bundle + "' are missing in '" + vectorsDir + "'.");
+                return false;
+            }
+        }
+
+        if (!Directory.Exists(contractsDir))
+        {
+            var hint = Bundle == "draft"
+                ? "Run 'pnpm generate' from the repository root."
+                : "Run 'pnpm --dir sdk/csharp run generate:bundle -- " + Bundle + "' first.";
+            Log.LogError("Generated C# contracts directory '" + contractsDir + "' for spec bundle '" + Bundle + "' is missing. " + hint);
+            return false;
+        }
+
+        var allowedEntries = new HashSet<string>(GeneratedContractFiles, StringComparer.Ordinal);
+        if (Bundle != "draft") allowedEntries.Add("bundle-manifest.json");
+        var unexpectedEntries = Directory.EnumerateFileSystemEntries(contractsDir)
+            .Select(p => Path.GetFileName(p))
+            .Where(name => !allowedEntries.Contains(name))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+        if (unexpectedEntries.Count > 0)
+        {
+            Log.LogError("Generated contracts directory '" + contractsDir + "' contains unexpected entry(s): " + string.Join(", ", unexpectedEntries) + ".");
+            return false;
+        }
+
+        var expectedHeaderLine = "// Generated from spec/" + Bundle + "/schema/src/. Do not edit by hand.";
+        foreach (var file in GeneratedContractFiles)
+        {
+            var path = Path.Combine(contractsDir, file);
+            if (!File.Exists(path))
+            {
+                var hint = Bundle == "draft"
+                    ? "Run 'pnpm generate' from the repository root."
+                    : "Run 'pnpm --dir sdk/csharp run generate:bundle -- " + Bundle + "' first.";
+                Log.LogError("Generated C# contract '" + path + "' for spec bundle '" + Bundle + "' is missing. " + hint);
+                return false;
+            }
+            var content = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n");
+            if (content.IndexOf(expectedHeaderLine, StringComparison.Ordinal) < 0)
+            {
+                Log.LogError("Generated C# contract '" + path + "' is missing expected header '" + expectedHeaderLine + "'.");
+                return false;
+            }
+            foreach (Match m in WireSpecPattern.Matches(content))
+            {
+                if (!string.Equals(m.Value, expectedWire, StringComparison.Ordinal))
+                {
+                    Log.LogError("Generated C# contract '" + path + "' carries foreign wire version '" + m.Value + "'; expected '" + expectedWire + "' only.");
+                    return false;
+                }
+            }
+            if (file == "Models.g.cs" && content.IndexOf("get { return \"" + expectedWire + "\"; }", StringComparison.Ordinal) < 0)
+            {
+                Log.LogError("Generated C# contract '" + path + "' does not emit expected wire getter for '" + expectedWire + "'.");
+                return false;
+            }
+        }
+
+        InputFingerprint = ComputeInputFingerprint(repoRoot, Bundle, srcDir, generatedSchemaDir, emitterSrcDir);
+        OutputFingerprint = ComputeOutputFingerprint(Bundle, contractsDir);
+        BundleFingerprint = Sha256Utf8("agent-hooks-csharp-bundle-v1\n" + Bundle + "\n" + InputFingerprint + "\n" + OutputFingerprint + "\n");
+
+        if (Bundle != "draft")
+        {
+            var expectedContractsDir = Path.GetFullPath(Path.Combine(repoRoot, "sdk", "csharp", "src", "AgentHooks.Contracts", "obj", "Generated", Bundle));
+            if (!string.Equals(contractsDir, expectedContractsDir, StringComparison.Ordinal))
+            {
+                Log.LogError("Generated contracts for numbered bundle '" + Bundle + "' must live in owned directory '" + expectedContractsDir + "', not '" + contractsDir + "'.");
+                return false;
+            }
+            var manifestPath = Path.Combine(contractsDir, "bundle-manifest.json");
+            if (!File.Exists(manifestPath))
+            {
+                Log.LogError("Missing provenance manifest '" + manifestPath + "' for spec bundle '" + Bundle + "'. Run 'pnpm --dir sdk/csharp run generate:bundle -- " + Bundle + "'.");
+                return false;
+            }
+            var manifestRoot = ParseJsonXml(File.ReadAllBytes(manifestPath));
+            var mBundle = ReadStringProperty(manifestRoot, "bundle");
+            var mSpec = ReadStringProperty(manifestRoot, "specVersion");
+            var mIn = ReadStringProperty(manifestRoot, "inputFingerprint");
+            var mOut = ReadStringProperty(manifestRoot, "outputFingerprint");
+            if (!string.Equals(mBundle, Bundle, StringComparison.Ordinal) || !string.Equals(mSpec, expectedWire, StringComparison.Ordinal))
+            {
+                Log.LogError("Provenance manifest '" + manifestPath + "' is for '" + mBundle + "/" + mSpec + "', expected '" + Bundle + "/" + expectedWire + "'.");
+                return false;
+            }
+            if (!string.Equals(mIn, InputFingerprint, StringComparison.Ordinal))
+            {
+                Log.LogError("Generated C# contracts for spec bundle '" + Bundle + "' are stale: spec/schema/emitter inputs changed since generation. Re-run 'pnpm --dir sdk/csharp run generate:bundle -- " + Bundle + "'.");
+                return false;
+            }
+            if (!string.Equals(mOut, OutputFingerprint, StringComparison.Ordinal))
+            {
+                Log.LogError("Generated C# contracts in '" + contractsDir + "' do not match their recorded output fingerprint. Re-run 'pnpm --dir sdk/csharp run generate:bundle -- " + Bundle + "'.");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static XElement ParseJsonXml(byte[] bytes)
+    {
+        using (var reader = JsonReaderWriterFactory.CreateJsonReader(bytes, XmlDictionaryReaderQuotas.Max))
+        {
+            return XDocument.Load(reader).Root;
+        }
+    }
+
+    private static string JsonKey(XElement el)
+    {
+        var itemAttr = el.Attribute("item");
+        return itemAttr != null ? itemAttr.Value : el.Name.LocalName;
+    }
+
+    private static XElement FindObjectProperty(XElement obj, string name)
+    {
+        if ((string)obj.Attribute("type") != "object") return null;
+        foreach (var child in obj.Elements())
+        {
+            if (string.Equals(JsonKey(child), name, StringComparison.Ordinal))
+                return child;
+        }
+        return null;
+    }
+
+    private static string ReadStringProperty(XElement obj, string name)
+    {
+        var el = FindObjectProperty(obj, name);
+        return el != null && (string)el.Attribute("type") == "string" ? el.Value : null;
+    }
+
+    private static void CollectSpecMembers(XElement node, string path, List<KeyValuePair<string, string>> results)
+    {
+        var kind = (string)node.Attribute("type");
+        if (kind == "object")
+        {
+            foreach (var child in node.Elements())
+            {
+                var key = JsonKey(child);
+                if (key == "properties" && (string)child.Attribute("type") == "object")
+                {
+                    var specSchema = FindObjectProperty(child, "spec");
+                    if (specSchema != null && (string)specSchema.Attribute("type") == "object")
+                    {
+                        var constVal = ReadStringProperty(specSchema, "const");
+                        results.Add(new KeyValuePair<string, string>(path + ".properties.spec", constVal));
+                    }
+                }
+                CollectSpecMembers(child, path + "." + key, results);
+            }
+        }
+        else if (kind == "array")
+        {
+            var index = 0;
+            foreach (var item in node.Elements())
+            {
+                CollectSpecMembers(item, path + "[" + (index++) + "]", results);
+            }
+        }
+    }
+
+    private static string RelativePosixPath(string baseDir, string fullPath)
+    {
+        var root = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(fullPath);
+        if (!full.StartsWith(root, StringComparison.Ordinal))
+            throw new InvalidOperationException("Path '" + full + "' is outside root '" + root + "'.");
+        return full.Substring(root.Length).Replace('\\', '/');
+    }
+
+    private static string ComputeInputFingerprint(string repoRoot, string bundle, string srcDir, string schemaDir, string emitterSrcDir)
+    {
+        var files = new List<string>();
+        if (Directory.Exists(srcDir)) files.AddRange(Directory.EnumerateFiles(srcDir, "*.tsp", SearchOption.AllDirectories));
+        if (Directory.Exists(schemaDir)) files.AddRange(Directory.EnumerateFiles(schemaDir, "*.json", SearchOption.AllDirectories));
+        if (Directory.Exists(emitterSrcDir)) files.AddRange(Directory.EnumerateFiles(emitterSrcDir, "*.tsx", SearchOption.AllDirectories));
+
+        var ordered = files
+            .Select(full => new KeyValuePair<string, string>(RelativePosixPath(repoRoot, full), full))
+            .OrderBy(e => e.Key, StringComparer.Ordinal)
+            .ToList();
+
+        using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+        {
+            AppendUtf8(hash, "agent-hooks-csharp-input-v1\n" + bundle + "\n");
+            foreach (var entry in ordered)
+            {
+                var bytes = File.ReadAllBytes(entry.Value);
+                AppendUtf8(hash, entry.Key + "\0" + bytes.Length + "\n");
+                hash.AppendData(bytes, 0, bytes.Length);
+                AppendUtf8(hash, "\n");
+            }
+            return ToLowerHex(hash.GetHashAndReset());
+        }
+    }
+
+    private static string ComputeOutputFingerprint(string bundle, string contractsDir)
+    {
+        using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+        {
+            AppendUtf8(hash, "agent-hooks-csharp-output-v1\n" + bundle + "\n");
+            foreach (var file in GeneratedContractFiles)
+            {
+                var bytes = File.ReadAllBytes(Path.Combine(contractsDir, file));
+                AppendUtf8(hash, file + "\0" + bytes.Length + "\n");
+                hash.AppendData(bytes, 0, bytes.Length);
+                AppendUtf8(hash, "\n");
+            }
+            return ToLowerHex(hash.GetHashAndReset());
+        }
+    }
+
+    private static void AppendUtf8(IncrementalHash hash, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        hash.AppendData(bytes, 0, bytes.Length);
+    }
+
+    private static string Sha256Utf8(string text)
+    {
+        using (var sha = SHA256.Create())
+        {
+            return ToLowerHex(sha.ComputeHash(Encoding.UTF8.GetBytes(text)));
+        }
+    }
+
+    private static string ToLowerHex(byte[] bytes)
+    {
+        return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <UsingTask TaskName="VerifyAgentHooksAssemblyMetadataTask"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <AssemblyPaths ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <ExpectedBundle ParameterType="System.String" Required="true" />
+      <ExpectedFingerprint ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public sealed class VerifyAgentHooksAssemblyMetadataTask : Task
+{
+    [Required] public ITaskItem[] AssemblyPaths { get; set; }
+    [Required] public string ExpectedBundle { get; set; }
+    [Required] public string ExpectedFingerprint { get; set; }
+
+    public override bool Execute()
+    {
+        foreach (var item in AssemblyPaths)
+        {
+            var path = Path.GetFullPath(item.ItemSpec);
+            if (!File.Exists(path))
+            {
+                Log.LogError("Expected built assembly for spec bundle '" + ExpectedBundle + "' does not exist: '" + path + "'. Build with '-p:AgentHooksSpecBundle=" + ExpectedBundle + "' first.");
+                return false;
+            }
+            var metadata = ReadAssemblyMetadata(path);
+            string actualBundle;
+            string actualFingerprint;
+            metadata.TryGetValue("AgentHooksSpecBundle", out actualBundle);
+            metadata.TryGetValue("AgentHooksBundleFingerprint", out actualFingerprint);
+            if (!string.Equals(actualBundle, ExpectedBundle, StringComparison.Ordinal))
+            {
+                Log.LogError("Assembly '" + path + "' was compiled for spec bundle '" + (actualBundle ?? "<missing>") + "', expected '" + ExpectedBundle + "'. Rebuild with '-p:AgentHooksSpecBundle=" + ExpectedBundle + "'.");
+                return false;
+            }
+            if (!string.Equals(actualFingerprint, ExpectedFingerprint, StringComparison.Ordinal))
+            {
+                Log.LogError("Assembly '" + path + "' has stale bundle fingerprint '" + (actualFingerprint ?? "<missing>") + "', expected '" + ExpectedFingerprint + "'. Rebuild with '-p:AgentHooksSpecBundle=" + ExpectedBundle + "'.");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Reads [assembly: AssemblyMetadataAttribute(key, value)] directly from PE metadata without loading or locking the assembly.
+    private static Dictionary<string, string> ReadAssemblyMetadata(string assemblyPath)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var srm = Assembly.Load("System.Reflection.Metadata");
+        var peReaderType = srm.GetType("System.Reflection.PortableExecutable.PEReader", true);
+        var peExtensionsType = srm.GetType("System.Reflection.Metadata.PEReaderExtensions", true);
+        var getMetadataReader = peExtensionsType.GetMethod("GetMetadataReader", new[] { peReaderType });
+
+        using (var stream = File.OpenRead(assemblyPath))
+        using (var peReader = (IDisposable)Activator.CreateInstance(peReaderType, new object[] { stream }))
+        {
+            var reader = getMetadataReader.Invoke(null, new object[] { peReader });
+            var readerType = reader.GetType();
+            var asmDef = readerType.GetMethod("GetAssemblyDefinition").Invoke(reader, null);
+            var attrs = (IEnumerable)asmDef.GetType().GetMethod("GetCustomAttributes").Invoke(asmDef, null);
+            var getCustomAttribute = readerType.GetMethod("GetCustomAttribute");
+            var getBlobReader = readerType.GetMethod("GetBlobReader", new[] { srm.GetType("System.Reflection.Metadata.BlobHandle", true) });
+            var getString = readerType.GetMethod("GetString", new[] { srm.GetType("System.Reflection.Metadata.StringHandle", true) });
+
+            foreach (var attrHandle in attrs)
+            {
+                var attr = getCustomAttribute.Invoke(reader, new object[] { attrHandle });
+                var ctor = attr.GetType().GetProperty("Constructor").GetValue(attr);
+                if (!IsAssemblyMetadataAttribute(srm, reader, readerType, getString, ctor)) continue;
+
+                var valueHandle = attr.GetType().GetProperty("Value").GetValue(attr);
+                var blob = getBlobReader.Invoke(reader, new object[] { valueHandle });
+                var blobType = blob.GetType();
+                var prolog = (ushort)blobType.GetMethod("ReadUInt16").Invoke(blob, null);
+                if (prolog != 0x0001) continue;
+                var readSerializedString = blobType.GetMethod("ReadSerializedString");
+                var key = (string)readSerializedString.Invoke(blob, null);
+                var val = (string)readSerializedString.Invoke(blob, null);
+                if (key != null) result[key] = val;
+            }
+        }
+        return result;
+    }
+
+    private static bool IsAssemblyMetadataAttribute(Assembly srm, object reader, Type readerType, MethodInfo getString, object ctor)
+    {
+        var kind = ctor.GetType().GetProperty("Kind").GetValue(ctor).ToString();
+        if (kind == "MemberReference")
+        {
+            var cast = srm.GetType("System.Reflection.Metadata.MemberReferenceHandle", true)
+                .GetMethod("op_Explicit", new[] { ctor.GetType() });
+            var mrHandle = cast.Invoke(null, new object[] { ctor });
+            var mr = readerType.GetMethod("GetMemberReference").Invoke(reader, new object[] { mrHandle });
+            var parent = mr.GetType().GetProperty("Parent").GetValue(mr);
+            if (parent.GetType().GetProperty("Kind").GetValue(parent).ToString() != "TypeReference") return false;
+            var trCast = srm.GetType("System.Reflection.Metadata.TypeReferenceHandle", true)
+                .GetMethod("op_Explicit", new[] { parent.GetType() });
+            var trHandle = trCast.Invoke(null, new object[] { parent });
+            var tr = readerType.GetMethod("GetTypeReference").Invoke(reader, new object[] { trHandle });
+            var ns = (string)getString.Invoke(reader, new object[] { tr.GetType().GetProperty("Namespace").GetValue(tr) });
+            var name = (string)getString.Invoke(reader, new object[] { tr.GetType().GetProperty("Name").GetValue(tr) });
+            return ns == "System.Reflection" && name == "AssemblyMetadataAttribute";
+        }
+        if (kind == "MethodDefinition")
+        {
+            var cast = srm.GetType("System.Reflection.Metadata.MethodDefinitionHandle", true)
+                .GetMethod("op_Explicit", new[] { ctor.GetType() });
+            var mdHandle = cast.Invoke(null, new object[] { ctor });
+            var md = readerType.GetMethod("GetMethodDefinition").Invoke(reader, new object[] { mdHandle });
+            var tdHandle = md.GetType().GetMethod("GetDeclaringType").Invoke(md, null);
+            var td = readerType.GetMethod("GetTypeDefinition").Invoke(reader, new object[] { tdHandle });
+            var ns = (string)getString.Invoke(reader, new object[] { td.GetType().GetProperty("Namespace").GetValue(td) });
+            var name = (string)getString.Invoke(reader, new object[] { td.GetType().GetProperty("Name").GetValue(td) });
+            return ns == "System.Reflection" && name == "AssemblyMetadataAttribute";
+        }
+        return false;
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ValidateAgentHooksBundle"
+          BeforeTargets="GetAssemblyAttributes;CoreCompile;AssignTargetPaths">
+    <PropertyGroup>
+      <_RequireConformanceVectors>false</_RequireConformanceVectors>
+      <_RequireConformanceVectors Condition="'$(MSBuildProjectName)' == 'AgentHooks.Tests'">true</_RequireConformanceVectors>
+    </PropertyGroup>
+    <ValidateAgentHooksBundleTask RepoRoot="$(AgentHooksRepoRoot)"
+                                  Bundle="$(AgentHooksSpecBundle)"
+                                  GeneratedContractsDir="$(AgentHooksGeneratedContractsDir)"
+                                  RequireConformanceVectors="$(_RequireConformanceVectors)">
+      <Output TaskParameter="InputFingerprint" PropertyName="AgentHooksInputFingerprint" />
+      <Output TaskParameter="OutputFingerprint" PropertyName="AgentHooksOutputFingerprint" />
+      <Output TaskParameter="BundleFingerprint" PropertyName="AgentHooksBundleFingerprint" />
+    </ValidateAgentHooksBundleTask>
+    <ItemGroup>
+      <AssemblyMetadata Remove="AgentHooksBundleFingerprint" />
+      <AssemblyMetadata Include="AgentHooksBundleFingerprint" Value="$(AgentHooksBundleFingerprint)" />
+    </ItemGroup>
+  </Target>
+</Project>

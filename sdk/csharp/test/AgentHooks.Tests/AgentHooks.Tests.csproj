@@ -12,4 +12,21 @@
     <ProjectReference Include="../../src/AgentHooks.Conformance/AgentHooks.Conformance.csproj" />
     <ProjectReference Include="../../src/AgentHooks.Contracts/AgentHooks.Contracts.csproj" />
   </ItemGroup>
+  <Target Name="VerifyTestBundleAfterBuild" AfterTargets="Build" DependsOnTargets="ValidateAgentHooksBundle">
+    <CallTarget Targets="_VerifyTestBundleArtifacts" />
+  </Target>
+  <Target Name="VerifyTestBundleNoBuild" BeforeTargets="VSTest" Condition="'$(VSTestNoBuild)' == 'true'" DependsOnTargets="ValidateAgentHooksBundle">
+    <CallTarget Targets="_VerifyTestBundleArtifacts" />
+  </Target>
+  <Target Name="_VerifyTestBundleArtifacts">
+    <ItemGroup>
+      <_TestAssembliesToVerify Remove="@(_TestAssembliesToVerify)" />
+      <_TestAssembliesToVerify Include="$(TargetPath)" />
+      <_TestAssembliesToVerify Include="$(OutDir)AgentHooks.dll" />
+      <_TestAssembliesToVerify Include="$(OutDir)AgentHooks.Contracts.dll" />
+    </ItemGroup>
+    <VerifyAgentHooksAssemblyMetadataTask AssemblyPaths="@(_TestAssembliesToVerify)"
+                                          ExpectedBundle="$(AgentHooksSpecBundle)"
+                                          ExpectedFingerprint="$(AgentHooksBundleFingerprint)" />
+  </Target>
 </Project>

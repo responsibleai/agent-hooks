@@ -1,7 +1,9 @@
 # agent-hooks (.NET SDK)
 
 A managed .NET 8 host SDK for the
-[agent-hooks draft specification](https://github.com/responsibleai/agent-hooks/blob/main/spec/draft/AGENT-HOOKS-DRAFT.md):
+[agent-hooks specification](https://github.com/responsibleai/agent-hooks/tree/main/spec)
+(targeting `spec/draft` by default, or a numbered `spec/<MAJOR.MINOR>` bundle
+when built with `-p:AgentHooksSpecBundle=<MAJOR.MINOR>`):
 typed interception points, all four composition profiles, evaluation mode,
 timeouts and failure posture, the approval seam, RFC 8785 context identity,
 payload-free audit records, and host declarations. No native libraries or
@@ -24,10 +26,10 @@ managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
+| `AgentHooks.Contracts` | Types generated from the compiled specification bundle's TypeSpec (`spec/draft` by default, or `spec/<MAJOR.MINOR>`): per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
 | `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
-`AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
+`AgentHooks.Conformance`, the CTK runner and reference harness, lives in
 the repository and is not packaged.
 
 ## Emitting
@@ -60,8 +62,10 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   typed in-process `HookVerdict` (`Decision`, `Reason`, untruncated `Message`,
   `Warnings`, `ResultLabels`, `Evidence`, `IsLiftable`, and `Raw`), and the
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
-  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
-  `"agent-hooks/draft"`.
+  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes the wire
+  version of the compiled specification bundle (for example,
+  `"agent-hooks/draft"` for draft builds or `"agent-hooks/<MAJOR.MINOR>"` for
+  numbered-bundle builds).
 - When you read a typed request from JSON and write it back, the SDK keeps
   the original `timestamp` text so the request identity stays the same.
   If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
@@ -194,6 +198,11 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
-`src/AgentHooks.Contracts/Generated/` and the embedded JSON Schemas are produced
-by `pnpm generate` from `spec/draft` (emitter in `emitters/csharp/`); never edit
-them by hand. CI checks drift with `git diff --exit-code` after generating.
+`src/AgentHooks.Contracts/Generated/Draft/` and the embedded draft JSON Schemas
+are produced by `pnpm generate` from `spec/draft` (emitter in
+`emitters/csharp/`); never edit them by hand. CI checks drift with
+`git diff --exit-code` after generating. To build against a cut numbered bundle
+`spec/<MAJOR.MINOR>`, generate contracts with
+`pnpm --dir sdk/csharp run generate:bundle -- <MAJOR.MINOR>` and pass
+`-p:AgentHooksSpecBundle=<MAJOR.MINOR>` to `dotnet build`, `dotnet test`, or
+`dotnet pack`.

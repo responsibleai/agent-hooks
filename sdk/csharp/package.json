@@ -2,7 +2,8 @@
   "name": "@agent-hooks/sdk-csharp",
   "private": true,
   "scripts": {
-    "build": "dotnet build"
+    "build": "dotnet build",
+    "generate:bundle": "node scripts/generate-bundle.mjs"
   },
   "devDependencies": {
     "@agent-hooks/spec-draft": "workspace:*"

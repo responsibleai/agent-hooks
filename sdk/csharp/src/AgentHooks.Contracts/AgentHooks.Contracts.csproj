@@ -1,10 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
-    <Description>Generated, Rust-independent C# contracts for the Agent Hooks draft specification.</Description>
+    <Description Condition="'$(AgentHooksSpecBundle)' == 'draft'">Generated, Rust-independent C# contracts for the Agent Hooks draft specification.</Description>
+    <Description Condition="'$(AgentHooksSpecBundle)' != 'draft'">Generated, Rust-independent C# contracts for the Agent Hooks $(AgentHooksSpecBundle) specification.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Generated contract members without TypeSpec doc comments omit XML docs. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <RootNamespace>AgentHooks.Contracts</RootNamespace>
   </PropertyGroup>
+  <ItemGroup Condition="'$(AgentHooksSpecBundle)' != 'draft'">
+    <Compile Remove="Generated/Draft/**/*.cs" />
+    <Compile Include="$(AgentHooksGeneratedContractsDir)/Enums.g.cs" Link="Generated/$(AgentHooksSpecBundle)/Enums.g.cs" />
+    <Compile Include="$(AgentHooksGeneratedContractsDir)/Hooks.g.cs" Link="Generated/$(AgentHooksSpecBundle)/Hooks.g.cs" />
+    <Compile Include="$(AgentHooksGeneratedContractsDir)/Models.g.cs" Link="Generated/$(AgentHooksSpecBundle)/Models.g.cs" />
+    <Compile Include="$(AgentHooksGeneratedContractsDir)/Points.g.cs" Link="Generated/$(AgentHooksSpecBundle)/Points.g.cs" />
+    <Compile Include="$(AgentHooksGeneratedContractsDir)/Responses.g.cs" Link="Generated/$(AgentHooksSpecBundle)/Responses.g.cs" />
+  </ItemGroup>
 </Project>

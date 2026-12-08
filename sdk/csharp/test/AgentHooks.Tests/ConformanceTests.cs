@@ -1,18 +1,16 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using AgentHooks.Conformance;
 using Xunit;
 
 namespace AgentHooks.Tests;
 
-/// <summary>The draft CTK vectors against the in-tree reference harness.</summary>
+/// <summary>The CTK vectors for the compiled specification bundle against the in-tree reference harness.</summary>
 [Trait("Category", "draft")]
 public sealed class ConformanceTests
 {
-    private static string VectorsDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance/draft/vectors"));
+    private static string VectorsDirectory() => TestBundle.ConformanceVectorsDirectory();
 
     /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];

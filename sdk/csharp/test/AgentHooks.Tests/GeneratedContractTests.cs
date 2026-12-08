@@ -1,6 +1,5 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentHooks.Contracts;
@@ -13,8 +12,7 @@ namespace AgentHooks.Tests;
 [Trait("Category", "draft")]
 public sealed class GeneratedContractTests
 {
-    private static string ExamplesDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples"));
+    private static string ExamplesDirectory() => TestBundle.SpecExamplesDirectory();
 
     public static IEnumerable<object[]> Examples()
     {
@@ -210,6 +208,8 @@ public sealed class GeneratedContractTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.ISurface>("""{"buffered_output":"false"}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.HostDeclaration>(
             """{"spec":"agent-hooks/0.1","bindings":[]}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.HostDeclaration>(
+            $$"""{"spec":"{{TestBundle.AlternateSpecVersion}}","bindings":[]}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.HostDeclaration>("""{"bindings":[]}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.CompositionConfig>("""{"profile":0}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.CompositionConfig>(

@@ -64,7 +64,7 @@ public sealed class JsonCanonicalizerTests
     {
         var raw = new JsonObject
         {
-            ["spec"] = "agent-hooks/draft",
+            ["spec"] = HookEmitter.SpecVersion,
             ["interception_point"] = "agent_startup",
             ["timestamp"] = timestamp,
             ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
@@ -253,9 +253,12 @@ public sealed class JsonCanonicalizerTests
         var legacyAgent = (JsonObject)withoutAgent.DeepClone();
         legacyAgent["agent"] = new JsonObject { ["framework"] = "legacy", ["version"] = "1.0" };
 
-        Assert.Equal(
-            "sha256:e74bf9336de0ea7cda02f755f5530f5a461a1aa98a3a94052f7f41aa001a6c7a",
-            JsonCanonicalizer.ContextIdentity(withoutAgent));
+        var preimage =
+            $$$"""{"interception_point":"pre_tool_call","spec":"{{{HookEmitter.SpecVersion}}}","timestamp":"2026-01-01T00:00:00Z","tool_call":{"args":{"x":1},"id":"tc","name":"t"}}""";
+        var expected = "sha256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(preimage))).ToLowerInvariant();
+        if (HookEmitter.SpecVersion == "agent-hooks/draft")
+            Assert.Equal("sha256:e74bf9336de0ea7cda02f755f5530f5a461a1aa98a3a94052f7f41aa001a6c7a", expected);
+        Assert.Equal(expected, JsonCanonicalizer.ContextIdentity(withoutAgent));
         Assert.Equal(JsonCanonicalizer.ContextIdentity(withoutAgent), JsonCanonicalizer.ContextIdentity(legacyAgent));
     }
 
