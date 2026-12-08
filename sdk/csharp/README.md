@@ -24,8 +24,8 @@ managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
-| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
+| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
+| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
 `AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
 the repository and is not packaged.
@@ -65,7 +65,7 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
 - When you read a typed request from JSON and write it back, the SDK keeps
   the original `timestamp` text so the request identity stays the same.
   If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
-- `RecordHostFailure` emits a fail-closed `HostErrors.ContextInvalid` record
+- `RecordHostFailure` emits a fail-closed `Draft.HostErrorReason.ContextInvalid` record
   (with `null` identities) to the sink when a host cannot construct a request.
 - Emitters are immutable and thread-safe; sink exceptions are swallowed so
   audit delivery never disrupts enforcement.
@@ -132,7 +132,7 @@ For untyped, HTTP-bridged, or multi-point interceptors, implement
 `IHookInterceptor` (or pass a delegate to `Use`): it receives a `HookCall`
 (point, isolated `JsonObject` copy, timeout, plus `TryGetTarget(out JsonNode?)`)
 and returns a `HookOutcome` (a wire response `JsonObject`,
-`HookOutcome.FromJson(rawJson)` for strict `Jcs.Parse` parsing,
+`HookOutcome.FromJson(rawJson)` for strict `JsonCanonicalizer.Parse` parsing,
 `HookOutcome.Timeout`, `HookOutcome.Cancellation`, or `HookOutcome.Failed`).
 Hook classes can be unit-tested directly with constructible generated requests
 without special test factories.
@@ -146,9 +146,9 @@ without special test factories.
   verdicts without blocking or applying transforms.
 - **Timeouts & failure posture:** The emitter enforces a 5000 ms default
   timeout (`WithTimeouts`, `BindingOptions.Timeout`). Failures map to reserved
-  `HostErrors.*` reasons; `OnError = Draft.OnError.Continue` (via
+  `Draft.HostErrorReason` reasons; `OnError = Draft.OnError.Continue` (via
   `WithDefaultOnError` or `BindingOptions.OnError`) substitutes an allow with
-  `HostErrors.ControlFailedWarning` only when `OnControlFailure` is registered
+  `Draft.HostWarningReason.ControlFailed` only when `OnControlFailure` is registered
   and succeeds (caller cancellation is never continuable). `WithToolSeamPosture`
   sets `Draft.ToolSeamHostError.Continue` or `Terminate`.
 - **Approval & identity:** Return `Escalate(reason, message?, approval?)` for
@@ -156,8 +156,11 @@ without special test factories.
   `Draft.IApprovalResolver`, a typed delegate using `request.Approve(...)` /
   `request.Reject(...)` / `request.Unresolved()`, or `IRawApprovalResolver`) and
   optionally `WithApprovalRedactor`. `WithIdentityProvider` selects
-  `IdentityProvider.JcsSha256` (default, backed by `Jcs` including `Jcs.Parse`),
+  `IdentityProvider.JcsSha256` (default, backed by `JsonCanonicalizer` including `JsonCanonicalizer.Parse`),
   a custom provider, or `null` (identity-unbound).
+
+For string-valued reasons, import `AgentHooks.Contracts.Draft` and compare
+against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
 
 ## Host declarations
 

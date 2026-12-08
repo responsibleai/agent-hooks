@@ -200,7 +200,7 @@ public sealed partial class HookEmitterBuilder
     public HookEmitterBuilder WithApprovalResolver(Draft.IApprovalResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        return WithApprovalResolver(new TypedResolver(resolver.OnResolveAsync));
+        return WithApprovalResolver(new TypedResolver(resolver.ResolveAsync));
     }
 
     /// <summary>Sets the wire-level approval resolver consulted for liftable denies (§9).</summary>
@@ -229,7 +229,7 @@ public sealed partial class HookEmitterBuilder
     /// <exception cref="ArgumentNullException"><paramref name="redactor" /> is <see langword="null" />.</exception>
     /// <remarks>
     /// The <c>context_identity</c> presented to the approval resolver is computed over the redacted request. Returning
-    /// <see langword="null" /> or throwing fails the consultation closed with <see cref="HostErrors.ApprovalResolverFailed" />.
+    /// <see langword="null" /> or throwing fails the consultation closed with <see cref="Draft.HostErrorReason.ApprovalResolverFailed" />.
     /// </remarks>
     public HookEmitterBuilder WithApprovalRedactor(Func<JsonObject, JsonObject> redactor)
     {
@@ -305,7 +305,7 @@ public sealed partial class HookEmitterBuilder
         where TResponse : notnull
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return Use(async (call, ct) => ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<TRequest>(call.Request), ct)), options, point);
+        return Use(async (call, ct) => HookSerializer.Serialize(await handler(HookSerializer.Deserialize<TRequest>(call.Request), ct)), options, point);
     }
 
     private static void CheckTimeout(TimeSpan value, string name)
@@ -325,6 +325,6 @@ public sealed partial class HookEmitterBuilder
     internal sealed class TypedResolver(Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>> handler) : IRawApprovalResolver
     {
         public async Task<JsonObject> ResolveAsync(JsonObject request, CancellationToken cancellationToken) =>
-            ContractSerializer.Serialize(await handler(ContractSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));
+            HookSerializer.Serialize(await handler(HookSerializer.Deserialize<Draft.ApprovalRequest>(request), cancellationToken));
     }
 }

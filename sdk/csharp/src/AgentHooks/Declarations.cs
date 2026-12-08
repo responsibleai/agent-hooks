@@ -184,7 +184,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(resolver);
-        return Add(Resolvers, name, new HookEmitterBuilder.TypedResolver(resolver.OnResolveAsync));
+        return Add(Resolvers, name, new HookEmitterBuilder.TypedResolver(resolver.ResolveAsync));
     }
 
     /// <summary>Registers a named raw wire-JSON approval resolver referenced by <c>configuration.approval.resolver</c>.</summary>
@@ -442,7 +442,7 @@ public sealed partial class HookEmitter
     public Draft.HostDeclaration? GetDeclaration() =>
         _resolvedDeclarationJson is null
             ? null
-            : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, ContractSerializer.Options);
+            : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, HookSerializer.Options);
 
     /// <summary>The resolved wire JSON declaration (every default filled), for exact JCS equivalence checks.</summary>
     internal JsonObject? ResolvedDeclaration { get; private init; }
@@ -467,7 +467,7 @@ internal static class Declarations
 
     internal static string SerializeDeclaration(Draft.HostDeclaration declaration)
     {
-        try { return ContractSerializer.Serialize(declaration).ToJsonString(); }
+        try { return HookSerializer.Serialize(declaration).ToJsonString(); }
         catch (JsonException)
         {
             throw new DeclarationException("declaration_error:malformed", [new("", "not a valid I-JSON document")]);
@@ -521,7 +521,7 @@ internal static class Declarations
             var registration = registry.Kinds[Str(binding["kind"])!];
             ValidateConfig(i, binding, registration);
         }
-        return ContractSerializer.Deserialize<Draft.HostDeclaration>(prepared.ResolvedJson);
+        return HookSerializer.Deserialize<Draft.HostDeclaration>(prepared.ResolvedJson);
     }
 
     internal static HookEmitterBuilder Load(string text, HostRegistry registry)
@@ -709,7 +709,7 @@ internal static class Declarations
 
         foreach (var (pointer, message) in Schemas.Errors(doc, nameof(Draft.HostDeclaration))) f.Bad(pointer, message);
         CheckIntegerTokens(text, f);
-        if (!Jcs.InIntegerDomain(text)) f.Bad("", "an integer lies outside ±(2^53−1) (see spec §7.7.6)");
+        if (!JsonCanonicalizer.InIntegerDomain(text)) f.Bad("", "an integer lies outside ±(2^53−1) (see spec §7.7.6)");
         f.Refuse("invalid_field");
 
         var host = registry.Surface;
@@ -769,9 +769,9 @@ internal static class Declarations
         var interceptorTimeout = Timeout(cfg?["timeouts"] as JsonObject, "interceptor_ms", TimeSpan.FromMilliseconds(5000));
         builder.WithTimeouts(interceptorTimeout, Timeout(cfg?["timeouts"] as JsonObject, "approval_resolver_ms", interceptorTimeout));
 
-        var provider = cfg is not null && cfg.ContainsKey("identity_provider") ? Str(cfg["identity_provider"]) : Jcs.ProviderName;
+        var provider = cfg is not null && cfg.ContainsKey("identity_provider") ? Str(cfg["identity_provider"]) : JsonCanonicalizer.ProviderName;
         if (provider is null) builder.WithIdentityProvider(null);
-        else if (provider == Jcs.ProviderName) builder.WithIdentityProvider(IdentityProvider.JcsSha256);
+        else if (provider == JsonCanonicalizer.ProviderName) builder.WithIdentityProvider(IdentityProvider.JcsSha256);
         else if (registry.IdentityProviders.TryGetValue(provider, out var custom)) builder.WithIdentityProvider(custom);
         else f.Bad("/configuration/identity_provider", $"no identity provider named {provider} is registered");
         var approval = cfg?["approval"];
@@ -803,7 +803,7 @@ internal static class Declarations
         if (length > MaxDocumentBytes)
             throw new DeclarationException("declaration_error:malformed", [new("", $"the document is {length} bytes; the bound is {MaxDocumentBytes}")]);
         JsonNode? node;
-        try { node = Jcs.Parse(text, maxDepth: 32); }
+        try { node = JsonCanonicalizer.Parse(text, maxDepth: 32); }
         catch (Exception e) when (e is HookException or System.Text.Json.JsonException)
         {
             throw new DeclarationException("declaration_error:malformed", [new("", "not a valid I-JSON document")]);

@@ -177,5 +177,5 @@ public interface IApprovalResolver
     /// <returns>
     /// A task that resolves to the <see cref="IApprovalResolution" />.
     /// </returns>
-    Task<IApprovalResolution> OnResolveAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
+    Task<IApprovalResolution> ResolveAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
 }

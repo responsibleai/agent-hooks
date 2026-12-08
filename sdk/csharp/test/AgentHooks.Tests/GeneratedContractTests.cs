@@ -160,7 +160,7 @@ public sealed class GeneratedContractTests
     [InlineData(typeof(Draft.IPostToolCallHook), nameof(Draft.IPostToolCallHook.OnPostToolCallAsync), typeof(Draft.PostToolCallRequest), typeof(Draft.PostToolHookResponse))]
     [InlineData(typeof(Draft.IOutputHook), nameof(Draft.IOutputHook.OnOutputAsync), typeof(Draft.OutputRequest), typeof(Draft.OutputHookResponse))]
     [InlineData(typeof(Draft.IAgentShutdownHook), nameof(Draft.IAgentShutdownHook.OnAgentShutdownAsync), typeof(Draft.AgentShutdownRequest), typeof(Draft.AgentShutdownHookResponse))]
-    [InlineData(typeof(Draft.IApprovalResolver), nameof(Draft.IApprovalResolver.OnResolveAsync), typeof(Draft.ApprovalRequest), typeof(Draft.IApprovalResolution))]
+    [InlineData(typeof(Draft.IApprovalResolver), nameof(Draft.IApprovalResolver.ResolveAsync), typeof(Draft.ApprovalRequest), typeof(Draft.IApprovalResolution))]
     public void HookMethodsExposeTypedRequestsAndResponses(Type contract, string name, Type request, Type response)
     {
         var method = contract.GetMethod(name);
@@ -225,7 +225,7 @@ public sealed class GeneratedContractTests
     [InlineData(Draft.InterceptionPoint.PostToolCall, "post_tool_call", "PostToolCallRequest", "PostToolHookResponse", typeof(Draft.PostToolCallRequest), typeof(Draft.PostToolHookResponse), "value", new[] { "tool_result", "value" })]
     [InlineData(Draft.InterceptionPoint.Output, "output", "OutputRequest", "OutputHookResponse", typeof(Draft.OutputRequest), typeof(Draft.OutputHookResponse), "output", new[] { "output" })]
     [InlineData(Draft.InterceptionPoint.AgentShutdown, "agent_shutdown", "AgentShutdownRequest", "AgentShutdownHookResponse", typeof(Draft.AgentShutdownRequest), typeof(Draft.AgentShutdownHookResponse), null, null)]
-    public void InterceptionPointsExposeExpectedMetadata(
+    public void InterceptionPointMetadataMatchesWireContracts(
         Draft.InterceptionPoint point,
         string wireName,
         string requestSchema,
@@ -235,7 +235,7 @@ public sealed class GeneratedContractTests
         string? transformMember,
         string[]? transformPath)
     {
-        var metadata = Draft.InterceptionPoints.Get(point);
+        var metadata = Draft.InterceptionPointMetadata.Get(point);
         Assert.Equal(point, metadata.Point);
         Assert.Equal(wireName, metadata.WireName);
         Assert.Equal(JsonSerializer.Serialize(point), JsonSerializer.Serialize(metadata.WireName));
@@ -255,31 +255,31 @@ public sealed class GeneratedContractTests
             Assert.Equal(transformPath, metadata.TransformTarget.Path);
         }
 
-        Assert.True(Draft.InterceptionPoints.TryGet(point, out var byPoint));
+        Assert.True(Draft.InterceptionPointMetadata.TryGet(point, out var byPoint));
         Assert.Same(metadata, byPoint);
-        Assert.True(Draft.InterceptionPoints.TryGetByWireName(wireName, out var byWire));
+        Assert.True(Draft.InterceptionPointMetadata.TryGetByWireName(wireName, out var byWire));
         Assert.Same(metadata, byWire);
-        Assert.True(Draft.InterceptionPoints.TryParse(wireName, out var parsed));
+        Assert.True(Draft.InterceptionPointMetadata.TryParse(wireName, out var parsed));
         Assert.Equal(point, parsed);
     }
 
     [Fact]
-    public void InterceptionPointsCoverAllEnumValuesAndRejectInvalidLookups()
+    public void InterceptionPointMetadataCoversAllEnumValuesAndRejectsInvalidLookups()
     {
         var expected = Enum.GetValues<Draft.InterceptionPoint>();
-        Assert.Equal(expected.Length, Draft.InterceptionPoints.All.Length);
-        Assert.Equal(expected, Draft.InterceptionPoints.All.Select(m => m.Point));
+        Assert.Equal(expected.Length, Draft.InterceptionPointMetadata.All.Length);
+        Assert.Equal(expected, Draft.InterceptionPointMetadata.All.Select(m => m.Point));
 
         var invalid = (Draft.InterceptionPoint)99;
-        Assert.Throws<ArgumentOutOfRangeException>(() => Draft.InterceptionPoints.Get(invalid));
-        Assert.False(Draft.InterceptionPoints.TryGet(invalid, out var missingByPoint));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Draft.InterceptionPointMetadata.Get(invalid));
+        Assert.False(Draft.InterceptionPointMetadata.TryGet(invalid, out var missingByPoint));
         Assert.Null(missingByPoint);
 
         foreach (var wire in new[] { null, "", "Input", "unknown_point" })
         {
-            Assert.False(Draft.InterceptionPoints.TryGetByWireName(wire, out var missingByWire));
+            Assert.False(Draft.InterceptionPointMetadata.TryGetByWireName(wire, out var missingByWire));
             Assert.Null(missingByWire);
-            Assert.False(Draft.InterceptionPoints.TryParse(wire, out _));
+            Assert.False(Draft.InterceptionPointMetadata.TryParse(wire, out _));
         }
     }
 

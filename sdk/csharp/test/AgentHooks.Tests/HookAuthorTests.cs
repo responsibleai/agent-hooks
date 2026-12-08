@@ -91,7 +91,7 @@ public sealed class HookAuthorTests
         Assert.True(JsonNode.DeepEquals(original, request));
         Assert.Equal("rewrite", Assert.Single(result.Record.Verdicts!).Name);
         Assert.Equal(target is null ? Draft.Decision.Allow : Draft.Decision.Transform, result.Record.Verdict.Decision);
-        Assert.Null(ContractSerializer.Serialize(result.Record)["verdict"]!["transform"]);
+        Assert.Null(HookSerializer.Serialize(result.Record)["verdict"]!["transform"]);
         if (target is not null)
         {
             var actual = target switch
@@ -172,7 +172,7 @@ public sealed class HookAuthorTests
         var emitter = HookEmitter.CreateBuilder()
             .OnPostToolCall((_, _) => Task.FromResult(response))
             .Build();
-        var request = ContractSerializer.Deserialize<Draft.PostToolCallRequest>(Request("post-tool-call"));
+        var request = HookSerializer.Deserialize<Draft.PostToolCallRequest>(Request("post-tool-call"));
 
         var result = await emitter.EmitAsync(request);
 
@@ -265,7 +265,7 @@ public sealed class HookAuthorTests
 
     private sealed class DecisionResolver(Func<Draft.ApprovalRequest, Draft.IApprovalResolution> decide) : Draft.IApprovalResolver
     {
-        public Task<Draft.IApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.IApprovalResolution> ResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(decide(request));
     }
 

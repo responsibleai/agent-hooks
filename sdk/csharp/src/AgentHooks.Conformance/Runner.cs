@@ -89,7 +89,7 @@ public static class Runner
             ["outcome"] = run.Outcome.ToString().ToLowerInvariant(),
             ["final_output"] = run.FinalOutput?.DeepClone(),
             ["tool_invocations"] = new JsonArray(run.ToolInvocations.Select(t => (JsonNode)t.DeepClone()).ToArray()),
-            ["records"] = new JsonArray(records.Select(r => (JsonNode)ContractSerializer.Serialize(r)).ToArray()),
+            ["records"] = new JsonArray(records.Select(r => (JsonNode)HookSerializer.Serialize(r)).ToArray()),
             ["postures"] = new JsonObject
             {
                 ["tool_seam_host_error"] = surface.ToolSeamPosture.ToWire(),
@@ -152,7 +152,7 @@ public static class Runner
             })),
         };
         Draft.HostDeclaration? typed = null;
-        try { typed = ContractSerializer.Deserialize<Draft.HostDeclaration>(document); }
+        try { typed = HookSerializer.Deserialize<Draft.HostDeclaration>(document); }
         catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException) { }
         if (typed is not null) outcomes.Add(("typed", Outcome(() => HookEmitter.FromDeclaration(typed, registry))));
 
@@ -162,7 +162,7 @@ public static class Runner
 
         static string Outcome(Func<HookEmitter> build)
         {
-            try { return "ok:" + Jcs.Canonicalize(build().ResolvedDeclaration!); }
+            try { return "ok:" + JsonCanonicalizer.Canonicalize(build().ResolvedDeclaration!); }
             catch (DeclarationException e) { return "err:" + e.Code; }
         }
     }

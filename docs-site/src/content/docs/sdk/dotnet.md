@@ -29,8 +29,8 @@ The `ResponsibleAI.AgentHooks` NuGet package bundles two managed assemblies:
 
 | Assembly | Contents |
 | --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec under `AgentHooks.Contracts.Draft`: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPoints` metadata. |
-| `AgentHooks` | The runtime under `AgentHooks`: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `Jcs`, `HostErrors`, `HookException`, `ContractSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
+| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec under `AgentHooks.Contracts.Draft`: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
+| `AgentHooks` | The runtime under `AgentHooks`: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookException`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
 
 `AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
 harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
@@ -148,8 +148,8 @@ if (!postModel.Proceeds) return;
 // Consume postModel.Request.Response (carries any enforced transform).
 ```
 
-`EmitAsync` never throws for a deny, an unbound point (`HostErrors.NoInterceptor`),
-a validation failure (`HostErrors.ContextInvalid`), or cancellation during
+`EmitAsync` never throws for a deny, an unbound point (`Draft.HostErrorReason.NoInterceptor`),
+a validation failure (`Draft.HostErrorReason.ContextInvalid`), or cancellation during
 dispatch — all of those fail closed in `EmitResult` and still emit an
 `InterceptionRecord`. `EmitAsync<TRequest>` throws `JsonException` only if the
 caller-supplied object fails strict wire serialization (for example, lone
@@ -159,7 +159,7 @@ UTF-16 surrogates).
 
 Hosts that already hold wire JSON can call `EmitAsync(JsonObject, CancellationToken)`,
 which returns a non-generic `EmitResult` whose `Request` is the effective wire
-`JsonObject`. `ContractSerializer.Serialize<T>` and `ContractSerializer.Deserialize<T>`
+`JsonObject`. `HookSerializer.Serialize<T>` and `HookSerializer.Deserialize<T>`
 convert strictly between generated contract types and `JsonObject` (rejecting
 lone UTF-16 surrogates and excessive nesting depth).
 
@@ -181,7 +181,7 @@ Draft.InterceptionRecord record = emitter.RecordHostFailure(
 ```
 
 `RecordHostFailure` produces a projected `Draft.InterceptionRecord` with a
-`HostErrors.ContextInvalid` deny and `null` identities, and delivers it to the
+`Draft.HostErrorReason.ContextInvalid` deny and `null` identities, and delivers it to the
 configured sink.
 
 ## Authoring hooks
@@ -349,8 +349,8 @@ sealed class HttpPolicyInterceptor(HttpClient http, Uri endpoint) : IHookInterce
         if (!response.IsSuccessStatusCode)
             return new HookOutcome.Failed($"HTTP {(int)response.StatusCode}");
 
-        // Parses strictly via Jcs.Parse (rejecting duplicate keys, lone surrogates, and non-object roots)
-        // and maps malformed bodies to continuable HostErrors.VerdictInvalid.
+        // Parses strictly via JsonCanonicalizer.Parse (rejecting duplicate keys, lone surrogates, and non-object roots)
+        // and maps malformed bodies to continuable host_error:verdict_invalid.
         return HookOutcome.FromJson(await response.Content.ReadAsStringAsync(cancellationToken));
     }
 }
@@ -441,12 +441,12 @@ Key behaviors:
   interceptor timeout and per-binding overrides must be positive or
   `Timeout.InfiniteTimeSpan`. When `approvalResolver` is omitted, it defaults
   to the emitter's interceptor timeout. A timeout cancels the binding's
-  `CancellationToken` and maps to `HostErrors.InterceptorTimeout` (or
-  `HostErrors.ApprovalResolverFailed` for the resolver).
+  `CancellationToken` and maps to `Draft.HostErrorReason.InterceptorTimeout` (or
+  `Draft.HostErrorReason.ApprovalResolverFailed` for the resolver).
 - **Failure posture (`WithDefaultOnError`, `BindingOptions.OnError`, `OnControlFailure`)**:
-  Failures synthesize a reserved `HostErrors.*` deny by default. Setting
+  Failures synthesize a reserved `Draft.HostErrorReason` deny by default. Setting
   `OnError = Draft.OnError.Continue` substitutes an `allow` carrying a
-  `HostErrors.ControlFailedWarning` (`host_warning:control_failed`) warning for
+  `Draft.HostWarningReason.ControlFailed` (`host_warning:control_failed`) warning for
   continuable failures (timeouts, unhandled exceptions, `HookOutcome.Failed`,
   invalid verdicts) **only when `OnControlFailure` is registered and succeeds**.
   Without a notifier — or if the notifier throws — the fail-closed deny stands.
@@ -460,6 +460,9 @@ Key behaviors:
   bytes recorded in `InterceptionRecord.Verdicts[].Name` and
   `ControlFailureNotice.Binding`.
 
+For string-valued reasons, import `AgentHooks.Contracts.Draft` and compare
+against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
+
 ## Approval seam and context identity
 
 ### Approval resolver and redactor
@@ -472,7 +475,7 @@ implementation, a typed delegate, or a wire-level `IRawApprovalResolver`:
 ```csharp
 sealed class OperatorResolver : Draft.IApprovalResolver
 {
-    public Task<Draft.IApprovalResolution> OnResolveAsync(
+    public Task<Draft.IApprovalResolution> ResolveAsync(
         Draft.ApprovalRequest request, CancellationToken cancellationToken = default)
     {
         // Approve, Reject, and Unresolved echo request.ContextIdentity automatically.
@@ -500,8 +503,8 @@ var emitter = HookEmitter.CreateBuilder()
   `request.Reject(reason, message?)`, or `request.Unresolved()`, each of which
   automatically echoes `request.ContextIdentity` verbatim (including `null`
   when identity-unbound). Any identity mismatch fails closed with
-  `HostErrors.ApprovalIdentityMismatch`; `Unresolved()` fails closed with
-  `HostErrors.ApprovalUnresolved`.
+  `Draft.HostErrorReason.ApprovalIdentityMismatch`; `Unresolved()` fails closed with
+  `Draft.HostErrorReason.ApprovalUnresolved`.
 - `WithApprovalResolver` accepts a `Draft.IApprovalResolver`, an inline
   `Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>>`
   delegate, or a raw `IRawApprovalResolver` (`ResolveAsync(JsonObject, CancellationToken)`).
@@ -509,7 +512,7 @@ var emitter = HookEmitter.CreateBuilder()
   `Draft.InterceptionPoint.AgentShutdown`. With no resolver registered,
   liftable denies are enforced as plain denies (`result.Verdict.IsLiftable == true`).
 
-### Context identity and `Jcs`
+### Context identity and `JsonCanonicalizer`
 
 By default, the emitter uses `IdentityProvider.JcsSha256` (`"jcs-sha256"`),
 which computes RFC 8785 canonical JSON over the required fields of the request
@@ -530,14 +533,14 @@ builder.WithIdentityProvider(null);
 
 If a custom provider throws `HookException`, the emitter maps its `Reason` and
 `Detail` directly into a fail-closed deny; any other exception maps to
-`HostErrors.ContextInvalid`.
+`Draft.HostErrorReason.ContextInvalid`.
 
-`Jcs` also exposes the standalone helpers `Jcs.ProviderName` (`"jcs-sha256"`),
-`Jcs.Parse(string, int)` (strict I-JSON parsing rejecting duplicate keys, lone
+`JsonCanonicalizer` also exposes the standalone helpers `JsonCanonicalizer.ProviderName` (`"jcs-sha256"`),
+`JsonCanonicalizer.Parse(string, int)` (strict I-JSON parsing rejecting duplicate keys, lone
 UTF-16 surrogates, non-finite numbers, and excessive depth),
-`Jcs.Canonicalize(JsonNode?)`, and `Jcs.ContextIdentity(JsonObject)`. Like the
-other SDKs, `Jcs` enforces the I-JSON ±(2^53−1) integer domain and throws
-`HookException(HostErrors.ContextInvalid, ...)` rather than silently rounding
+`JsonCanonicalizer.Canonicalize(JsonNode?)`, and `JsonCanonicalizer.ContextIdentity(JsonObject)`. Like the
+other SDKs, `JsonCanonicalizer` enforces the I-JSON ±(2^53−1) integer domain and throws
+`HookException` with the `host_error:context_invalid` reason rather than silently rounding
 64-bit integers. `HookEmitter.SpecVersion` exposes `"agent-hooks/draft"`.
 
 ## Host declarations

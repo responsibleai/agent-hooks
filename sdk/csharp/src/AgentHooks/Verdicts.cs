@@ -58,9 +58,9 @@ internal static class Verdicts
         try
         {
             UnicodeValidation.CheckObjectGraph(response);
-            if (verdict["evidence"] is { } evidence && Jcs.CanonicalSize(evidence) > 10240)
+            if (verdict["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return "evidence canonical size exceeds 10240 bytes (see spec §5.3)";
-            if (response["extensions"] is JsonObject extensions && Jcs.CanonicalSize(extensions) > 65536)
+            if (response["extensions"] is JsonObject extensions && JsonCanonicalizer.CanonicalSize(extensions) > 65536)
                 return "response extensions exceed 65536 bytes (see spec §5)";
         }
         catch (Exception e) when (e is HookException or JsonException)
@@ -104,8 +104,8 @@ internal static class Verdicts
         IReadOnlyList<string> labels = verdict["result_labels"] is JsonArray labelArray && labelArray.Count > 0
             ? Array.AsReadOnly(labelArray.OfType<JsonValue>().Select(v => v.TryGetValue(out string? s) ? s : null).OfType<string>().ToArray())
             : [];
-        var evidence = verdict["evidence"] is JsonObject ev ? ContractSerializer.Deserialize<Draft.Evidence>(ev) : null;
-        return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), ContractSerializer.Element(verdict));
+        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.Evidence>(ev) : null;
+        return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 
     /// <summary>The §10.3 record projection: messages truncated, approval presence only, transform body dropped.</summary>
@@ -122,7 +122,7 @@ internal static class Verdicts
         static void Truncate(JsonObject target)
         {
             if (target["message"] is JsonValue m && m.TryGetValue(out string? message))
-                target["message"] = Jcs.Truncate(message);
+                target["message"] = JsonCanonicalizer.Truncate(message);
         }
     }
 
@@ -142,6 +142,6 @@ internal static class Verdicts
     private static JsonArray Distinct(IEnumerable<JsonNode?> items)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return new JsonArray(items.Where(item => seen.Add(Jcs.Canonicalize(item))).Select(item => item?.DeepClone()).ToArray());
+        return new JsonArray(items.Where(item => seen.Add(JsonCanonicalizer.Canonicalize(item))).Select(item => item?.DeepClone()).ToArray());
     }
 }

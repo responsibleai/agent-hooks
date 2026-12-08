@@ -109,7 +109,7 @@ public sealed partial class HookEmitter
     /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
     /// <exception cref="JsonException"><paramref name="request" /> fails strict wire-JSON serialization (for example, lone UTF-16 surrogates).</exception>
     /// <remarks>
-    /// Serializes <paramref name="request" /> via <see cref="ContractSerializer.Serialize{T}" /> and delegates to
+    /// Serializes <paramref name="request" /> via <see cref="HookSerializer.Serialize{T}" /> and delegates to
     /// <see cref="EmitAsync(JsonObject, CancellationToken)" />, preserving its validation, pre- and post-dispatch
     /// identity-provider failure, and cancellation semantics.
     /// </remarks>
@@ -117,9 +117,9 @@ public sealed partial class HookEmitter
         where TRequest : class
     {
         ArgumentNullException.ThrowIfNull(request);
-        var wire = ContractSerializer.Serialize(request);
+        var wire = HookSerializer.Serialize(request);
         var result = await EmitAsync(wire, cancellationToken);
-        var effective = JsonNode.DeepEquals(result.Request, wire) ? request : ContractSerializer.Deserialize<TRequest>(result.Request);
+        var effective = JsonNode.DeepEquals(result.Request, wire) ? request : HookSerializer.Deserialize<TRequest>(result.Request);
         return new(result.Proceeds, effective, result.Verdict, result.Record);
     }
 
@@ -132,22 +132,22 @@ public sealed partial class HookEmitter
     /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
     /// <remarks>
     /// <para>
-    /// Invalid requests fail closed with <see cref="HostErrors.ContextInvalid" /> before any interceptor is invoked.
+    /// Invalid requests fail closed with <see cref="Draft.HostErrorReason.ContextInvalid" /> before any interceptor is invoked.
     /// Before dispatch, the configured <see cref="IdentityProvider" /> computes the candidate <c>input_identity</c>;
     /// if it throws <see cref="HookException" />, emission fails closed before dispatch preserving
     /// <see cref="HookException.Reason" /> (and <see cref="HookException.Detail" />); any other provider exception
-    /// fails closed with <see cref="HostErrors.ContextInvalid" />.
+    /// fails closed with <see cref="Draft.HostErrorReason.ContextInvalid" />.
     /// </para>
     /// <para>
     /// After dispatch, the identity provider is invoked a second time over the effective request to compute
     /// <c>enforced_identity</c>. If this post-dispatch computation fails on a permitting verdict, the verdict is
     /// replaced with a fail-closed deny with <c>decided_by</c> set to <see langword="null" /> (preserving
-    /// <see cref="HookException.Reason" /> or falling back to <see cref="HostErrors.ContextInvalid" />); on an
+    /// <see cref="HookException.Reason" /> or falling back to <see cref="Draft.HostErrorReason.ContextInvalid" />); on an
     /// already-denying verdict, the failure leaves <c>enforced_identity</c> as <see langword="null" />.
     /// </para>
     /// <para>
     /// If <paramref name="cancellationToken" /> is canceled during dispatch, the emission does not throw; it fails
-    /// closed with a non-continuable <see cref="HostErrors.InterceptorFailed" /> deny and still emits an
+    /// closed with a non-continuable <see cref="Draft.HostErrorReason.InterceptorFailed" /> deny and still emits an
     /// interception record.
     /// </para>
     /// </remarks>
@@ -180,7 +180,7 @@ public sealed partial class HookEmitter
     /// <param name="point">The interception point at which request construction failed.</param>
     /// <param name="detail">Optional payload-free diagnostic detail attached to the synthesized deny message.</param>
     /// <param name="timestamp">Optional RFC 3339 timestamp string, if known.</param>
-    /// <returns>The projected <see cref="Draft.InterceptionRecord" /> carrying a <see cref="HostErrors.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
+    /// <returns>The projected <see cref="Draft.InterceptionRecord" /> carrying a <see cref="Draft.HostErrorReason.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
     /// <remarks>
     /// This method records the failure only; the host must still fail the guarded action closed.
     /// </remarks>
@@ -210,7 +210,7 @@ public sealed partial class HookEmitter
         var detail = primary.Message is { Length: > 0 }
             ? SanitizeSchemaError(primary.Keyword, primary.Message, rawPointer.Length > 0)
             : $"does not satisfy the {schema} request schema";
-        return Jcs.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
+        return JsonCanonicalizer.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
     }
 
     private static string? IntegerFieldProblem(JsonObject request)
@@ -329,7 +329,7 @@ public sealed partial class HookEmitter
         if (outcome.FoldTruncated is { } truncated) record["fold_truncated"] = truncated;
         if (outcome.ResolvedBy is { } resolvedBy) record["resolved_by"] = resolvedBy;
 
-        var typed = ContractSerializer.Deserialize<Draft.InterceptionRecord>(record);
+        var typed = HookSerializer.Deserialize<Draft.InterceptionRecord>(record);
         try { _sink?.Invoke(typed); }
         catch (Exception) { }
         return (verdict, typed);

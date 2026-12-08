@@ -11,7 +11,7 @@ using Draft = AgentHooks.Contracts.Draft;
 
 namespace AgentHooks.Tests;
 
-public sealed class JcsTests
+public sealed class JsonCanonicalizerTests
 {
     [Theory]
     [InlineData("-0.0", "0")]
@@ -23,14 +23,14 @@ public sealed class JcsTests
     [InlineData("9007199254740993.0", "9007199254740992")]
     [InlineData("9.999999999999997e22", "9.999999999999997e+22")]
     public void NumbersUseEcmaScriptFormatting(string json, string expected) =>
-        Assert.Equal(expected, Jcs.Canonicalize(JsonNode.Parse(json)));
+        Assert.Equal(expected, JsonCanonicalizer.Canonicalize(JsonNode.Parse(json)));
 
     [Theory]
     [InlineData("9007199254740992")]
     [InlineData("-18446744073709551616")]
     public void IntegersOutsideTheSafeDomainFailClosed(string json)
     {
-        var error = Assert.Throws<HookException>(() => Jcs.Canonicalize(JsonNode.Parse(json)));
+        var error = Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(JsonNode.Parse(json)));
         Assert.Equal(HostErrors.ContextInvalid, error.Reason);
         Assert.DoesNotContain(json, error.Detail);
     }
@@ -51,8 +51,8 @@ public sealed class JcsTests
         };
 
         Assert.NotEqual(
-            Jcs.ContextIdentity(ContractSerializer.Serialize(Make(0.9999999999999999))),
-            Jcs.ContextIdentity(ContractSerializer.Serialize(Make(1.0))));
+            JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(Make(0.9999999999999999))),
+            JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(Make(1.0))));
     }
 
     [Theory]
@@ -69,26 +69,26 @@ public sealed class JcsTests
             ["timestamp"] = timestamp,
             ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
         };
-        var request = ContractSerializer.Deserialize<Draft.AgentStartupRequest>(raw);
-        var wire = ContractSerializer.Serialize(request);
+        var request = HookSerializer.Deserialize<Draft.AgentStartupRequest>(raw);
+        var wire = HookSerializer.Serialize(request);
         Assert.True(JsonNode.DeepEquals(raw, wire));
-        Assert.Equal(Jcs.ContextIdentity(raw), Jcs.ContextIdentity(wire));
+        Assert.Equal(JsonCanonicalizer.ContextIdentity(raw), JsonCanonicalizer.ContextIdentity(wire));
 
         var instant = request.Timestamp;
         request.Timestamp = instant;
         var fresh = new Draft.AgentStartupRequest { Timestamp = instant, AgentInit = request.AgentInit };
-        Assert.True(JsonNode.DeepEquals(ContractSerializer.Serialize(fresh), ContractSerializer.Serialize(request)));
-        Assert.NotEqual(Jcs.ContextIdentity(raw), Jcs.ContextIdentity(ContractSerializer.Serialize(fresh)));
+        Assert.True(JsonNode.DeepEquals(HookSerializer.Serialize(fresh), HookSerializer.Serialize(request)));
+        Assert.NotEqual(JsonCanonicalizer.ContextIdentity(raw), JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(request)));
     }
 
     [Fact]
     public void DuplicateMembersInParsedJsonNodeFailClosed()
     {
         var duplicate = JsonNode.Parse("{\"x\":1,\"x\":2}");
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(duplicate)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(duplicate)).Reason);
 
         var nested = JsonNode.Parse("{\"a\":{\"x\":1,\"x\":2}}");
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(nested)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(nested)).Reason);
     }
 
     [Theory]
@@ -97,13 +97,13 @@ public sealed class JcsTests
     [InlineData("{\"x\":1,\"x\":2}")]
     [InlineData("1e309")]
     public void ParseRejectsInvalidJsonText(string json) =>
-        Assert.Throws<JsonException>(() => Jcs.Parse(json));
+        Assert.Throws<JsonException>(() => JsonCanonicalizer.Parse(json));
 
     [Fact]
     public void ParseValidatesArguments()
     {
-        Assert.Throws<ArgumentNullException>(() => Jcs.Parse(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Jcs.Parse("{}", 0));
+        Assert.Throws<ArgumentNullException>(() => JsonCanonicalizer.Parse(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JsonCanonicalizer.Parse("{}", 0));
     }
 
     [Fact]
@@ -111,16 +111,16 @@ public sealed class JcsTests
     {
         static string Nest(int depth) => new string('[', depth) + "0" + new string(']', depth);
 
-        var atLimit = Jcs.Parse(Nest(128));
-        Assert.Equal(Nest(128), Jcs.Canonicalize(atLimit));
+        var atLimit = JsonCanonicalizer.Parse(Nest(128));
+        Assert.Equal(Nest(128), JsonCanonicalizer.Canonicalize(atLimit));
 
-        Assert.ThrowsAny<JsonException>(() => Jcs.Parse(Nest(129)));
+        Assert.ThrowsAny<JsonException>(() => JsonCanonicalizer.Parse(Nest(129)));
         var tooDeep = JsonNode.Parse(Nest(129), documentOptions: new() { MaxDepth = 256 });
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(tooDeep)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(tooDeep)).Reason);
 
         JsonNode deepInMemory = JsonValue.Create(0)!;
         for (var i = 0; i < 2000; i++) deepInMemory = new JsonArray(deepInMemory);
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(deepInMemory)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(deepInMemory)).Reason);
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public sealed class JcsTests
             ["dt"] = JsonValue.Create(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
             ["dto"] = JsonValue.Create(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
         };
-        Assert.Equal("{\"dt\":\"2026-01-01T00:00:00Z\",\"dto\":\"2026-01-01T00:00:00+00:00\"}", Jcs.Canonicalize(withDates));
+        Assert.Equal("{\"dt\":\"2026-01-01T00:00:00Z\",\"dto\":\"2026-01-01T00:00:00+00:00\"}", JsonCanonicalizer.Canonicalize(withDates));
 
-        Assert.Throws<JsonException>(() => ContractSerializer.Serialize("not-an-object"));
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize("not-an-object"));
         Assert.Throws<ArgumentOutOfRangeException>(() => Points.RequestSchema((Draft.InterceptionPoint)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => Points.ResponseSchema((Draft.InterceptionPoint)99));
     }
@@ -147,7 +147,7 @@ public sealed class JcsTests
             Trace = new Draft.ContextMetadataTrace { TraceId = "\uD800" },
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
         };
-        Assert.Throws<JsonException>(() => ContractSerializer.Serialize(typed));
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(typed));
 
         var badKey = new Draft.PreToolCallRequest
         {
@@ -155,7 +155,7 @@ public sealed class JcsTests
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
             Extensions = new Draft.Extensions { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
         };
-        Assert.Throws<JsonException>(() => ContractSerializer.Serialize(badKey));
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(badKey));
 
         var badExtensionData = new Draft.PreToolCallRequest
         {
@@ -163,29 +163,29 @@ public sealed class JcsTests
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
             AdditionalProperties = new Dictionary<string, JsonElement> { ["\uDC00"] = JsonSerializer.SerializeToElement(1) },
         };
-        Assert.Throws<JsonException>(() => ContractSerializer.Serialize(badExtensionData));
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(badExtensionData));
 
         var badOptional = new Draft.ApprovalConfig { Resolver = new Optional<string?>("\uD800") };
-        Assert.Throws<JsonException>(() => ContractSerializer.Serialize(badOptional));
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(badOptional));
 
         var badNodeValue = new JsonObject { ["k"] = "\uD800" };
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(badNodeValue)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badNodeValue)).Reason);
 
         var badNodeKey = new JsonObject { ["\uD800"] = 1 };
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(badNodeKey)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badNodeKey)).Reason);
 
         var badCharValue = JsonValue.Create('\uD800');
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.Canonicalize(badCharValue)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badCharValue)).Reason);
 
         var badFromJson = new JsonObject { ["trace_id"] = "\uD800" };
-        Assert.Throws<JsonException>(() => ContractSerializer.Deserialize<Draft.ContextMetadataTrace>(badFromJson));
+        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<Draft.ContextMetadataTrace>(badFromJson));
     }
 
     [Fact]
     [Trait("Category", "draft")]
     public void InvalidEnvelopesFailClosedInContextIdentity()
     {
-        static JsonObject ValidBase() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
+        static JsonObject ValidBase() => HookSerializer.Serialize(new Draft.PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
             ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
@@ -193,41 +193,41 @@ public sealed class JcsTests
 
         var missingPoint = ValidBase();
         missingPoint.Remove("interception_point");
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(missingPoint)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.ContextIdentity(missingPoint)).Reason);
 
         var unknownPoint = ValidBase();
         unknownPoint["interception_point"] = "not_a_point";
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(unknownPoint)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.ContextIdentity(unknownPoint)).Reason);
 
         var nonObjectTrace = ValidBase();
         nonObjectTrace["trace"] = "x";
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(nonObjectTrace)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.ContextIdentity(nonObjectTrace)).Reason);
 
         var missingToolCall = ValidBase();
         missingToolCall.Remove("tool_call");
-        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => Jcs.ContextIdentity(missingToolCall)).Reason);
+        Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.ContextIdentity(missingToolCall)).Reason);
     }
 
     [Fact]
     public void TruncateReservesEllipsisBytesWithinLimit()
     {
         var exact = new string('a', 256);
-        Assert.Equal(exact, Jcs.Truncate(exact));
+        Assert.Equal(exact, JsonCanonicalizer.Truncate(exact));
 
-        var ascii = Jcs.Truncate(new string('a', 300))!;
+        var ascii = JsonCanonicalizer.Truncate(new string('a', 300))!;
         Assert.EndsWith("\u2026", ascii, StringComparison.Ordinal);
         Assert.Equal(256, Encoding.UTF8.GetByteCount(ascii));
 
-        var multibyte = Jcs.Truncate(new string('\u00E9', 150))!;
+        var multibyte = JsonCanonicalizer.Truncate(new string('\u00E9', 150))!;
         Assert.EndsWith("\u2026", multibyte, StringComparison.Ordinal);
         Assert.True(Encoding.UTF8.GetByteCount(multibyte) <= 256);
 
-        var emoji = Jcs.Truncate(string.Concat(Enumerable.Repeat("🌍", 100)))!;
+        var emoji = JsonCanonicalizer.Truncate(string.Concat(Enumerable.Repeat("🌍", 100)))!;
         Assert.EndsWith("\u2026", emoji, StringComparison.Ordinal);
         Assert.True(Encoding.UTF8.GetByteCount(emoji) <= 256);
 
-        Assert.Equal("ab", Jcs.Truncate("abcd", 2));
-        Assert.Equal("\u2026", Jcs.Truncate("abcd", 3));
+        Assert.Equal("ab", JsonCanonicalizer.Truncate("abcd", 2));
+        Assert.Equal("\u2026", JsonCanonicalizer.Truncate("abcd", 3));
     }
 
     [Fact]
@@ -249,14 +249,14 @@ public sealed class JcsTests
         };
 
         // An independently computed SHA-256 over the §10.1 required-member preimage.
-        var withoutAgent = ContractSerializer.Serialize(request);
+        var withoutAgent = HookSerializer.Serialize(request);
         var legacyAgent = (JsonObject)withoutAgent.DeepClone();
         legacyAgent["agent"] = new JsonObject { ["framework"] = "legacy", ["version"] = "1.0" };
 
         Assert.Equal(
             "sha256:e74bf9336de0ea7cda02f755f5530f5a461a1aa98a3a94052f7f41aa001a6c7a",
-            Jcs.ContextIdentity(withoutAgent));
-        Assert.Equal(Jcs.ContextIdentity(withoutAgent), Jcs.ContextIdentity(legacyAgent));
+            JsonCanonicalizer.ContextIdentity(withoutAgent));
+        Assert.Equal(JsonCanonicalizer.ContextIdentity(withoutAgent), JsonCanonicalizer.ContextIdentity(legacyAgent));
     }
 
     private static readonly JsonArray Golden = LoadGolden();
@@ -276,7 +276,7 @@ public sealed class JcsTests
             // which mis-rounds 9.999999999999997e+22 to 9.999999999999996e+22; reconcile separately.
             expected = expected.Replace("9.999999999999996e+22", "9.999999999999997e+22", StringComparison.Ordinal);
         }
-        Assert.Equal(expected, Jcs.Canonicalize(fixture["ctx"]));
+        Assert.Equal(expected, JsonCanonicalizer.Canonicalize(fixture["ctx"]));
     }
 
     private static JsonArray LoadGolden([CallerFilePath] string source = "") =>
