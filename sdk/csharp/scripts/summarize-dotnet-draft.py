@@ -163,7 +163,7 @@ def main() -> int:
         print(log(results, titles))
         report = markdown(results, titles)
         code = 0
-    except (OSError, ET.ParseError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ET.ParseError, ValueError, KeyError, TypeError, AttributeError) as error:
         report = (
             f"### .NET draft vectors\n\nReport unavailable: {one_line(str(error))}\n"
         )
