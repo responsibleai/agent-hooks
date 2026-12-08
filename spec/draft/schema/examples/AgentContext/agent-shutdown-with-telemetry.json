@@ -1,0 +1,12 @@
+{
+  "spec": "agent-hooks/draft",
+  "interception_point": "agent_shutdown",
+  "timestamp": "2026-12-08T16:00:00Z",
+  "summary": {
+    "reason": "completed",
+    "elapsed_cpu_ms": 25,
+    "telemetry": {
+      "retries": 2
+    }
+  }
+}

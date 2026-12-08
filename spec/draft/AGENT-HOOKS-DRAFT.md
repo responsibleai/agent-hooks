@@ -7,7 +7,7 @@
 > claimed. A cut copies it to a numbered version and the numbered copy
 > gets its own wire string.
 
-> **Status:** Draft · **Version:** `DRAFT` · **Date:** 2026-11-05
+> **Status:** Draft · **Version:** `DRAFT` · **Date:** 2026-12-08
 > **Editors:** Responsible AI / Agent Governance Toolkit
 >
 > This document defines a framework-neutral contract for **lifecycle hooks** in
@@ -407,7 +407,7 @@ applied at `pre_tool_call`.
 
 | Field | Type | Constraint |
 | --- | --- | --- |
-| `summary.reason` | string | Reason the agent shut down. |
+| `summary.reason` | string | MUST be one of `completed`, `error`, or `cancelled`. |
 | `summary.tool_calls` | integer ≥ 0 | OPTIONAL number of tool calls made during the session. |
 | `summary.errors` | integer ≥ 0 | OPTIONAL number of errors encountered. |
 | `summary.duration_seconds` | number ≥ 0 | OPTIONAL session duration in seconds. |
@@ -454,6 +454,57 @@ The same namespace grammar and reservations apply to response `extensions`
 fields. The schema encodes the namespace grammar; namespace ownership and
 reservations remain semantic requirements even where schema validation alone
 does not enforce them.
+
+### 4.5 Unknown members and selective openness
+
+[Pure Specification]
+
+Object openness and value vocabularies are independent. The per-hook
+`*Request.json` schemas are the candidate-validation gate; the more permissive
+`AgentContext.json` union and response replacement schemas do not override it.
+
+| Object location | Unknown-member handling |
+| --- | --- |
+| Request root; `trace`; `usage`; `summary` | Accept additive descriptive metadata; unknown members have no Agent Hooks control semantics. |
+| Required candidate payload objects `agent_init`, `input`, `model`, `response`, `tool_call`, `tool_result`, `output` | Reject unknown direct members as `host_error:context_invalid` before dispatch, or `host_error:transform_invalid` when introduced by a schema-valid replacement (§5.1.2.4). |
+| Message, model-requested tool-call and tool-declaration array elements; optional `model.params`; JSON content, arguments and result values | Retain their existing open application-data shapes. These are not metadata-only containers: known payload semantics and candidate validation still apply. |
+| Request and response `extensions` | Retain the namespace, ownership and metadata restrictions in §4.4 and §5.5. |
+
+Hosts MUST accept unknown members in the descriptive metadata locations above,
+but MUST NOT interpret those unknown members as instructions to change
+enforcement, composition, approval, capabilities, identity selection, or
+execution. This restriction applies recursively to unknown metadata values:
+an embedded `mode`, `approval`, `policy`, or `decision` member cannot acquire
+control semantics by nesting. Known members retain all their existing
+constraints. `summary.reason` remains a closed enumeration; accepting another
+summary member does not permit an unknown reason.
+
+Request forwarding and lossless SDK decode/re-encode paths MUST preserve
+accepted unknown members as JSON values, except for explicit redaction (§9)
+or whole-member replacement (§5.1.2.4). Preservation does not require retaining
+transport whitespace, member order, or numeric spelling. The §10.2 identity
+projection remains unchanged: unknown descriptive metadata is excluded.
+Unknown members MUST NOT be copied into the payload-free interception record
+outside its §10.3 projection.
+
+Openness does not relax §4.3's interoperable JSON value domain or permit
+duplicate object member names at any depth; hosts MUST reject duplicate
+members before a parser can discard them. It does not negotiate a feature.
+A sender needing enforcement semantics MUST use a specification version and
+declared capabilities the receiver implements, never rely on ignored metadata.
+Unknown interception points, decisions, approval outcomes, modes, profiles,
+capabilities and control knob values remain invalid. Existing descriptive
+strings such as `response.finish_reason` and message `role` remain open;
+`input.role` and `summary.reason` remain closed. No enumeration is widened here.
+
+Response envelopes and verdict/control objects (§5), approval request and
+resolution envelopes (§9), host declarations (§7.7) and interception records
+(§10.3) retain their existing closed shapes and existing explicitly open
+subvalues. In particular, resolver-facing `approval` parameters, binding
+`config`, and application payloads are not made metadata-only by this section.
+Their owners MUST NOT silently ignore an unsupported required control.
+Declaration sealing (§7.7) still prohibits mutation after emitter construction;
+it is independent of JSON object openness.
 
 ---
 
@@ -616,6 +667,10 @@ example, this is a complete `pre_tool_call` response:
 - A host MUST replace the entire indicated member atomically. It MUST NOT merge
   objects, append messages, interpret paths, or treat omitted nested properties
   as instructions to preserve existing values.
+  An interceptor returning a complete replacement is responsible for carrying
+  forward unknown application members it intends to retain within that member.
+  The host MUST NOT restore omitted unknown members from the original; members
+  outside the replaced target, including accepted metadata, remain unchanged.
 - Before applying a transform, the host MUST construct a candidate request
   using the complete replacement and validate that candidate against the strict
   request shape for its `interception_point` defined in §4.1–§4.2. The host MUST commit the

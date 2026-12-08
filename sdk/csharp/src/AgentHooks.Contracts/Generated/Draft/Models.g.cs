@@ -736,7 +736,7 @@ public sealed class Output
 }
 
 /// <summary>
-/// Candidate request at agent_shutdown, with a closed required payload.
+/// Candidate request at agent_shutdown, with open descriptive summary metadata.
 /// </summary>
 public sealed class AgentShutdownRequest
 {
@@ -801,7 +801,7 @@ public sealed class AgentShutdownRequest
 }
 
 /// <summary>
-/// Conditional payload of agent_shutdown (§4.2).
+/// Descriptive shutdown telemetry; unknown members have no control semantics (§4.5).
 /// </summary>
 public sealed class Summary
 {

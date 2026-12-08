@@ -14,8 +14,9 @@ including the native `@typespec/json-schema` emitter that writes
 
 - `AgentContext.json` describes the context union.
 - Eight `*Request.json` roots validate candidate requests at their hooks.
-  Their required object payloads are explicitly closed in TypeSpec with
-  `...Record<never>`. Request envelopes, metadata, optional payloads and
+  Their action-bearing required object payloads are explicitly closed in TypeSpec with
+  `...Record<never>`; the descriptive shutdown `summary` is open.
+  Request envelopes, metadata, optional payloads and
   array elements remain open. The context union and response replacement
   payloads remain open as before; candidate validation is a separate step.
 - Eight `*HookResponse.json` roots validate closed response envelopes with
@@ -57,6 +58,7 @@ Use Node.js 22 or later. From the repository root:
 pnpm install
 pnpm generate
 node spec/scripts/check-schema-examples.mjs
+node --test spec/scripts/schema-openness.test.mjs
 pnpm run check:schema:equivalence --old <git-ref>
 pnpm run check:schema:equivalence --old <git-ref> --structural-diff
 ```

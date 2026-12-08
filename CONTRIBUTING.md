@@ -154,7 +154,8 @@ differs from the generated text.
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
-  Per-hook `*Request.json` models explicitly close required object payloads;
+  Per-hook `*Request.json` models explicitly close action-bearing required object
+  payloads; the descriptive shutdown `summary` stays open (§4.5).
   the `AgentContext` union, request metadata, array elements and response
   replacements retain their open shapes. Identity hashing still uses its
   separate required-field projection, not schema-driven object sealing.

@@ -600,7 +600,8 @@
             "required": [
                 "reason"
             ],
-            "description": "Conditional payload of agent_shutdown (§4.2)."
+            "unevaluatedProperties": {},
+            "description": "Descriptive shutdown telemetry; unknown members have no control semantics (§4.5)."
         },
         "InputRole": {
             "type": "string",

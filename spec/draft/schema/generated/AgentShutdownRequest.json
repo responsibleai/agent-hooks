@@ -31,6 +31,33 @@
             "$ref": "#/$defs/Extensions"
         },
         "summary": {
+            "$ref": "#/$defs/Summary"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "summary"
+    ],
+    "description": "Candidate request at agent_shutdown, with open descriptive summary metadata.",
+    "title": "Agent Hooks agent_shutdown request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "Summary": {
             "type": "object",
             "properties": {
                 "reason": {
@@ -52,33 +79,8 @@
             "required": [
                 "reason"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
-        }
-    },
-    "required": [
-        "spec",
-        "timestamp",
-        "interception_point",
-        "summary"
-    ],
-    "description": "Candidate request at agent_shutdown, with a closed required payload.",
-    "title": "Agent Hooks agent_shutdown request",
-    "$defs": {
-        "payloadTimestamp": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Context timestamp whose original wire spelling contributes to payload identity."
-        },
-        "Extensions": {
-            "type": "object",
-            "properties": {},
             "unevaluatedProperties": {},
-            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
-            "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*$"
-            }
+            "description": "Descriptive shutdown telemetry; unknown members have no control semantics (§4.5)."
         },
         "SummaryReason": {
             "type": "string",

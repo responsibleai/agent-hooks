@@ -99,8 +99,9 @@ enum SummaryReason {
   Cancelled: "cancelled",
 }
 
-/** Conditional payload of agent_shutdown (§4.2). */
+/** Descriptive shutdown telemetry; unknown members have no control semantics (§4.5). */
 model Summary {
+  ...Record<unknown>;
   reason: SummaryReason;
 
   @minValue(0)
@@ -205,6 +206,7 @@ model OutputContext {
 }
 
 // Example: [agent-shutdown.json](../examples/AgentContext/agent-shutdown.json)
+// Example: [with telemetry](../examples/AgentContext/agent-shutdown-with-telemetry.json)
 /** The request at agent_shutdown: summary is required (§4.2). */
 model AgentShutdownContext {
   ...HooksRequest<InterceptionPoint.AgentShutdown>;
@@ -314,13 +316,9 @@ model OutputRequest {
   };
 }
 
-/** Candidate request at agent_shutdown, with a closed required payload. */
+/** Candidate request at agent_shutdown, with open descriptive summary metadata. */
 @jsonSchema
 @summary("Agent Hooks agent_shutdown request")
 model AgentShutdownRequest {
-  ...OmitProperties<AgentShutdownContext, "summary">;
-  summary: {
-    ...Summary;
-    ...Record<never>;
-  };
+  ...AgentShutdownContext;
 }
