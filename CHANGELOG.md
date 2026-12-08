@@ -6,6 +6,9 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
+  each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
+  `JsonElement` snapshot instead of a mutable `JsonObject`.
 - Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
   `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
   methods themselves are synchronous, so the `Async` suffix was misleading.
