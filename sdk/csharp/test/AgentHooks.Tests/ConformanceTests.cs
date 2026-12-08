@@ -1,15 +1,17 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentHooks.Conformance;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace AgentHooks.Tests;
 
 /// <summary>The draft CTK vectors against the in-tree reference harness.</summary>
 [Trait("Category", "draft")]
-public sealed class ConformanceTests
+public sealed class ConformanceTests(ITestOutputHelper output)
 {
     private static string VectorsDirectory([CallerFilePath] string source = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance/draft/vectors"));
@@ -33,10 +35,19 @@ public sealed class ConformanceTests
     {
         var vector = All[id];
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
+        var knownFailure = Stale.TryGetValue(id, out var reason);
+        output.WriteLine("DRAFT_VECTOR_RESULT " + JsonSerializer.Serialize(new
+        {
+            id,
+            status = result.Status,
+            detail = result.Detail,
+            failures = result.Failures,
+            knownFailure = reason,
+        }));
 
         Assert.Equal(CapabilitySkips.Contains(id), result.Skipped);
         if (result.Skipped) return;
-        if (Stale.TryGetValue(id, out var reason))
+        if (knownFailure)
         {
             Assert.False(result.Passed, $"{id} now passes; remove it from the stale list ({reason})");
             return;

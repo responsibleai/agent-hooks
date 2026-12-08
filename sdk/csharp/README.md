@@ -194,6 +194,19 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
+CI's `draft-tests` job lists every .NET vector in the job log and step summary
+in the same `✔`/`✖`/`﹣ draft AH-CTK-NNN title` form as the TypeScript draft
+step, with pass/fail/skip totals, capability skip reasons and short failure
+messages. It excludes other draft-tagged unit tests from
+the vector counts. Known failures, if any, are labeled and counted as failed
+vectors without changing the suite's strict known-failure behavior.
+To render the same report locally from the repository root:
+
+```bash
+dotnet test sdk/csharp --filter Category=draft --logger "trx;LogFileName=draft.trx" --results-directory /tmp/dotnet-draft-results
+python3 sdk/csharp/scripts/summarize-dotnet-draft.py /tmp/dotnet-draft-results/draft.trx
+```
+
 `src/AgentHooks.Contracts/Generated/` and the embedded JSON Schemas are produced
 by `pnpm generate` from `spec/draft` (emitter in `emitters/csharp/`); never edit
 them by hand. CI checks drift with `git diff --exit-code` after generating.
