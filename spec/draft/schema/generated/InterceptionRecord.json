@@ -46,17 +46,10 @@
             "pattern": "^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$",
             "description": "The declared identity provider (§10.1): \"jcs-sha256\", a host-defined id\n(name rules enforced: ^[a-z][a-z0-9_-]*$ and never a jcs prefix), or null\n(identity-unbound)."
         },
-        "session_id": {
-            "type": "string",
-            "description": "ctx.session.id — correlates records across a session."
-        },
-        "sequence": {
-            "type": "integer",
-            "description": "ctx.sequence — total order of records within the session (§12.2.3)."
-        },
         "timestamp": {
             "type": "string",
-            "description": "OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent\nwhen the context lacked the field."
+            "format": "date-time",
+            "description": "OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent\nwhen the context lacked the field."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
@@ -126,15 +119,13 @@
         "input_identity",
         "enforced_identity",
         "identity_provider",
-        "session_id",
-        "sequence",
         "composition",
         "interceptors_registered"
     ],
     "unevaluatedProperties": {
         "not": {}
     },
-    "description": "Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:\nidentities (when a provider is declared) bind the record to the exact\npre/post-composition context; session_id/sequence/decided_by provide ordering\nand attribution; composition makes the record interpretable without\nout-of-band host configuration.\n\nTwo rules relate members and cannot be typed, so they are written as JSON\nSchema in the allOf extension below and copied through by the emitter: verdicts\nis REQUIRED under the multi-verdict profiles (§7.4), and the identities are\nnull when identity_provider is null (§10.3).",
+    "description": "Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:\nidentities (when a provider is declared) bind the record to the exact\npre/post-composition context; decided_by provides attribution; composition\nmakes the record interpretable without out-of-band host configuration.\n\nTwo rules relate members and cannot be typed, so they are written as JSON\nSchema in the allOf extension below and copied through by the emitter: verdicts\nis REQUIRED under the multi-verdict profiles (§7.4), and the identities are\nnull when identity_provider is null (§10.3).",
     "title": "Agent Hooks — interception record",
     "allOf": [
         {
@@ -197,7 +188,8 @@
                     "$ref": "#/$defs/Decision"
                 },
                 "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Known host-synthesized values are listed by HostErrorReason (§11);\ninterceptor-defined reasons remain open strings."
                 },
                 "message": {
                     "type": "string"

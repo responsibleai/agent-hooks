@@ -40,7 +40,9 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ]
@@ -49,7 +51,13 @@
     "load": {
       "outcome": "accepted"
     },
-    "interceptions": [],
+    "sequence_strict": false,
+    "interceptions": [
+      { "interception_point": "agent_startup" },
+      { "interception_point": "input" },
+      { "interception_point": "output" },
+      { "interception_point": "agent_shutdown" }
+    ],
     "run_outcome": "completed",
     "final_output": "done"
   }

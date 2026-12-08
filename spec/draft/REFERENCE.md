@@ -21,6 +21,8 @@ Each declaration is shown as a TypeSpec source excerpt, followed by its member d
 - [`CompositionProfile`](#agenthooks-compositionprofile)
 - [`ConflictResolution`](#agenthooks-conflictresolution)
 - [`Extensions`](#agenthooks-extensions)
+- [`HostErrorReason`](#agenthooks-hosterrorreason)
+- [`HostWarningReason`](#agenthooks-hostwarningreason)
 - [`InterceptionPoint`](#agenthooks-interceptionpoint)
 - [`JsonObject`](#agenthooks-jsonobject)
 - [`Mode`](#agenthooks-mode)
@@ -93,6 +95,151 @@ model Extensions is Record<unknown>;
 propertyNames: `{"pattern":"^[a-z][a-z0-9_]*$"}`
 
 Additional entries: `unknown`.
+
+<a id="agenthooks-hosterrorreason"></a>
+
+### `HostErrorReason`
+
+Reserved host_error reasons (§11). A host MUST use these values, and only
+these, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.
+Interceptors MUST NOT emit a reason with the host_error: prefix.
+
+```typespec
+@jsonSchema
+enum HostErrorReason {
+  ContextInvalid: "host_error:context_invalid",
+
+  InterceptorFailed: "host_error:interceptor_failed",
+
+  InterceptorTimeout: "host_error:interceptor_timeout",
+
+  VerdictInvalid: "host_error:verdict_invalid",
+
+  TransformInvalid: "host_error:transform_invalid",
+
+  TransformConflict: "host_error:transform_conflict",
+
+  CompositionDisagreement: "host_error:composition_disagreement",
+
+  ApprovalResolverFailed: "host_error:approval_resolver_failed",
+
+  ApprovalUnresolved: "host_error:approval_unresolved",
+
+  ApprovalIdentityMismatch: "host_error:approval_identity_mismatch",
+
+  AdapterUnsupported: "host_error:adapter_unsupported",
+
+  NoInterceptor: "host_error:no_interceptor",
+
+  StreamingUnsupported: "host_error:streaming_unsupported",
+}
+```
+
+#### `ContextInvalid`
+
+The host could not construct a schema-valid request, or the jcs-sha256
+identity provider rejected its value domain (§10.2).
+
+Value: `"host_error:context_invalid"`.
+
+#### `InterceptorFailed`
+
+An interceptor raised or returned a non-JSON value.
+
+Value: `"host_error:interceptor_failed"`.
+
+#### `InterceptorTimeout`
+
+An interceptor exceeded the host timeout.
+
+Value: `"host_error:interceptor_timeout"`.
+
+#### `VerdictInvalid`
+
+An interceptor returned a value that fails the matching hook response
+schema (§5).
+
+Value: `"host_error:verdict_invalid"`.
+
+#### `TransformInvalid`
+
+A validated whole-member replacement could not be applied (§5.1.2.4).
+
+Value: `"host_error:transform_invalid"`.
+
+#### `TransformConflict`
+
+Two or more transforms against the same snapshot in a parallel profile
+(§7.5).
+
+Value: `"host_error:transform_conflict"`.
+
+#### `CompositionDisagreement`
+
+Non-unanimous outcome under parallel/unanimous (§7.5).
+
+Value: `"host_error:composition_disagreement"`.
+
+#### `ApprovalResolverFailed`
+
+The approval resolver raised or timed out.
+
+Value: `"host_error:approval_resolver_failed"`.
+
+#### `ApprovalUnresolved`
+
+The approval resolver returned outcome: unresolved.
+
+Value: `"host_error:approval_unresolved"`.
+
+#### `ApprovalIdentityMismatch`
+
+The resolution's context_identity violated the echo rule (§9).
+
+Value: `"host_error:approval_identity_mismatch"`.
+
+#### `AdapterUnsupported`
+
+The host adapter cannot emit this interception point.
+
+Value: `"host_error:adapter_unsupported"`.
+
+#### `NoInterceptor`
+
+An enforce-mode emission with zero registered interceptors (§7).
+
+Value: `"host_error:no_interceptor"`.
+
+#### `StreamingUnsupported`
+
+The host cannot satisfy §12 for a streaming response.
+
+Value: `"host_error:streaming_unsupported"`.
+
+<a id="agenthooks-hostwarningreason"></a>
+
+### `HostWarningReason`
+
+Reserved host_warning reasons (§11.1), placed on the allow a host
+substitutes under on_error: continue (§6.3.1). Interceptors MUST NOT emit a
+warning reason with the host_warning: prefix; a host treats such a verdict
+as host_error:verdict_invalid (§5).
+
+```typespec
+@jsonSchema
+enum HostWarningReason {
+  ControlFailed: "host_warning:control_failed",
+}
+```
+
+#### `ControlFailed`
+
+A registration whose on_error is continue failed (raised, timed out or
+returned an invalid verdict); the host substituted an allow in its slot and
+continued (§6.3.1). The message names the binding and the host_error
+reason.
+
+Value: `"host_warning:control_failed"`.
 
 <a id="agenthooks-interceptionpoint"></a>
 
@@ -206,7 +353,6 @@ Value: `"resume"`.
 
 ## Hook requests
 
-- [`ActorKind`](#agenthooks-actorkind)
 - [`AgentContext`](#agenthooks-agentcontext)
 - [`AgentInit`](#agenthooks-agentinit)
 - [`AgentShutdownContext`](#agenthooks-agentshutdowncontext)
@@ -240,32 +386,6 @@ Value: `"resume"`.
 - [`ToolDecl`](#agenthooks-tooldecl)
 - [`ToolResult`](#agenthooks-toolresult)
 - [`Usage`](#agenthooks-usage)
-
-<a id="agenthooks-actorkind"></a>
-
-### `ActorKind`
-
-Who acts (§4.5).
-
-```typespec
-enum ActorKind {
-  Human: "human",
-  Service: "service",
-  Agent: "agent",
-}
-```
-
-#### `Human`
-
-Value: `"human"`.
-
-#### `Service`
-
-Value: `"service"`.
-
-#### `Agent`
-
-Value: `"agent"`.
 
 <a id="agenthooks-agentcontext"></a>
 
@@ -338,63 +458,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -405,50 +473,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -490,63 +514,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -558,50 +530,6 @@ Type: `string`.
 
 Type: `string`.
 
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
-
 #### `interception_point`
 
 Type: [`InterceptionPoint.AgentShutdown`](#agenthooks-interceptionpoint).
@@ -612,7 +540,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `summary`
 
-Type: { `reason`: [`SummaryReason`](#agenthooks-summaryreason); `tool_calls?`: `integer`; `errors?`: `integer`; `duration_seconds?`: `float64`; [key: string]: `never` }.
+Type: { `reason`: [`SummaryReason`](#agenthooks-summaryreason); `tool_calls?`: `safeint`; `errors?`: `safeint`; `duration_seconds?`: `float64`; [key: string]: `never` }.
 
 #### `summary.reason`
 
@@ -620,13 +548,13 @@ Type: [`SummaryReason`](#agenthooks-summaryreason).
 
 #### `summary.tool_calls?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
 #### `summary.errors?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
@@ -658,63 +586,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -725,50 +601,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -810,63 +642,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -877,50 +657,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -942,55 +678,19 @@ Type: `string`[].
 
 ### `ContextMetadata`
 
-Metadata available at every interception point.
+Metadata available at every interception point. Carries no identity:
+authenticated agent, tenant and caller identity come from verified tokens
+outside hook context (§4.1).
 
 ```typespec
 model ContextMetadata {
   spec: "agent-hooks/draft";
 
-  @format("date-time")
-  timestamp: string;
+  timestamp: utcDateTime;
 
-  @minValue(0)
-  sequence: integer;
-
-  agent: {
-    @minLength(1)
-    id: string;
-
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-
-    name?: string;
-    version?: string;
-  };
-  session: {
-    @minLength(1)
-    id: string;
-
-    @format("date-time")
-    started_at?: string;
-
-    @minValue(0)
-    turn?: integer;
-  };
   trace?: {
     trace_id?: string;
     span_id?: string;
-  };
-  tenant?: {
-    id?: string;
-    name?: string;
-  };
-  actor?: {
-    id?: string;
-    kind?: ActorKind;
-  };
-  budgets?: {
-    tool_call_count?: float64;
-    token_count?: float64;
-    elapsed_seconds?: float64;
-    cost_usd?: float64;
   };
 }
 ```
@@ -1004,63 +704,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1071,50 +719,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 <a id="agenthooks-hooksrequest"></a>
 
@@ -1137,63 +741,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1204,50 +756,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -1300,63 +808,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1367,50 +823,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -1452,63 +864,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1519,50 +879,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -1695,63 +1011,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1762,50 +1026,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -1847,63 +1067,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -1914,50 +1082,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2000,63 +1124,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2067,50 +1139,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2168,63 +1196,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2235,50 +1211,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2351,63 +1283,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2418,50 +1298,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2511,63 +1347,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2578,50 +1362,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2700,63 +1440,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2767,50 +1455,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -2864,63 +1508,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -2931,50 +1523,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -3034,63 +1582,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -3101,50 +1597,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -3186,63 +1638,11 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `string`.
-
-format: `date-time`
-
-#### `sequence`
-
-Type: `integer`.
-
-minimum: `0`
-
-#### `agent`
-
-Type: { `id`: `string`; `framework`: `string`; `name?`: `string`; `version?`: `string` }.
-
-#### `agent.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `agent.framework`
-
-Type: `string`.
-
-pattern: `^[a-z0-9_-]+$`
-
-#### `agent.name?`
-
-Type: `string`.
-
-#### `agent.version?`
-
-Type: `string`.
-
-#### `session`
-
-Type: { `id`: `string`; `started_at?`: `string`; `turn?`: `integer` }.
-
-#### `session.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `session.started_at?`
-
-Type: `string`.
-
-format: `date-time`
-
-#### `session.turn?`
-
-Type: `integer`.
-
-minimum: `0`
+Type: `utcDateTime`.
 
 #### `trace?`
+
+Correlation identifiers; not authentication or authorization evidence.
 
 Type: { `trace_id?`: `string`; `span_id?`: `string` }.
 
@@ -3253,50 +1653,6 @@ Type: `string`.
 #### `trace?.span_id?`
 
 Type: `string`.
-
-#### `tenant?`
-
-Type: { `id?`: `string`; `name?`: `string` }.
-
-#### `tenant?.id?`
-
-Type: `string`.
-
-#### `tenant?.name?`
-
-Type: `string`.
-
-#### `actor?`
-
-Type: { `id?`: `string`; `kind?`: [`ActorKind`](#agenthooks-actorkind) }.
-
-#### `actor?.id?`
-
-Type: `string`.
-
-#### `actor?.kind?`
-
-Type: [`ActorKind`](#agenthooks-actorkind).
-
-#### `budgets?`
-
-Type: { `tool_call_count?`: `float64`; `token_count?`: `float64`; `elapsed_seconds?`: `float64`; `cost_usd?`: `float64` }.
-
-#### `budgets?.tool_call_count?`
-
-Type: `float64`.
-
-#### `budgets?.token_count?`
-
-Type: `float64`.
-
-#### `budgets?.elapsed_seconds?`
-
-Type: `float64`.
-
-#### `budgets?.cost_usd?`
-
-Type: `float64`.
 
 #### `interception_point`
 
@@ -3369,10 +1725,10 @@ model Summary {
   reason: SummaryReason;
 
   @minValue(0)
-  tool_calls?: integer;
+  tool_calls?: safeint;
 
   @minValue(0)
-  errors?: integer;
+  errors?: safeint;
 
   @minValue(0)
   duration_seconds?: float64;
@@ -3385,13 +1741,13 @@ Type: [`SummaryReason`](#agenthooks-summaryreason).
 
 #### `tool_calls?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
 #### `errors?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
@@ -3561,22 +1917,22 @@ Token usage of a model call (§4.3).
 ```typespec
 model Usage {
   @minValue(0)
-  prompt_tokens?: integer;
+  prompt_tokens?: safeint;
 
   @minValue(0)
-  completion_tokens?: integer;
+  completion_tokens?: safeint;
 }
 ```
 
 #### `prompt_tokens?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
 #### `completion_tokens?`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
@@ -4549,9 +2905,8 @@ Agent Hooks — interception record
 
 Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
 identities (when a provider is declared) bind the record to the exact
-pre/post-composition context; session_id/sequence/decided_by provide ordering
-and attribution; composition makes the record interpretable without
-out-of-band host configuration.
+pre/post-composition context; decided_by provides attribution; composition
+makes the record interpretable without out-of-band host configuration.
 
 Two rules relate members and cannot be typed, so they are written as JSON
 Schema in the allOf extension below and copied through by the emitter: verdicts
@@ -4607,16 +2962,12 @@ model InterceptionRecord {
   @pattern("^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$")
   identity_provider: string | null;
 
-  session_id: string;
-
-  sequence: integer;
-
-  timestamp?: string;
+  timestamp?: utcDateTime;
 
   trace?: Trace;
 
   @minValue(0)
-  decided_by?: integer | null;
+  decided_by?: safeint | null;
 
   composition: {
     ...Record<never>;
@@ -4633,7 +2984,7 @@ model InterceptionRecord {
   resolved_by?: ResolvedBy;
 
   @minValue(0)
-  interceptors_registered: integer;
+  interceptors_registered: safeint;
 }
 ```
 
@@ -4675,24 +3026,12 @@ Type: `string` | `null`.
 
 pattern: `^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$`
 
-#### `session_id`
-
-ctx.session.id — correlates records across a session.
-
-Type: `string`.
-
-#### `sequence`
-
-ctx.sequence — total order of records within the session (§12.2.3).
-
-Type: `integer`.
-
 #### `timestamp?`
 
-OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
+OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
 when the context lacked the field.
 
-Type: `string`.
+Type: `utcDateTime`.
 
 #### `trace?`
 
@@ -4707,7 +3046,7 @@ Registration index of the interceptor whose verdict won aggregation or whose
 liftable deny was consulted (§7.6); null for a pure-allow combination or a
 host-synthesized verdict.
 
-Type: `integer` | `null`.
+Type: `safeint` | `null`.
 
 minimum: `0`
 
@@ -4761,7 +3100,7 @@ Type: [`ResolvedBy`](#agenthooks-resolvedby).
 
 Number of interceptors registered at emission time (§10.3).
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
@@ -4867,6 +3206,9 @@ Type: [`Decision`](#agenthooks-decision).
 
 #### `reason?`
 
+Known host-synthesized values are listed by HostErrorReason (§11);
+interceptor-defined reasons remain open strings.
+
 Type: `string`.
 
 #### `message?`
@@ -4900,7 +3242,7 @@ model VerdictSlot {
   ...Record<never>;
 
   @minValue(0)
-  index: integer;
+  index: safeint;
 
   decision: Decision;
   reason?: string;
@@ -4915,7 +3257,7 @@ Additional entries: `never`.
 
 #### `index`
 
-Type: `integer`.
+Type: `safeint`.
 
 minimum: `0`
 
@@ -4976,6 +3318,7 @@ Type: `string`.
 - [`Capability`](#agenthooks-capability)
 - [`CompositionConfig`](#agenthooks-compositionconfig)
 - [`Configuration`](#agenthooks-configuration)
+- [`DeclarationErrorCode`](#agenthooks-declarationerrorcode)
 - [`FailureConfig`](#agenthooks-failureconfig)
 - [`FirstDenySupport`](#agenthooks-firstdenysupport)
 - [`Host`](#agenthooks-host)
@@ -5116,12 +3459,12 @@ Type: [`OnError`](#agenthooks-onerror).
 ```typespec
 @minValue(1)
 @maxValue(3600000)
-scalar BoundedTimeoutMs extends integer;
+scalar BoundedTimeoutMs extends safeint;
 ```
 
 minimum: `1`; maximum: `3600000`
 
-Base type: `integer`.
+Base type: `safeint`.
 
 <a id="agenthooks-bufferedsurface"></a>
 
@@ -5170,7 +3513,7 @@ Type: `true`.
 
 ### `Capability`
 
-The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)
+The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)
 less buffered_output, which is the boolean surface member, plus
 host_declaration.
 
@@ -5336,6 +3679,117 @@ Type: [`RecordsConfig`](#agenthooks-recordsconfig).
 
 Type: [`FailureConfig`](#agenthooks-failureconfig).
 
+<a id="agenthooks-declarationerrorcode"></a>
+
+### `DeclarationErrorCode`
+
+The closed set of declaration_error classes a loader reports when it refuses
+a host declaration document (§7.7.6). A refusal is a construction error,
+never a verdict: no emitter exists yet, so there is no record or §11 reason
+to carry it. Members are listed in pipeline order; a loader reports exactly
+one class per document, the first step that fails.
+
+```typespec
+@jsonSchema
+enum DeclarationErrorCode {
+  Unreadable: "declaration_error:unreadable",
+
+  Malformed: "declaration_error:malformed",
+
+  SpecUnsupported: "declaration_error:spec_unsupported",
+
+  UnknownField: "declaration_error:unknown_field",
+
+  InvalidField: "declaration_error:invalid_field",
+
+  Inconsistent: "declaration_error:inconsistent",
+
+  SurfaceUnsupported: "declaration_error:surface_unsupported",
+
+  ReferenceUnresolved: "declaration_error:reference_unresolved",
+
+  KindUnknown: "declaration_error:kind_unknown",
+
+  BindingRejected: "declaration_error:binding_rejected",
+}
+```
+
+#### `Unreadable`
+
+Step 1. The path is not a regular file, exceeds 1 MiB, is not strict UTF-8,
+starts with a byte-order mark, or an I/O error occurred.
+
+Value: `"declaration_error:unreadable"`.
+
+#### `Malformed`
+
+Step 2. The text is not one JSON object, holds a duplicate key, nests
+deeper than 32 levels, exceeds 1 MiB, or (value path) carries a non-finite
+number.
+
+Value: `"declaration_error:malformed"`.
+
+#### `SpecUnsupported`
+
+Step 3. spec is missing, names no specification version the loader
+supports, or is a malformed value. The error names the supported set.
+
+Value: `"declaration_error:spec_unsupported"`.
+
+#### `UnknownField`
+
+Step 4. An unknown member at any closed level of the document.
+
+Value: `"declaration_error:unknown_field"`.
+
+#### `InvalidField`
+
+Step 5. A member has the wrong type, a value outside its closed set, a
+pattern or range violation, or breaks a required-iff rule; or an integer
+token anywhere in the document, config values included, lies outside the
+I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
+not canonicalise.
+
+Value: `"declaration_error:invalid_field"`.
+
+#### `Inconsistent`
+
+Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+pairs, a knob the profile does not consult, a composition outside the
+declared surface, incremental_output without buffered_output: false or
+model_calls, a binding at a point outside the surface, or a duplicate
+binding id.
+
+Value: `"declaration_error:inconsistent"`.
+
+#### `SurfaceUnsupported`
+
+Step 7. The surface or configuration names a point, capability, profile,
+knob value, posture, unbuffered output or numeric timeout the host's code
+cannot honour.
+
+Value: `"declaration_error:surface_unsupported"`.
+
+#### `ReferenceUnresolved`
+
+Step 8. The identity provider, approval resolver or approval redactor the
+document names is not registered.
+
+Value: `"declaration_error:reference_unresolved"`.
+
+#### `KindUnknown`
+
+Step 9. A binding names a kind with no registered resolver.
+
+Value: `"declaration_error:kind_unknown"`.
+
+#### `BindingRejected`
+
+Step 10. A kind resolver returned an error, raised, panicked, or returned
+something that is not an interceptor.
+
+Value: `"declaration_error:binding_rejected"`.
+
 <a id="agenthooks-failureconfig"></a>
 
 ### `FailureConfig`
@@ -5403,7 +3857,7 @@ Additional entries: `never`.
 
 #### `name`
 
-Same grammar as agent.framework (§4.1).
+Lowercase host identifier, 1 to 64 characters.
 
 Type: `string`.
 
@@ -5602,7 +4056,7 @@ model RecordsConfig {
 
   @minValue(1)
   @maxValue(9007199254740991)
-  max_buffered?: integer | null;
+  max_buffered?: safeint | null;
 }
 ```
 
@@ -5613,7 +4067,7 @@ Additional entries: `never`.
 In-memory record buffer bound; null (the default) is unbounded. The maximum
 is 2^53 - 1 so the resolved document always canonicalises (§4.4).
 
-Type: `integer` | `null`.
+Type: `safeint` | `null`.
 
 minimum: `1`; maximum: `9007199254740991`
 

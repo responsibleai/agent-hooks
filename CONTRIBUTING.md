@@ -52,13 +52,15 @@
   commands below run both sets. Binding tests to a draft revision is
   #188.
 - **All five SDKs.** A contract change is not done until Rust core,
-  Python, TypeScript, .NET, and Go agree; the Rust core is the single
-  source of truth and the wrappers delegate to it.
+  Python, TypeScript, .NET, and Go agree. Python, TypeScript, and Go
+  delegate primitives to Rust; C# implements them natively. Shared
+  golden fixtures and conformance vectors pin cross-language behavior.
 
 ## Node.js tooling
 
 Use Node.js 22 or later and pnpm at the version pinned in the root
-`package.json` (`npm install --global pnpm@12.21.0` if needed). From
+`package.json`; mise installs that version from its `packageManager`
+field (see [Local toolchain setup](#local-toolchain-setup)). From
 the repository root, run `pnpm install` once for the workspace. Commit
 dependency updates in the root `pnpm-lock.yaml`. CI uses `.github/actions/setup`
 to configure Node.js 26.13.1, the pinned pnpm version, and caching, then
@@ -101,11 +103,10 @@ Each specification folder's JSON Schemas under `spec/<version>/schema/generated/
 are generated from TypeSpec in `spec/<version>/schema/src/`, except for
 the frozen 0.1 bundle, whose committed artifacts and historical TypeScript
 source are retained without regeneration. Edit
-only `spec/draft/schema/src/`; the generator targets `draft` unless
-`--spec <version>` names another folder. The `lint` job runs the drift
-check for the draft and, with `--spec`, for every released bundle that
-has `schema/src/main.tsp`, so a frozen TypeSpec source keeps generating its frozen
-output. The JSON stays the normative artifact: it is
+only `spec/draft/schema/src/`. The `drift` job checks the draft; the `lint`
+job runs `tsp compile spec/<version> --emit @typespec/json-schema` for every
+released bundle that has a `main.tsp`, so a frozen TypeSpec source keeps
+generating its frozen output. The JSON stays the normative artifact: it is
 what validators, the conformance kit and the SDK mirrors consume. Do not
 edit it by hand; the `lint` and `drift` checks fail on any byte that
 differs from the generated text.
@@ -115,16 +116,19 @@ differs from the generated text.
   `interception-record.tsp`, `host-declaration.tsp`, plus shared types.
   `operations.tsp` pairs the existing requests and responses in transport-neutral
   interceptor and approval-resolver interfaces; it does not define HTTP routes.
-  `main.tsp` imports the bundle's sources; public roots use `@jsonSchema`.
+  `schema/src/main.tsp` imports the bundle's sources; public roots use `@jsonSchema`.
   One native compilation emits the whole schema graph:
   public roots reference sibling documents and private dependencies use `$defs`.
-  The generator loads
-  `@typespec/json-schema` from `spec/scripts` and emits Draft 2020-12
-  directly. Use Node.js 22 or later for this tooling.
-- Use `integer` for integer fields and `float64` for fractional values,
-  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@format`,
-  `@minLength`, `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems`
-  for other constraints. Optional properties use `?`; nullable values
+  `@typespec/json-schema` emits Draft 2020-12 directly. It is a dependency
+  of `spec/draft/package.json` and, for the released bundles, of the
+  repository root. Use Node.js 22 or later for this tooling.
+- Use `safeint` for integer fields (matching the I-JSON `±(2^53 − 1)` domain),
+  `float64` for fractional values, and native TypeSpec scalars such as
+  `utcDateTime` instead of `@format` on `string` where one exists. Use
+  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@minLength`,
+  `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems` for other
+  constraints; reserve `@format` for formats without a native scalar.
+  Optional properties use `?`; nullable values
   explicitly include `| null`. Close individual models with
   `...Record<never>`, not global object sealing. Use `Record<unknown>` for
   explicitly open objects.
@@ -136,7 +140,12 @@ differs from the generated text.
   `@extension("propertyNames", #{...})`. Defaults remain schema annotations
   through native property defaults (`property?: Type = value`), not runtime
   default insertion.
-- `spec/draft/schema/tspconfig.yaml` configures the native JSON Schema emitter.
+- `spec/draft/main.tsp` and `spec/draft/tspconfig.yaml` are the single
+  compilation entry point for every draft output: the native JSON Schema
+  emitter and any language emitter under `emitters/`
+  ([emitters/README.md](emitters/README.md)). `spec/draft` is a private
+  workspace package, `@agent-hooks/spec-draft`, that depends on every
+  emitter; `pnpm generate` runs its `build` script after the emitters'.
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
@@ -148,10 +157,17 @@ differs from the generated text.
 
 ```bash
 pnpm install
-pnpm run generate:schema      # write spec/draft/schema/generated/*.json
-pnpm run check:schema         # compile the source, then fail on any drift
+pnpm build                    # build everything, including every SDK, in dependency order
+pnpm generate                 # emitters/*, spec/draft, and conformance/draft (see conformance/draft/schema/README.md)
+pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
 ```
+
+Every generated folder is rebuilt from scratch, so output for a removed type
+disappears: each language emitter empties its own output folder, and the
+`spec/draft` build clears `spec/draft/schema/generated/` (the JSON Schema
+emitter never deletes) before compiling. The `drift` job runs
+`pnpm generate && pnpm check-for-changed-files`, which checks every draft output.
 
 After a change, regenerate. The Python mirror holds one folder per
 supported specification version (`sdk/python/python/agent_hooks/schema/0.1/`
@@ -184,11 +200,19 @@ With [mise](https://mise.jdx.dev/) installed, run from the repository root:
 ```bash
 mise trust
 mise install
+pnpm install
+pnpm build
 ```
 
 Activate mise in your shell, or prefix commands with `mise exec --`.
+`pnpm build` builds every package and SDK: each SDK folder has a private
+`package.json` whose `build` script runs its native toolchain, and pnpm
+orders them by their workspace dependencies (the draft generation before
+.NET, the Rust FFI library before Go). The Go build links the FFI
+library through `CGO_LDFLAGS` from `mise.toml`.
 The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
-releases within the versions used by CI, plus `uv`. Rust matches
+releases within the versions used by CI, plus `uv`; pnpm comes from the
+root `package.json`. Rust matches
 `sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
 pins together. These tools do not replace the per-SDK dependency
 installation steps below or a native C/C++ toolchain for FFI and cgo.
@@ -203,17 +227,11 @@ cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace
 cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
 # TypeScript (rebuild native when core changed)
 pnpm install && pnpm --dir sdk/typescript test
-# .NET (needs the FFI cdylib on the library path)
-cargo build --release --manifest-path sdk/rust/Cargo.toml -p agent-hooks-ffi
-cd sdk/csharp && LD_LIBRARY_PATH=../rust/target/release dotnet test
+# .NET (managed-only; no Rust build required)
+cd sdk/csharp && dotnet test
 # Go
 cd sdk/go && CGO_ENABLED=1 go test ./...
 ```
-
-For the protected Windows x64 FFI used by .NET/NuGet, follow the
-[Windows source-build instructions](sdk/csharp/README.md#windows-x64-source-builds-and-release-checks).
-That artifact needs a pinned nightly compiler and a rebuilt, stack-protected
-standard library; a plain stable FFI build is not equivalent.
 
 ## Style
 

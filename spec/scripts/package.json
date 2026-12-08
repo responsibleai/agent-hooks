@@ -1,23 +1,27 @@
 {
   "name": "agent-hooks-spec-scripts",
   "private": true,
+  "type": "module",
   "scripts": {
     "build:reference": "pnpm --dir reference-docs run build",
     "generate:reference": "pnpm run build:reference && tsx generate-reference.mts",
     "check:reference": "pnpm run build:reference && tsx generate-reference.mts --check",
     "test:reference": "pnpm run build:reference && node --test reference-docs/test/*.test.mjs",
-    "generate:schema": "tsx generate-schemas.mts",
-    "check:schema": "tsx generate-schemas.mts --check",
-    "check:schema:equivalence": "tsx schema-equivalence.mts"
+    "cut": "tsx cut.ts",
+    "test": "tsx --test *.test.ts",
+    "typecheck:cut": "tsc -p tsconfig.cut.json",
+    "check:cut": "tsx check-cut.ts",
+    "check:schema:equivalence": "tsx schema-equivalence.ts"
   },
   "devDependencies": {
     "@agent-hooks/reference-docs": "workspace:*",
-    "@typespec/compiler": "1.18.0",
-    "@typespec/json-schema": "1.18.0",
-    "ajv": "8.20.0",
-    "ajv-formats": "3.0.1",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "@typespec/compiler": "catalog:",
+    "@typespec/json-schema": "catalog:",
+    "@types/node": "catalog:",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=22"

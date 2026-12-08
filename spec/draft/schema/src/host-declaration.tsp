@@ -9,7 +9,7 @@ scalar Reference extends string;
 
 @minValue(1)
 @maxValue(3600000)
-scalar BoundedTimeoutMs extends integer;
+scalar BoundedTimeoutMs extends safeint;
 
 /** A bound in milliseconds; null is unbounded. */
 union TimeoutMs {
@@ -18,7 +18,7 @@ union TimeoutMs {
 }
 
 /**
- * The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)
+ * The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)
  * less buffered_output, which is the boolean surface member, plus
  * host_declaration.
  */
@@ -46,11 +46,83 @@ enum OnError {
   Continue: "continue",
 }
 
+/**
+ * The closed set of declaration_error classes a loader reports when it refuses
+ * a host declaration document (§7.7.6). A refusal is a construction error,
+ * never a verdict: no emitter exists yet, so there is no record or §11 reason
+ * to carry it. Members are listed in pipeline order; a loader reports exactly
+ * one class per document, the first step that fails.
+ */
+@jsonSchema
+enum DeclarationErrorCode {
+  /**
+   * Step 1. The path is not a regular file, exceeds 1 MiB, is not strict UTF-8,
+   * starts with a byte-order mark, or an I/O error occurred.
+   */
+  Unreadable: "declaration_error:unreadable",
+
+  /**
+   * Step 2. The text is not one JSON object, holds a duplicate key, nests
+   * deeper than 32 levels, exceeds 1 MiB, or (value path) carries a non-finite
+   * number.
+   */
+  Malformed: "declaration_error:malformed",
+
+  /**
+   * Step 3. spec is missing, names no specification version the loader
+   * supports, or is a malformed value. The error names the supported set.
+   */
+  SpecUnsupported: "declaration_error:spec_unsupported",
+
+  /** Step 4. An unknown member at any closed level of the document. */
+  UnknownField: "declaration_error:unknown_field",
+
+  /**
+   * Step 5. A member has the wrong type, a value outside its closed set, a
+   * pattern or range violation, or breaks a required-iff rule; or an integer
+   * token anywhere in the document, config values included, lies outside the
+   * I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
+   * not canonicalise.
+   */
+  InvalidField: "declaration_error:invalid_field",
+
+  /**
+   * Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+   * pairs, a knob the profile does not consult, a composition outside the
+   * declared surface, incremental_output without buffered_output: false or
+   * model_calls, a binding at a point outside the surface, or a duplicate
+   * binding id.
+   */
+  Inconsistent: "declaration_error:inconsistent",
+
+  /**
+   * Step 7. The surface or configuration names a point, capability, profile,
+   * knob value, posture, unbuffered output or numeric timeout the host's code
+   * cannot honour.
+   */
+  SurfaceUnsupported: "declaration_error:surface_unsupported",
+
+  /**
+   * Step 8. The identity provider, approval resolver or approval redactor the
+   * document names is not registered.
+   */
+  ReferenceUnresolved: "declaration_error:reference_unresolved",
+
+  /** Step 9. A binding names a kind with no registered resolver. */
+  KindUnknown: "declaration_error:kind_unknown",
+
+  /**
+   * Step 10. A kind resolver returned an error, raised, panicked, or returned
+   * something that is not an interceptor.
+   */
+  BindingRejected: "declaration_error:binding_rejected",
+}
+
 /** OPTIONAL and informative; never checked against code. */
 model Host {
   ...Record<never>;
 
-  /** Same grammar as agent.framework (§4.1). */
+  /** Lowercase host identifier, 1 to 64 characters. */
   @pattern("^[a-z0-9_-]{1,64}$")
   name: string;
 
@@ -119,7 +191,7 @@ model RecordsConfig {
    */
   @minValue(1)
   @maxValue(9007199254740991)
-  max_buffered?: integer | null;
+  max_buffered?: safeint | null;
 }
 
 model FailureConfig {

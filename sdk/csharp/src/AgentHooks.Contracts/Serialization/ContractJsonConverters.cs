@@ -1,0 +1,115 @@
+// Copyright (c) Microsoft. All rights reserved.
+
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace AgentHooks.Contracts.Serialization;
+
+// RFC 3339 date-times: UTC values serialize with "Z" rather than "+00:00".
+internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String
+            || !DateTimeOffset.TryParse(reader.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+            throw new JsonException("Expected an RFC 3339 date-time string.");
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.Offset == TimeSpan.Zero
+            ? value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture)
+            : value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
+}
+internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
+{
+    public override bool CanConvert(Type typeToConvert) =>
+        typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Optional<>);
+
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
+    {
+        var valueType = typeToConvert.GetGenericArguments()[0];
+        return (JsonConverter)Activator.CreateInstance(typeof(OptionalJsonConverter<>).MakeGenericType(valueType))!;
+    }
+
+    private sealed class OptionalJsonConverter<T> : JsonConverter<Optional<T>>
+    {
+        public override bool HandleNull => true;
+
+        public override Optional<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            new(JsonSerializer.Deserialize<T>(ref reader, options)!);
+
+        public override void Write(Utf8JsonWriter writer, Optional<T> value, JsonSerializerOptions options)
+        {
+            if (!value.IsDefined)
+                throw new JsonException("An absent optional value cannot be serialized on its own.");
+            JsonSerializer.Serialize(writer, value.Value, options);
+        }
+    }
+}
+
+internal delegate bool TryParseEnumWire<T>(string? wire, out T value) where T : struct, Enum;
+
+internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryParseEnumWire<T> tryParse) : JsonConverter<T>
+    where T : struct, Enum
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String || !tryParse(reader.GetString(), out var value))
+            throw new JsonException($"Unknown {typeof(T).Name} wire value.");
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        try
+        {
+            writer.WriteStringValue(toWire(value));
+        }
+        catch (ArgumentOutOfRangeException e)
+        {
+            throw new JsonException($"Unknown {typeof(T).Name} value.", e);
+        }
+    }
+}
+
+internal abstract class DiscriminatedUnionJsonConverter<T>(
+    string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>
+    where T : class
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new JsonException($"Expected an object for {typeof(T).Name}.");
+        Type? variant;
+        if (root.TryGetProperty(discriminator, out var value))
+        {
+            var key = value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                _ => null,
+            };
+            if (key is null || !variants.TryGetValue((value.ValueKind, key), out variant))
+                throw new JsonException($"Unknown {discriminator} for {typeof(T).Name}.");
+        }
+        else
+        {
+            variant = defaultVariant;
+        }
+        if (variant is null)
+            throw new JsonException($"Missing {discriminator} for {typeof(T).Name}.");
+        return (T)root.Deserialize(variant, options)!;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        if (!variants.Values.Contains(value.GetType()))
+            throw new JsonException($"Unsupported variant of {typeof(T).Name}.");
+        JsonSerializer.Serialize(writer, value, value.GetType(), options);
+    }
+}

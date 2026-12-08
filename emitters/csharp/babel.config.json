@@ -1,0 +1,9 @@
+{
+  "parserOpts": {
+    "plugins": ["jsx"]
+  },
+  "presets": [
+    ["@alloy-js/babel-preset", { "dev": false }],
+    "@babel/preset-typescript"
+  ]
+}

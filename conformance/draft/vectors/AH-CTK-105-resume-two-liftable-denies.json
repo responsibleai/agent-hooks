@@ -56,9 +56,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:gate-a",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:gate-a",
+            "approval": {}
+          }
         }
       }
     ],
@@ -66,9 +68,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:gate-b",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:gate-b",
+            "approval": {}
+          }
         }
       }
     ],
@@ -76,10 +80,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "twice-resumed"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "twice-resumed"
+              }
+            }
           }
         }
       }

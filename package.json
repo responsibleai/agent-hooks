@@ -1,20 +1,25 @@
 {
   "name": "agent-hooks",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
-    "ajv-cli": "5.0.0",
-    "ajv-formats": "3.0.1"
+    "@typespec/compiler": "catalog:",
+    "@typespec/json-schema": "catalog:",
+    "ajv": "catalog:",
+    "ajv-cli": "catalog:",
+    "ajv-formats": "catalog:"
   },
   "scripts": {
     "generate:reference": "pnpm --dir spec/scripts run generate:reference",
     "check:reference": "pnpm --dir spec/scripts run check:reference",
     "test:reference": "pnpm --dir spec/scripts run test:reference",
-    "generate:schema": "pnpm --dir spec/scripts run generate:schema",
-    "check:schema": "pnpm --dir spec/scripts run check:schema",
+    "build": "pnpm -r build",
+    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build && node -e \"require('fs').rmSync('conformance/schema/generated',{recursive:true,force:true})\" && tsp compile conformance/draft && node -e \"const fs=require('fs'),d='conformance/schema/generated';for(const f of fs.readdirSync(d))if(f!=='vectors.schema.json')fs.rmSync(d+'/'+f)\"",
+    "check-for-changed-files": "node scripts/check-for-changed-files.js",
     "check:schema:equivalence": "pnpm --dir spec/scripts run check:schema:equivalence"
   }
 }

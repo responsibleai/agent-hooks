@@ -108,10 +108,12 @@ def walk(root: Path) -> list[Path]:
     """Every entry below root, without following symbolic links."""
     entries: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        # spec/scripts and spec/draft are workspace packages; pnpm installs
+        # their dependencies in place.
+        folder = Path(dirpath)
         if (
-            Path(dirpath).is_relative_to(root / "scripts")
-            and "node_modules" in dirnames
-        ):
+            folder.is_relative_to(root / "scripts") or folder == root / "draft"
+        ) and "node_modules" in dirnames:
             dirnames.remove("node_modules")
         for name in sorted(dirnames) + sorted(filenames):
             entries.append(Path(dirpath) / name)
@@ -287,7 +289,11 @@ def check_conformance(root: Path, versions: set[str]) -> list[str]:
     for version in sorted(versions | {"draft"}):
         suite = conformance / version
         rel_suite = suite.relative_to(root).as_posix()
-        schema_path = suite / "vectors.schema.json"
+        schema_path = (
+            conformance / "schema/generated/vectors.schema.json"
+            if version == "draft"
+            else suite / "vectors.schema.json"
+        )
         schema = load(schema_path)
         expected_id = ID_ORIGIN + (
             "draft/conformance/vectors.schema.json"

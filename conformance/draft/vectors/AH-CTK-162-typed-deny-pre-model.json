@@ -1,0 +1,57 @@
+{
+  "id": "AH-CTK-162",
+  "title": "typed contract: a deny response at pre_model_call prevents the model request; post_model_call is not emitted (§6, §6.2)",
+  "spec_clause": "5, 6, 6.2",
+  "introduced_in": "draft",
+  "part": "typed_contract/deny",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "pre_model_call",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:model_blocked"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "pre_model_call"
+      }
+    ],
+    "interceptions_absent": [
+      "post_model_call"
+    ],
+    "records": [
+      {
+        "interception_point": "pre_model_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:model_blocked"
+        }
+      }
+    ],
+    "run_outcome": "blocked"
+  }
+}

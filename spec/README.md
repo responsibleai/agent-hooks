@@ -26,8 +26,11 @@ Each folder is a complete specification bundle with the same layout:
   date for the draft. Alpha and beta never appear in a header.
 - `DECLARATION-VERSIONS.md` (released bundles only): host declaration
   contract versions; the draft versions its declaration by `spec`
-- `declaration-errors.json`, `reserved-reasons.json` and, from the
-  draft on, `reserved-warnings.json`: machine-readable inventories
+- `declaration-errors.json` and `reserved-reasons.json` (frozen 0.1
+  only): hand-maintained inventories. The draft defines these
+  vocabularies as TypeSpec enums instead, generated to
+  `schema/generated/DeclarationErrorCode.json`, `HostErrorReason.json`
+  and `HostWarningReason.json`
 - `schema/`: the normative JSON Schemas, generated from TypeSpec in the
   draft and the original TypeScript in the frozen 0.1 bundle. Both keep
   source under `src/` and output under `generated/`. The draft uses native
@@ -49,7 +52,7 @@ check; a symbolic link under `examples/` fails.
 
 Make normative changes in `draft/`. Edit schema shapes in
 `draft/schema/src/` and regenerate `draft/schema/generated/` with
-`pnpm run generate:schema` at the repository root; the generator and its
+`pnpm generate` at the repository root; the generator and its
 drift check target `draft/` by default.
 
 Released folders are immutable records of a release. The `change-class`

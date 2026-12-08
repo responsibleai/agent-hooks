@@ -2,24 +2,26 @@
 # Changes to any of these paths alter the wire contract or the
 # conformance definition and MUST NOT merge without review.
 
-/spec/                          @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/conformance/                   @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/SECURITY.md                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/ARCHITECTURE.md                @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/VERSIONING.md                  @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
+/spec/                          @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/spec/draft                     @MohammadHaroonAbuomar @CaitieM20 @liamcrumm
+/conformance/                   @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/SECURITY.md                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/ARCHITECTURE.md                @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/VERSIONING.md                  @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
 
-# The Rust core is the single implementation every SDK binds to.
-/sdk/rust/core/                 @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/sdk/rust/ffi/                  @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
+/emitters/*                     @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+
+/sdk/rust/core/                 @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/sdk/rust/ffi/                  @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
 
 # Per-language SDK owners (bindings, packaging, CI for that language).
-/sdk/python/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/sdk/typescript/                @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/sdk/csharp/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/sdk/go/                        @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
+/sdk/python/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/sdk/typescript/                @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/sdk/csharp/                    @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/sdk/go/                        @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
 
-/.github/                       @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
+/.github/                       @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
 
 # Catch-all: everything not matched above.
-*                               @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
-/scripts/                       @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin
+*                               @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
+/scripts/                       @MohammadHaroonAbuomar @CaitieM20 @timotheeguerin @conniey @prayagupa @liamcrumm
