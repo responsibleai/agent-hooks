@@ -59,7 +59,6 @@
       {
         "interception_point": "agent_startup",
         "context": {
-          "sequence": 0,
           "agent_init.tools_registered": [
             "calculator"
           ]
@@ -87,8 +86,7 @@
         "context": {
           "tool_call.id": "tc-1",
           "tool_call.name": "calculator",
-          "tool_call.args.expr": "2+2",
-          "target.expr": "2+2"
+          "tool_call.args.expr": "2+2"
         }
       },
       {

@@ -51,8 +51,10 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "allow",
-        "reason": "ctk:should-not-run"
+        "verdict": {
+          "decision": "allow",
+          "reason": "ctk:should-not-run"
+        }
       }
     }
   ],

@@ -55,6 +55,8 @@ jobs:
             exit 1
           fi
           echo "schemas validated for $validated bundle(s)"
+      - name: Test draft conformance vector schema
+        run: node --test conformance/scripts/vector-schema.test.mjs
       - name: Validate each released conformance suite
         run: |
           set -e
@@ -96,7 +98,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install locked dependencies, then the package itself
         # requirements-dev.lock pins every transitive dep including the
         # maturin build backend (uv pip compile); --no-build-isolation
@@ -119,6 +121,9 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Schema examples match their JSON Schemas (every bundle)
         run: node check-schema-examples.mjs
+        working-directory: spec/scripts
+      - name: Typecheck and test the spec release tools
+        run: pnpm run typecheck:cut && pnpm test
         working-directory: spec/scripts
       - name: Compare the latest release schemas with the draft
         # Differential validation (the tool exits 1 when the two sets
@@ -332,13 +337,14 @@ jobs:
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
 
-  # The advisory `draft-tests` job runs every vector in
-  # `conformance/draft/` under the draft, including IDs also present in
-  # the released suite, and does not block the required 0.1 SDK checks.
-  # It also runs SDK tests that read draft-only files (the draft's
-  # inventories, examples and schemas). Every step continues on error
-  # and the last step writes the outcomes to the step summary. Binding
-  # tests to a draft revision is #188.
+  # The `draft-tests` job runs every vector in `conformance/draft/`
+  # under the draft, including IDs also present in the released suite,
+  # and does not block the required 0.1 SDK checks. It also runs SDK
+  # tests that read draft-only files (the draft's inventories, examples
+  # and schemas). Draft vector schema validation is enforced: if it
+  # fails, the Summary step fails the job. The SDK steps stay advisory.
+  # Every step continues on error so all outcomes reach the step summary.
+  # Binding tests to a draft revision is #188.
   draft-tests:
     runs-on: ubuntu-latest
     steps:
@@ -348,7 +354,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -362,7 +368,7 @@ jobs:
           mapfile -t refs < <(find spec/draft/schema/generated -name '*.json' | sort | sed 's/^/-r=/')
           data=()
           for v in "${vectors[@]}"; do data+=(-d "$v"); done
-          pnpm exec ajv validate --spec=draft2020 -c ajv-formats -s conformance/draft/vectors.schema.json "${refs[@]}" "${data[@]}"
+          pnpm exec ajv validate --spec=draft2020 -c ajv-formats -s conformance/schema/generated/vectors.schema.json "${refs[@]}" "${data[@]}"
           echo "validated ${#vectors[@]} draft vectors against spec/draft"
       - name: Rust draft suite tests
         id: rust
@@ -406,6 +412,7 @@ jobs:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
           LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
       - name: Summary
+        if: always()
         env:
           VECTORS: ${{ steps.vectors.outcome }}
           RUST: ${{ steps.rust.outcome }}
@@ -416,12 +423,19 @@ jobs:
           GO: ${{ steps.go.outcome }}
         run: |
           {
-            echo "## Draft suite tests (advisory)"
-            echo "Every vector in the working test set for the next specification version runs under draft, alongside SDK tests that read draft-only files. Not required; see #188."
+            echo "## Draft suite tests"
+            echo "Every vector in the working test set for the next specification version runs under draft, alongside SDK tests that read draft-only files; see #188."
+            echo
+            echo "### Enforced"
             echo
             echo "| Step | Outcome |"
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
+            echo
+            echo "### Advisory (non-blocking)"
+            echo
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
             echo "| Rust draft_* tests | $RUST |"
             echo "| FFI build for Go | $FFI |"
             echo "| Python draft tests | $PYTHON |"
@@ -429,12 +443,16 @@ jobs:
             echo "| .NET Category=draft tests | $DOTNET |"
             echo "| Go draft suite tests | $GO |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for outcome in "$VECTORS" "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO"; do
+          for outcome in "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$DOTNET" "$GO"; do
             if [ "$outcome" != "success" ]; then
-              echo "::warning::a draft advisory step did not succeed; see the job summary (non-blocking)"
+              echo "::warning::a draft advisory SDK step did not succeed; see the job summary (non-blocking)"
               break
             fi
           done
+          if [ "$VECTORS" != "success" ]; then
+            echo "::error::draft vector schema validation did not succeed (enforced); see the vectors step"
+            exit 1
+          fi
 
   # Workflow files were ungated until a duplicate mapping key invalidated
   # release.yml for every event (PR #25) — actionlint gates them now, and
@@ -494,7 +512,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: cargo-deny@0.20.2
       - name: cargo deny (all three cargo roots)
@@ -517,7 +535,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install and test
         # requirements-dev.lock is compiled on Linux and is not portable;
         # this advisory job installs the package (Rust side still pinned

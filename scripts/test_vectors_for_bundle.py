@@ -31,7 +31,9 @@ class VectorsForBundleTest(unittest.TestCase):
             (self.root / "spec" / bundle).mkdir(parents=True)
             suite = self.root / "conformance" / bundle
             (suite / "vectors").mkdir(parents=True)
-            (suite / "vectors.schema.json").write_text(
+            grammar = vectors.grammar_path(self.root, bundle)
+            grammar.parent.mkdir(parents=True, exist_ok=True)
+            grammar.write_text(
                 json.dumps({"$id": f"{ORIGIN}{base}/conformance/vectors.schema.json"}),
                 encoding="utf-8",
             )
@@ -50,8 +52,12 @@ class VectorsForBundleTest(unittest.TestCase):
         self.assertEqual(len(vectors.vectors_of(self.root, "draft")), 3)
 
     def test_each_grammar_is_its_committed_file(self) -> None:
-        for bundle in ("0.1", "draft"):
-            path = self.root / "conformance" / bundle / "vectors.schema.json"
+        paths = {
+            "0.1": "conformance/0.1/vectors.schema.json",
+            "draft": "conformance/schema/generated/vectors.schema.json",
+        }
+        for bundle, relative in paths.items():
+            path = self.root / relative
             self.assertEqual(
                 vectors.grammar_for(self.root, bundle),
                 json.loads(path.read_text(encoding="utf-8")),

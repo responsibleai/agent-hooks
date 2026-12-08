@@ -56,12 +56,14 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:note"
-            }
-          ]
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:note"
+              }
+            ]
+          }
         }
       }
     ],
@@ -69,8 +71,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:disagrees"
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:disagrees"
+          }
         }
       }
     ]
