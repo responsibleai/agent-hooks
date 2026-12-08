@@ -1,9 +1,9 @@
-# P-XXX: Selective schema openness for descriptive metadata
+# P-37: Selective schema openness for descriptive metadata
 
 - **Status:** Draft
 - **Created:** 2026-12-08
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
-- **PR:** Pending
+- **PR:** https://github.com/CaitieM20/agent-hooks/pull/37
 
 See the [proposal process](README.md) for decision authority and lifecycle.
 
@@ -229,3 +229,11 @@ redaction, and whole-replacement omission versus outside-target preservation.
 Run those vectors across all five SDKs before treating the behavior as
 implemented. Existing released tests remain required; known draft lag remains
 advisory under project policy and must be reported, not hidden.
+
+The prototype's differential check against upstream main
+`759811888b7d5b852ce1572daa06a8c40f5196c7` evaluates 540,423 instances:
+44 newly accepted shutdown cases and zero narrowed cases. Generated .NET
+contract round trips include the new telemetry example. The local advisory
+.NET draft suite still has 54 failures, reproduced on an untouched snapshot
+of that upstream revision; these conformance/approval migration gaps are not
+repaired or suppressed by this proposal.
