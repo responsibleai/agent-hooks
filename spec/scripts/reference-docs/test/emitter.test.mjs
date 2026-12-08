@@ -106,7 +106,9 @@ test("reads augmented template categories without confusing another namespace's 
   const { outputs } = await collisionTester.compile(`
     namespace Other {
       auto dec category(target: TypeSpec.Reflection.Model, value: AgentHooks.Docs.Categories);
+      auto dec minLength(target: TypeSpec.Reflection.Model, value: valueof int32);
     }
+    @Other.minLength(1)
     @Other.category(Categories.Responses) model Listed<T> { value: T; }
     @AgentHooks.Docs.category(Categories.Common)
     model Inline { value: string; }
@@ -117,10 +119,7 @@ test("reads augmented template categories without confusing another namespace's 
   assert.doesNotMatch(page, /## Hook responses/);
   assert.match(page, /### `Listed<T>`/);
   assert.match(page, /```typespec\nmodel Inline \{ value: string; \}/);
-  assert.match(
-    page,
-    /@Other\.category\(Categories.Responses\) model Listed<T>/,
-  );
+  assert.doesNotMatch(page, /@Other\./);
   assert.doesNotMatch(page, /@AgentHooks\.Docs\.category/);
 });
 
@@ -171,7 +170,7 @@ test("renders JSON examples, union variants, enums, and Markdown metacharacters"
   assert.match(page, /scalar Identifier extends string;/);
   assert.match(
     page,
-    /A concise request\.\n\nComplete request payload\.\n\n```typespec\n@example\([^)]*\)\n\s*model Request/,
+    /A concise request\.\n\nComplete request payload\.\n\n```typespec\nmodel Request/,
   );
   const requestSnippet = page.match(
     /```typespec\n([\s\S]*?)\n```(?=\n\n#### `text`)/,
@@ -184,6 +183,36 @@ test("renders JSON examples, union variants, enums, and Markdown metacharacters"
   );
   assert.doesNotMatch(page, /\/\*\* Complete request payload/);
   assert.match(page, /#### `First`\n\nValue: `"a\|b"`\./);
+});
+
+test("keeps opted-in API decorators on declarations and nested properties only", async () => {
+  const { outputs } = await emitter.compile(`
+    @TypeSpec.minLength(1)
+    @maxLength(64)
+    scalar Identifier extends string;
+    @jsonSchema
+    @summary("A constrained request.")
+    model Request {
+      @summary("A bounded value.")
+      @maxValue(100)
+      value: int32;
+      nested: {
+        @doc("A nonempty list.")
+        @uniqueItems
+        @minItems(1)
+        values: Identifier[];
+      };
+    }
+    @@category(Identifier, Categories.Common);
+    @@category(Request, Categories.Requests);
+  `);
+  const page = outputs["REFERENCE.md"];
+  assert.match(page, /@TypeSpec\.minLength\(1\)\n\s*@maxLength\(64\)\n\s*scalar Identifier/);
+  assert.match(page, /@maxValue\(100\)\n\s*value: int32/);
+  assert.match(page, /@uniqueItems\n\s*@minItems\(1\)\n\s*values: Identifier\[\]/);
+  assert.doesNotMatch(page, /@(jsonSchema|summary|doc|category)\b/);
+  assert.match(page, /A bounded value\./);
+  assert.match(page, /A nonempty list\./);
 });
 
 test("reports each missing declaration at its source and emits no partial reference", async () => {

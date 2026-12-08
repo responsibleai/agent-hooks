@@ -96,6 +96,11 @@ out of the schema sources; schema compilation does not import the docs library.
 JSON Schemas remain normative; the reference does not change validation.
 The emitter pins Alloy's published dev builds for inline code, safe code fences,
 and heading references.
+Source excerpts opt in to API-relevant decorators: length, value and item bounds,
+patterns, formats, encodings, unique items, one-of unions and schema extensions.
+Other decorators, including `@jsonSchema` and documentation metadata, are omitted
+from excerpts, including on nested members; descriptions and examples appear
+separately.
 
 ## Schema source
 

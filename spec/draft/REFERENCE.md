@@ -105,7 +105,6 @@ these, when it synthesizes a deny per §6.3, §5.2, §7.5, §9 or §10.3.
 Interceptors MUST NOT emit a reason with the host_error: prefix.
 
 ```typespec
-@jsonSchema
 enum HostErrorReason {
   ContextInvalid: "host_error:context_invalid",
 
@@ -226,7 +225,6 @@ warning reason with the host_warning: prefix; a host treats such a verdict
 as host_error:verdict_invalid (§5).
 
 ```typespec
-@jsonSchema
 enum HostWarningReason {
   ControlFailed: "host_warning:control_failed",
 }
@@ -250,7 +248,6 @@ Agent Hooks — interception point
 The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
 
 ```typespec
-@jsonSchema
 enum InterceptionPoint {
   AgentStartup: "agent_startup",
   Input: "input",
@@ -370,6 +367,7 @@ Value: `"resume"`.
 - [`Output`](#agenthooks-output)
 - [`OutputContext`](#agenthooks-outputcontext)
 - [`OutputRequest`](#agenthooks-outputrequest)
+- [`payloadTimestamp`](#agenthooks-payloadtimestamp)
 - [`PostModelCallContext`](#agenthooks-postmodelcallcontext)
 - [`PostModelCallRequest`](#agenthooks-postmodelcallrequest)
 - [`PostToolCallContext`](#agenthooks-posttoolcallcontext)
@@ -398,7 +396,6 @@ Each variant requires its discriminator and own hook payload, with shared
 metadata and optional namespaced extensions.
 
 ```typespec
-@jsonSchema
 union AgentContext {
   AgentStartupContext,
   InputContext,
@@ -458,7 +455,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -495,7 +492,6 @@ Agent Hooks agent_shutdown request
 Candidate request at agent_shutdown, with a closed required payload.
 
 ```typespec
-@jsonSchema
 model AgentShutdownRequest {
   ...OmitProperties<AgentShutdownContext, "summary">;
   summary: {
@@ -514,7 +510,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -586,7 +582,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -623,7 +619,6 @@ Agent Hooks agent_startup request
 Candidate request at agent_startup, with a closed required payload.
 
 ```typespec
-@jsonSchema
 model AgentStartupRequest {
   ...OmitProperties<AgentStartupContext, "agent_init">;
   agent_init: {
@@ -642,7 +637,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -686,7 +681,7 @@ outside hook context (§4.1).
 model ContextMetadata {
   spec: "agent-hooks/draft";
 
-  timestamp: utcDateTime;
+  timestamp: payloadTimestamp;
 
   trace?: {
     trace_id?: string;
@@ -704,7 +699,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -741,7 +736,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -808,7 +803,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -845,7 +840,6 @@ Agent Hooks input request
 Candidate request at input, with a closed required payload.
 
 ```typespec
-@jsonSchema
 model InputRequest {
   ...OmitProperties<InputContext, "input">;
   input: {
@@ -864,7 +858,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1011,7 +1005,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1048,7 +1042,6 @@ Agent Hooks output request
 Candidate request at output, with a closed required payload.
 
 ```typespec
-@jsonSchema
 model OutputRequest {
   ...OmitProperties<OutputContext, "output">;
   output: {
@@ -1067,7 +1060,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1099,6 +1092,18 @@ Type: { `content`: `unknown`; [key: string]: `never` }.
 
 Type: `unknown`.
 
+<a id="agenthooks-payloadtimestamp"></a>
+
+### `payloadTimestamp`
+
+Context timestamp whose original wire spelling contributes to payload identity.
+
+```typespec
+scalar payloadTimestamp extends utcDateTime;
+```
+
+Base type: `utcDateTime`.
+
 <a id="agenthooks-postmodelcallcontext"></a>
 
 ### `PostModelCallContext`
@@ -1124,7 +1129,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1173,7 +1178,6 @@ Agent Hooks post_model_call request
 Candidate request at post_model_call, with closed required object payloads.
 
 ```typespec
-@jsonSchema
 model PostModelCallRequest {
   ...OmitProperties<PostModelCallContext, "model" | "response">;
   `model`: {
@@ -1196,7 +1200,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1283,7 +1287,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1324,7 +1328,6 @@ Agent Hooks post_tool_call request
 Candidate request at post_tool_call, with closed required object payloads.
 
 ```typespec
-@jsonSchema
 model PostToolCallRequest {
   ...OmitProperties<PostToolCallContext, "tool_call" | "tool_result">;
   tool_call: {
@@ -1347,7 +1350,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1440,7 +1443,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1489,7 +1492,6 @@ Agent Hooks pre_model_call request
 Candidate request at pre_model_call, with a closed required model payload.
 
 ```typespec
-@jsonSchema
 model PreModelCallRequest {
   ...OmitProperties<PreModelCallContext, "model">;
   `model`: {
@@ -1508,7 +1510,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1582,7 +1584,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1619,7 +1621,6 @@ Agent Hooks pre_tool_call request
 Candidate request at pre_tool_call, with a closed required payload.
 
 ```typespec
-@jsonSchema
 model PreToolCallRequest {
   ...OmitProperties<PreToolCallContext, "tool_call">;
   tool_call: {
@@ -1638,7 +1639,7 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
-Type: `utcDateTime`.
+Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
 
@@ -1965,7 +1966,6 @@ Agent Hooks agent_shutdown response
 agent_shutdown response: transforms are forbidden.
 
 ```typespec
-@jsonSchema
 model AgentShutdownHookResponse is HookResponse<NonTransformVerdict>;
 ```
 
@@ -1988,7 +1988,6 @@ Agent Hooks agent_startup response
 agent_startup response: transforms are forbidden.
 
 ```typespec
-@jsonSchema
 model AgentStartupHookResponse is HookResponse<NonTransformVerdict>;
 ```
 
@@ -2035,7 +2034,6 @@ Agent Hooks input response
 input response.
 
 ```typespec
-@jsonSchema
 model InputHookResponse is HookResponse<Verdict<InputHookTransform>>;
 ```
 
@@ -2077,7 +2075,6 @@ Agent Hooks output response
 output response.
 
 ```typespec
-@jsonSchema
 model OutputHookResponse is HookResponse<Verdict<OutputHookTransform>>;
 ```
 
@@ -2119,7 +2116,6 @@ Agent Hooks post_model_call response
 post_model_call response.
 
 ```typespec
-@jsonSchema
 model PostModelHookResponse is HookResponse<Verdict<PostModelHookTransform>>;
 ```
 
@@ -2161,7 +2157,6 @@ Agent Hooks post_tool_call response
 post_tool_call response.
 
 ```typespec
-@jsonSchema
 model PostToolHookResponse is HookResponse<Verdict<PostToolHookTransform>>;
 ```
 
@@ -2203,7 +2198,6 @@ Agent Hooks pre_model_call response
 pre_model_call response.
 
 ```typespec
-@jsonSchema
 model PreModelHookResponse is HookResponse<Verdict<PreModelHookTransform>>;
 ```
 
@@ -2245,7 +2239,6 @@ Agent Hooks pre_tool_call response
 pre_tool_call response.
 
 ```typespec
-@jsonSchema
 model PreToolHookResponse is HookResponse<Verdict<PreToolHookTransform>>;
 ```
 
@@ -2661,7 +2654,6 @@ Agent Hooks approval request
 What the host hands the resolver (§9).
 
 ```typespec
-@jsonSchema
 model ApprovalRequest {
   ...Record<never>;
   context_identity: string | null;
@@ -2701,7 +2693,6 @@ Agent Hooks approval resolution
 What the resolver returns (§9).
 
 ```typespec
-@jsonSchema
 union ApprovalResolution {
   ApproveResolution,
   RejectResolution,
@@ -2948,7 +2939,6 @@ null when identity_provider is null (§10.3).
     }
   ]
 )
-@jsonSchema
 model InterceptionRecord {
   ...Record<never>;
   interception_point: InterceptionPoint;
@@ -3690,7 +3680,6 @@ to carry it. Members are listed in pipeline order; a loader reports exactly
 one class per document, the first step that fails.
 
 ```typespec
-@jsonSchema
 enum DeclarationErrorCode {
   Unreadable: "declaration_error:unreadable",
 
@@ -3885,7 +3874,6 @@ express (knob consistency, the §3.2 floor, surface against the host's code,
 registered names) live in the loader (§7.7.6).
 
 ```typespec
-@jsonSchema
 model HostDeclaration {
   ...Record<never>;
 

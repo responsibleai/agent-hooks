@@ -36,8 +36,16 @@ import {
 } from "@typespec/compiler";
 import { SyntaxKind, visitChildren, type Node } from "@typespec/compiler/ast";
 import { getExtensions, getUniqueItems, isOneOf } from "@typespec/json-schema";
-import { isCategoryDecorator, isSummaryDecorator } from "./category.js";
 import type { Declaration } from "./index.js";
+
+const snippetDecorators = new Map([
+  ["TypeSpec", new Set([
+    "@minLength", "@maxLength", "@minValue", "@maxValue",
+    "@minValueExclusive", "@maxValueExclusive", "@minItems", "@maxItems",
+    "@pattern", "@format", "@encode",
+  ])],
+  ["TypeSpec.JsonSchema", new Set(["@uniqueItems", "@oneOf", "@extension"])],
+]);
 
 interface ReferenceProps {
   program: Program;
@@ -193,34 +201,41 @@ export function Reference(props: ReferenceProps) {
     }
 
     const ranges = new Map<number, number>();
-    function collectComments(node: Node): void {
+    function collectOmissions(node: Node): void {
       if (node.kind === SyntaxKind.Doc) {
         if (node.pos >= source.pos && node.end <= source.end) {
           ranges.set(node.pos - source.pos, node.end - source.pos);
         }
         return;
       }
-      visitChildren(node, collectComments);
-    }
-    if (type.node) collectComments(type.node);
-    for (const application of type.decorators) {
-      if (
-        (!isCategoryDecorator(application) &&
-          !isSummaryDecorator(application)) ||
-        !application.node
-      ) {
-        continue;
+      if ("decorators" in node && node.decorators.length > 0) {
+        const target = program.checker.getTypeForNode(node);
+        if ("decorators" in target) {
+          for (const application of target.decorators) {
+            const definition = application.definition;
+            if (
+              !application.node ||
+              (definition && snippetDecorators
+                .get(getNamespaceFullName(definition.namespace))
+                ?.has(definition.name))
+            ) {
+              continue;
+            }
+            const location = getSourceLocation(application.node);
+            if (
+              !location.isSynthetic &&
+              location.file === source.file &&
+              location.pos >= source.pos &&
+              location.end <= source.end
+            ) {
+              ranges.set(location.pos - source.pos, location.end - source.pos);
+            }
+          }
+        }
       }
-      const location = getSourceLocation(application.node);
-      if (
-        !location.isSynthetic &&
-        location.file === source.file &&
-        location.pos >= source.pos &&
-        location.end <= source.end
-      ) {
-        ranges.set(location.pos - source.pos, location.end - source.pos);
-      }
+      visitChildren(node, collectOmissions);
     }
+    if (type.node) collectOmissions(type.node);
 
     let text = source.file.text.slice(source.pos, source.end);
     for (const [start, end] of [...ranges].sort((a, b) => b[0] - a[0])) {

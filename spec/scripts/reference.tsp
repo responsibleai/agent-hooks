@@ -20,6 +20,7 @@ using AgentHooks.Docs;
 @@category(AgentHooks.Output, Categories.Requests);
 @@category(AgentHooks.SummaryReason, Categories.Requests);
 @@category(AgentHooks.Summary, Categories.Requests);
+@@category(AgentHooks.payloadTimestamp, Categories.Requests);
 @@category(AgentHooks.ContextMetadata, Categories.Requests);
 @@category(AgentHooks.HooksRequest, Categories.Requests);
 @@category(AgentHooks.AgentStartupRequest, Categories.Requests);
