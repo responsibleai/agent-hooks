@@ -35,6 +35,7 @@ jobs:
     outputs:
       track: ${{ steps.check.outputs.track }}
       commit: ${{ steps.check.outputs.commit }}
+      source-id: ${{ steps.source.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +53,22 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
 
+      # Export from the trusted object database without checking out or executing
+      # the candidate. Keep spec tags so consumers can verify release ancestry.
+      - name: Seal reviewed Git source
+        env:
+          REVIEWED_SHA: ${{ steps.check.outputs.commit }}
+        run: |
+          git update-ref refs/heads/release-source "$REVIEWED_SHA"
+          git bundle create "$RUNNER_TEMP/source.bundle" refs/heads/release-source --glob='refs/tags/spec/*'
+      - id: source
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-source-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/source.bundle
+          retention-days: 7
+          if-no-files-found: error
+
   spec-gate:
     needs: authorize
     name: Specification gate
@@ -61,13 +78,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &reviewed-source
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
-          # The tag check below needs the history and the spec/<X.Y> tags.
-          fetch-depth: 0
-          fetch-tags: true
+          artifact-ids: ${{ needs.authorize.outputs.source-id }}
+          path: ${{ runner.temp }}/reviewed
+          merge-multiple: true
+      - &materialize-source
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ needs.authorize.outputs.commit }}
+        run: |
+          git clone --quiet --no-checkout --branch release-source "$RUNNER_TEMP/reviewed/source.bundle" .
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+          git checkout --quiet --detach HEAD
       # Release jobs use runner-local dependencies, never the default-branch CI cache.
       - &release-pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -151,10 +175,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - name: Set up QEMU for Linux ARM64
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -191,10 +213,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - name: Build source distribution
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
@@ -218,10 +238,8 @@ jobs:
       id-token: write # PyPI trusted publishing + provenance attestation
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: python-*
@@ -270,10 +288,8 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
       - name: Package (verifies the publishable crate)
@@ -316,10 +332,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with:
           toolchain: stable
@@ -350,10 +364,8 @@ jobs:
       id-token: write # npm --provenance + attestation
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - *release-pnpm
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -363,6 +375,7 @@ jobs:
       - *release-install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: binding-*
           path: sdk/typescript/artifacts
       - name: Distribute binaries into platform packages
         # napi artifacts copies each downloaded *.node into the matching
@@ -452,10 +465,8 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
       - run: |
@@ -521,10 +532,8 @@ jobs:
     needs: [authorize, spec-gate]
     if: needs.spec-gate.outputs.track == 'go'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.authorize.outputs.commit }}
-          persist-credentials: false
+      - *reviewed-source
+      - *materialize-source
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
       - run: cargo build --locked -p agent-hooks-ffi --release

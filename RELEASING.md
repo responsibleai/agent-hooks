@@ -205,7 +205,10 @@ installation select nothing. A baseline is not a request to ship beta.4.
 4. A maintainer dispatches the printed completion command on main. The read-only
    gate checks the merge is on main, the associated main PR had an independent
    approval of its final head before merge, its version diff selects this tag,
-   and the signed tag names that exact commit and track. Each dispatch builds
+   and the signed tag names that exact commit and track. Only the read-only
+   authorization job checks out main. It exports the reviewed commit as an
+   immutable run artifact; build jobs check its commit before materializing
+   files and do not restore or save shared dependency caches. Each dispatch builds
    and completes **one** track. Spec and Go use the signed git tag itself as
    their release record; no GitHub Release object or follow-on tags are created.
    Rehearsals never upload to registries. No PR, push, or legacy root tag invokes
