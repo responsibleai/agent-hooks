@@ -130,10 +130,12 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "result_labels": [
-            "ctk:seen-a"
-          ]
+          "verdict": {
+            "decision": "allow",
+            "result_labels": [
+              "ctk:seen-a"
+            ]
+          }
         }
       }
     ],
@@ -141,9 +143,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:requires_approval",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:requires_approval",
+            "approval": {}
+          }
         }
       }
     ]

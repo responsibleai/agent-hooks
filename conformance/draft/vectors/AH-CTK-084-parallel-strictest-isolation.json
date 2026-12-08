@@ -55,10 +55,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "clean"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "clean"
+              }
+            }
           }
         }
       }
@@ -70,14 +73,18 @@
           "tool_call.args.url": "clean"
         },
         "return": {
-          "decision": "deny",
-          "reason": "ctk:leaked-fold"
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:leaked-fold"
+          }
         }
       },
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ]

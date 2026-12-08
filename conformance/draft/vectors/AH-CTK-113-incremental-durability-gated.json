@@ -34,14 +34,18 @@
         "response.content": "keep this, DROP-THIS-SECRET"
       },
       "return": {
-        "decision": "deny",
-        "reason": "ctk:streamed-secret"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:streamed-secret"
+        }
       }
     },
     {
       "at": "post_model_call",
       "return": {
-        "decision": "allow"
+        "verdict": {
+          "decision": "allow"
+        }
       }
     }
   ],

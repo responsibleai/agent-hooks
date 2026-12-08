@@ -52,11 +52,14 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "transform",
-        "reason": "ctk:inject-bigint",
-        "transform": {
-          "path": "$target.amount",
-          "value": 9007199254740993
+        "verdict": {
+          "decision": "transform",
+          "reason": "ctk:inject-bigint",
+          "transform": {
+            "args": {
+              "amount": 9007199254740993
+            }
+          }
         }
       }
     }

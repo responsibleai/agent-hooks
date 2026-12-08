@@ -6,6 +6,14 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
+  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
+  methods themselves are synchronous, so the `Async` suffix was misleading.
+- Breaking (C#): the draft context no longer carries `sequence`, `session`,
+  or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
+  `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
+  `sessionId` and `sequence` parameters, and records no longer carry them.
+
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
   the point transforms, a whole-target `Transform<Member>` factory, e.g.
@@ -126,6 +134,14 @@ version is refused as before.
 
 ## Unreleased specification
 
+- Proposed required-context reduction
+  ([P-270](docs/proposals/P-270-hooks-required-context.md), Draft): the
+  draft context requires only `spec`, `timestamp`, and
+  `interception_point`. It removes `sequence`, `session.*`, `agent.*`,
+  `tenant.*`, `actor.*`, and `budgets.*`; records drop
+  `session_id` and `sequence`, so draft `jcs-sha256` context identities
+  change. Authenticated identity comes from verified tokens outside hook
+  context. Released 0.1 is unchanged.
 - Proposed host declaration redesign
   ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md),
   Draft): the draft uses `spec` as its

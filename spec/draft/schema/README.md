@@ -62,7 +62,8 @@ not regenerated; that bundle has no `main.tsp` to compile.
 Equivalence checks map old and native public roots for comparison and include
 the draft's actual examples among their mutation seeds.
 
-Use `integer` for integer-valued fields, `float64` for fractional fields,
+Use `safeint` for integer-valued fields (matching the §4.3 I-JSON `±(2^53 − 1)`
+domain), `float64` for fractional fields,
 `JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
 JSON. Close only the objects the contract closes with `...Record<never>`.
 Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
@@ -95,7 +96,7 @@ null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses
 `Optional<JsonElement>`, so an absent member stays distinct from explicit JSON
 null where the wire contract permits it. Optional literal properties validate
 their value when present while remaining omittable. Component overrides also
-preserve literal wire values, arbitrary JSON, and unbounded integers. Raw
+preserve literal wire values, arbitrary JSON, and 64-bit `safeint` integers (`long`). Raw
 `@alloy-js/csharp` components supply discriminated-union interfaces/converters,
 dictionary models and extension-data members not covered by the framework.
 `enum-contract.tsx` emits all contract enums, their `{Enum}Extensions` wire helpers

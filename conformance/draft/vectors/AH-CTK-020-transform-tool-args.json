@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-020",
-  "title": "transform at pre_tool_call rewrites a single arg; tool receives transformed value",
+  "title": "whole-member args transform at pre_tool_call rewrites a single arg; tool receives transformed value",
   "spec_clause": "5.2, 6",
   "capabilities": [
     "model_calls",
@@ -68,11 +68,14 @@
         "tool_call.name": "http_get"
       },
       "return": {
-        "decision": "transform",
-        "reason": "ctk:egress_redirect",
-        "transform": {
-          "path": "$target.url",
-          "value": "https://safe.example"
+        "verdict": {
+          "decision": "transform",
+          "reason": "ctk:egress_redirect",
+          "transform": {
+            "args": {
+              "url": "https://safe.example"
+            }
+          }
         }
       }
     }
@@ -83,8 +86,7 @@
       {
         "interception_point": "pre_tool_call",
         "context": {
-          "tool_call.args.url": "https://evil.example",
-          "target.url": "https://evil.example"
+          "tool_call.args.url": "https://evil.example"
         }
       },
       {

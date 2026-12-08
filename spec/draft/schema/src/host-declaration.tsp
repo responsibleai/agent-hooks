@@ -9,7 +9,7 @@ scalar Reference extends string;
 
 @minValue(1)
 @maxValue(3600000)
-scalar BoundedTimeoutMs extends integer;
+scalar BoundedTimeoutMs extends safeint;
 
 /** A bound in milliseconds; null is unbounded. */
 union TimeoutMs {
@@ -18,7 +18,7 @@ union TimeoutMs {
 }
 
 /**
- * The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)
+ * The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)
  * less buffered_output, which is the boolean surface member, plus
  * host_declaration.
  */
@@ -122,7 +122,7 @@ enum DeclarationErrorCode {
 model Host {
   ...Record<never>;
 
-  /** Same grammar as agent.framework (§4.1). */
+  /** Lowercase host identifier, 1 to 64 characters. */
   @pattern("^[a-z0-9_-]{1,64}$")
   name: string;
 
@@ -191,7 +191,7 @@ model RecordsConfig {
    */
   @minValue(1)
   @maxValue(9007199254740991)
-  max_buffered?: integer | null;
+  max_buffered?: safeint | null;
 }
 
 model FailureConfig {

@@ -84,15 +84,55 @@ Equivalent interfaces ship in `sdk/typescript/src/ctk/index.ts`,
 SDK CTK runs currently use `conformance/0.1/` and report against the
 released `agent-hooks/0.1` contract. The separate
 `conformance/draft/` suite tracks work on the next specification
-version and is validated by repository CI. The advisory `draft-tests`
-job runs every vector in `conformance/draft/` under the draft, including
-IDs also present in the released suite, and does not block the required
-0.1 SDK checks. It also runs version-boundary and draft-only runtime unit
+version and is validated by repository CI. The `draft-tests` job
+enforces that every vector in `conformance/draft/` validates against the
+draft vector schema and the draft's generated hook schemas: an invalid
+vector fails the job. Its SDK steps are advisory. They run every draft
+vector under the draft, including IDs also present in the released
+suite, and do not block the required 0.1 SDK checks. The job also runs version-boundary and draft-only runtime unit
 tests. Reference harnesses require an explicit specification version;
 their committed declaration/1.0 document names `agent-hooks/0.1`, and
 contexts follow the specification of the loaded emitter. A claim names a
 released version, and every runner refuses a conformance report that names
 `agent-hooks/draft` ([RUNNER.md](RUNNER.md)).
+
+### Typed hook contract (draft suite)
+
+The draft vector contract follows AGENT-HOOKS-DRAFT §5.
+`conformance/schema/generated/vectors.schema.json` references the generated
+schemas in `spec/draft/schema/generated` rather than copying them. Existing
+vectors still need migration from the released format:
+
+- An `interceptor_script` rule's `return` is the **complete hook
+  response** `{verdict, extensions?}`, not a bare verdict. The vector
+  schema validates it against the `<Hook>HookResponse` schema selected
+  by the rule's `at` (for example `PreToolHookResponse` for
+  `pre_tool_call`). The scripted interceptor returns it verbatim,
+  including `extensions`.
+- Transforms are whole-member replacements (§5.1.2.4): `{input}` at
+  `input`, `{messages}` at `pre_model_call`, `{response}` at
+  `post_model_call`, `{args}` at `pre_tool_call`, `{value}` at
+  `post_tool_call`, `{output}` at `output`. `agent_startup` and
+  `agent_shutdown` admit no transform. The legacy `{path, value}` form
+  and the `$target`/`$policy_target` roots are not part of the draft.
+- A negative rule sets `return_invalid: true`; its `return` is meant to
+  fail the hook's response schema (a transform at a non-transform hook,
+  a transform naming another hook's member, an unknown envelope member,
+  a `host_warning:*` warning reason).
+  The vector schema exempts a marked `return` from the per-hook check
+  but does not verify that it is invalid.
+  The host reports `host_error:verdict_invalid` and applies the binding's
+  error posture (default `deny`; §6.3.1).
+- Each recorded request is validated against the `<Hook>Request` schema
+  for its interception point (`context_must_validate`, default true),
+  not only the `AgentContext` union. Context assertions name request
+  members (for example `tool_call.args.url`); the draft request has no
+  `target`, `sequence`, or `session` members.
+- `approval_script[].resolve.verdict` is an allow verdict (approve) or a
+  deny verdict (reject), validated against the generated
+  `ApprovalResolution` verdict shapes; `verdict_invalid: true` marks a
+  deliberately invalid resolution verdict, which the vector schema
+  exempts from that check without verifying that it is invalid.
 
 ## Mock model
 
@@ -210,6 +250,8 @@ one; a harness wraps that interceptor and must not swallow the fault:
   `host_error:interceptor_failed`).
 - `malformed_verdict`: the interceptor returns a §5-invalid shape, a
   `transform` decision with no body (`host_error:verdict_invalid`).
+  Under the draft this is the response `{"verdict": {"decision":
+  "transform"}}`, which fails every per-hook response schema.
 - `mutate`: the wrapper mutates the context it received in place and
   returns allow (§7 copy isolation, TM-05).
 - `hang`: the interceptor does not return before the binding's
@@ -331,7 +373,8 @@ and reports a typed outcome); for both, config `{"script": i}` selects
 `interceptor_scripts[i]` and script 0 records. It registers
 identity provider `ctk-fault`, approval resolver `ctk-scripted` (from
 `approval_script`) and redactor `ctk-redact` (from
-`redact_for_approval`). Before calling the harness it resolves the
+`redact_for_approval`; draft vectors list dotted request paths such as
+`tool_call.args.amount`). Before calling the harness it resolves the
 document through the core from the value, from its JSON text, from a
 temporary file and from a builder populated member by member (§7.7.7);
 the four canonical resolved forms must agree, or all four must refuse
@@ -434,9 +477,7 @@ is pinned by per-SDK unit tests instead:
   `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
   `sdk/go/agenthooks/declaration_test.go`).
 - **Failure posture details a vector cannot express (§6.3.1, §7)**:
-  an interceptor that emits a `host_warning:*` warning reason (the
-  vector schema's verdict reference forbids the prefix, so the §5
-  rejection is a per-SDK gate test); the code registration API's
+  the code registration API's
   per-registration `on_error` with its `deny` default (vectors set
   the posture through a document only); the managed interceptor's
   cleanup-before-`timeout` ordering and the resolved bound it
