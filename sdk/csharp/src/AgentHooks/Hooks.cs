@@ -136,7 +136,7 @@ public interface IHookInterceptor
 /// Consulted only for liftable denies in <see cref="Draft.Mode.Enforce" /> mode, and never at
 /// <see cref="Draft.InterceptionPoint.AgentShutdown" /> or in <see cref="Draft.Mode.EvaluateOnly" /> mode. The
 /// returned resolution must echo the request's <c>context_identity</c> and satisfy the
-/// <see cref="Draft.ApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
+/// <see cref="Draft.IApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
 /// </remarks>
 public interface IRawApprovalResolver
 {

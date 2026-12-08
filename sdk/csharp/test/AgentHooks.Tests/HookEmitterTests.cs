@@ -120,7 +120,7 @@ public sealed class HookEmitterTests
             .WithApprovalResolver((request, _) =>
             {
                 seen = request;
-                return Task.FromResult<Draft.ApprovalResolution>(new Draft.ApproveResolution
+                return Task.FromResult<Draft.IApprovalResolution>(new Draft.ApproveResolution
                 {
                     ContextIdentity = echo ? request.ContextIdentity : "sha256:other",
                     Verdict = new Draft.AllowVerdict(),

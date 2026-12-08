@@ -431,7 +431,7 @@ public sealed class DeclarationTests
 
     private sealed class TypedApprove : Draft.IApprovalResolver
     {
-        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.IApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(request.Approve("operator_approved"));
     }
 

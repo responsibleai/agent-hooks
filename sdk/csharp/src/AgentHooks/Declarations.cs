@@ -200,12 +200,12 @@ public sealed class HostRegistry(HostSurface? surface = null)
 
     /// <summary>Registers a named typed approval resolver delegate referenced by <c>configuration.approval.resolver</c>.</summary>
     /// <param name="name">The resolver name referenced in the declaration.</param>
-    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.ApprovalResolution" />.</param>
+    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.IApprovalResolution" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
     public HostRegistry AddApprovalResolver(
         string name,
-        Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>> resolver)
+        Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>> resolver)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(resolver);

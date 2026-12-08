@@ -6,6 +6,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): generated union interfaces now use the `I` prefix:
+  `IAgentContext`, `ISurface`, `IApprovalResolution`, `INonTransformVerdict`,
+  and the six `I*HookResponseVerdict` interfaces. Update type references and
+  recompile; JSON names, discriminators, and schema names are unchanged.
 - Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
   each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
   `JsonElement` snapshot instead of a mutable `JsonObject`.

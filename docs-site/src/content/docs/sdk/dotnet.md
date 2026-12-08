@@ -472,7 +472,7 @@ implementation, a typed delegate, or a wire-level `IRawApprovalResolver`:
 ```csharp
 sealed class OperatorResolver : Draft.IApprovalResolver
 {
-    public Task<Draft.ApprovalResolution> OnResolveAsync(
+    public Task<Draft.IApprovalResolution> OnResolveAsync(
         Draft.ApprovalRequest request, CancellationToken cancellationToken = default)
     {
         // Approve, Reject, and Unresolved echo request.ContextIdentity automatically.
@@ -503,7 +503,7 @@ var emitter = HookEmitter.CreateBuilder()
   `HostErrors.ApprovalIdentityMismatch`; `Unresolved()` fails closed with
   `HostErrors.ApprovalUnresolved`.
 - `WithApprovalResolver` accepts a `Draft.IApprovalResolver`, an inline
-  `Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.ApprovalResolution>>`
+  `Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>>`
   delegate, or a raw `IRawApprovalResolver` (`ResolveAsync(JsonObject, CancellationToken)`).
 - The approval seam is consulted only in `Draft.Mode.Enforce` and never at
   `Draft.InterceptionPoint.AgentShutdown`. With no resolver registered,
