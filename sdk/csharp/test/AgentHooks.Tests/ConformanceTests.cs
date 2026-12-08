@@ -45,6 +45,86 @@ public sealed class ConformanceTests
     }
 
     [Theory]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[]}""", "accepted")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.missing"}]}""", "err:declaration_error:kind_unknown")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"id":"INVALID"}""", "err:declaration_error:invalid_field")]
+    public void RepresentableWireDeclarationsRequireTheTypedPath(string text, string raw)
+    {
+        var document = JsonNode.Parse(text)!.AsObject();
+        // Writing the editor hint replaces the lone surrogate with U+FFFD; typed deserialization rejects it.
+        document["$schema"] = "\uD800";
+
+        var (equivalent, detail) = Runner.ProvePaths(document, new HostRegistry());
+
+        Assert.False(equivalent);
+        Assert.Contains($"json: {raw}", detail);
+        Assert.Contains($"file: {raw}", detail);
+        Assert.Contains("typed: deserialization failed (JsonException)", detail);
+    }
+
+    [Theory]
+    [InlineData("""{"bindings":[]}""")]
+    [InlineData("""{"spec":null,"bindings":[]}""")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"extra":null}""")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"configuration":{"mode":"invalid"}}""")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":{}}""")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"surface":{"capabilities":["unknown"]}}""")]
+    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"configuration":{"timeouts":{"interceptor_ms":"invalid"}}}""")]
+    public void MatchingRawRefusalsCanProveUnrepresentableShapes(string text)
+    {
+        var document = JsonNode.Parse(text)!.AsObject();
+        var (equivalent, detail) = Runner.ProvePaths(document, new HostRegistry());
+        Assert.True(equivalent, $"{text}: {detail}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReportsBothRawPathsWhenTypedDeserializationFails(bool refuseJson)
+    {
+        var document = JsonNode.Parse("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.probe","config":{"secret":"must-not-appear"}}]}""")!.AsObject();
+        document["$schema"] = "\uD800";
+        int loads = 0;
+        var registry = new HostRegistry().AddKind("example.probe", _ =>
+            ++loads == (refuseJson ? 1 : 2) ? throw new InvalidOperationException() : new UnusedInterceptor());
+
+        var (equivalent, detail) = Runner.ProvePaths(document, registry);
+
+        Assert.False(equivalent);
+        Assert.Contains(refuseJson ? "json: err:declaration_error:binding_rejected" : "json: accepted", detail);
+        Assert.Contains(refuseJson ? "file: accepted" : "file: err:declaration_error:binding_rejected", detail);
+        Assert.Contains("typed: deserialization failed (JsonException)", detail);
+        Assert.DoesNotContain("must-not-appear", detail);
+    }
+
+    private sealed class UnusedInterceptor : IHookInterceptor
+    {
+        public Task<HookOutcome> InterceptAsync(HookCall call, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Proving construction paths must not run the interceptor.");
+    }
+
+    [Fact]
+    public void SerializerFaultIsNotAStructuralRefusal()
+    {
+        var document = JsonNode.Parse("""{"spec":"agent-hooks/draft","bindings":[],"extra":true}""")!.AsObject();
+        var reads = 0;
+        IEnumerable<int> Values()
+        {
+            // Writing the raw JSON succeeds; walking the original object for typed conversion faults.
+            if (++reads > 1) throw new NotSupportedException();
+            yield return 1;
+        }
+        document["extensions"] = new JsonObject { ["example.values"] = JsonValue.Create(Values()) };
+
+        var (equivalent, detail) = Runner.ProvePaths(document, new HostRegistry());
+
+        Assert.False(equivalent);
+        Assert.Contains("json: err:declaration_error:unknown_field", detail);
+        Assert.Contains("file: err:declaration_error:unknown_field", detail);
+        Assert.Contains("typed: deserialization failed (NotSupportedException)", detail);
+    }
+
+    [Theory]
     [InlineData("tool_call.args.amount")]
     [InlineData("tool_call.args.parts[1]")]
     public async Task ApprovalMasksOnlyTheSelectedValue(string path)
