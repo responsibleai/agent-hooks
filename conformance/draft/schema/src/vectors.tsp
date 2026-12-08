@@ -51,9 +51,9 @@ model `vectors.schema` {
   spec_clause: string;
 
   /**
-   * The first specification version whose test set ships this vector. Absent means the vector is part of the released set, which the gating runs use against the newest released version. `draft` marks a vector of the working test set for the next version: it runs under agent-hooks/draft only, and a harness under a released version skips it with the reason "draft-only vector; see #188".
+   * The first specification version whose test set ships this vector. Every vector names it. A released version (for example `0.1`) marks a vector of that version's released set, which the gating runs use against the newest released version. `draft` marks a vector of the working test set for the next version: it runs under agent-hooks/draft only, and a harness under a released version skips it with the reason "draft-only vector; see #188".
    */
-  introduced_in?: IntroducedIn;
+  introduced_in: IntroducedIn;
 
   /** Enforcement mode the harness MUST set for this run (§8). */
   mode?: AgentHooks.Mode = AgentHooks.Mode.Enforce;

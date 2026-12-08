@@ -40,8 +40,8 @@ allow/deny `NonTransformVerdict`, and `verdict_invalid: true` accepts any object
 The markers only exempt a value from validation; the schema does not check that
 a marked value is actually invalid.
 
-After regenerating, test the schema's per-hook, negative-marker, and redaction
-rules from the repository root with:
+After regenerating, test the schema's per-hook, negative-marker, redaction, and
+`introduced_in` rules from the repository root with:
 
 ```sh
 node --test conformance/scripts/vector-schema.test.mjs

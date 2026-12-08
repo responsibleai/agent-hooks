@@ -2,6 +2,7 @@
   "id": "AH-CTK-143",
   "title": "§7.7.6: an integer above 2^53 - 1 inside a binding config is refused as invalid_field at /bindings/0/config/key",
   "spec_clause": "7.7.6, 7.7.7, 7.7.5, 4.4",
+  "introduced_in": "0.1",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

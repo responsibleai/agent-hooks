@@ -2,6 +2,7 @@
   "id": "AH-CTK-178",
   "title": "tool-only host: deny at post_tool_call — tool ran exactly once and is not re-executed; the discarded result does not reach output",
   "spec_clause": "6.1",
+  "introduced_in": "draft",
   "part": "enforcement/post_action_deny",
   "capabilities": [
     "tool_calls"

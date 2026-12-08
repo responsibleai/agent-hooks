@@ -2,6 +2,7 @@
   "id": "AH-CTK-101",
   "title": "evaluate_only with zero interceptors: no_interceptor deny recorded, every action proceeds (§7, §8)",
   "spec_clause": "7, 8",
+  "introduced_in": "0.1",
   "part": "enforcement/evaluate_only",
   "mode": "evaluate_only",
   "capabilities": [

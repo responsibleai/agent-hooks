@@ -2,6 +2,7 @@
   "id": "AH-CTK-071",
   "title": "§5/§6.3: interceptor returns malformed verdict (transform without body) → fail closed",
   "spec_clause": "5, 6.3, 11",
+  "introduced_in": "0.1",
   "capabilities": ["tool_calls"],
   "scenario": {
     "input": { "content": "fetch", "role": "user" },

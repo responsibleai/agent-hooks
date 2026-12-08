@@ -125,6 +125,7 @@ test("draft vectors use dotted request paths for approval redaction", () => {
     id: "AH-CTK-001",
     title: "redaction path",
     spec_clause: "§9",
+    introduced_in: "draft",
     scenario: { input: { content: "hello", role: "user" } },
     interceptor_script: [{ at: "input", return: { verdict: { decision: "allow" } } }],
     expect: { interceptions: [], run_outcome: "completed" },
@@ -134,5 +135,52 @@ test("draft vectors use dotted request paths for approval redaction", () => {
   }
   for (const redaction of ["$target.args.amount", "tool_call..amount", "tool_call.args[-1]"]) {
     expectValidity(validate, { ...vector, redact_for_approval: [redaction] }, false, redaction);
+  }
+});
+
+test("every vector names a known introduced_in version", () => {
+  const validate = validator();
+  const vector = {
+    id: "AH-CTK-001",
+    title: "introduced_in",
+    spec_clause: "§13.2",
+    scenario: { input: { content: "hello", role: "user" } },
+    interceptor_script: [{ at: "input", return: { verdict: { decision: "allow" } } }],
+    expect: { interceptions: [], run_outcome: "completed" },
+  };
+  expectValidity(validate, vector, false, "missing introduced_in");
+  for (const version of ["0.1", "draft"]) {
+    expectValidity(validate, { ...vector, introduced_in: version }, true, version);
+  }
+  for (const version of ["", "0.2", "Draft", null]) {
+    expectValidity(validate, { ...vector, introduced_in: version }, false, String(version));
+  }
+});
+
+// A harness under a released version runs every selected vector unless it is
+// marked draft, so a vector absent from every released bundle must say so.
+test("introduced_in matches the released bundles", async () => {
+  const conformance = path.join(root, "conformance");
+  const released = new Map();
+  for (const entry of await readdir(conformance, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\d+\.\d+$/.test(entry.name)) continue;
+    const dir = path.join(conformance, entry.name, "vectors");
+    const ids = new Set();
+    for (const name of await readdir(dir)) {
+      if (name.endsWith(".json")) ids.add(JSON.parse(await readFile(path.join(dir, name), "utf8")).id);
+    }
+    released.set(entry.name, ids);
+  }
+  assert.ok(released.size > 0, "no released conformance bundles found");
+  const dir = path.join(conformance, "draft", "vectors");
+  for (const name of (await readdir(dir)).filter((n) => /^AH-CTK-.*\.json$/.test(n))) {
+    const { id, introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    if (since === "draft") {
+      for (const [version, ids] of released) {
+        assert.ok(!ids.has(id), `${name}: marked draft but ships in ${version}`);
+      }
+    } else {
+      assert.ok(released.get(since)?.has(id), `${name}: introduced_in ${since} but not in that released bundle`);
+    }
   }
 });

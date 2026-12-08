@@ -2,6 +2,7 @@
   "id": "AH-CTK-093",
   "title": "§10.3: a transform-winning record keeps decision transform and drops the transform payload",
   "spec_clause": "10.3, 5.2",
+  "introduced_in": "0.1",
   "part": "record/projection",
   "capabilities": [
     "tool_calls"

@@ -2,6 +2,7 @@
   "id": "AH-CTK-099",
   "title": "§9 redaction seam: the request identity is computed over the redacted context (resolver recomputes and echoes it; approval lifts only if they match)",
   "spec_clause": "9",
+  "introduced_in": "0.1",
   "part": "approval_seam",
   "capabilities": [
     "tool_calls"

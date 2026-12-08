@@ -19,7 +19,8 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    before running the cutter. It freezes the whole suite at that revision.
    The numbered spec and conformance suite use their own schema IDs and wire
    version. A vector marked `introduced_in: draft` gets `X.Y` in the copy;
-   earlier and absent markers stay as they are. The cutter rewrites
+   earlier markers stay as they are. Every draft vector must carry
+   `introduced_in`. The cutter rewrites
    `host_declaration.spec` when it equals `agent-hooks/draft`, even in
    refusal vectors. A missing or unsupported version stays that way so
    the numbered loader sees the intended error. The cutter compiles the
