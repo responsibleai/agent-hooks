@@ -56,10 +56,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "a"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "a"
+              }
+            }
           }
         }
       }
@@ -68,10 +71,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "b"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "b"
+              }
+            }
           }
         }
       }

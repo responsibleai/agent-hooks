@@ -21,7 +21,6 @@ public sealed class ConformanceTests
     private static readonly Dictionary<string, string> Stale = new()
     {
         ["AH-CTK-001"] = "asserts context.sequence at agent_startup; sequence is no longer a draft context field (§4.1)",
-        ["AH-CTK-003"] = "asserts strictly increasing context.sequence; sequence is no longer a draft context field (§4.1)",
         ["AH-CTK-086"] = "scripts an approve resolution carrying a transform; draft ApproveResolution.verdict is AllowVerdict (§7.6)",
         ["AH-CTK-093"] = "asserts verdict.transform.path in the record; the draft projection drops transform (§10.3)",
         ["AH-CTK-102"] = "a whole-member pre_tool transform over open args cannot fail to apply (§5)",
