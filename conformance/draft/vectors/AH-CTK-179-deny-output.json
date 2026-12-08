@@ -38,13 +38,19 @@
         "interception_point": "input"
       },
       {
-        "interception_point": "output",
-        "context": {
-          "output.content": "the secret is X"
-        }
+        "interception_point": "output"
       },
       {
         "interception_point": "agent_shutdown"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "output",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:output_blocked"
+        }
       }
     ],
     "final_output": null,

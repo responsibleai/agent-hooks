@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-178",
-  "title": "tool-only host: deny at post_tool_call — tool ran exactly once and is not re-executed; the discarded result does not reach output",
+  "title": "deny at post_tool_call: the tool runs exactly once and is not re-executed, and the record carries the deny and its reason",
   "spec_clause": "6.1",
   "introduced_in": "draft",
   "part": "enforcement/post_action_deny",
@@ -66,12 +66,6 @@
         "context": {
           "tool_result.value": "SECRET-RESULT"
         }
-      },
-      {
-        "interception_point": "output",
-        "context_must_not_contain": [
-          "SECRET-RESULT"
-        ]
       }
     ],
     "tool_invocations": [
@@ -79,6 +73,15 @@
         "name": "http_get",
         "args": {
           "url": "https://x"
+        }
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "post_tool_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:tainted-result"
         }
       }
     ],

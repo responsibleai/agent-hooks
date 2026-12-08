@@ -76,6 +76,15 @@
     "tool_not_invoked": [
       "http_get"
     ],
+    "records": [
+      {
+        "interception_point": "pre_tool_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "host_error:verdict_invalid"
+        }
+      }
+    ],
     "run_outcome": "completed",
     "run_outcome_by_posture": {
       "posture": "tool_seam_host_error",
