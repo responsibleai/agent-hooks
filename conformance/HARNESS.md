@@ -87,7 +87,8 @@ released `agent-hooks/0.1` contract. The separate
 version and is validated by repository CI. The `draft-tests` job
 enforces that every vector in `conformance/draft/` validates against the
 draft vector schema and the draft's generated hook schemas: an invalid
-vector fails the job. Its SDK steps are advisory. They run every draft
+vector fails the job, and so does a failing .NET draft suite. Its other
+SDK steps are advisory. The SDK steps run every draft
 vector under the draft, including IDs also present in the released
 suite, and do not block the required 0.1 SDK checks. The job also runs version-boundary and draft-only runtime unit
 tests. Reference harnesses require an explicit specification version;
