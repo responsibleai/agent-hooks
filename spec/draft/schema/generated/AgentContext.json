@@ -39,8 +39,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -82,8 +81,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -125,8 +123,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -184,8 +181,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -237,8 +233,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -280,8 +275,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -327,8 +321,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -370,8 +363,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -403,6 +395,11 @@
                 "summary"
             ],
             "description": "The request at agent_shutdown: summary is required (§4.2)."
+        },
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
         },
         "Extensions": {
             "type": "object",

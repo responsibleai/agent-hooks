@@ -239,7 +239,7 @@ Every `HooksRequest` MUST contain the following required core fields:
 | --- | --- | --- |
 | `spec` | string | MUST be `agent-hooks/draft`, this version's wire string. A released version's contexts carry its own, `agent-hooks/<major>.<minor>`; a host validates each context by the version it names. |
 | `interception_point` | string | MUST be one of the eight values in §3. |
-| `timestamp` | `utcDateTime` | RFC 3339 UTC instant at which the host constructed the context. |
+| `timestamp` | `payloadTimestamp` (`utcDateTime`) | RFC 3339 UTC instant at which the host constructed the context. Its original string is used for payload identity. |
 
 The following well-known metadata fields are OPTIONAL at every interception
 point:
