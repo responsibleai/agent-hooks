@@ -186,7 +186,7 @@ public sealed partial class HookEmitter
         if (rawJson is null)
             return (null, new(HostErrors.VerdictInvalid, "the response JSON is null (see spec §5)", true));
         JsonNode? parsed;
-        try { parsed = Jcs.Parse(rawJson); }
+        try { parsed = JsonCanonicalizer.Parse(rawJson); }
         catch (Exception e) when (e is JsonException or HookException)
         {
             return (null, new(HostErrors.VerdictInvalid, "the response is not valid I-JSON (see spec §4.4)", true));
@@ -303,7 +303,7 @@ public sealed partial class HookEmitter
         try
         {
             UnicodeValidation.CheckObjectGraph(resolution);
-            if (resolved["evidence"] is { } evidence && Jcs.CanonicalSize(evidence) > 10240)
+            if (resolved["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return Fail(HostErrors.VerdictInvalid, "evidence canonical size exceeds 10240 bytes (see spec §5.3)");
         }
         catch (Exception e) when (e is HookException or JsonException)

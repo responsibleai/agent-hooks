@@ -109,7 +109,7 @@ internal sealed class Scripts
             if (resolve["identity_override"] is JsonValue overridden) identity = overridden.DeepClone();
             else if ((bool?)resolve["echo_recomputed"] == true)
             {
-                try { identity = Jcs.ContextIdentity(context); }
+                try { identity = JsonCanonicalizer.ContextIdentity(context); }
                 catch (HookException) { identity = null; }
             }
             var resolution = new JsonObject { ["outcome"] = resolve["outcome"]?.DeepClone(), ["context_identity"] = identity };

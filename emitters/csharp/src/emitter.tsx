@@ -156,7 +156,8 @@ function contracts(program: Program) {
         if (usedNames.has(hookName)) throw new Error(`Duplicate C# contract name: ${hookName}`);
         usedNames.add(hookName);
       }
-      const name = `On${policy.getName(operation.name, "class")}Async`;
+      const prefix = iface.name === "Interceptor" ? "On" : "";
+      const name = `${prefix}${policy.getName(operation.name, "class")}Async`;
       if (methodNames.has(name)) throw new Error(`Duplicate C# hook method: ${interfaceName}.${name}`);
       methodNames.add(name);
       for (const parameter of operation.parameters.properties.values()) {

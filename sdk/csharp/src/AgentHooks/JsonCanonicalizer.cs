@@ -10,7 +10,7 @@ using Draft = AgentHooks.Contracts.Draft;
 namespace AgentHooks;
 
 /// <summary>RFC 8785 canonical JSON and the §10 <c>jcs-sha256</c> context identity.</summary>
-public static class Jcs
+public static class JsonCanonicalizer
 {
     /// <summary>The wire identifier of the built-in canonical JSON SHA-256 identity provider.</summary>
     public static string ProviderName { get; } = "jcs-sha256";
@@ -51,7 +51,7 @@ public static class Jcs
     /// <param name="value">The JSON node to canonicalize.</param>
     /// <returns>The canonical JSON string with sorted object keys and ECMAScript number formatting.</returns>
     /// <exception cref="HookException">
-    /// Thrown with <see cref="HostErrors.ContextInvalid" /> if <paramref name="value" /> contains lone UTF-16
+    /// Thrown with <see cref="Draft.HostErrorReason.ContextInvalid" /> if <paramref name="value" /> contains lone UTF-16
     /// surrogates, duplicate object keys, non-finite numbers, nesting deeper than 128 levels, or integer tokens
     /// outside <c>±(2^53−1)</c>.
     /// </exception>
@@ -66,7 +66,7 @@ public static class Jcs
     /// <param name="request">The wire request object to identify.</param>
     /// <returns>The identity string formatted as <c>sha256:&lt;lowercase-hex&gt;</c>.</returns>
     /// <exception cref="HookException">
-    /// Thrown with <see cref="HostErrors.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
+    /// Thrown with <see cref="Draft.HostErrorReason.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
     /// point's request schema, has an invalid <c>interception_point</c>, or falls outside the
     /// I-JSON / <c>±(2^53−1)</c> integer domain.
     /// </exception>
@@ -198,7 +198,7 @@ public static class Jcs
         try
         {
             UnicodeValidation.CheckObjectGraph(value, DefaultMaxDepth);
-            var element = ContractSerializer.Element(value);
+            var element = HookSerializer.Element(value);
             CheckParsed(element, DefaultMaxDepth);
             return element;
         }

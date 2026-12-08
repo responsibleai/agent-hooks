@@ -6,6 +6,12 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
+  to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
+  Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
+  `HostErrors` is now internal; use generated `HostErrorReason` /
+  `HostWarningReason` values and `ToWire()` for string reasons. Update callers
+  and recompile; wire values and behavior are unchanged.
 - Breaking (C#): generated union interfaces now use the `I` prefix:
   `IAgentContext`, `ISurface`, `IApprovalResolution`, `INonTransformVerdict`,
   and the six `I*HookResponseVerdict` interfaces. Update type references and

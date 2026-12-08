@@ -11,7 +11,7 @@ namespace AgentHooks.Tests;
 [Trait("Category", "draft")]
 public sealed class SchemasTests
 {
-    private static JsonObject ValidPreToolCallRequest() => ContractSerializer.Serialize(new Draft.PreToolCallRequest
+    private static JsonObject ValidPreToolCallRequest() => HookSerializer.Serialize(new Draft.PreToolCallRequest
     {
         Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
         ToolCall = new Draft.ToolCall
@@ -29,7 +29,7 @@ public sealed class SchemasTests
         Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
         Assert.Empty(Schemas.Errors(request, nameof(Draft.PreToolCallRequest)));
 
-        var response = ContractSerializer.Serialize(new Draft.PreToolHookResponse
+        var response = HookSerializer.Serialize(new Draft.PreToolHookResponse
         {
             Verdict = new Draft.AllowVerdict { Reason = "ok" },
         });
@@ -46,9 +46,9 @@ public sealed class SchemasTests
 
         request["agent"] = new JsonObject { ["version"] = 1 };
         Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
-        var typed = ContractSerializer.Deserialize<Draft.PreToolCallRequest>(request);
+        var typed = HookSerializer.Deserialize<Draft.PreToolCallRequest>(request);
         Assert.Equal(1, typed.AdditionalProperties["agent"].GetProperty("version").GetInt32());
-        Assert.True(JsonNode.DeepEquals(request, ContractSerializer.Serialize(typed)));
+        Assert.True(JsonNode.DeepEquals(request, HookSerializer.Serialize(typed)));
 
         request["agent"] = "legacy";
         Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
