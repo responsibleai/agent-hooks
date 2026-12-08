@@ -2,33 +2,43 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { renderDraftContracts } from "./render.mts";
 
-import { renderRustStructs } from "./render.mts";
+const graph = (...declarations) => ({ roots: declarations.map(({ name }) => name), declarations, interfaces: [] });
 
-test("Rust Alloy renders public fields, docs, and escaped Rust keywords", () => {
-  const source = renderRustStructs([{
-    name: "hook_request",
-    doc: "A hook request.",
+test("Alloy fields and Serde use the same Rust identifier, with the exact wire key", () => {
+  const source = renderDraftContracts(graph({
+    kind: "model",
+    name: "HookRequest",
+    doc: "A hook request.\r\n}\u2028pub struct NotCode;",
     fields: [
-      { name: "type", type: "String", doc: "The request type." },
-      { name: "retryCount", type: "Option<u64>" },
+      { wireName: "type", type: { kind: "string" }, optional: false },
+      { wireName: "retryCount", type: { kind: "integer" }, optional: true },
     ],
-  }]);
-
-  assert.equal(source, [
-    "/// A hook request.",
-    "#[derive(Clone, Debug)]",
-    "pub struct HookRequest {",
-    "    /// The request type.",
-    "    pub r#type: String,",
-    "    pub retry_count: Option<u64>,",
-    "}",
-    "",
-  ].join("\n"));
+    additional: null,
+  }));
+  assert.match(source, /\/\/\/ A hook request\.\n\/\/\/ }\n\/\/\/ pub struct NotCode;/);
+  assert.match(source, /pub type_: String,/);
+  assert.match(source, /type_: object\.required\("type"\)\?/);
+  assert.match(source, /pub retry_count: Option<Integer>,/);
+  assert.match(source, /retry_count: object\.optional\("retryCount"\)\?/);
 });
 
-test("an empty struct with a long name keeps its braces inline", () => {
+test("Alloy keeps a long empty model braced so its codec can construct it", () => {
   const name = `Empty${"x".repeat(110)}`;
-  const source = renderRustStructs([{ name, doc: "An empty model.", fields: [] }]);
-  assert.equal(source, `/// An empty model.\n#[derive(Clone, Debug)]\npub struct ${name} {}\n`);
+  const source = renderDraftContracts(graph({ kind: "model", name, fields: [], additional: null }));
+  assert.ok(source.includes(`pub struct ${name} {}`));
+  assert.ok(source.includes("Ok(Self {})"));
+});
+
+test("colliding Rust identifiers are rejected before code is generated", () => {
+  const model = {
+    name: "HookRequest",
+    kind: "model",
+    additional: null,
+    fields: ["retry_count", "retryCount"].map((wireName) => ({
+      wireName, type: { kind: "integer" }, optional: true,
+    })),
+  };
+  assert.throws(() => renderDraftContracts(graph(model)), /colliding Rust field identifier/);
 });

@@ -20,6 +20,15 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
+## Opt-in draft contract
+
+The `unstable-draft-contracts` feature exposes the
+[Alloy-generated `agent_hooks::contracts::draft` module](core/src/contracts/draft/mod.rs)
+from a checkout. It contains draft wire types and hook traits, not a host
+runtime. The draft is outside SDK SemVer; the default SDK API and behavior
+are unchanged. The codecs preserve wire shape and do not replace normative
+schema validation. See the [local generation and verification instructions](../../emitters/README.md#standalone-rust-alloy-preview).
+
 ## Host usage
 
 ```rust
