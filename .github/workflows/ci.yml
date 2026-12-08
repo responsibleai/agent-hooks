@@ -55,6 +55,8 @@ jobs:
             exit 1
           fi
           echo "schemas validated for $validated bundle(s)"
+      - name: Test draft conformance vector schema
+        run: node --test conformance/scripts/vector-schema.test.mjs
       - name: Validate each released conformance suite
         run: |
           set -e
