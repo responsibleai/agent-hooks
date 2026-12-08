@@ -32,3 +32,30 @@ the contract shape itself to validate wire JSON. The `InterceptionRecord` `allOf
 cross-member rules are the one exception: they are checked by hand in
 `WireValidator`, so those rules must be kept in sync with their TypeSpec source.
 Other unsupported constraints and extensions fail generation.
+
+## Standalone Rust Alloy preview
+
+[`rust-alloy`](./rust-alloy) uses `@alloy-js/rust` to render Rust model structs.
+It is a local experiment, not a TypeSpec emitter or a runtime dependency.
+It does not change `pnpm generate`, the SDKs, or their wire contracts.
+
+From the Agent Hooks root, use Node.js 22.18 or later and `pnpm` to build
+[the pinned Alloy source](https://github.com/alloy-framework/alloy/tree/ced7b241a45595284fbade70f1e969adee9e1fff)
+in a scratch checkout. Keep using the approved registry configured for Agent
+Hooks; Alloy itself is built from Git.
+
+```sh
+alloy="$(mktemp -d)"
+registry="$(pnpm config get registry)"
+git clone https://github.com/alloy-framework/alloy.git "$alloy"
+git -C "$alloy" checkout --detach ced7b241a45595284fbade70f1e969adee9e1fff
+(
+  cd "$alloy" &&
+  pnpm "--config.registry=$registry" --filter '@alloy-js/rust...' install --frozen-lockfile --ignore-scripts &&
+  pnpm --filter '@alloy-js/rust...' run build
+)
+node emitters/rust-alloy/test-local.mjs "$alloy"
+```
+
+The test runner uses Alloy Core and Alloy Rust from the same build. It does
+not install the Rust package from npm or change this workspace's lockfile.
