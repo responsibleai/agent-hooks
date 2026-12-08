@@ -61,7 +61,16 @@ internal sealed class Scripts
 
     private JsonObject Redact(JsonObject context)
     {
-        foreach (var path in _redact) LegacyTarget.TrySet(context, path, "[redacted]");
+        foreach (var path in _redact)
+        {
+            var split = path.IndexOfAny(['.', '[']);
+            var root = split < 0 ? path : path[..split];
+            var requestPath = root is "$target" or "$policy_target" && LegacyTarget.Path(context) is { } target
+                ? string.Join('.', target) + path[root.Length..]
+                : path;
+            if (!CtkEngine.Redact(context, requestPath))
+                throw new InvalidOperationException("The approval redaction path did not resolve.");
+        }
         return context;
     }
 
