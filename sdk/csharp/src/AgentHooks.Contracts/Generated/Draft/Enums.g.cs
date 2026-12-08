@@ -1174,7 +1174,7 @@ internal sealed class OnErrorJsonConverter : StringEnumJsonConverter<OnError>
 }
 
 /// <summary>
-/// The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)
+/// The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)
 /// less buffered_output, which is the boolean surface member, plus
 /// host_declaration.
 /// </summary>
