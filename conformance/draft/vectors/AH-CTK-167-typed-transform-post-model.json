@@ -1,0 +1,62 @@
+{
+  "id": "AH-CTK-167",
+  "title": "typed contract: a whole-member {response} transform at post_model_call replaces the model response; the replacement becomes the output (§5.1.2.4)",
+  "spec_clause": "5.1.2.4, 6",
+  "introduced_in": "draft",
+  "part": "typed_contract/transform",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "ORIGINAL-RESPONSE",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "post_model_call",
+      "return": {
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "response": {
+              "content": "rewritten-response",
+              "tool_calls": [],
+              "finish_reason": "stop"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "post_model_call",
+        "context": {
+          "response.content": "ORIGINAL-RESPONSE"
+        }
+      },
+      {
+        "interception_point": "output",
+        "context": {
+          "output.content": "rewritten-response"
+        }
+      }
+    ],
+    "final_output": "rewritten-response",
+    "run_outcome": "completed",
+    "identities_equal": false
+  }
+}
