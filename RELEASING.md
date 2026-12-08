@@ -86,9 +86,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    folder at `/spec/X.Y/` with its schemas at the path their `$id`
    names, and lists the versions in the navigation, newest first, then
    the draft.
-7. Run the checks that read the new folder; the `lint`,
-   `schema-lint`, `typescript`, `change-class` and `pages` jobs run
-   the same commands (install the root pnpm workspace first):
+7. Run the release checks from the repository root:
 
    ```bash
    pnpm install
@@ -101,19 +99,15 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    pnpm --dir spec/scripts test
    pnpm --filter @agent-hooks/docs test
    pnpm --filter @agent-hooks/docs build
-   for version in 0.1 draft; do
-     root="spec/$version/schema/generated"
-     mapfile -t refs < <(find "$root" -name '*.json' | sed 's/^/-r=/')
-     pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-       -s "conformance/$version/vectors.schema.json" "${refs[@]}" \
-       -d "conformance/$version/vectors/*.json"
-   done
    node spec/scripts/check-schema-examples.mjs
    git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"
-   pnpm --dir spec/scripts run check:cut X.Y
+   for bundle in spec/[0-9]*.[0-9]*; do
+     pnpm --dir spec/scripts run check:cut "${bundle#spec/}" || exit 1
+   done
    ```
 
-   Each suite validates only against its matching schema bundle. SDK
+   This checks every numbered suite, including the new one, against its
+   own schemas. The example check also covers the draft. SDK
    runners use the released 0.1 suite by default. The advisory
    `draft-tests` job runs every vector in `conformance/draft/` under the
    draft, including IDs also present in the released suite, and does not
@@ -161,8 +155,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    (`node check-schema-examples.mjs 0.1` from `spec/scripts`). From 0.2 on, the
    byte proof above is the only one.
 
-9. After the merge, tag the merge commit. The tag starts no workflow;
-   Pages publishes on the push to `main`. Only repository admins and
+9. With Pages enabled, merging `spec/X.Y/` into `main` publishes that
+   version's docs. Tag the merge commit afterward. The
+   `spec/X.Y` tag starts no workflow. Only repository admins and
    maintainers may create it: extend the `release-tags-restricted`
    ruleset to `refs/tags/spec/*` before the first push. `spec/0.1`
    goes on the commit that merges the 0.1 folder.
