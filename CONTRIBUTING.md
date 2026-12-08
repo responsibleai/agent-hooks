@@ -8,8 +8,8 @@
 - **Proposals first** for contract-level changes: see
   [docs/proposals/README.md](docs/proposals/README.md) for the change
   classes that require a written proposal before implementation.
-- **Everything lands by PR.** `main` is protected: required status
-  checks across all five SDKs plus schema-drift and CodeQL, linear
+- **Everything lands by PR.** `main` is protected: the required `CI gate`
+  covers affected SDK, schema, CodeQL, and site checks, with linear
   history (rebase merges), no force pushes.
 
 ## What a PR must include
@@ -22,13 +22,13 @@
   `spec/draft/`. Changes to wire shapes update the draft spec text and
   the schema source under `spec/draft/schema/src/`, then regenerate the
   JSON under `spec/draft/schema/generated/` (see [Schema source](#schema-source));
-  the `drift` check requires generated spec schemas and released SDK
-  copies to match their sources. SDK draft-copy drift is advisory.
+  the generated-output and mirror checks require generated spec schemas and
+  released SDK copies to match their sources. SDK draft-copy drift is advisory.
   Released folders such as `spec/0.1/`
   are immutable; see [spec/README.md](spec/README.md).
 - **The SDKs support 0.1 and the draft side by side.**
   `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in every core; the
-  Rust tests, the `drift` mirror copy and
+  Rust tests, the schema mirror checks and
   `scripts/check-version-consistency.py` read every supported bundle,
   and CI steps that check schemas and vectors loop over every bundle. A
   breaking draft change leaves 0.1 alone. SDK draft support is experimental
@@ -55,6 +55,34 @@
   Python, TypeScript, .NET, and Go agree. Python, TypeScript, and Go
   delegate primitives to Rust; C# implements them natively. Shared
   golden fixtures and conformance vectors pin cross-language behavior.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` is the single CI entry point. Its `dispatch`
+job selects checks from the complete PR diff, including deleted and renamed
+paths. SDK changes run that SDK's checks; Rust changes also run its Python,
+TypeScript, and Go consumers. Shared specification, conformance, emitter,
+dependency, script, and CI configuration changes run the full set, as do
+unknown paths. Documentation changes run the site checks. The repository
+lint and released-folder immutability guard run on every PR.
+
+Pushes to `main` and manual dispatches run all checks (the immutability
+guard is PR-only). The weekly schedule runs CodeQL. CodeQL retains all
+six language analyses, including on fork PRs that affect code.
+
+The final `CI gate` always runs, even after failures or intentional skips.
+It requires dispatch and every selected blocking job to succeed; a selected
+blocking job that is skipped, cancelled, or missing fails the gate.
+Draft tests, cross-platform SDK checks, and `lint` remain
+advisory and appear in the gate summary without blocking it.
+Pages deployment runs only after a successful gate on a push to `main`;
+release publishing remains in its separate tag/manual workflow.
+
+**Branch protection migration:** require only `CI gate` instead of the
+previous individual SDK, `drift`, `change-class`, CodeQL, and site contexts.
+The old `drift` aggregate is removed, and individual jobs can now be skipped
+by dispatch, so leaving those contexts required would block unrelated PRs.
+This settings change must be made in GitHub when adopting the workflow.
 
 ## Node.js tooling
 
@@ -85,12 +113,13 @@ Each specification folder's JSON Schemas under `spec/<version>/schema/generated/
 are generated from TypeSpec in `spec/<version>/schema/src/`, except for
 the frozen 0.1 bundle, whose committed artifacts and historical TypeScript
 source are retained without regeneration. Edit
-only `spec/draft/schema/src/`. The `drift` job checks the draft; the `lint`
-job runs `tsp compile spec/<version> --emit @typespec/json-schema` for every
+only `spec/draft/schema/src/`. The `spec-draft-generated-schema-check` job
+checks the draft; the `lint` job runs
+`tsp compile spec/<version> --emit @typespec/json-schema` for every
 released bundle that has a `main.tsp`, so a frozen TypeSpec source keeps
 generating its frozen output. The JSON stays the normative artifact: it is
 what validators, the conformance kit and the SDK mirrors consume. Do not
-edit it by hand; the `lint` and `drift` checks fail on any byte that
+edit it by hand; the `lint` and generated-output checks fail on any byte that
 differs from the generated text.
 
 - Draft payload sources are TypeSpec models, enums, scalars and unions:
@@ -148,23 +177,22 @@ pnpm run check:schema:equivalence --old origin/main   # differential validation 
 Every generated folder is rebuilt from scratch, so output for a removed type
 disappears: each language emitter empties its own output folder, and the
 `spec/draft` build clears `spec/draft/schema/generated/` (the JSON Schema
-emitter never deletes) before compiling. The `drift` job runs
+emitter never deletes) before compiling. The
+`spec-draft-generated-schema-check` job runs
 `pnpm generate && pnpm check-for-changed-files`, which checks every draft output.
 
 After a change, regenerate. The Python mirror holds one folder per
 supported specification version (`sdk/python/python/agent_hooks/schema/0.1/`
 and `schema/draft/`). Legacy mirrors keep per-point schemas under
-`agent-context/`; native mirrors retain the emitter's filenames. The `schema-drift`
+`agent-context/`; native mirrors retain the emitter's filenames. The `ci`
 workflow runs `spec-draft-generated-schema-check`,
 `python-released-schema-mirror`, and `python-ctk-vector-mirror` as
 separate hard checks. `python-draft-schema-mirror` regenerates the draft
 and reports mirror differences as warnings; comparison errors still fail.
-The mirror checks use focused scripts in `sdk/python/scripts/`; the
-aggregate status check is inline in the workflow.
-The required `drift` job aggregates all four and fails if any job fails,
-is cancelled, or is skipped. Keep `drift` required in branch protection;
-the individual checks may additionally be required, but no settings change
-is needed for the split. Every check runs on every pull request.
+The mirror checks use focused scripts in `sdk/python/scripts/`.
+The required `CI gate` aggregates selected checks and fails if one fails,
+is cancelled, or is unexpectedly skipped. Dispatch selects all four for
+shared specification changes and the mirror checks for Python changes.
 Commit draft source and generated JSON together, but
 refresh the SDK draft mirror only when its implementation is updated to
 match. When a shape changes, also run
