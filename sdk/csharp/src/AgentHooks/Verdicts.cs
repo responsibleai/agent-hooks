@@ -105,7 +105,7 @@ internal static class Verdicts
             ? Array.AsReadOnly(labelArray.OfType<JsonValue>().Select(v => v.TryGetValue(out string? s) ? s : null).OfType<string>().ToArray())
             : [];
         var evidence = verdict["evidence"] is JsonObject ev ? ContractSerializer.Deserialize<Draft.Evidence>(ev) : null;
-        return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), JsonSerializer.SerializeToElement(verdict));
+        return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), ContractSerializer.Element(verdict));
     }
 
     /// <summary>The §10.3 record projection: messages truncated, approval presence only, transform body dropped.</summary>
