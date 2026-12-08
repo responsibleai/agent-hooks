@@ -122,6 +122,9 @@ jobs:
       - name: Schema examples match their JSON Schemas (every bundle)
         run: node check-schema-examples.mjs
         working-directory: spec/scripts
+      - name: Typecheck and test the spec release tools
+        run: pnpm run typecheck:cut && pnpm test
+        working-directory: spec/scripts
       - name: Compare the latest release schemas with the draft
         # Differential validation (the tool exits 1 when the two sets
         # judge an instance differently) and a structural diff of the
