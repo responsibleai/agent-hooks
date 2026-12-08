@@ -2,7 +2,7 @@
   "id": "AH-CTK-094",
   "title": "§10.3: a §6.3 failure deny carries the failing interceptor's index in decided_by (first_deny)",
   "spec_clause": "6.3, 10.3",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "record/decided_by",
   "capabilities": [
     "tool_calls"

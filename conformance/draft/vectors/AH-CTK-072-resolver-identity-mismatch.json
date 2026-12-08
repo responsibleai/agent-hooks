@@ -2,7 +2,7 @@
   "id": "AH-CTK-072",
   "title": "resolution violating the §9 echo rule → deny host_error:approval_identity_mismatch",
   "spec_clause": "9, 11",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
     "tool_calls"

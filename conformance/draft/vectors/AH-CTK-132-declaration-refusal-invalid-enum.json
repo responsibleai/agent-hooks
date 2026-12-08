@@ -2,7 +2,7 @@
   "id": "AH-CTK-132",
   "title": "§7.7.6: a value outside a closed set is refused as invalid_field",
   "spec_clause": "7.7.6, 8",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

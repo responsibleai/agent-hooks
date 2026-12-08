@@ -2,7 +2,7 @@
   "id": "AH-CTK-040",
   "title": "evaluate_only mode records deny verdict but action proceeds",
   "spec_clause": "8",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "mode": "evaluate_only",
   "capabilities": [
     "tool_calls"

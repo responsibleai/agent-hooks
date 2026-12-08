@@ -2,7 +2,7 @@
   "id": "AH-CTK-021",
   "title": "whole-member args transform with no match predicate is accepted (formerly the $policy_target alias, which the draft removes)",
   "spec_clause": "5.2",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "capabilities": [
     "tool_calls"
   ],

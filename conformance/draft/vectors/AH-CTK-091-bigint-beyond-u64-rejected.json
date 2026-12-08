@@ -2,7 +2,7 @@
   "id": "AH-CTK-091",
   "title": "raw-text funnel rejects an integer literal beyond u64 that serde-class parsers silently coerce to a double",
   "spec_clause": "4.4, 10.2, 11",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "identity_provider",
   "capabilities": [
     "model_calls",

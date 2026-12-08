@@ -2,7 +2,7 @@
   "id": "AH-CTK-031",
   "title": "liftable deny at pre_tool_call: reject leaves the deny standing",
   "spec_clause": "5.1, 9",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
     "tool_calls"

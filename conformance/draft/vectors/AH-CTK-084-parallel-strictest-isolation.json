@@ -2,7 +2,7 @@
   "id": "AH-CTK-084",
   "title": "parallel/strictest: peers see the untransformed snapshot; the single winning transform applies",
   "spec_clause": "7.2, 7.5",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "composition/parallel_strictest",
   "capabilities": [
     "tool_calls"

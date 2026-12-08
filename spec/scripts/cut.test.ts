@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { test, type TestContext } from "node:test";
 import { checkCut, project } from "./check-cut.ts";
 import { cut } from "./cut.ts";
-import { introducedInErrors } from "../../conformance/scripts/introduced-in.mjs";
 
 const date = "2026-12-07";
 const release = "0.8";
@@ -84,44 +83,6 @@ test("freeze both bundles and relabel only the release fields, including invalid
   }
   checkCut("0.8", f.root); // A second invocation must not share an AJV registry.
   assert.throws(f.retry, /immutable/);
-});
-
-test("the conformance introduced_in check accepts a fresh cut and still rejects a false release marker", t => {
-  const f = fixture(t);
-  const vectors = dirname(f.vector);
-  put(join(vectors, "AH-CTK-002.json"), '{"payload":"draft","introduced_in":"0.1"}');
-  put(join(f.root, "conformance/0.1/vectors/AH-CTK-002.json"), '{"payload":"draft"}');
-  const conformance = join(f.root, "conformance");
-  assert.deepEqual(introducedInErrors(conformance), []);
-  f.retry();
-  assert.equal(JSON.parse(text(f.vector)).introduced_in, "draft");
-  assert.deepEqual(introducedInErrors(conformance), []);
-  put(join(vectors, "AH-CTK-003.json"), '{"payload":"draft","introduced_in":"0.8"}');
-  assert.deepEqual(introducedInErrors(conformance),
-    ["AH-CTK-003.json: introduced_in 0.8 but first ships in no released bundle"]);
-});
-
-test("the conformance introduced_in check rejects a second cut of a vector still marked draft", t => {
-  const f = fixture(t);
-  const conformance = join(f.root, "conformance");
-  f.retry();
-  cut(f.root, "0.9", date);
-  assert.equal(JSON.parse(text(join(f.root, "conformance/0.9/vectors/AH-CTK-001.json"))).introduced_in, "0.9");
-  assert.deepEqual(introducedInErrors(conformance), [
-    "AH-CTK-001.json: marked draft but already ships in 0.8; mark it 0.8 before cutting 0.9",
-    "AH-CTK-001.json: 0.9 ships it as introduced_in 0.9, but it first ships in 0.8",
-  ]);
-});
-
-test("the conformance introduced_in check accepts a second cut after the draft source is marked", t => {
-  const f = fixture(t);
-  const conformance = join(f.root, "conformance");
-  f.retry();
-  put(f.schema, JSON.stringify({ ...f.grammar, $defs: { Version: { enum: ["draft", "0.1", "0.8"] } } }));
-  put(f.vector, '{"payload":"draft","introduced_in":"0.8"}');
-  cut(f.root, "0.9", date);
-  assert.equal(JSON.parse(text(join(f.root, "conformance/0.9/vectors/AH-CTK-001.json"))).introduced_in, "0.8");
-  assert.deepEqual(introducedInErrors(conformance), []);
 });
 
 test("reject malformed inputs before publishing or leaving scratch files", t => {

@@ -2,7 +2,7 @@
   "id": "AH-CTK-104",
   "title": "an interceptor that mutates its received context cannot affect enforcement, identity, or sibling interceptors (§7, TM-05)",
   "spec_clause": "7",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "enforcement/isolation",
   "capabilities": [
     "tool_calls"

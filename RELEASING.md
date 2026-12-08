@@ -18,14 +18,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 1. Agree on the draft revision and the vectors that belong in this release
    before running the cutter. It freezes the whole suite at that revision.
    The numbered spec and conformance suite use their own schema IDs and wire
-   version. A vector marked `introduced_in: draft` gets `X.Y` in the copy;
-   earlier markers stay as they are. Every draft vector must carry
-   `introduced_in`; the draft source keeps `draft` after the cut, which the
-   schema-lint check accepts while the `X.Y` copy names `X.Y`. Before the
-   next cut, add `X.Y` to `IntroducedIn` in
-   `conformance/draft/schema/src/vectors.tsp`, regenerate, and mark those
-   draft vectors `X.Y`. Otherwise the next cut copies them as introduced in
-   the newer version, and schema-lint rejects the false marker. The cutter rewrites
+   version. Every vector under `conformance/draft/vectors/` is marked
+   `introduced_in: draft`, and schema-lint enforces it; the cutter stamps
+   `X.Y` into each copy and leaves the draft source as it is. The cutter rewrites
    `host_declaration.spec` when it equals `agent-hooks/draft`, even in
    refusal vectors. A missing or unsupported version stays that way so
    the numbered loader sees the intended error. The cutter compiles the

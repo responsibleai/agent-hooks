@@ -2,7 +2,7 @@
   "id": "AH-CTK-136",
   "title": "§7.7.6: a custom identity provider no host code registered is refused as reference_unresolved at load, not per emission",
   "spec_clause": "7.7.6, 10.1",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

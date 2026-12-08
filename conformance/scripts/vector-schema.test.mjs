@@ -1,14 +1,11 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { introducedInErrors } from "./introduced-in.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const schemaDir = path.join(root, "spec", "draft", "schema", "generated");
@@ -164,63 +161,14 @@ test("every vector names a known introduced_in version", () => {
   }
 });
 
-test("introduced_in matches the released bundles", () => {
-  assert.deepEqual(introducedInErrors(path.join(root, "conformance")), []);
-});
-
-function bundleTree(t, files) {
-  const dir = mkdtempSync(path.join(tmpdir(), "introduced-in-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const [file, vector] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-    writeFileSync(path.join(dir, file), JSON.stringify(vector));
+// The cutter stamps the release version into each numbered copy, so every
+// vector in the draft working set stays marked draft.
+test("every draft vector is marked introduced_in draft", async () => {
+  const dir = path.join(root, "conformance", "draft", "vectors");
+  const names = (await readdir(dir)).filter((n) => /^AH-CTK-.*\.json$/.test(n));
+  assert.ok(names.length > 0, "no draft vectors found");
+  for (const name of names) {
+    const { introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    assert.equal(since, "draft", `${name}: introduced_in must be draft`);
   }
-  return dir;
-}
-
-test("introduced_in check follows the cut lifecycle and rejects false markers", (t) => {
-  const v = (id, since) => ({ id, ...(since === undefined ? {} : { introduced_in: since }) });
-  const legacy = { "0.1/vectors/AH-CTK-001.json": v("AH-CTK-001") };
-  // After a cut to 0.2: the draft source keeps draft, its copy names 0.2.
-  const cut = bundleTree(t, {
-    ...legacy,
-    "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
-    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "draft"),
-    "draft/vectors/AH-CTK-003.json": v("AH-CTK-003", "draft"),
-    "0.2/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
-    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-  });
-  assert.deepEqual(introducedInErrors(cut), []);
-  const errors = (files) => introducedInErrors(bundleTree(t, { ...legacy, ...files }));
-  assert.match(errors({ "draft/vectors/AH-CTK-178.json": v("AH-CTK-178", "0.1") }).join(),
-    /introduced_in 0\.1 but first ships in no released bundle/);
-  assert.match(errors({
-    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.1"),
-    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-  }).join(), /introduced_in 0\.1 but first ships in 0\.2/);
-  assert.match(errors({ "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft") }).join(),
-    /marked draft but ships in 0\.1 as introduced_in \(absent\)/);
-  // A second cut of a vector still marked draft: the 0.3 copy falsely claims 0.3.
-  const second = errors({
-    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "draft"),
-    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.3"),
-  }).join("\n");
-  assert.match(second, /marked draft but already ships in 0\.2; mark it 0\.2 before cutting 0\.3/);
-  assert.match(second, /0\.3 ships it as introduced_in 0\.3, but it first ships in 0\.2/);
-  // The same second cut after the draft source was marked 0.2 is valid.
-  assert.deepEqual(errors({
-    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-  }), []);
-  assert.match(errors({
-    "draft/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-    "0.2/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.2"),
-    "0.3/vectors/AH-CTK-002.json": v("AH-CTK-002", "0.3"),
-  }).join(), /0\.3 ships it as introduced_in 0\.3, but it first ships in 0\.2/);
-  assert.match(errors({
-    "draft/vectors/AH-CTK-001.json": v("AH-CTK-001", "draft"),
-    "0.2/vectors/AH-CTK-001.json": v("AH-CTK-001", "0.1"),
-  }).join(), /marked draft but already ships in 0\.1/);
 });

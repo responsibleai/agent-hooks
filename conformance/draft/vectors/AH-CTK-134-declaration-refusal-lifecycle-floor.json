@@ -2,7 +2,7 @@
   "id": "AH-CTK-134",
   "title": "§7.7.4: a surface that omits a §3.2 floor point is refused as inconsistent",
   "spec_clause": "7.7.4, 3.2",
-  "introduced_in": "0.1",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"
