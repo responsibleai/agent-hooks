@@ -11,16 +11,39 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.String
-            || !DateTimeOffset.TryParse(reader.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+        return Parse(reader.TokenType == JsonTokenType.String ? reader.GetString() : null);
+    }
+
+    internal static DateTimeOffset Parse(string? text)
+    {
+        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
             throw new JsonException("Expected an RFC 3339 date-time string.");
         return value;
     }
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Offset == TimeSpan.Zero
+        writer.WriteStringValue(Format(value));
+
+    internal static string Format(DateTimeOffset value) =>
+        value.Offset == TimeSpan.Zero
             ? value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture)
-            : value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
+            : value.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture);
+}
+
+// §10.2 hashes the timestamp string, not its parsed instant.
+[JsonConverter(typeof(WireTimestampJsonConverter))]
+internal readonly record struct WireTimestamp(DateTimeOffset Value, string? Text = null);
+
+internal sealed class WireTimestampJsonConverter : JsonConverter<WireTimestamp>
+{
+    public override WireTimestamp Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var text = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+        return new WireTimestamp(DateTimeJsonConverter.Parse(text), text);
+    }
+
+    public override void Write(Utf8JsonWriter writer, WireTimestamp value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.Text ?? DateTimeJsonConverter.Format(value.Value));
 }
 internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
 {

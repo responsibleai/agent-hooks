@@ -9,8 +9,7 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/$defs/payloadTimestamp"
         },
         "trace": {
             "type": "object",
@@ -67,6 +66,11 @@
     "description": "Candidate request at agent_shutdown, with a closed required payload.",
     "title": "Agent Hooks agent_shutdown request",
     "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
         "Extensions": {
             "type": "object",
             "properties": {},

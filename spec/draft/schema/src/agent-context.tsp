@@ -113,6 +113,9 @@ model Summary {
   duration_seconds?: float64;
 }
 
+/** Context timestamp whose original wire spelling contributes to payload identity. */
+scalar payloadTimestamp extends utcDateTime;
+
 /**
  * Metadata available at every interception point. Carries no identity:
  * authenticated agent, tenant and caller identity come from verified tokens
@@ -125,7 +128,7 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  timestamp: utcDateTime;
+  timestamp: payloadTimestamp;
 
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {

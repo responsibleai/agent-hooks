@@ -33,8 +33,16 @@ public sealed class AgentStartupRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -128,8 +136,16 @@ public sealed class InputRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -201,8 +217,16 @@ public sealed class PreModelCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -333,8 +357,16 @@ public sealed class PostModelCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -464,8 +496,16 @@ public sealed class PreToolCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -546,8 +586,16 @@ public sealed class PostToolCallRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -628,8 +676,16 @@ public sealed class OutputRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -698,8 +754,16 @@ public sealed class AgentShutdownRequest
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1729,8 +1793,16 @@ public sealed class AgentStartupContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1786,8 +1858,16 @@ public sealed class InputContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1841,8 +1921,16 @@ public sealed class PreModelCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1909,8 +1997,16 @@ public sealed class PostModelCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -1977,8 +2073,16 @@ public sealed class PreToolCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2034,8 +2138,16 @@ public sealed class PostToolCallContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2094,8 +2206,16 @@ public sealed class OutputContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
@@ -2149,8 +2269,16 @@ public sealed class AgentShutdownContext : AgentContext
     }
 
     [JsonPropertyName("timestamp")]
-    [JsonConverter(typeof(DateTimeJsonConverter))]
-    public required DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore]
+    public required DateTimeOffset Timestamp
+    {
+        get { return SerializedTimestamp.Value; }
+        set { SerializedTimestamp = new WireTimestamp(value); }
+    }
+    [JsonPropertyName("timestamp")]
+    [JsonInclude]
+    [JsonRequired]
+    internal WireTimestamp SerializedTimestamp { get; set; }
 
     /// <summary>
     /// Correlation identifiers; not authentication or authorization evidence.
