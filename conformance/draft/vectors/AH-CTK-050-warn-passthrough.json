@@ -51,13 +51,15 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "allow",
-        "warnings": [
-          {
-            "reason": "ctk:suspicious",
-            "message": "looks odd"
-          }
-        ]
+        "verdict": {
+          "decision": "allow",
+          "warnings": [
+            {
+              "reason": "ctk:suspicious",
+              "message": "looks odd"
+            }
+          ]
+        }
       }
     }
   ],

@@ -51,8 +51,10 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:would_block"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:would_block"
+        }
       }
     }
   ],

@@ -41,7 +41,9 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ]
