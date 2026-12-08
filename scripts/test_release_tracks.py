@@ -126,6 +126,53 @@ class PlanTest(unittest.TestCase):
 
 
 class AuthorizationTest(unittest.TestCase):
+    def test_only_reviewed_merge_produces_checkout_identity(self):
+        sha, tag = "a" * 40, "v-rust-1.0.0"
+        pr = dict(
+            merged_at="2026-10-10",
+            number=1,
+            merge_commit_sha=sha,
+            head={"sha": "b" * 40},
+            base={"ref": "main", "repo": {"full_name": "responsibleai/agent-hooks"}},
+        )
+        with (
+            patch.object(auth.subprocess, "run"),
+            patch.object(auth, "plan", return_value={"rust": tag}),
+            patch.object(auth, "snapshot", return_value=({"rust": "1.0.0"}, set())),
+            patch.object(
+                auth,
+                "api",
+                side_effect=lambda url: [] if url.endswith("/reviews") else [pr],
+            ),
+            patch.object(auth.subprocess, "check_output", return_value="reviewed-tree"),
+            patch.object(auth, "git", return_value="reviewed-tree"),
+            patch.object(auth, "approved", return_value=True) as approval,
+            patch.object(auth, "signed_target") as signature,
+            patch.dict(
+                os.environ,
+                ENABLED="true",
+                RELEASE_OPERATORS="owner",
+                GITHUB_ACTOR="owner",
+                GITHUB_TRIGGERING_ACTOR="owner",
+            ),
+        ):
+            self.assertEqual(auth.authorize(sha, tag, False), ("rust", sha))
+            signature.assert_not_called()
+            approval.return_value = False
+            with self.assertRaisesRegex(ValueError, "approval"):
+                auth.authorize(sha, tag, False)
+            approval.return_value = True
+            with (
+                patch.object(auth, "git", return_value="other-tree"),
+                self.assertRaisesRegex(ValueError, "tree differs"),
+            ):
+                auth.authorize(sha, tag, False)
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                auth.authorize("c" * 40, tag, False)
+            signature.side_effect = ValueError("untrusted signature")
+            with self.assertRaisesRegex(ValueError, "untrusted signature"):
+                auth.authorize(sha, tag, True)
+
     def test_publish_requires_opt_in_and_two_authorized_actor_identities(self):
         with patch.object(subprocess, "run"), patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ValueError, "not enabled"):

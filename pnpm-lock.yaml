@@ -380,6 +380,9 @@ importers:
 
   spec/scripts:
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       ajv:
         specifier: 'catalog:'
         version: 8.20.0

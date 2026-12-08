@@ -128,17 +128,17 @@ def authorize(sha, tag, publish):
     )
     if publish:
         signed_target(tag, sha, os.environ.get("RELEASE_ALLOWED_SIGNERS", ""))
-    return track
+    return track, pr["merge_commit_sha"]
 
 
 if __name__ == "__main__":
     try:
-        track = authorize(
+        track, commit = authorize(
             os.environ["RELEASE_SHA"],
             os.environ["RELEASE_TAG"],
             os.environ["PUBLISH"] == "true",
         )
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            print(f"track={track}", file=out)
+            print(f"track={track}", f"commit={commit}", sep="\n", file=out)
     except (ValueError, KeyError) as error:
         sys.exit(str(error))

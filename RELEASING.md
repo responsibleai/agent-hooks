@@ -1,6 +1,6 @@
 # Releasing
 
-A reviewed release PR selects a spec + conformance cut, individual SDKs, or both. Merging does not publish. See [release authorization](#release-authorization) before creating **any** tag.
+A reviewed release PR selects a spec + conformance cut, individual SDKs, or both. Merging does not publish SDK packages or create tags. See [release authorization](#release-authorization) before creating **any** tag.
 
 ## Release a specification version
 
@@ -8,17 +8,40 @@ A specification version `X.Y` is a frozen copy of the draft. Pick `X.Y`
 from the bump table in VERSIONING.md: MINOR for an additive draft,
 MAJOR for a breaking one. Cut it in one spec-only pull request.
 
-1. Run the cut script. It copies `spec/draft/` to `spec/X.Y/`, renames
-   the text to `AGENT-HOOKS-X.Y.md`, sets the title and the header line
-   to Released, `X.Y` and the date, drops the draft banner, rewrites the
-   draft wire string `agent-hooks/draft` to `agent-hooks/X.Y` in every
-   text file of the copy, and rewrites the copy's `spec/draft/`
-   self-references. The draft itself does not change; it keeps
-   `agent-hooks/draft`. The script prints what remains.
+1. Agree on the draft revision and the vectors that belong in this release
+   before running the cutter. It freezes the whole suite at that revision.
+   The numbered spec and conformance suite use their own schema IDs and wire
+   version. A vector marked `introduced_in: draft` gets `X.Y` in the copy;
+   earlier and absent markers stay as they are. The cutter rewrites
+   `host_declaration.spec` when it equals `agent-hooks/draft`, even in
+   refusal vectors. A missing or unsupported version stays that way so
+   the numbered loader sees the intended error. The cutter compiles the
+   numbered schemas and validates every vector before it installs either
+   folder. If validation fails, fix the draft input and rerun the cut.
 
    ```bash
-   python3 scripts/cut-spec-version.py X.Y
+   pnpm install --frozen-lockfile
+   pnpm --dir spec/scripts run cut X.Y --date YYYY-MM-DD
    ```
+
+   Use this command in place of `python3 scripts/cut-spec-version.py`.
+   Finish any pending Python cut with its original checkout before switching.
+   Run one cutter at a time in a private checkout on a filesystem that
+   supports hard links, stable inode numbers and birth times. The cutter
+   validates both bundles in staging, then copies their files without
+   overwriting anything. Don't edit or stage either numbered folder until
+   the command succeeds. On an install error, the cutter rolls back the
+   entries it created during that attempt if it can still identify them.
+   Rerun with the same version and date. After an abrupt stop, the cutter
+   checks both numbered trees against its ownership journal before writing
+   to either one. Each output directory must still have its recorded
+   identity and its temporary `.cut-owner` link. If the cutter can't
+   identify an entry, inspect it and move it outside both numbered trees
+   before retrying. You can keep that copy; its files won't share writes
+   with the numbered release.
+   Don't delete the pending journal or its staging folder. An exit before
+   installation or after both bundles are complete can leave an unused
+   `.cut-stage-*` folder.
 
 2. Regenerate the copy's schemas under their own id path,
    `https://responsibleai.github.io/agent-hooks/schema/vX.Y/`. The
@@ -56,9 +79,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    folder at `/spec/X.Y/` with its schemas at the path their `$id`
    names, and lists the versions in the navigation, newest first, then
    the draft.
-7. Run the checks that read the new folder; the `lint`,
-   `schema-lint`, `typescript`, `change-class` and `pages` jobs run
-   the same commands (install the root pnpm workspace first):
+7. Run the release checks from the repository root:
 
    ```bash
    pnpm install
@@ -67,24 +88,23 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    python3 scripts/check-version-consistency.py
    python3 scripts/check-file-headers.py
    python3 -m unittest discover -s scripts -p "test_*.py"
+   pnpm --dir spec/scripts run typecheck:cut
+   pnpm --dir spec/scripts test
    pnpm --filter @agent-hooks/docs test
    pnpm --filter @agent-hooks/docs build
-   for version in 0.1 draft; do
-     root="spec/$version/schema/generated"
-     schema="conformance/$version/vectors.schema.json"
-     [ "$version" = draft ] && schema="conformance/schema/generated/vectors.schema.json"
-     mapfile -t refs < <(find "$root" -name '*.json' | sed 's/^/-r=/')
-     pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-       -s "$schema" "${refs[@]}" \
-       -d "conformance/$version/vectors/*.json"
-   done
-   cd spec/scripts
-   node check-schema-examples.mjs
-   cd ../..
+   mapfile -t refs < <(find spec/draft/schema/generated -name '*.json' | sed 's/^/-r=/')
+   pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
+     -s conformance/schema/generated/vectors.schema.json "${refs[@]}" \
+     -d "conformance/draft/vectors/*.json"
+   node spec/scripts/check-schema-examples.mjs
    git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"
+   for bundle in spec/[0-9]*.[0-9]*; do
+     pnpm --dir spec/scripts run check:cut "${bundle#spec/}" || exit 1
+   done
    ```
 
-   Each suite validates only against its matching schema bundle. SDK
+   This checks every numbered suite, including the new one, against its
+   own schemas. The example check also covers the draft. SDK
    runners use the released 0.1 suite by default. The advisory
    `draft-tests` job runs every vector in `conformance/draft/` under the
    draft, including IDs also present in the released suite, and does not
@@ -97,10 +117,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    merge base and diffs the result against the pull request:
 
    ```bash
-   git worktree add /tmp/cut-check origin/main
-   (cd /tmp/cut-check && python3 scripts/cut-spec-version.py X.Y --date YYYY-MM-DD \
-     && pnpm install && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
-   diff -r /tmp/cut-check/spec/X.Y spec/X.Y && echo reproducible
+   git worktree add --detach ../cut-check "$(git merge-base origin/main HEAD)"
+   (cd ../cut-check && pnpm install --frozen-lockfile \
+     && pnpm --dir spec/scripts run cut X.Y --date YYYY-MM-DD \
+     && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema)
+   diff -r ../cut-check/spec/X.Y spec/X.Y && diff -r ../cut-check/conformance/X.Y conformance/X.Y
    ```
 
    0.1 was not cut from the draft but built from the last SDK tag that
@@ -131,7 +152,11 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    (`node check-schema-examples.mjs 0.1` from `spec/scripts`). From 0.2 on, the
    byte proof above is the only one.
 
-9. Include the matching numbered suite in `conformance/X.Y`. The plan recognizes the new pair; neither half alone is releasable. Follow the signed-tag procedure below. This workflow does not create or regenerate either bundle.
+9. When Pages is enabled, merging the paired cut publishes its documentation.
+   The release plan recognizes the new numbered spec and conformance suite
+   together; it never creates or regenerates either. Follow the signed-tag
+   procedure below, including protecting `refs/tags/spec/*` before the first
+   push. The tag starts no workflow.
 
 ## Release the SDKs
 
