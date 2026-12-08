@@ -589,7 +589,7 @@ try
 
     // Instantiate sync and async bindings:
     HookEmitter emitter = await HookEmitter.FromDeclarationFileAsync("agent-hooks.json", registry);
-    Draft.HostDeclaration? active = emitter.Declaration;
+    Draft.HostDeclaration? active = emitter.GetDeclaration();
 }
 catch (DeclarationException ex)
 {

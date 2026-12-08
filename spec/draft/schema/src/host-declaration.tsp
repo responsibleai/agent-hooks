@@ -9,7 +9,7 @@ scalar Reference extends string;
 
 @minValue(1)
 @maxValue(3600000)
-scalar BoundedTimeoutMs extends integer;
+scalar BoundedTimeoutMs extends safeint;
 
 /** A bound in milliseconds; null is unbounded. */
 union TimeoutMs {
@@ -191,7 +191,7 @@ model RecordsConfig {
    */
   @minValue(1)
   @maxValue(9007199254740991)
-  max_buffered?: integer | null;
+  max_buffered?: safeint | null;
 }
 
 model FailureConfig {

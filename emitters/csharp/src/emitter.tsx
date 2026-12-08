@@ -162,7 +162,7 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { names, aliases, builtIns, handlers };
+  return { names, aliases, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
 }
 
 function unionInfo(type: Union) {
@@ -190,7 +190,7 @@ function xmlDocComments(type: Type): Children | undefined {
   return <cs.DocSummary><cs.DocFromMarkdown markdown={escapeXmlDoc(doc)} /></cs.DocSummary>;
 }
 
-function ContractProperty(props: { type: ModelProperty }): Children {
+function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type | undefined }): Children {
   const { $ } = useTsp();
   const property = props.type;
   const type = unwrap(property.type);
@@ -215,9 +215,20 @@ function ContractProperty(props: { type: ModelProperty }): Children {
     }
     const scalar = nullableInner(type) ?? type;
     const base = scalar.kind === "Scalar" ? $.scalar.getStdBase(scalar)?.name : undefined;
-    if (base === "integer") {
-      attributes.push(<JsonConverterAttribute name="BigIntegerJsonConverter" />);
-    } else if (base === "utcDateTime" || base === "offsetDateTime") {
+    if (base === "utcDateTime" || base === "offsetDateTime") {
+      if (scalar === props.payloadTimestamp && !property.optional && !nullable) {
+        const serializedName = `Serialized${cs.createCSharpNamePolicy().getName(property.name, "class")}`;
+        return <>
+          <cs.Property public required name={property.name} type="DateTimeOffset"
+            attributes={[...attributes, <cs.Attribute name="JsonIgnore" />]}
+            get={code`return ${serializedName}.Value;`} set={code`${serializedName} = new WireTimestamp(value);`}
+            doc={xmlDocComments(property)} />
+          <hbr />
+          <cs.Property internal name={serializedName} type="WireTimestamp"
+            attributes={[...attributes, <cs.Attribute name="JsonInclude" />, <cs.Attribute name="JsonRequired" />]}
+            get set />
+        </>;
+      }
       attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
@@ -331,7 +342,7 @@ const header = "// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-gen
 
 function GeneratedContracts(): Children {
   const { program } = useTsp();
-  const { names, aliases, builtIns, handlers } = contracts(program);
+  const { names, aliases, builtIns, handlers, payloadTimestamp } = contracts(program);
   const points = resolvePointMetadata(program);
   const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
@@ -342,14 +353,15 @@ function GeneratedContracts(): Children {
   const partialModels = new Set<Type>(points.entries.map((entry) => entry.responseModel));
   if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
   const overrides = new Experimental_ComponentOverridesConfig()
-    .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} /> })
+    .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} payloadTimestamp={payloadTimestamp} /> })
     .forTypeKind("Intrinsic", {
       reference: ({ type, default: fallback }) => type.name === "unknown" ? "JsonElement" : fallback,
     })
     .forTypeKind("Scalar", {
       reference: ({ type, default: fallback }) => {
         const { $ } = useTsp();
-        return $.scalar.getStdBase(type)?.name === "integer" ? "BigInteger" : fallback;
+        const std = $.scalar.getStdBase(type)?.name;
+        return std === "safeint" || std === "integer" ? "long" : fallback;
       },
     });
   for (const [type] of names) {
@@ -377,7 +389,7 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Numerics", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"

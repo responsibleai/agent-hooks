@@ -51,10 +51,10 @@ model Response {
 /** Token usage of a model call (§4.3). */
 model Usage {
   @minValue(0)
-  prompt_tokens?: integer;
+  prompt_tokens?: safeint;
 
   @minValue(0)
-  completion_tokens?: integer;
+  completion_tokens?: safeint;
 }
 
 /** Conditional payload of pre_tool_call and post_tool_call (§4.2). */
@@ -104,14 +104,17 @@ model Summary {
   reason: SummaryReason;
 
   @minValue(0)
-  tool_calls?: integer;
+  tool_calls?: safeint;
 
   @minValue(0)
-  errors?: integer;
+  errors?: safeint;
 
   @minValue(0)
   duration_seconds?: float64;
 }
+
+/** Context timestamp whose original wire spelling contributes to payload identity. */
+scalar payloadTimestamp extends utcDateTime;
 
 /**
  * Metadata available at every interception point. Carries no identity:
@@ -125,7 +128,7 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  timestamp: utcDateTime;
+  timestamp: payloadTimestamp;
 
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
