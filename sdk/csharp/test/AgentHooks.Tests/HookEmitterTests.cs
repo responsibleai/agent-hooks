@@ -428,6 +428,34 @@ public sealed class HookEmitterTests
         Assert.Null(untraced.Record.Trace);
     }
 
+    [Theory]
+    [InlineData("9223372036854775808", true)]
+    [InlineData("9223372036854775808", false)]
+    [InlineData("1.0", true)]
+    [InlineData("1.0", false)]
+    public async Task RawWireIntegerOverflowOrFractionalTokenFailsClosedWithoutThrowing(string token, bool useDefaultIdentity)
+    {
+        var calls = 0;
+        var records = new List<Draft.InterceptionRecord>();
+        var builder = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .WithRecordSink(records.Add);
+        if (!useDefaultIdentity)
+            builder.WithIdentityProvider(null);
+        var emitter = builder.Build();
+
+        var raw = JsonNode.Parse(File.ReadAllText(Example("AgentContext/post-model-call-with-usage.json")))!.AsObject();
+        raw["usage"]!["prompt_tokens"] = JsonNode.Parse(token);
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Equal(0, calls);
+        var record = Assert.Single(records);
+        Assert.Same(result.Record, record);
+        Assert.Null(record.InputIdentity);
+    }
+
     [Fact]
     public async Task HookOutcomeFromJsonStrictlyParsesAndSupportsContinueOnInvalidJson()
     {
