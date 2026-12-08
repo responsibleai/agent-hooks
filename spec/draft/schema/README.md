@@ -55,7 +55,7 @@ script of `spec/draft/package.json`: it clears `generated/` (the JSON Schema
 emitter never deletes stale files), then runs the native CLI, `tsp compile .`;
 nothing parses or transforms emitted JSON.
 `tsp compile spec/X.Y --emit @typespec/json-schema` regenerates a released
-TypeSpec bundle. The `drift` check runs `pnpm generate`, then
+TypeSpec bundle. the `spec-draft-generated-schema-check` CI job runs `pnpm generate`, then
 `pnpm check-for-changed-files`, which fails if the working tree has any
 changes. Legacy 0.1 artifacts stay committed and are
 not regenerated; that bundle has no `main.tsp` to compile.
