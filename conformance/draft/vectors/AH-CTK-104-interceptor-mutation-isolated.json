@@ -64,8 +64,10 @@
           "tool_call.args.url": "https://x"
         },
         "return": {
-          "decision": "allow",
-          "reason": "ctk:saw-original"
+          "verdict": {
+            "decision": "allow",
+            "reason": "ctk:saw-original"
+          }
         }
       }
     ]

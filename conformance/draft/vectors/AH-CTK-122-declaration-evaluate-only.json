@@ -68,10 +68,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "https://safe"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "https://safe"
+              }
+            }
           }
         }
       }
@@ -99,11 +102,10 @@
         "assert": {
           "mode": "evaluate_only",
           "verdict.decision": "transform",
-          "verdict.transform.path": "$target.url",
           "verdicts[0].name": "rewrite"
         },
         "absent": [
-          "verdict.transform.value"
+          "verdict.transform"
         ]
       }
     ],

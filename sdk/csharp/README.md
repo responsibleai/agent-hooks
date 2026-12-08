@@ -34,6 +34,7 @@ the repository and is not packaged.
 
 ```csharp
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AgentHooks;
 using Draft = AgentHooks.Contracts.Draft;
 
@@ -48,11 +49,8 @@ var emitter = HookEmitter.CreateBuilder()
 
 var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
 {
-    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = 0,
-    Agent = new() { Id = "support-agent", Framework = "quickstart" },
-    Session = new() { Id = "s-001" },
-    ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") } },
+    Timestamp = DateTimeOffset.UtcNow,
+    ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = "hi" } },
 });
 if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
 ```
@@ -94,9 +92,9 @@ Transforms replace the **whole target member**, not individual keys or paths.
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((request, ct) => Task.FromResult(
-        Draft.PreToolHookResponse.TransformArgs(new Draft.JsonObject
+        Draft.PreToolHookResponse.TransformArgs(new JsonObject
         {
-            ["query"] = JsonSerializer.SerializeToElement("redacted"),
+            ["query"] = "redacted",
         })))
     .OnPostToolCall((request, ct) => Task.FromResult(
         Draft.PostToolHookResponse.TransformValue(JsonSerializer.SerializeToElement("redacted"))))
@@ -175,8 +173,8 @@ resolves defaults (including optional `validateConfig` callbacks) without
 invoking factories, and `emitter.Declaration` exposes the resolved typed
 `Draft.HostDeclaration`. `HookEmitter.FromDeclaration` / `FromDeclarationAsync`
 also accept JSON text, file paths, or a generated `Draft.HostDeclaration`, and
-`HostRegistry` supports `AddKind`, `AddHookKind`, `AddKindAsync`,
-`AddHookKindAsync`, a custom `HostSurface`, `AddIdentityProvider`,
+`HostRegistry` supports `AddKind` and `AddHookKind` (each with sync and
+async factory overloads), a custom `HostSurface`, `AddIdentityProvider`,
 `AddApprovalResolver` (`Draft.IApprovalResolver`, delegate, or
 `IRawApprovalResolver`), `AddApprovalRedactor`, and `OnControlFailure`. A
 refused document throws `DeclarationException` with `Code`

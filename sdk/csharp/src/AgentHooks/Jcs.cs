@@ -67,7 +67,7 @@ public static class Jcs
     /// <returns>The identity string formatted as <c>sha256:&lt;lowercase-hex&gt;</c>.</returns>
     /// <exception cref="HookException">
     /// Thrown with <see cref="HostErrors.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
-    /// point's request schema, has an invalid <c>interception_point</c> or <c>sequence</c>, or falls outside the
+    /// point's request schema, has an invalid <c>interception_point</c>, or falls outside the
     /// I-JSON / <c>±(2^53−1)</c> integer domain.
     /// </exception>
     /// <remarks>
@@ -84,9 +84,6 @@ public static class Jcs
             : null;
         if (point is null)
             throw Invalid("$.interception_point: missing or unknown interception point (see spec §3)");
-        if (!context.TryGetProperty("sequence", out var sequence) || sequence.ValueKind != JsonValueKind.Number ||
-            sequence.GetRawText().StartsWith('-'))
-            throw Invalid("$.sequence: missing or not an integer >= 0 (see spec §4)");
         var schema = Points.RequestSchema(point.Value);
         if (!Schemas.IsValid(context, schema))
         {

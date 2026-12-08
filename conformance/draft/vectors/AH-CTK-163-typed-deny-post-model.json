@@ -1,0 +1,93 @@
+{
+  "id": "AH-CTK-163",
+  "title": "typed contract: a deny response at post_model_call discards the model response; its tool call is never dispatched (§6.1)",
+  "spec_clause": "5, 6.1",
+  "introduced_in": "draft",
+  "part": "typed_contract/deny",
+  "capabilities": [
+    "model_calls",
+    "tool_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "fetch",
+      "role": "user"
+    },
+    "tools": [
+      {
+        "name": "http_get",
+        "behavior": [
+          {
+            "return": "SECRET-RESULT"
+          }
+        ]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc-1",
+              "name": "http_get",
+              "args": {
+                "url": "https://x"
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "done",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "post_model_call",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:response_blocked"
+        }
+      },
+      "match": {
+        "response.finish_reason": "tool_calls"
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "post_model_call",
+        "context": {
+          "response.tool_calls[0].name": "http_get"
+        }
+      }
+    ],
+    "interceptions_absent": [
+      "pre_tool_call",
+      "post_tool_call"
+    ],
+    "tool_not_invoked": [
+      "http_get"
+    ],
+    "records": [
+      {
+        "interception_point": "post_model_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:response_blocked"
+        }
+      }
+    ],
+    "run_outcome": "blocked"
+  }
+}

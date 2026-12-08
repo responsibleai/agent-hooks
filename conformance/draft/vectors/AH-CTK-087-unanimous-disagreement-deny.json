@@ -56,7 +56,9 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ],
@@ -64,10 +66,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "x"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "x"
+              }
+            }
           }
         }
       }
