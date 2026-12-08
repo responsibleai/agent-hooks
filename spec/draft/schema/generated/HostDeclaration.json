@@ -143,7 +143,7 @@
                 "name": {
                     "type": "string",
                     "pattern": "^[a-z0-9_-]{1,64}$",
-                    "description": "Same grammar as agent.framework (§4.1)."
+                    "description": "Lowercase host identifier, 1 to 64 characters."
                 },
                 "version": {
                     "type": "string",
@@ -462,7 +462,7 @@
                 "incremental_output",
                 "host_declaration"
             ],
-            "description": "The conformance capability vocabulary (§13.1, conformance/draft/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
+            "description": "The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
         },
         "ProfileSupport": {
             "type": "object",

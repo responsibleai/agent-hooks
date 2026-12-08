@@ -1,0 +1,95 @@
+{
+  "id": "AH-CTK-168",
+  "title": "typed contract: a whole-member {value} transform at post_tool_call replaces the tool result the model sees next (§5.1.2.4)",
+  "spec_clause": "5.1.2.4, 6",
+  "introduced_in": "draft",
+  "part": "typed_contract/transform",
+  "capabilities": [
+    "model_calls",
+    "tool_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "fetch",
+      "role": "user"
+    },
+    "tools": [
+      {
+        "name": "http_get",
+        "behavior": [
+          {
+            "return": "SECRET-RESULT"
+          }
+        ]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc-1",
+              "name": "http_get",
+              "args": {
+                "url": "https://x"
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "done",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "post_tool_call",
+      "return": {
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "value": "rewritten-result"
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "post_tool_call",
+        "context": {
+          "tool_result.value": "SECRET-RESULT"
+        }
+      },
+      {
+        "interception_point": "pre_model_call",
+        "context_must_contain": [
+          "rewritten-result"
+        ],
+        "context_must_not_contain": [
+          "SECRET-RESULT"
+        ]
+      }
+    ],
+    "tool_invocations": [
+      {
+        "name": "http_get",
+        "args": {
+          "url": "https://x"
+        }
+      }
+    ],
+    "final_output": "done",
+    "run_outcome": "completed",
+    "identities_equal": false
+  }
+}

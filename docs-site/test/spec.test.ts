@@ -31,7 +31,9 @@ describe("specification bundles", () => {
       document(`${wire}/example.json`, marker),
     );
     write(
-      `conformance/${name}/vectors.schema.json`,
+      name === "draft"
+        ? "conformance/schema/generated/vectors.schema.json"
+        : `conformance/${name}/vectors.schema.json`,
       document(`${wire}/conformance/vectors.schema.json`, marker),
     );
   };
@@ -90,7 +92,7 @@ describe("specification bundles", () => {
       "draft/reserved-reasons.json": "spec/draft/reserved-reasons.json",
       "draft/verdict.schema.json": "spec/draft/schema/generated/verdict.schema.json",
       "draft/path-grammar.abnf": "spec/draft/schema/path-grammar.abnf",
-      "draft/conformance/vectors.schema.json": "conformance/draft/vectors.schema.json",
+      "draft/conformance/vectors.schema.json": "conformance/schema/generated/vectors.schema.json",
     });
   });
 

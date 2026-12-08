@@ -20,7 +20,7 @@ public sealed class ReferenceHarness : IHarness
 
     public async Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default)
     {
-        var requests = new RequestFactory("ref-agent", "reference-agent", Guid.NewGuid().ToString());
+        var requests = new RequestFactory();
         var tools = new List<JsonObject>();
         async Task<EmitResult> Emit(Draft.InterceptionPoint point, JsonObject body) =>
             await emitter.EmitAsync(requests.Create(point, body), cancellationToken);
@@ -118,11 +118,9 @@ public sealed class ReferenceHarness : IHarness
 
     private sealed class BlockedException : Exception;
 
-    /// <summary>Stamps the §4 envelope (spec, point, timestamp, sequence, agent, session) onto per-point members.</summary>
-    private sealed class RequestFactory(string agentId, string framework, string sessionId)
+    /// <summary>Stamps the §4 envelope (spec, point, timestamp) onto per-point members.</summary>
+    private sealed class RequestFactory
     {
-        private long _sequence = -1;
-
         public JsonObject Create(Draft.InterceptionPoint point, JsonObject members)
         {
             var request = new JsonObject
@@ -130,9 +128,6 @@ public sealed class ReferenceHarness : IHarness
                 ["spec"] = HookEmitter.SpecVersion,
                 ["interception_point"] = point.ToWire(),
                 ["timestamp"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.ffffffZ", CultureInfo.InvariantCulture),
-                ["sequence"] = Interlocked.Increment(ref _sequence),
-                ["agent"] = new JsonObject { ["id"] = agentId, ["framework"] = framework },
-                ["session"] = new JsonObject { ["id"] = sessionId },
             };
             foreach (var (key, value) in members.ToList())
             {

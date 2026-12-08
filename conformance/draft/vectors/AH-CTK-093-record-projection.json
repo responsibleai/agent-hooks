@@ -1,6 +1,6 @@
 {
   "id": "AH-CTK-093",
-  "title": "§10.3: a transform-winning record keeps transform.path and drops transform.value",
+  "title": "§10.3: a transform-winning record keeps decision transform and drops the transform payload",
   "spec_clause": "10.3, 5.2",
   "part": "record/projection",
   "capabilities": [
@@ -51,12 +51,15 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "transform",
-        "transform": {
-          "path": "$target.url",
-          "value": "https://safe"
-        },
-        "message": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "args": {
+              "url": "https://safe"
+            }
+          },
+          "message": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+        }
       }
     }
   ],
@@ -71,11 +74,10 @@
       {
         "interception_point": "pre_tool_call",
         "assert": {
-          "verdict.decision": "transform",
-          "verdict.transform.path": "$target.url"
+          "verdict.decision": "transform"
         },
         "absent": [
-          "verdict.transform.value"
+          "verdict.transform"
         ]
       }
     ],

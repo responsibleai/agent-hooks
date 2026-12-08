@@ -35,7 +35,7 @@ namespace AgentHooks;
 public sealed partial class HookEmitter
 {
     /// <summary>The specification wire version string emitted and accepted by this SDK (<c>agent-hooks/draft</c>).</summary>
-    public const string SpecVersion = "agent-hooks/draft";
+    public static string SpecVersion { get; } = "agent-hooks/draft";
 
     private static readonly HashSet<string> ContainerKeywords = new(StringComparer.Ordinal)
     {
@@ -179,19 +179,15 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="point">The interception point at which request construction failed.</param>
     /// <param name="detail">Optional payload-free diagnostic detail attached to the synthesized deny message.</param>
-    /// <param name="sessionId">Optional session identifier, if known.</param>
-    /// <param name="sequence">Optional non-negative sequence number; omitted or negative values are recorded as <c>-1</c>.</param>
     /// <param name="timestamp">Optional RFC 3339 timestamp string, if known.</param>
     /// <returns>The projected <see cref="Draft.InterceptionRecord" /> carrying a <see cref="HostErrors.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
     /// <remarks>
     /// This method records the failure only; the host must still fail the guarded action closed.
     /// </remarks>
     public Draft.InterceptionRecord RecordHostFailure(
-        Draft.InterceptionPoint point, string? detail = null, string? sessionId = null, long? sequence = null, string? timestamp = null)
+        Draft.InterceptionPoint point, string? detail = null, string? timestamp = null)
     {
         var basis = new JsonObject { ["interception_point"] = Points.Wire(point) };
-        if (sessionId is not null) basis["session"] = new JsonObject { ["id"] = sessionId };
-        if (sequence is { } s) basis["sequence"] = s;
         if (timestamp is not null) basis["timestamp"] = timestamp;
         var registered = _bindings.Count(b => b.Points?.Contains(point) ?? true);
         return Finalize(basis, point, false, Outcome.Synthesized(HostErrors.ContextInvalid, detail), null, registered).Record;
@@ -202,7 +198,8 @@ public sealed partial class HookEmitter
         try { UnicodeValidation.CheckObjectGraph(request); }
         catch (JsonException) { return "$: contains a lone UTF-16 surrogate (see spec §4.4)"; }
         var schema = Points.RequestSchema(point);
-        if (Schemas.IsValid(request, schema)) return null;
+        if (Schemas.IsValid(request, schema))
+            return IntegerFieldProblem(request);
         var errors = Schemas.DetailedErrors(request, schema);
         var primary = errors.FirstOrDefault(e => e.Pointer.Length > 0 && !ContainerKeywords.Contains(e.Keyword));
         if (primary.Message is null) primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
@@ -214,6 +211,51 @@ public sealed partial class HookEmitter
             ? SanitizeSchemaError(primary.Keyword, primary.Message, rawPointer.Length > 0)
             : $"does not satisfy the {schema} request schema";
         return Jcs.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
+    }
+
+    private static string? IntegerFieldProblem(JsonObject request)
+    {
+        if (CheckOptionalInt64(request, "usage", "prompt_tokens") is { } promptProblem)
+            return promptProblem;
+        if (CheckOptionalInt64(request, "usage", "completion_tokens") is { } completionProblem)
+            return completionProblem;
+        if (CheckOptionalInt64(request, "summary", "tool_calls") is { } toolCallsProblem)
+            return toolCallsProblem;
+        if (CheckOptionalInt64(request, "summary", "errors") is { } errorsProblem)
+            return errorsProblem;
+        return null;
+
+        static string? CheckOptionalInt64(JsonObject root, string container, string property) =>
+            root[container] is JsonObject obj &&
+            obj.TryGetPropertyValue(property, out var value) &&
+            !TryGetNonNegativeInt64(value, out _)
+                ? $"$.{container}.{property}: must be a non-negative 64-bit integer (see spec §4)"
+                : null;
+    }
+
+    private static bool TryGetNonNegativeInt64(JsonNode? node, out long value)
+    {
+        value = 0;
+        if (node is not JsonValue jsonValue) return false;
+        if (jsonValue.TryGetValue(out JsonElement element))
+        {
+            if (element.ValueKind != JsonValueKind.Number) return false;
+            var raw = element.GetRawText();
+            return raw.IndexOfAny(['.', 'e', 'E']) < 0 && element.TryGetInt64(out value) && value >= 0;
+        }
+        if (!jsonValue.TryGetValue(out object? boxed)) return false;
+        switch (boxed)
+        {
+            case long l when l >= 0: value = l; return true;
+            case int i when i >= 0: value = i; return true;
+            case uint ui: value = ui; return true;
+            case ulong ul when ul <= long.MaxValue: value = (long)ul; return true;
+            case short s when s >= 0: value = s; return true;
+            case ushort us: value = us; return true;
+            case sbyte sb when sb >= 0: value = sb; return true;
+            case byte b: value = b; return true;
+            default: return false;
+        }
     }
 
     private static string SanitizeSchemaError(string keyword, string message, bool hasPointer)
@@ -260,12 +302,6 @@ public sealed partial class HookEmitter
         static string? SafeString(JsonNode? node) =>
             node is JsonValue v && v.TryGetValue(out string? text) && UnicodeValidation.IsValidString(text) ? text : null;
 
-        static JsonNode SafeSequence(JsonNode? node, bool isValid) =>
-            isValid && node is not null ? node.DeepClone()
-            : node is JsonValue v && v.TryGetValue(out long l) && l >= 0 ? l
-            : node is JsonValue vi && vi.TryGetValue(out int i) && i >= 0 ? i
-            : -1;
-
         var record = new JsonObject
         {
             ["interception_point"] = point is { } p ? Points.Wire(p) : Points.Wire(Draft.InterceptionPoint.AgentStartup),
@@ -274,8 +310,6 @@ public sealed partial class HookEmitter
             ["input_identity"] = inputIdentity,
             ["enforced_identity"] = enforcedIdentity,
             ["identity_provider"] = _identity?.Name,
-            ["session_id"] = SafeString((request["session"] as JsonObject)?["id"]) ?? "",
-            ["sequence"] = SafeSequence(request["sequence"], valid),
             ["decided_by"] = decidedBy,
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,

@@ -51,10 +51,10 @@ model Response {
 /** Token usage of a model call (§4.3). */
 model Usage {
   @minValue(0)
-  prompt_tokens?: integer;
+  prompt_tokens?: safeint;
 
   @minValue(0)
-  completion_tokens?: integer;
+  completion_tokens?: safeint;
 }
 
 /** Conditional payload of pre_tool_call and post_tool_call (§4.2). */
@@ -104,23 +104,20 @@ model Summary {
   reason: SummaryReason;
 
   @minValue(0)
-  tool_calls?: integer;
+  tool_calls?: safeint;
 
   @minValue(0)
-  errors?: integer;
+  errors?: safeint;
 
   @minValue(0)
   duration_seconds?: float64;
 }
 
-/** Who acts (§4.5). */
-enum ActorKind {
-  Human: "human",
-  Service: "service",
-  Agent: "agent",
-}
-
-/** Metadata available at every interception point. */
+/**
+ * Metadata available at every interception point. Carries no identity:
+ * authenticated agent, tenant and caller identity come from verified tokens
+ * outside hook context (§4.1).
+ */
 model ContextMetadata {
   /**
    * This version's wire string (§4.1). A released version's contexts
@@ -130,45 +127,10 @@ model ContextMetadata {
 
   timestamp: utcDateTime;
 
-  @minValue(0)
-  sequence: integer;
-
-  agent: {
-    @minLength(1)
-    id: string;
-
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-
-    name?: string;
-    version?: string;
-  };
-  session: {
-    @minLength(1)
-    id: string;
-
-    started_at?: offsetDateTime;
-
-    @minValue(0)
-    turn?: integer;
-  };
+  /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
     trace_id?: string;
     span_id?: string;
-  };
-  tenant?: {
-    id?: string;
-    name?: string;
-  };
-  actor?: {
-    id?: string;
-    kind?: ActorKind;
-  };
-  budgets?: {
-    tool_call_count?: float64;
-    token_count?: float64;
-    elapsed_seconds?: float64;
-    cost_usd?: float64;
   };
 }
 

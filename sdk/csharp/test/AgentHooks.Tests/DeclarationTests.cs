@@ -340,12 +340,12 @@ public sealed class DeclarationTests
         var syncFactoryCalls = 0;
         var registry = new HostRegistry()
             .AddHookKind("example.typed_sync", _ => { syncFactoryCalls++; return new EscalatingToolHook(); })
-            .AddHookKindAsync("example.typed_async", async (_, ct) =>
+            .AddHookKind("example.typed_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowPostToolHook();
             })
-            .AddKindAsync("example.raw_async", async (_, ct) =>
+            .AddKind("example.raw_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowRaw();

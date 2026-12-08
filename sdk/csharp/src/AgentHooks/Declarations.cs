@@ -130,7 +130,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// </param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddKindAsync(
+    public HostRegistry AddKind(
         string kind,
         Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> factory,
         Action<BindingDefinition>? validateConfig = null)
@@ -154,7 +154,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// </param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="kind" /> or <paramref name="factory" /> is <see langword="null" />.</exception>
-    public HostRegistry AddHookKindAsync(
+    public HostRegistry AddHookKind(
         string kind,
         Func<BindingDefinition, CancellationToken, Task<object>> factory,
         Action<BindingDefinition>? validateConfig = null)
