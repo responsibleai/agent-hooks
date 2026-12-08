@@ -113,9 +113,11 @@ vectors still need migration from the released format:
   `post_tool_call`, `{output}` at `output`. `agent_startup` and
   `agent_shutdown` admit no transform. The legacy `{path, value}` form
   and the `$target`/`$policy_target` roots are not part of the draft.
-- A negative rule sets `return_invalid: true`; its `return` must then
+- A negative rule sets `return_invalid: true`; its `return` is meant to
   fail the hook's response schema (a transform at a non-transform hook,
   a transform naming another hook's member, an unknown envelope member).
+  The vector schema exempts a marked `return` from the per-hook check
+  but does not verify that it is invalid.
   The host reports `host_error:verdict_invalid` and applies the binding's
   error posture (default `deny`; §6.3.1).
 - Each recorded request is validated against the `<Hook>Request` schema
@@ -126,7 +128,8 @@ vectors still need migration from the released format:
 - `approval_script[].resolve.verdict` is an allow verdict (approve) or a
   deny verdict (reject), validated against the generated
   `ApprovalResolution` verdict shapes; `verdict_invalid: true` marks a
-  deliberately invalid resolution verdict.
+  deliberately invalid resolution verdict, which the vector schema
+  exempts from that check without verifying that it is invalid.
 
 ## Mock model
 

@@ -31,7 +31,7 @@ function expectValidity(validate, value, expected, message) {
   assert.equal(valid, expected, `${message}: ${JSON.stringify(validate.errors)}`);
 }
 
-test("scripted returns use each hook's response schema and negative marker", () => {
+test("unmarked scripted returns must match each hook's response schema", () => {
   const validate = validator("#/$defs/InterceptorRule");
   const points = [
     "agent_startup",
@@ -52,8 +52,10 @@ test("scripted returns use each hook's response schema and negative marker", () 
       return: { ...valid.return, extensions: { example_policy: { receipt: "checked" } } },
     }, true, `${at}: response extensions`);
     expectValidity(validate, { ...valid, return_invalid: false }, true, `${at}: valid, false marker`);
-    expectValidity(validate, { ...valid, return_invalid: true }, false, `${at}: valid, true marker`);
+    expectValidity(validate, { ...valid, return_invalid: true }, true, `${at}: marker does not require an invalid response`);
     expectValidity(validate, invalid, false, `${at}: unmarked invalid response`);
+    expectValidity(validate, { at, return: { verdict: { decision: "allow" }, extra: true } }, false, `${at}: unmarked unknown envelope member`);
+    expectValidity(validate, { at, return: {} }, false, `${at}: unmarked response without verdict`);
     expectValidity(validate, { ...invalid, return_invalid: false }, false, `${at}: invalid, false marker`);
     expectValidity(validate, { ...invalid, return_invalid: true }, true, `${at}: invalid, true marker`);
     expectValidity(validate, { at, fault: "raise" }, true, `${at}: fault without return`);
@@ -92,23 +94,24 @@ test("each transform is accepted only at its matching hook", async () => {
     for (const at of points) {
       const rule = { at, return: response };
       expectValidity(validate, rule, at === hook, `${hook} transform at ${at}`);
-      expectValidity(validate, { ...rule, return_invalid: true }, at !== hook, `${hook} marked at ${at}`);
+      expectValidity(validate, { ...rule, return_invalid: true }, true, `${hook} marked at ${at}`);
     }
   }
 });
 
-test("approval negative marker requires a verdict outside both allowed shapes", () => {
+test("unmarked approval verdicts must be allow or deny", () => {
   const validate = validator("#/$defs/ApprovalRule");
   for (const decision of ["allow", "deny"]) {
     const resolve = { outcome: "approve", verdict: { decision } };
     expectValidity(validate, { resolve }, true, `${decision}: valid unmarked verdict`);
-    expectValidity(validate, { resolve: { ...resolve, verdict_invalid: true } }, false, `${decision}: invalid marker`);
+    expectValidity(validate, { resolve: { ...resolve, verdict_invalid: true } }, true, `${decision}: marker does not require an invalid verdict`);
   }
   const resolve = {
     outcome: "approve",
     verdict: { decision: "transform", transform: { args: {} } },
   };
   expectValidity(validate, { resolve }, false, "unmarked transform verdict");
+  expectValidity(validate, { resolve: { outcome: "approve", verdict: { decision: "allow", extra: true } } }, false, "unmarked unknown verdict member");
   expectValidity(validate, { resolve: { ...resolve, verdict_invalid: false } }, false, "false marker");
   expectValidity(validate, { resolve: { ...resolve, verdict_invalid: true } }, true, "marked transform verdict");
   expectValidity(validate, { resolve: { outcome: "unresolved", verdict_invalid: true } }, false, "missing verdict");

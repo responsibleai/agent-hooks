@@ -30,13 +30,15 @@ spec schemas into `conformance/schema/generated/`;
 `pnpm exec tsp compile conformance/draft` directly, delete every file except
 `vectors.schema.json` from that folder afterward.
 
-Interceptor `return` values are complete response envelopes (`verdict` plus
-optional `extensions`), validated against the generated hook response schema
-selected by `at`. A `return_invalid: true` marker instead requires an invalid
-response. Approval `resolve.verdict` values reference the allow/deny definitions
-in the generated `ApprovalResolution.json`; `verdict_invalid: true` requires a
-verdict outside both shapes. These references use the actual draft spec schemas,
-not copies of their contracts.
+`InterceptorRule` is a TypeSpec union with one variant per interception point.
+Each variant fixes `at` and types `return` as the spec's hook response for that
+point (`verdict` plus optional `extensions`), so the generated schema references
+the actual spec response schemas. A further variant, marked
+`return_invalid: true`, accepts any object as `return` for negative vectors.
+Approval `resolve` is likewise a union: unmarked verdicts use the spec's
+allow/deny `NonTransformVerdict`, and `verdict_invalid: true` accepts any object.
+The markers only exempt a value from validation; the schema does not check that
+a marked value is actually invalid.
 
 After regenerating, test the schema's per-hook, negative-marker, and redaction
 rules from the repository root with:

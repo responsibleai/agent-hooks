@@ -318,375 +318,36 @@
             }
         },
         "InterceptorRule": {
-            "type": "object",
-            "properties": {
-                "at": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                },
-                "match": {
-                    "$ref": "#/$defs/RecordUnknown",
-                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
-                },
-                "return": {
-                    "type": "object",
-                    "properties": {},
-                    "description": "The complete hook response (§5): {verdict, extensions?}. Validated against the <Hook>HookResponse schema for the rule's `at`. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
-                },
-                "fault": {
-                    "$ref": "#/$defs/InterceptorFault",
-                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
-                },
-                "return_invalid": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "True on a negative vector whose scripted `return` deliberately fails the per-hook response schema for `at`. The vector schema then requires `return` not to validate against that schema. The host reports host_error:verdict_invalid and applies the binding's error posture (§5, §6.3). Only meaningful with return."
-                }
-            },
-            "required": [
-                "at"
-            ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
-            "allOf": [
+            "anyOf": [
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "agent_startup"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/AgentStartupInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "input"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/InputInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "pre_model_call"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/PreModelCallInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "post_model_call"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/PostModelCallInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "pre_tool_call"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/PreToolCallInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "post_tool_call"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/PostToolCallInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "output"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/OutputInterceptorRule"
                 },
                 {
-                    "if": {
-                        "required": [
-                            "at"
-                        ],
-                        "properties": {
-                            "at": {
-                                "const": "agent_shutdown"
-                            }
-                        }
-                    },
-                    "then": {
-                        "if": {
-                            "required": [
-                                "return_invalid"
-                            ],
-                            "properties": {
-                                "return_invalid": {
-                                    "const": true
-                                }
-                            }
-                        },
-                        "then": {
-                            "properties": {
-                                "return": {
-                                    "not": {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json"
-                                    }
-                                }
-                            }
-                        },
-                        "else": {
-                            "properties": {
-                                "return": {
-                                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json"
-                                }
-                            }
-                        }
-                    }
+                    "$ref": "#/$defs/AgentShutdownInterceptorRule"
+                },
+                {
+                    "$ref": "#/$defs/InvalidReturnInterceptorRule"
                 }
             ],
-            "dependentRequired": {
-                "return_invalid": [
-                    "return"
-                ]
-            },
-            "oneOf": [
-                {
-                    "required": [
-                        "return"
-                    ]
-                },
-                {
-                    "required": [
-                        "fault"
-                    ]
-                }
-            ]
+            "description": "A scripted interceptor rule: a typed rule for its `at`, or a marked negative rule."
         },
         "ApprovalRule": {
             "type": "object",
@@ -695,89 +356,7 @@
                     "$ref": "#/$defs/RecordUnknown"
                 },
                 "resolve": {
-                    "type": "object",
-                    "properties": {
-                        "outcome": {
-                            "$ref": "#/$defs/Outcome"
-                        },
-                        "verdict": {
-                            "type": "object",
-                            "properties": {},
-                            "description": "The resolution verdict (§9): an allow for approve or a deny for reject, validated against the generated ApprovalResolution verdict shapes unless verdict_invalid is true."
-                        },
-                        "fault": {
-                            "$ref": "#/$defs/ResolverFault",
-                            "description": "Fault injection: the scripted resolver raises/throws natively (exercises §6.3/§9 host_error:approval_resolver_failed). Mutually exclusive with 'outcome'."
-                        },
-                        "identity_override": {
-                            "type": "string",
-                            "description": "Return this context_identity instead of echoing the request's (violates the §9 echo rule; exercises host_error:approval_identity_mismatch)."
-                        },
-                        "echo_recomputed": {
-                            "type": "boolean",
-                            "description": "§9 redaction pinning: the scripted resolver recomputes the jcs-sha256 identity from the request context it actually received and echoes that, so a host that computed the request identity over a different (unredacted) context fails the echo rule. Overrides identity_override."
-                        },
-                        "verdict_invalid": {
-                            "type": "boolean",
-                            "default": false,
-                            "description": "True on a negative vector whose resolution verdict deliberately fails both the allow and deny verdict shapes (e.g. a transform), pinning §9 resolution validation step 3 (host_error:verdict_invalid)."
-                        }
-                    },
-                    "else": {
-                        "properties": {
-                            "verdict": {
-                                "anyOf": [
-                                    {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict"
-                                    },
-                                    {
-                                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict"
-                                    }
-                                ]
-                            }
-                        }
-                    },
-                    "then": {
-                        "required": [
-                            "verdict"
-                        ],
-                        "properties": {
-                            "verdict": {
-                                "not": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/AllowVerdict"
-                                        },
-                                        {
-                                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/ApprovalResolution.json#/$defs/DenyVerdict"
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "if": {
-                        "required": [
-                            "verdict_invalid"
-                        ],
-                        "properties": {
-                            "verdict_invalid": {
-                                "const": true
-                            }
-                        }
-                    },
-                    "oneOf": [
-                        {
-                            "required": [
-                                "outcome"
-                            ]
-                        },
-                        {
-                            "required": [
-                                "fault"
-                            ]
-                        }
-                    ]
+                    "$ref": "#/$defs/ApprovalResolve"
                 }
             },
             "required": [
@@ -1067,30 +646,469 @@
             "unevaluatedProperties": {},
             "description": "An open JSON object, not an arbitrary JSON value."
         },
-        "InterceptorFault": {
-            "type": "string",
-            "enum": [
-                "raise",
-                "malformed_verdict",
-                "mutate",
-                "hang",
-                "cancel"
-            ]
-        },
-        "Outcome": {
-            "type": "string",
-            "enum": [
-                "approve",
-                "reject",
-                "unresolved"
+        "AgentStartupInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "agent_startup"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
             ],
-            "description": "How a consultation ended (§9)."
-        },
-        "ResolverFault": {
-            "type": "string",
-            "enum": [
-                "raise"
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
             ]
+        },
+        "InputInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "input"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "PreModelCallInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "pre_model_call"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "PostModelCallInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "post_model_call"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "PreToolCallInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "pre_tool_call"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "PostToolCallInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "post_tool_call"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "OutputInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "output"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "AgentShutdownInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string",
+                    "const": "agent_shutdown"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json",
+                    "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `return` is validated against the response schema for `at`."
+                }
+            },
+            "required": [
+                "at"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "An interceptor rule for one interception point whose scripted `return`, when\npresent, MUST be a valid response for that point.",
+            "dependentRequired": {
+                "return_invalid": [
+                    "return"
+                ]
+            },
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "InvalidReturnInterceptorRule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                },
+                "match": {
+                    "$ref": "#/$defs/RecordUnknown",
+                    "description": "Dotted-path -> expected-value predicates against the request (<Hook>Request). All must match."
+                },
+                "fault": {
+                    "$ref": "#/$defs/InterceptorFault",
+                    "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
+                },
+                "return": {
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "The malformed hook response the scripted interceptor returns verbatim."
+                },
+                "return_invalid": {
+                    "type": "boolean",
+                    "const": true
+                }
+            },
+            "required": [
+                "at",
+                "return",
+                "return_invalid"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "A negative interceptor rule whose scripted `return` deliberately fails the\nresponse schema for `at`. The host reports host_error:verdict_invalid and\napplies the binding's error posture (§5, §6.3). The vector schema does not\ncheck that the response is invalid.",
+            "oneOf": [
+                {
+                    "required": [
+                        "return"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "ApprovalResolve": {
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/TypedApprovalResolve"
+                },
+                {
+                    "$ref": "#/$defs/InvalidVerdictApprovalResolve"
+                }
+            ],
+            "description": "A scripted approval resolution: a typed resolution or a marked negative one."
         },
         "RunOutcome": {
             "type": "string",
@@ -1121,6 +1139,259 @@
                 "external"
             ],
             "description": "Who produced an input (§4.2)."
+        },
+        "InterceptorFault": {
+            "type": "string",
+            "enum": [
+                "raise",
+                "malformed_verdict",
+                "mutate",
+                "hang",
+                "cancel"
+            ]
+        },
+        "TypedApprovalResolve": {
+            "type": "object",
+            "properties": {
+                "outcome": {
+                    "$ref": "#/$defs/Outcome"
+                },
+                "fault": {
+                    "$ref": "#/$defs/ResolverFault",
+                    "description": "Fault injection: the scripted resolver raises/throws natively (exercises §6.3/§9 host_error:approval_resolver_failed). Mutually exclusive with 'outcome'."
+                },
+                "identity_override": {
+                    "type": "string",
+                    "description": "Return this context_identity instead of echoing the request's (violates the §9 echo rule; exercises host_error:approval_identity_mismatch)."
+                },
+                "echo_recomputed": {
+                    "type": "boolean",
+                    "description": "§9 redaction pinning: the scripted resolver recomputes the jcs-sha256 identity from the request context it actually received and echoes that, so a host that computed the request identity over a different (unredacted) context fails the echo rule. Overrides identity_override."
+                },
+                "verdict": {
+                    "$ref": "#/$defs/NonTransformVerdict",
+                    "description": "The resolution verdict (§9): an allow for approve or a deny for reject."
+                },
+                "verdict_invalid": {
+                    "type": "boolean",
+                    "const": false,
+                    "default": false,
+                    "description": "Absent or false: `verdict` is validated as an allow or deny verdict."
+                }
+            },
+            "description": "A scripted resolution whose verdict, when present, MUST be an allow or deny verdict.",
+            "oneOf": [
+                {
+                    "required": [
+                        "outcome"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "InvalidVerdictApprovalResolve": {
+            "type": "object",
+            "properties": {
+                "outcome": {
+                    "$ref": "#/$defs/Outcome"
+                },
+                "fault": {
+                    "$ref": "#/$defs/ResolverFault",
+                    "description": "Fault injection: the scripted resolver raises/throws natively (exercises §6.3/§9 host_error:approval_resolver_failed). Mutually exclusive with 'outcome'."
+                },
+                "identity_override": {
+                    "type": "string",
+                    "description": "Return this context_identity instead of echoing the request's (violates the §9 echo rule; exercises host_error:approval_identity_mismatch)."
+                },
+                "echo_recomputed": {
+                    "type": "boolean",
+                    "description": "§9 redaction pinning: the scripted resolver recomputes the jcs-sha256 identity from the request context it actually received and echoes that, so a host that computed the request identity over a different (unredacted) context fails the echo rule. Overrides identity_override."
+                },
+                "verdict": {
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "The malformed resolution verdict the scripted resolver returns."
+                },
+                "verdict_invalid": {
+                    "type": "boolean",
+                    "const": true
+                }
+            },
+            "required": [
+                "verdict",
+                "verdict_invalid"
+            ],
+            "description": "A negative resolution whose verdict deliberately fails both the allow and deny\nverdict shapes (e.g. a transform), pinning §9 resolution validation step 3\n(host_error:verdict_invalid). The vector schema does not check that the\nverdict is invalid.",
+            "oneOf": [
+                {
+                    "required": [
+                        "outcome"
+                    ]
+                },
+                {
+                    "required": [
+                        "fault"
+                    ]
+                }
+            ]
+        },
+        "Outcome": {
+            "type": "string",
+            "enum": [
+                "approve",
+                "reject",
+                "unresolved"
+            ],
+            "description": "How a consultation ended (§9)."
+        },
+        "ResolverFault": {
+            "type": "string",
+            "enum": [
+                "raise"
+            ]
+        },
+        "NonTransformVerdict": {
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/AllowVerdict"
+                },
+                {
+                    "$ref": "#/$defs/DenyVerdict"
+                }
+            ],
+            "description": "Verdict choices for hooks that do not support transforms."
+        },
+        "AllowVerdict": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "pattern": "^(?!host_error:).*",
+                    "description": "Interceptor-supplied machine identifier. The host_error: prefix is reserved\nfor host-synthesized failures (§11)."
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Human-readable text for the caller."
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Warning"
+                    },
+                    "description": "Recorded concerns that do not affect control flow (§5.1). Permitted on any\ndecision; unioned across an emission's verdicts (§7.3). Reasons starting with\nhost_warning: are reserved for the host (§11.1)."
+                },
+                "evidence": {
+                    "$ref": "#/$defs/Evidence"
+                },
+                "result_labels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Interceptor-supplied labels the host MUST persist with the produced data and\nresurface on later interception points (§5.4)."
+                },
+                "decision": {
+                    "type": "string",
+                    "const": "allow"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "allow: proceed. Absorbs warn through warnings[] (§5.1)."
+        },
+        "DenyVerdict": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "pattern": "^(?!host_error:).*",
+                    "description": "Interceptor-supplied machine identifier. The host_error: prefix is reserved\nfor host-synthesized failures (§11)."
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Human-readable text for the caller."
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Warning"
+                    },
+                    "description": "Recorded concerns that do not affect control flow (§5.1). Permitted on any\ndecision; unioned across an emission's verdicts (§7.3). Reasons starting with\nhost_warning: are reserved for the host (§11.1)."
+                },
+                "evidence": {
+                    "$ref": "#/$defs/Evidence"
+                },
+                "result_labels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Interceptor-supplied labels the host MUST persist with the produced data and\nresurface on later interception points (§5.4)."
+                },
+                "decision": {
+                    "type": "string",
+                    "const": "deny"
+                },
+                "approval": {
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Present only on deny: marks the deny as liftable by the approval seam (§9).\nMAY be empty; reserved for approver-facing parameters."
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
+        },
+        "Warning": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "pattern": "^(?!host_error:|host_warning:).*",
+                    "description": "Interceptor-supplied warning identifier. The host_error: prefix is reserved\nfor host-synthesized failures (§11) and host_warning: for host-synthesized\nwarnings (§11.1); an interceptor warning with either prefix fails §5\nvalidation."
+                },
+                "message": {
+                    "type": "string"
+                }
+            },
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "A recorded concern that does not affect control flow (§5.1)."
+        },
+        "Evidence": {
+            "type": "object",
+            "properties": {
+                "artefact": {
+                    "type": "string",
+                    "description": "Content address (sha256:<hex>) or URI of an offline-verifiable proof."
+                },
+                "verification_pointers": {
+                    "$ref": "#/$defs/VerificationPointers"
+                }
+            },
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "description": "Offline-verifiable evidence attached to a verdict (§14)."
+        },
+        "VerificationPointers": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {
+                "type": "string"
+            },
+            "description": "Named URIs an auditor MAY consult. Hosts MUST NOT dereference automatically (§14)."
         }
     }
 }
