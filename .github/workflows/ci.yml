@@ -266,7 +266,7 @@ jobs:
             exit 1
           fi
       - run: pnpm --filter @responsibleai/agent-hooks run build:debug
-      - name: Generated-binding drift (mirrors schema-drift)
+      - name: Generated-binding drift (mirrors spec-draft-generated-schema-check)
         run: git diff --exit-code -- binding.js binding.d.ts
         working-directory: sdk/typescript
       # All test files, never an allowlist: the emitter suite shipped
