@@ -4,9 +4,7 @@
   "spec_clause": "5.1.2.4, 6",
   "introduced_in": "draft",
   "part": "typed_contract/transform",
-  "capabilities": [
-    "model_calls"
-  ],
+  "capabilities": [],
   "scenario": {
     "input": {
       "content": "hi",

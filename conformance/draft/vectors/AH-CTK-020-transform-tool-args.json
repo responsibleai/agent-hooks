@@ -3,7 +3,6 @@
   "title": "whole-member args transform at pre_tool_call rewrites a single arg; tool receives transformed value",
   "spec_clause": "5.2, 6",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

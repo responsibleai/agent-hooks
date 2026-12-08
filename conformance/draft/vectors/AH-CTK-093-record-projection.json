@@ -4,7 +4,6 @@
   "spec_clause": "10.3, 5.2",
   "part": "record/projection",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

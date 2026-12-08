@@ -4,7 +4,6 @@
   "spec_clause": "5.2, 7.6, 9",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

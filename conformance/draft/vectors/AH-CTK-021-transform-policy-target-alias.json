@@ -3,7 +3,6 @@
   "title": "whole-member args transform with no match predicate is accepted (formerly the $policy_target alias, which the draft removes)",
   "spec_clause": "5.2",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

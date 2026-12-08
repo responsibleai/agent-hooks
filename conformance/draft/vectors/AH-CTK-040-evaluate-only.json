@@ -4,7 +4,6 @@
   "spec_clause": "8",
   "mode": "evaluate_only",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

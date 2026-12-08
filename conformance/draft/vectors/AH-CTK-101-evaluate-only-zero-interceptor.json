@@ -5,7 +5,6 @@
   "part": "enforcement/evaluate_only",
   "mode": "evaluate_only",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

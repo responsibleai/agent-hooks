@@ -4,7 +4,6 @@
   "spec_clause": "5.1, 6, 10.3",
   "part": "verdict/warnings",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

@@ -4,7 +4,6 @@
   "spec_clause": "6.3, 7.4, 10.3",
   "part": "composition/sequential_run_all",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

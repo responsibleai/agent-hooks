@@ -4,7 +4,6 @@
   "spec_clause": "7",
   "part": "enforcement/isolation",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {

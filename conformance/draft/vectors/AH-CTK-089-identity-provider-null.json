@@ -4,7 +4,6 @@
   "spec_clause": "9, 10.1, 10.3",
   "part": "identity_provider",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "identity_provider": null,

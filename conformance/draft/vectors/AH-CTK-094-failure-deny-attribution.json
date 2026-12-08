@@ -4,7 +4,6 @@
   "spec_clause": "6.3, 10.3",
   "part": "record/decided_by",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {

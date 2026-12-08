@@ -4,7 +4,6 @@
   "spec_clause": "7.3, 7.5, 7.6",
   "part": "composition/parallel_unanimous",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {

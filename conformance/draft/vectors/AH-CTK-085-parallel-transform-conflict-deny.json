@@ -4,7 +4,6 @@
   "spec_clause": "7.5, 11",
   "part": "composition/parallel_strictest",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {

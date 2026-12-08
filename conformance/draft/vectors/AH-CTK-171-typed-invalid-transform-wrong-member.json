@@ -5,7 +5,6 @@
   "introduced_in": "draft",
   "part": "typed_contract/invalid_response",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

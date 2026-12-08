@@ -4,7 +4,6 @@
   "spec_clause": "5, 5.3, 11",
   "part": "fail_closed/verdict_gate",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

@@ -4,7 +4,6 @@
   "spec_clause": "7.4, 7.6",
   "part": "composition/sequential_first_deny",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
