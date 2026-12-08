@@ -8,7 +8,7 @@ The shared logical surface has four functions:
 | Function | Purpose |
 | --- | --- |
 | `ctk_should_skip(vector, caps)` | Capability check; returns `null` or a skip-reason string |
-| `ctk_scripted_intercept(rules, ctx)` | Evaluate `interceptor_script` against a context; returns a verdict |
+| `ctk_scripted_intercept(rules, ctx)` | Evaluate `interceptor_script` against a context; returns a verdict (released suite) or the complete per-hook response `{verdict, extensions?}` (draft suite) |
 | `ctk_scripted_resolve(rules, ctx, identity)` | Evaluate `approval_script`; returns `{outcome, context_identity, verdict?}` |
 | `ctk_assert(vector, recorded, run_record)` | Run all `expect` assertions; returns `{id, title, part, status, failures}` |
 
@@ -31,6 +31,14 @@ version; binding tests to a draft revision is #188.
 
 The runner selects the suite for `harness.spec`; required SDK checks use
 the released 0.1 suite, while the advisory job separately selects draft.
+
+Under the draft suite the runner must follow the typed hook contract
+(HARNESS.md, "Typed hook contract"): a scripted `return` is the whole
+`<Hook>HookResponse` envelope and is handed to the host unchanged, a rule
+with `return_invalid: true` yields `host_error:verdict_invalid` under the
+binding's error posture, and `context_must_validate` checks each recorded
+request against the `<Hook>Request` schema for its interception point.
+Draft vectors and runners still need migration to this contract.
 
 ```
 for each vector file in conformance/{bundle_for(harness.spec)}/vectors/*.json:
