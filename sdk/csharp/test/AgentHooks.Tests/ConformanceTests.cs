@@ -17,15 +17,9 @@ public sealed class ConformanceTests
     /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];
 
-    /// <summary>Vectors whose expectations predate the draft wire and cannot hold for a draft host.</summary>
+    /// <summary>Known failures, each tracked by a fix later in the stack; an entry that starts passing fails the test.</summary>
     private static readonly Dictionary<string, string> Stale = new()
     {
-        ["AH-CTK-001"] = "asserts context.sequence at agent_startup; sequence is no longer a draft context field (§4.1)",
-        ["AH-CTK-086"] = "scripts an approve resolution carrying a transform; draft ApproveResolution.verdict is AllowVerdict (§7.6)",
-        ["AH-CTK-093"] = "asserts verdict.transform.path in the record; the draft projection drops transform (§10.3)",
-        ["AH-CTK-102"] = "a whole-member pre_tool transform over open args cannot fail to apply (§5)",
-        ["AH-CTK-103"] = "scripts an approve resolution carrying a transform; draft ApproveResolution.verdict is AllowVerdict (§7.6)",
-        ["AH-CTK-122"] = "asserts verdict.transform.path in the record; the draft projection drops transform (§10.3)",
     };
 
     private static readonly Dictionary<string, JsonObject> All =
