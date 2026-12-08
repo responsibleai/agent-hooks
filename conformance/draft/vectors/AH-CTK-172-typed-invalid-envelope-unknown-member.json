@@ -1,0 +1,66 @@
+{
+  "id": "AH-CTK-172",
+  "title": "typed contract: a response envelope with an unknown top-level member fails InputHookResponse: deny host_error:verdict_invalid blocks the turn (§5, §6.3)",
+  "spec_clause": "5, 6.3",
+  "introduced_in": "draft",
+  "part": "typed_contract/invalid_response",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "input",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        },
+        "ctk_unknown_member": true
+      },
+      "return_invalid": true
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "input"
+      },
+      {
+        "interception_point": "agent_shutdown",
+        "context": {
+          "summary.reason": "error"
+        }
+      }
+    ],
+    "interceptions_absent": [
+      "pre_model_call",
+      "post_model_call",
+      "output"
+    ],
+    "records": [
+      {
+        "interception_point": "input",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "host_error:verdict_invalid"
+        }
+      }
+    ],
+    "run_outcome": "blocked"
+  }
+}

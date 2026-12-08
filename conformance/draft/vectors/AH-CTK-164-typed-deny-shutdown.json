@@ -1,0 +1,58 @@
+{
+  "id": "AH-CTK-164",
+  "title": "typed contract: a deny response at agent_shutdown is recorded but imposes no further obligation; the already returned output stands (§6.1a)",
+  "spec_clause": "5, 6.1a",
+  "introduced_in": "draft",
+  "part": "typed_contract/deny",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "agent_shutdown",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:shutdown_flagged"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "output"
+      },
+      {
+        "interception_point": "agent_shutdown"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "agent_shutdown",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:shutdown_flagged"
+        }
+      }
+    ],
+    "final_output": "hello",
+    "run_outcome": "completed"
+  }
+}
