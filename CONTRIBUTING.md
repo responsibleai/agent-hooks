@@ -139,7 +139,7 @@ differs from the generated text.
 ```bash
 pnpm install
 pnpm build                    # build everything, including every SDK, in dependency order
-pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
+pnpm generate                 # emitters/*, spec/draft, and conformance/draft (see conformance/draft/schema/README.md)
 pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
 ```
