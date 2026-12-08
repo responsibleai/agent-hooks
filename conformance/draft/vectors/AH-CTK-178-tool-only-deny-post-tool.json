@@ -1,0 +1,86 @@
+{
+  "id": "AH-CTK-178",
+  "title": "tool-only host: deny at post_tool_call — tool ran exactly once and is not re-executed; the discarded result does not reach output",
+  "spec_clause": "6.1",
+  "part": "enforcement/post_action_deny",
+  "capabilities": [
+    "tool_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "fetch",
+      "role": "user"
+    },
+    "tools": [
+      {
+        "name": "http_get",
+        "behavior": [
+          {
+            "return": "SECRET-RESULT"
+          }
+        ]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc-1",
+              "name": "http_get",
+              "args": {
+                "url": "https://x"
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "done",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "post_tool_call",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:tainted-result"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "post_tool_call",
+        "context": {
+          "tool_result.value": "SECRET-RESULT"
+        }
+      },
+      {
+        "interception_point": "output",
+        "context_must_not_contain": [
+          "SECRET-RESULT"
+        ]
+      }
+    ],
+    "tool_invocations": [
+      {
+        "name": "http_get",
+        "args": {
+          "url": "https://x"
+        }
+      }
+    ],
+    "run_outcome": "completed"
+  }
+}
