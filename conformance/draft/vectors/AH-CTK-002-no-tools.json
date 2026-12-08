@@ -2,6 +2,7 @@
   "id": "AH-CTK-002",
   "title": "Loop without tool calls omits pre/post_tool_call",
   "spec_clause": "3.1, 3.2",
+  "introduced_in": "draft",
   "capabilities": [
     "model_calls"
   ],

@@ -2,9 +2,9 @@
   "id": "AH-CTK-098",
   "title": "§9 resolution validation: approve carrying a deny is verdict_invalid (consistency step), consultation recorded as rejection",
   "spec_clause": "9, 10.3",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

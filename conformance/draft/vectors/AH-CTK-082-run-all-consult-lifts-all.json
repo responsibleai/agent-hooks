@@ -2,9 +2,9 @@
   "id": "AH-CTK-082",
   "title": "run_all: one consult lifts the all-liftable deny set; the permit proceeds",
   "spec_clause": "7.4, 7.6",
+  "introduced_in": "draft",
   "part": "composition/sequential_run_all",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {

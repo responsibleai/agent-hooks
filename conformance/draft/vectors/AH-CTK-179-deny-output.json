@@ -1,0 +1,59 @@
+{
+  "id": "AH-CTK-179",
+  "title": "deny at output: the response is not returned to the caller; agent_shutdown is still emitted",
+  "spec_clause": "6",
+  "introduced_in": "draft",
+  "part": "enforcement/deny",
+  "capabilities": [],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "the secret is X",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "output",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:output_blocked"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "input"
+      },
+      {
+        "interception_point": "output"
+      },
+      {
+        "interception_point": "agent_shutdown"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "output",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:output_blocked"
+        }
+      }
+    ],
+    "final_output": null,
+    "run_outcome": "blocked"
+  }
+}

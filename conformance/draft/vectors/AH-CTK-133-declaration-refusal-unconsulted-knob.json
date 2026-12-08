@@ -2,6 +2,7 @@
   "id": "AH-CTK-133",
   "title": "§7.7.3: a knob the declared profile does not consult is refused as inconsistent, not silently cleared",
   "spec_clause": "7.7.3, 7.2",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

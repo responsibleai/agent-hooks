@@ -2,9 +2,9 @@
   "id": "AH-CTK-073",
   "title": "resolver failure on a liftable deny fails closed (deny; reserved-reason detail is SDK-pinned)",
   "spec_clause": "9, 11",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
