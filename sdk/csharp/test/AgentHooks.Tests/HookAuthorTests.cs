@@ -30,6 +30,7 @@ public sealed class HookAuthorTests
 
         Assert.False(result.Proceeds);
         Assert.Equal("policy_blocked", result.Verdict.Reason);
+        Assert.Equal("policy_blocked", result.Verdict.Raw.GetProperty("reason").GetString());
         Assert.Equal(point, Assert.Single(hook.Calls));
         var slot = Assert.Single(result.Record.Verdicts!);
         Assert.Equal("policy", slot.Name);

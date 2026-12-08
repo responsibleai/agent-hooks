@@ -222,7 +222,7 @@ public sealed class DeclarationTests
         Assert.Null(resolved["bindings"]![0]!["config"]);
         Assert.IsType<JsonObject>(resolved["bindings"]![1]!["config"]);
 
-        var typed = emitter.Declaration!;
+        var typed = emitter.GetDeclaration()!;
         Assert.Equal("ops-host", typed.Id);
         Assert.Equal("example-host", typed.Host!.Name);
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
@@ -230,7 +230,7 @@ public sealed class DeclarationTests
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
         typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.Declaration!.Configuration!.Mode);
+        Assert.Equal(Draft.Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
@@ -358,8 +358,9 @@ public sealed class DeclarationTests
 
         var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
         Assert.Equal(1, syncFactoryCalls);
-        Assert.NotNull(emitter.Declaration);
-        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.Declaration!, registry));
+        var declaration = emitter.GetDeclaration();
+        Assert.NotNull(declaration);
+        Assert.NotNull(await HookEmitter.FromDeclarationAsync(declaration, registry));
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);
