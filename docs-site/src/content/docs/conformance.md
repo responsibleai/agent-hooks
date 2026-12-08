@@ -12,7 +12,8 @@ passing 100% of the vectors applicable to what you declared.
 The CTK is organized into version-matched suites. Required SDK runs use
 the released 0.1 corpus under `conformance/0.1/vectors/`. The
 `draft-tests` job fails if any vector in `conformance/draft/vectors/`
-does not validate against the draft schemas. Its non-blocking advisory
+does not validate against the draft schemas or the .NET draft suite
+fails. Its other, non-blocking advisory
 SDK steps run every draft vector under the draft, including IDs also
 present in the released suite.
 Each vector scripts a scenario against a mocked model and tools: deny

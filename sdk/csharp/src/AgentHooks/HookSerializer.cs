@@ -9,12 +9,12 @@ using System.Text.Json.Nodes;
 
 namespace AgentHooks;
 
-/// <summary>Strict wire-JSON serializer bridging the generated contract types and JSON nodes.</summary>
+/// <summary>Strict wire-JSON serializer for generated hook contracts and JSON nodes.</summary>
 /// <remarks>
 /// Rejects lone UTF-16 surrogates across object graphs and enforces a maximum nesting depth of 256 before
 /// serializing or deserializing so invalid Unicode is never silently replaced with <c>U+FFFD</c>.
 /// </remarks>
-public static class ContractSerializer
+public static class HookSerializer
 {
     internal static readonly JsonSerializerOptions Options = new() { MaxDepth = 256 };
 

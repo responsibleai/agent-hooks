@@ -186,7 +186,7 @@ public sealed partial class HookEmitter
         if (rawJson is null)
             return (null, new(HostErrors.VerdictInvalid, "the response JSON is null (see spec §5)", true));
         JsonNode? parsed;
-        try { parsed = Jcs.Parse(rawJson); }
+        try { parsed = JsonCanonicalizer.Parse(rawJson); }
         catch (Exception e) when (e is JsonException or HookException)
         {
             return (null, new(HostErrors.VerdictInvalid, "the response is not valid I-JSON (see spec §4.4)", true));
@@ -298,12 +298,12 @@ public sealed partial class HookEmitter
         if (outcome is not ("approve" or "reject" or "unresolved") || (outcome == "unresolved") == resolution.ContainsKey("verdict"))
             return Fail(HostErrors.ApprovalResolverFailed, "the resolution outcome and verdict disagree (see spec §9)");
         if (outcome == "unresolved") return Fail(HostErrors.ApprovalUnresolved);
-        if (!Schemas.IsValid(resolution, nameof(Draft.ApprovalResolution)) || resolution["verdict"] is not JsonObject resolved)
+        if (!Schemas.IsValid(resolution, "ApprovalResolution") || resolution["verdict"] is not JsonObject resolved)
             return Fail(HostErrors.VerdictInvalid, "the resolution does not satisfy the approval resolution schema (see spec §9)");
         try
         {
             UnicodeValidation.CheckObjectGraph(resolution);
-            if (resolved["evidence"] is { } evidence && Jcs.CanonicalSize(evidence) > 10240)
+            if (resolved["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return Fail(HostErrors.VerdictInvalid, "evidence canonical size exceeds 10240 bytes (see spec §5.3)");
         }
         catch (Exception e) when (e is HookException or JsonException)

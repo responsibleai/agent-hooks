@@ -421,7 +421,7 @@ public sealed partial class ApprovalRequest
     /// <returns>
     /// A new <see cref="ApproveResolution" /> carrying an <see cref="AllowVerdict" />.
     /// </returns>
-    public ApprovalResolution Approve(string? reason = null, string? message = null) =>
+    public IApprovalResolution Approve(string? reason = null, string? message = null) =>
         new ApproveResolution { ContextIdentity = ContextIdentity, Verdict = new AllowVerdict { Reason = reason, Message = message } };
 
     /// <summary>
@@ -433,7 +433,7 @@ public sealed partial class ApprovalRequest
     /// A new <see cref="RejectResolution" /> carrying a <see cref="DenyVerdict" />.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reason" /> is <see langword="null" />.</exception>
-    public ApprovalResolution Reject(string reason, string? message = null)
+    public IApprovalResolution Reject(string reason, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(reason);
         return new RejectResolution { ContextIdentity = ContextIdentity, Verdict = new DenyVerdict { Reason = reason, Message = message } };
@@ -445,5 +445,5 @@ public sealed partial class ApprovalRequest
     /// <returns>
     /// A new <see cref="UnresolvedResolution" />.
     /// </returns>
-    public ApprovalResolution Unresolved() => new UnresolvedResolution { ContextIdentity = ContextIdentity };
+    public IApprovalResolution Unresolved() => new UnresolvedResolution { ContextIdentity = ContextIdentity };
 }

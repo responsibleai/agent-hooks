@@ -21,7 +21,7 @@ internal static partial class CtkEngine
         return missing.Count == 0 ? null : $"missing capabilities: {string.Join(", ", missing)}";
     }
 
-    /// <summary>True when every <c>path: value</c> predicate holds; <c>target.*</c> paths use the legacy alias.</summary>
+    /// <summary>True when every <c>path: value</c> predicate holds.</summary>
     public static bool Matches(JsonNode? root, JsonNode? predicates) =>
         predicates is not JsonObject obj || obj.All(p => Lookup(root, p.Key, out var got) && Equal(got, p.Value));
 
@@ -216,7 +216,7 @@ internal static partial class CtkEngine
 
     /// <summary>Resolves a <c>a.b[0].c</c> path.</summary>
     private static bool Lookup(JsonNode? root, string path, out JsonNode? value) =>
-        Walk(root, LegacyTarget.Resolve(root, path), out value);
+        Walk(root, path, out value);
 
     [GeneratedRegex(@"\A[a-z_]+(?:\.[A-Za-z0-9_-]+|\[[0-9]+\])*\z")]
     private static partial Regex RequestPath();

@@ -33,7 +33,6 @@ export interface InterceptionPointsInfo {
 const POINT_METADATA_NAMES = {
   transformTarget: "TransformTarget",
   metadata: "InterceptionPointMetadata",
-  lookup: "InterceptionPoints",
 } as const;
 
 export const POINT_METADATA_TYPE_NAMES = Object.values(POINT_METADATA_NAMES);
@@ -213,7 +212,6 @@ export function resolvePointMetadata(program: Program): InterceptionPointsInfo {
 
 const transformTargetKey = (pointEnum: Enum) => refkey(pointEnum, POINT_METADATA_NAMES.transformTarget);
 const metadataTypeKey = (pointEnum: Enum) => refkey(pointEnum, POINT_METADATA_NAMES.metadata);
-const lookupTypeKey = (pointEnum: Enum) => refkey(pointEnum, POINT_METADATA_NAMES.lookup);
 const fieldKey = (member: EnumMember) => refkey(member, "metadata-field");
 
 interface PropertySpec {
@@ -229,6 +227,7 @@ interface ImmutableModelClassProps {
   refkey: Refkey;
   doc: Children;
   members: readonly PropertySpec[];
+  children?: Children;
 }
 
 function ImmutableModelClass(props: ImmutableModelClassProps): Children {
@@ -264,6 +263,7 @@ function ImmutableModelClass(props: ImmutableModelClassProps): Children {
             />
           )}
         </For>
+        {props.children}
       </List>
     </cs.ClassDeclaration>
   );
@@ -307,12 +307,12 @@ function TransformTargetExpression(props: TransformTargetExpressionProps): Child
   });
 }
 
-interface InterceptionPointsClassProps {
+interface InterceptionPointLookupsProps {
   pointEnum: Enum;
   entries: readonly PointMetadataEntry[];
 }
 
-function InterceptionPointsClass(props: InterceptionPointsClassProps): Children {
+function InterceptionPointLookups(props: InterceptionPointLookupsProps): Children {
   const outMetadataParam = (): cs.ParameterProps => ({
     name: "metadata",
     type: code`${metadataTypeKey(props.pointEnum)}?`,
@@ -321,162 +321,154 @@ function InterceptionPointsClass(props: InterceptionPointsClassProps): Children 
   });
 
   return (
-    <cs.ClassDeclaration
-      public
-      static
-      name={POINT_METADATA_NAMES.lookup}
-      refkey={lookupTypeKey(props.pointEnum)}
-      doc={<cs.DocSummary>{code`Metadata lookup for every <see cref="${props.pointEnum.name}" /> declared in the specification.`}</cs.DocSummary>}
-    >
-      <List doubleHardline>
-        <For each={props.entries} doubleHardline>
-          {(entry) => (
-            <StaticReadonlyField
-              name={entry.member.name}
-              type={metadataTypeKey(props.pointEnum)}
-              refkey={fieldKey(entry.member)}
-              initializer={code`
-                new(
-                    ${ef.efRefkey(entry.member)},
-                    ${JSON.stringify(entry.wireName)},
-                    ${JSON.stringify(entry.requestModel.name)},
-                    ${JSON.stringify(entry.responseModel.name)},
-                    typeof(${ef.efRefkey(entry.requestModel)}),
-                    typeof(${ef.efRefkey(entry.responseModel)}),
-                    ${<TransformTargetExpression target={entry.transformTarget} typeRef={transformTargetKey(props.pointEnum)} />}
-                )
-              `}
-            />
-          )}
-        </For>
-        <cs.Property
-          public
-          static
-          name="All"
-          type={code`ImmutableArray<${metadataTypeKey(props.pointEnum)}>`}
-          get
-          doc={<cs.DocSummary>Gets metadata for all interception points in specification order.</cs.DocSummary>}
-          initializer={code`
-            [
-                ${<For each={props.entries} comma hardline enderPunctuation>
-                  {(entry) => fieldKey(entry.member)}
-                </For>}
-            ]
-          `}
-        />
-        <cs.Method
-          public
-          static
-          name="Get"
-          returns={metadataTypeKey(props.pointEnum)}
-          parameters={[{ name: "point", type: ef.efRefkey(props.pointEnum) }]}
-          doc={
-            <List hardline>
-              <cs.DocSummary>{code`Returns metadata for <paramref name="point" />.`}</cs.DocSummary>
-              <cs.DocParam name="point">The interception point to look up.</cs.DocParam>
-              <cs.DocReturns>{code`The metadata describing <paramref name="point" />.`}</cs.DocReturns>
-              {code`<exception cref="ArgumentOutOfRangeException"><paramref name="point" /> is not a defined <see cref="${props.pointEnum.name}" /> value.</exception>`}
-            </List>
+    <List doubleHardline>
+      <For each={props.entries} doubleHardline>
+        {(entry) => (
+          <StaticReadonlyField
+            name={entry.member.name}
+            type={metadataTypeKey(props.pointEnum)}
+            refkey={fieldKey(entry.member)}
+            initializer={code`
+              new(
+                  ${ef.efRefkey(entry.member)},
+                  ${JSON.stringify(entry.wireName)},
+                  ${JSON.stringify(entry.requestModel.name)},
+                  ${JSON.stringify(entry.responseModel.name)},
+                  typeof(${ef.efRefkey(entry.requestModel)}),
+                  typeof(${ef.efRefkey(entry.responseModel)}),
+                  ${<TransformTargetExpression target={entry.transformTarget} typeRef={transformTargetKey(props.pointEnum)} />}
+              )
+            `}
+          />
+        )}
+      </For>
+      <cs.Property
+        public
+        static
+        name="All"
+        type={code`ImmutableArray<${metadataTypeKey(props.pointEnum)}>`}
+        get
+        doc={<cs.DocSummary>Gets metadata for all interception points in specification order.</cs.DocSummary>}
+        initializer={code`
+          [
+              ${<For each={props.entries} comma hardline enderPunctuation>
+                {(entry) => fieldKey(entry.member)}
+              </For>}
+          ]
+        `}
+      />
+      <cs.Method
+        public
+        static
+        name="Get"
+        returns={metadataTypeKey(props.pointEnum)}
+        parameters={[{ name: "point", type: ef.efRefkey(props.pointEnum) }]}
+        doc={
+          <List hardline>
+            <cs.DocSummary>{code`Returns metadata for <paramref name="point" />.`}</cs.DocSummary>
+            <cs.DocParam name="point">The interception point to look up.</cs.DocParam>
+            <cs.DocReturns>{code`The metadata describing <paramref name="point" />.`}</cs.DocReturns>
+            {code`<exception cref="ArgumentOutOfRangeException"><paramref name="point" /> is not a defined <see cref="${props.pointEnum.name}" /> value.</exception>`}
+          </List>
+        }
+        expression
+      >
+        TryGet(point, out var metadata) ? metadata : throw new ArgumentOutOfRangeException(nameof(point), point, null)
+      </cs.Method>
+      <cs.Method
+        public
+        static
+        name="TryGet"
+        returns="bool"
+        parameters={[{ name: "point", type: ef.efRefkey(props.pointEnum) }, outMetadataParam()]}
+        doc={
+          <List hardline>
+            <cs.DocSummary>{code`Attempts to retrieve metadata for <paramref name="point" />.`}</cs.DocSummary>
+            <cs.DocParam name="point">The interception point to look up.</cs.DocParam>
+            <cs.DocParam name="metadata">
+              {code`When this method returns <see langword="true" />, contains the metadata for <paramref name="point" />; otherwise, <see langword="null" />.`}
+            </cs.DocParam>
+            <cs.DocReturns>
+              {code`<see langword="true" /> if metadata was found for <paramref name="point" />; otherwise, <see langword="false" />.`}
+            </cs.DocReturns>
+          </List>
+        }
+      >
+        {code`
+          metadata = point switch
+          {
+              ${<For each={props.entries} comma hardline enderPunctuation>
+                {(entry) => code`${ef.efRefkey(entry.member)} => ${fieldKey(entry.member)}`}
+              </For>}
+              _ => null,
+          };
+          return metadata is not null;
+        `}
+      </cs.Method>
+      <cs.Method
+        public
+        static
+        name="TryGetByWireName"
+        returns="bool"
+        parameters={[{ name: "wireName", type: "string?" }, outMetadataParam()]}
+        doc={
+          <List hardline>
+            <cs.DocSummary>Attempts to retrieve metadata for an interception point by its specification wire name.</cs.DocSummary>
+            <cs.DocParam name="wireName">The specification wire name (for example, <cs.DocC>pre_tool_call</cs.DocC>).</cs.DocParam>
+            <cs.DocParam name="metadata">
+              {code`When this method returns <see langword="true" />, contains the matching metadata; otherwise, <see langword="null" />.`}
+            </cs.DocParam>
+            <cs.DocReturns>
+              {code`<see langword="true" /> if <paramref name="wireName" /> matched a point; otherwise, <see langword="false" />.`}
+            </cs.DocReturns>
+          </List>
+        }
+      >
+        {code`
+          metadata = wireName switch
+          {
+              ${<For each={props.entries} comma hardline enderPunctuation>
+                {(entry) => code`${JSON.stringify(entry.wireName)} => ${fieldKey(entry.member)}`}
+              </For>}
+              _ => null,
+          };
+          return metadata is not null;
+        `}
+      </cs.Method>
+      <cs.Method
+        public
+        static
+        name="TryParse"
+        returns="bool"
+        parameters={[
+          { name: "wireName", type: "string?" },
+          { name: "point", type: ef.efRefkey(props.pointEnum), out: true },
+        ]}
+        doc={
+          <List hardline>
+            <cs.DocSummary>{code`Attempts to parse a wire name into an <see cref="${props.pointEnum.name}" /> value.`}</cs.DocSummary>
+            <cs.DocParam name="wireName">The specification wire name to parse.</cs.DocParam>
+            <cs.DocParam name="point">
+              {code`When this method returns <see langword="true" />, contains the parsed <see cref="${props.pointEnum.name}" /> value; otherwise, the default value.`}
+            </cs.DocParam>
+            <cs.DocReturns>
+              {code`<see langword="true" /> if <paramref name="wireName" /> matched a point; otherwise, <see langword="false" />.`}
+            </cs.DocReturns>
+          </List>
+        }
+      >
+        {code`
+          if (TryGetByWireName(wireName, out var metadata))
+          {
+              point = metadata.Point;
+              return true;
           }
-          expression
-        >
-          TryGet(point, out var metadata) ? metadata : throw new ArgumentOutOfRangeException(nameof(point), point, null)
-        </cs.Method>
-        <cs.Method
-          public
-          static
-          name="TryGet"
-          returns="bool"
-          parameters={[{ name: "point", type: ef.efRefkey(props.pointEnum) }, outMetadataParam()]}
-          doc={
-            <List hardline>
-              <cs.DocSummary>{code`Attempts to retrieve metadata for <paramref name="point" />.`}</cs.DocSummary>
-              <cs.DocParam name="point">The interception point to look up.</cs.DocParam>
-              <cs.DocParam name="metadata">
-                {code`When this method returns <see langword="true" />, contains the metadata for <paramref name="point" />; otherwise, <see langword="null" />.`}
-              </cs.DocParam>
-              <cs.DocReturns>
-                {code`<see langword="true" /> if metadata was found for <paramref name="point" />; otherwise, <see langword="false" />.`}
-              </cs.DocReturns>
-            </List>
-          }
-        >
-          {code`
-            metadata = point switch
-            {
-                ${<For each={props.entries} comma hardline enderPunctuation>
-                  {(entry) => code`${ef.efRefkey(entry.member)} => ${fieldKey(entry.member)}`}
-                </For>}
-                _ => null,
-            };
-            return metadata is not null;
-          `}
-        </cs.Method>
-        <cs.Method
-          public
-          static
-          name="TryGetByWireName"
-          returns="bool"
-          parameters={[{ name: "wireName", type: "string?" }, outMetadataParam()]}
-          doc={
-            <List hardline>
-              <cs.DocSummary>Attempts to retrieve metadata for an interception point by its specification wire name.</cs.DocSummary>
-              <cs.DocParam name="wireName">The specification wire name (for example, <cs.DocC>pre_tool_call</cs.DocC>).</cs.DocParam>
-              <cs.DocParam name="metadata">
-                {code`When this method returns <see langword="true" />, contains the matching metadata; otherwise, <see langword="null" />.`}
-              </cs.DocParam>
-              <cs.DocReturns>
-                {code`<see langword="true" /> if <paramref name="wireName" /> matched a point; otherwise, <see langword="false" />.`}
-              </cs.DocReturns>
-            </List>
-          }
-        >
-          {code`
-            metadata = wireName switch
-            {
-                ${<For each={props.entries} comma hardline enderPunctuation>
-                  {(entry) => code`${JSON.stringify(entry.wireName)} => ${fieldKey(entry.member)}`}
-                </For>}
-                _ => null,
-            };
-            return metadata is not null;
-          `}
-        </cs.Method>
-        <cs.Method
-          public
-          static
-          name="TryParse"
-          returns="bool"
-          parameters={[
-            { name: "wireName", type: "string?" },
-            { name: "point", type: ef.efRefkey(props.pointEnum), out: true },
-          ]}
-          doc={
-            <List hardline>
-              <cs.DocSummary>{code`Attempts to parse a wire name into an <see cref="${props.pointEnum.name}" /> value.`}</cs.DocSummary>
-              <cs.DocParam name="wireName">The specification wire name to parse.</cs.DocParam>
-              <cs.DocParam name="point">
-                {code`When this method returns <see langword="true" />, contains the parsed <see cref="${props.pointEnum.name}" /> value; otherwise, the default value.`}
-              </cs.DocParam>
-              <cs.DocReturns>
-                {code`<see langword="true" /> if <paramref name="wireName" /> matched a point; otherwise, <see langword="false" />.`}
-              </cs.DocReturns>
-            </List>
-          }
-        >
-          {code`
-            if (TryGetByWireName(wireName, out var metadata))
-            {
-                point = metadata.Point;
-                return true;
-            }
 
-            point = default;
-            return false;
-          `}
-        </cs.Method>
-      </List>
-    </cs.ClassDeclaration>
+          point = default;
+          return false;
+        `}
+      </cs.Method>
+    </List>
   );
 }
 
@@ -515,8 +507,9 @@ export function PointMetadataDeclarations(props: PointMetadataDeclarationsProps)
             doc: code`Gets the transform target metadata, or <see langword="null" /> when transforms are forbidden at this point.`,
           },
         ]}
-      />
-      <InterceptionPointsClass pointEnum={props.info.pointEnum} entries={props.info.entries} />
+      >
+        <InterceptionPointLookups pointEnum={props.info.pointEnum} entries={props.info.entries} />
+      </ImmutableModelClass>
     </List>
   );
 }
