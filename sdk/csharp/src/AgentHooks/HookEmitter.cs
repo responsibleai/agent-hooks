@@ -35,7 +35,7 @@ namespace AgentHooks;
 public sealed partial class HookEmitter
 {
     /// <summary>The specification wire version string emitted and accepted by this SDK (<c>agent-hooks/draft</c>).</summary>
-    public const string SpecVersion = "agent-hooks/draft";
+    public static string SpecVersion { get; } = "agent-hooks/draft";
 
     private static readonly HashSet<string> ContainerKeywords = new(StringComparer.Ordinal)
     {
