@@ -5,9 +5,12 @@
 emit:
   - "@typespec/json-schema"
   - "@agent-hooks/emitter-csharp"
+  - "@agent-hooks/emitter-go"
 options:
   "@typespec/json-schema":
     emitter-output-dir: "{project-root}/schema/generated"
     file-type: json
   "@agent-hooks/emitter-csharp":
     emitter-output-dir: "{project-root}/../../sdk/csharp/src/AgentHooks.Contracts/Generated/Draft"
+  "@agent-hooks/emitter-go":
+    emitter-output-dir: "{project-root}/../../sdk/go/contracts/draft"

@@ -1,7 +1,8 @@
 # TypeSpec emitters
 
 Each folder is a TypeSpec emitter that generates one language's contracts from
-`spec/draft`.
+`spec/draft`, except `draft-contract-model`, the private graph and output
+helper used by the Go emitter.
 
 An emitter in `emitters/<lang>/`:
 
@@ -19,5 +20,6 @@ options:
     emitter-output-dir: "{project-root}/../../sdk/<lang>/<generated-dir>"
 ```
 
-Run `pnpm generate` and commit the output with the source change. CI fails if
-they differ.
+Run `pnpm generate` in a trusted checkout, with no other writers to the
+generated directories, and commit the output with the source change. CI fails
+if they differ.
