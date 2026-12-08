@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:reference": "pnpm --dir reference-docs run build",
+    "generate:reference": "pnpm run build:reference && tsx generate-reference.mts",
+    "check:reference": "pnpm run build:reference && tsx generate-reference.mts --check",
+    "test:reference": "pnpm run build:reference && node --test reference-docs/test/*.test.mjs",
     "cut": "tsx cut.ts",
     "test": "tsx --test *.test.ts",
     "typecheck:cut": "tsc -p tsconfig.cut.json",
@@ -10,6 +14,9 @@
     "check:schema:equivalence": "tsx schema-equivalence.ts"
   },
   "devDependencies": {
+    "@agent-hooks/reference-docs": "workspace:*",
+    "@typespec/compiler": "catalog:",
+    "@typespec/json-schema": "catalog:",
     "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",

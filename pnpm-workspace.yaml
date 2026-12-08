@@ -3,6 +3,7 @@ packages:
   - emitters/*
   - spec/draft
   - spec/scripts
+  - spec/scripts/reference-docs
   - sdk/csharp
   - sdk/go
   - sdk/python
