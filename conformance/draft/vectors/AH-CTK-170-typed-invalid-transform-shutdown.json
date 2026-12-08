@@ -1,0 +1,60 @@
+{
+  "id": "AH-CTK-170",
+  "title": "typed contract: a transform at agent_shutdown fails AgentShutdownHookResponse and is recorded as deny host_error:verdict_invalid (§5, §6.3)",
+  "spec_clause": "5, 6.3, 6.1a",
+  "introduced_in": "draft",
+  "part": "typed_contract/invalid_response",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "agent_shutdown",
+      "return": {
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "summary": {
+              "reason": "completed"
+            }
+          }
+        }
+      },
+      "return_invalid": true
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "agent_shutdown"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "agent_shutdown",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "host_error:verdict_invalid"
+        }
+      }
+    ],
+    "final_output": "hello",
+    "run_outcome": "completed"
+  }
+}
