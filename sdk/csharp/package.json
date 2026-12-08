@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "dotnet build",
-    "generate:bundle": "node scripts/generate-bundle.mjs"
+    "generate:bundle": "node scripts/generate-bundle.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "@agent-hooks/spec-draft": "workspace:*"

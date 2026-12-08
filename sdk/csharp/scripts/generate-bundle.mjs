@@ -5,7 +5,8 @@ import {
   copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync,
   writeFileSync,
 } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -64,26 +65,49 @@ const ROOT_SPEC_SCHEMAS = new Set([
   "PreToolCallRequest",
 ]);
 
-function fail(message) {
-  console.error(`generate-bundle: ${message}`);
-  process.exit(1);
+function fail(message, exitCode = 1) {
+  const error = new Error(message);
+  error.exitCode = exitCode;
+  throw error;
 }
 
-function binPath(baseDir, name) {
-  return resolve(baseDir, "node_modules/.bin", process.platform === "win32" ? `${name}.cmd` : name);
+export function resolveCliEntry(baseDir, packageName, binKey) {
+  const anchor = resolve(baseDir, "package.json");
+  const req = createRequire(anchor);
+  let pkgJsonPath;
+  try {
+    pkgJsonPath = req.resolve(`${packageName}/package.json`);
+  } catch {
+    fail(`missing package '${packageName}' from '${baseDir}'; run 'pnpm install --frozen-lockfile' at repository root`);
+  }
+  const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8"));
+  const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.[binKey];
+  if (typeof binRel !== "string" || binRel.length === 0) {
+    fail(`package '${packageName}' does not expose a '${binKey}' CLI entrypoint`);
+  }
+  const pkgDir = dirname(pkgJsonPath);
+  const cliPath = resolve(pkgDir, binRel);
+  const rel = relative(pkgDir, cliPath);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel) || !existsSync(cliPath)) {
+    fail(`resolved CLI entrypoint '${cliPath}' for '${packageName}' is missing or escapes package root`);
+  }
+  return cliPath;
 }
 
-function run(command, args, cwd) {
-  const result = spawnSync(command, args, {
+export function runNodeCli(cliEntry, args, cwd, spawn = spawnSync) {
+  const result = spawn(process.execPath, [cliEntry, ...args], {
     cwd,
     stdio: "inherit",
-    shell: process.platform === "win32",
+    shell: false,
   });
-  if (result.error) fail(`${command} failed to start: ${result.error.message}`);
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.error) fail(`${cliEntry} failed to start: ${result.error.message}`);
+  if (result.status !== 0) {
+    fail(`${cliEntry} exited with status ${result.status ?? 1}`, result.status ?? 1);
+  }
+  return result;
 }
 
-function parseBundleArg(argv) {
+export function parseBundleArg(argv) {
   let bundle;
   for (const arg of argv) {
     if (arg === "--") continue;
@@ -267,123 +291,147 @@ function assertOwnedTargetSafe(ownedRoot, targetDir) {
   }
 }
 
-const bundle = parseBundleArg(process.argv.slice(2));
-const repoRoot = resolve(import.meta.dirname, "../../..");
-const specDir = resolve(repoRoot, "spec", bundle);
-const srcDir = resolve(specDir, "schema/src");
-const schemaDir = resolve(specDir, "schema/generated");
-const tspMain = resolve(srcDir, "main.tsp");
+export function generateBundle(bundle, { repoRoot = resolve(import.meta.dirname, "../../.."), spawn = spawnSync } = {}) {
+  const specDir = resolve(repoRoot, "spec", bundle);
+  const srcDir = resolve(specDir, "schema/src");
+  const schemaDir = resolve(specDir, "schema/generated");
+  const tspMain = resolve(srcDir, "main.tsp");
 
-if (!existsSync(tspMain) || lstatSync(specDir).isSymbolicLink()) {
-  fail(`missing '${tspMain}'; cut spec/${bundle} first`);
-}
-validateAuthoritativeSchemas(schemaDir, bundle);
-
-const ownedRoot = resolve(repoRoot, "sdk/csharp/src/AgentHooks.Contracts/obj/Generated");
-mkdirSync(ownedRoot, { recursive: true });
-const targetDir = resolve(ownedRoot, bundle);
-assertOwnedTargetSafe(ownedRoot, targetDir);
-
-const emitterDir = resolve(repoRoot, "emitters/csharp");
-const emitterSrcDir = resolve(emitterDir, "src");
-const emitterEntry = resolve(emitterDir, "dist/emitter.js");
-const tscBin = binPath(emitterDir, "tsc");
-const babelBin = binPath(emitterDir, "babel");
-const tspBin = binPath(repoRoot, "tsp");
-
-for (const bin of [tscBin, babelBin, tspBin]) {
-  if (!existsSync(bin)) {
-    fail(`missing '${bin}'; run 'pnpm install --frozen-lockfile' at repository root`);
+  if (!existsSync(tspMain) || lstatSync(specDir).isSymbolicLink()) {
+    fail(`missing '${tspMain}'; cut spec/${bundle} first`);
   }
-}
+  validateAuthoritativeSchemas(schemaDir, bundle);
 
-run(tscBin, ["-p", "tsconfig.json"], emitterDir);
-run(babelBin, ["src", "--extensions", ".tsx", "--out-dir", "dist", "--config-file", "./babel.config.json"], emitterDir);
-if (!existsSync(emitterEntry)) {
-  fail(`emitter build did not produce '${emitterEntry}'`);
-}
+  const ownedRoot = resolve(repoRoot, "sdk/csharp/src/AgentHooks.Contracts/obj/Generated");
+  mkdirSync(ownedRoot, { recursive: true });
+  const targetDir = resolve(ownedRoot, bundle);
+  assertOwnedTargetSafe(ownedRoot, targetDir);
 
-const stageDir = mkdtempSync(join(ownedRoot, `.stage-${bundle}-`));
-const stageJsonDir = join(stageDir, "schemas");
-const stageCsDir = join(stageDir, "csharp");
-try {
-  mkdirSync(stageJsonDir);
-  mkdirSync(stageCsDir);
+  const emitterDir = resolve(repoRoot, "emitters/csharp");
+  const emitterSrcDir = resolve(emitterDir, "src");
+  const emitterEntry = resolve(emitterDir, "dist/emitter.js");
+  const tscCli = resolveCliEntry(emitterDir, "typescript", "tsc");
+  const babelCli = resolveCliEntry(emitterDir, "@babel/cli", "babel");
+  const tspCli = resolveCliEntry(repoRoot, "@typespec/compiler", "tsp");
 
-  // Emit BOTH JSON Schemas and C# contracts from the exact same pinned TypeSpec AST in one pass,
-  // then prove byte-for-byte agreement with spec/<bundle>/schema/generated/ before promoting anything.
-  run(
-    tspBin,
-    [
-      "compile",
-      specDir,
-      "--emit",
-      "@typespec/json-schema",
-      "--emit",
-      emitterDir,
-      "--option",
-      `@typespec/json-schema.emitter-output-dir=${stageJsonDir}`,
-      "--option",
-      "@typespec/json-schema.file-type=json",
-      "--option",
-      `@agent-hooks/emitter-csharp.emitter-output-dir=${stageCsDir}`,
-    ],
-    repoRoot,
+  runNodeCli(tscCli, ["-p", "tsconfig.json"], emitterDir, spawn);
+  runNodeCli(
+    babelCli,
+    ["src", "--extensions", ".tsx", "--out-dir", "dist", "--config-file", "./babel.config.json"],
+    emitterDir,
+    spawn,
   );
-
-  validateAuthoritativeSchemas(stageJsonDir, bundle);
-  for (const name of AUTHORITATIVE_SCHEMAS) {
-    const fileName = `${name}.json`;
-    const freshBytes = readFileSync(join(stageJsonDir, fileName));
-    const cutBytes = readFileSync(join(schemaDir, fileName));
-    if (Buffer.compare(freshBytes, cutBytes) !== 0) {
-      fail(
-        `spec/${bundle}/schema/generated/${fileName} does not match TypeSpec source spec/${bundle}/schema/src/ (stale or modified schema JSON); refusing to promote generated C# contracts`,
-      );
-    }
+  if (!existsSync(emitterEntry)) {
+    fail(`emitter build did not produce '${emitterEntry}'`);
   }
 
-  const expectedWire = `agent-hooks/${bundle}`;
-  const expectedHeaderLine = `// Generated from spec/${bundle}/schema/src/. Do not edit by hand.`;
-  const stagedCsEntries = readdirSync(stageCsDir).sort(compareOrdinal);
-  if (stagedCsEntries.join(",") !== [...EXPECTED_FILES].sort(compareOrdinal).join(",")) {
-    fail(`TypeSpec C# emitter produced unexpected file set [${stagedCsEntries.join(", ")}]`);
-  }
-  for (const file of EXPECTED_FILES) {
-    const filePath = join(stageCsDir, file);
-    const text = readFileSync(filePath, "utf8").replaceAll("\r\n", "\n");
-    if (!text.startsWith(AUTO_GENERATED_PREFIX) || !text.includes(expectedHeaderLine)) {
-      fail(`generated file '${filePath}' is missing expected header '${expectedHeaderLine}'`);
-    }
-    for (const match of text.matchAll(WIRE_SPEC_PATTERN)) {
-      if (match[0] !== expectedWire) {
-        fail(`generated file '${filePath}' carries foreign wire version '${match[0]}'; expected '${expectedWire}'`);
+  const stageDir = mkdtempSync(join(ownedRoot, `.stage-${bundle}-`));
+  const stageJsonDir = join(stageDir, "schemas");
+  const stageCsDir = join(stageDir, "csharp");
+  try {
+    mkdirSync(stageJsonDir);
+    mkdirSync(stageCsDir);
+
+    // Emit BOTH JSON Schemas and C# contracts from the exact same pinned TypeSpec AST in one pass,
+    // then prove byte-for-byte agreement with spec/<bundle>/schema/generated/ before promoting anything.
+    runNodeCli(
+      tspCli,
+      [
+        "compile",
+        specDir,
+        "--emit",
+        "@typespec/json-schema",
+        "--emit",
+        emitterDir,
+        "--option",
+        `@typespec/json-schema.emitter-output-dir=${stageJsonDir}`,
+        "--option",
+        "@typespec/json-schema.file-type=json",
+        "--option",
+        `@agent-hooks/emitter-csharp.emitter-output-dir=${stageCsDir}`,
+      ],
+      repoRoot,
+      spawn,
+    );
+
+    validateAuthoritativeSchemas(stageJsonDir, bundle);
+    for (const name of AUTHORITATIVE_SCHEMAS) {
+      const fileName = `${name}.json`;
+      const freshBytes = readFileSync(join(stageJsonDir, fileName));
+      const cutBytes = readFileSync(join(schemaDir, fileName));
+      if (Buffer.compare(freshBytes, cutBytes) !== 0) {
+        fail(
+          `spec/${bundle}/schema/generated/${fileName} does not match TypeSpec source spec/${bundle}/schema/src/ (stale or modified schema JSON); refusing to promote generated C# contracts`,
+        );
       }
     }
-  }
-  const modelsText = readFileSync(join(stageCsDir, "Models.g.cs"), "utf8");
-  if (!modelsText.includes(`get { return "${expectedWire}"; }`)) {
-    fail(`generated Models.g.cs does not emit expected wire getter for "${expectedWire}"`);
-  }
 
-  const inputFingerprint = computeInputFingerprint(repoRoot, bundle, srcDir, schemaDir, emitterSrcDir);
-  const outputFingerprint = computeOutputFingerprint(bundle, stageCsDir);
-  const manifest = {
-    bundle,
-    specVersion: expectedWire,
-    inputFingerprint,
-    outputFingerprint,
-  };
-  writeFileSync(join(stageDir, OWNED_MANIFEST), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    const expectedWire = `agent-hooks/${bundle}`;
+    const expectedHeaderLine = `// Generated from spec/${bundle}/schema/src/. Do not edit by hand.`;
+    const stagedCsEntries = readdirSync(stageCsDir).sort(compareOrdinal);
+    if (stagedCsEntries.join(",") !== [...EXPECTED_FILES].sort(compareOrdinal).join(",")) {
+      fail(`TypeSpec C# emitter produced unexpected file set [${stagedCsEntries.join(", ")}]`);
+    }
+    for (const file of EXPECTED_FILES) {
+      const filePath = join(stageCsDir, file);
+      const text = readFileSync(filePath, "utf8").replaceAll("\r\n", "\n");
+      if (!text.startsWith(AUTO_GENERATED_PREFIX) || !text.includes(expectedHeaderLine)) {
+        fail(`generated file '${filePath}' is missing expected header '${expectedHeaderLine}'`);
+      }
+      for (const match of text.matchAll(WIRE_SPEC_PATTERN)) {
+        if (match[0] !== expectedWire) {
+          fail(`generated file '${filePath}' carries foreign wire version '${match[0]}'; expected '${expectedWire}'`);
+        }
+      }
+    }
+    const modelsText = readFileSync(join(stageCsDir, "Models.g.cs"), "utf8");
+    if (!modelsText.includes(`get { return "${expectedWire}"; }`)) {
+      fail(`generated Models.g.cs does not emit expected wire getter for "${expectedWire}"`);
+    }
 
-  assertOwnedTargetSafe(ownedRoot, targetDir);
-  mkdirSync(targetDir, { recursive: true });
-  for (const file of EXPECTED_FILES) {
-    copyFileSync(join(stageCsDir, file), join(targetDir, file));
+    const inputFingerprint = computeInputFingerprint(repoRoot, bundle, srcDir, schemaDir, emitterSrcDir);
+    const outputFingerprint = computeOutputFingerprint(bundle, stageCsDir);
+    const manifest = {
+      bundle,
+      specVersion: expectedWire,
+      inputFingerprint,
+      outputFingerprint,
+    };
+    writeFileSync(join(stageDir, OWNED_MANIFEST), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
+    assertOwnedTargetSafe(ownedRoot, targetDir);
+    mkdirSync(targetDir, { recursive: true });
+    for (const file of EXPECTED_FILES) {
+      copyFileSync(join(stageCsDir, file), join(targetDir, file));
+    }
+    copyFileSync(join(stageDir, OWNED_MANIFEST), join(targetDir, OWNED_MANIFEST));
+    return targetDir;
+  } finally {
+    rmSync(stageDir, { recursive: true, force: true });
   }
-  copyFileSync(join(stageDir, OWNED_MANIFEST), join(targetDir, OWNED_MANIFEST));
-} finally {
-  rmSync(stageDir, { recursive: true, force: true });
 }
 
-console.log(`Generated C# contracts for spec/${bundle} -> ${targetDir}`);
+function isDirectCliInvocation() {
+  if (!process.argv[1]) return false;
+  try {
+    const invoked = realpathSync(resolve(process.argv[1]));
+    const self = realpathSync(import.meta.filename);
+    return process.platform === "win32"
+      ? invoked.toLowerCase() === self.toLowerCase()
+      : invoked === self;
+  } catch {
+    return resolve(process.argv[1]) === import.meta.filename;
+  }
+}
+
+if (isDirectCliInvocation()) {
+  try {
+    const bundle = parseBundleArg(process.argv.slice(2));
+    const targetDir = generateBundle(bundle);
+    console.log(`Generated C# contracts for spec/${bundle} -> ${targetDir}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`generate-bundle: ${message}`);
+    process.exit(typeof error?.exitCode === "number" ? error.exitCode : 1);
+  }
+}
