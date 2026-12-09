@@ -65,6 +65,10 @@ function closedProjection(type: Type): Model | undefined {
   return sources.size === 1 && source?.name && source.properties.size === type.properties.size ? source : undefined;
 }
 
+function unionInterfaceName(baseName: string): string {
+  return `I${baseName}`;
+}
+
 /**
  * Collect concrete contracts, including instantiated verdicts and anonymous
  * metadata. Keep the TypeSpec objects as identities for Alloy's reference binder.
@@ -72,7 +76,7 @@ function closedProjection(type: Type): Model | undefined {
 function contracts(program: Program) {
   const namespace = program.getGlobalNamespaceType().namespaces.get("AgentHooks");
   if (!namespace) throw new Error("Missing AgentHooks namespace.");
-  const names = new Map<Declaration, string>();
+  const baseNames = new Map<Declaration, string>();
   const aliases = new Map<Model, Model>();
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
@@ -95,10 +99,10 @@ function contracts(program: Program) {
       aliases.set(type as Model, projected);
       return visit(projected, hint);
     }
-    if (names.has(type)) return;
+    if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
     const sourceName = type.name;
-    const name = policy.getName(
+    const baseName = policy.getName(
       templateArguments
         ? `${sourceName}${templateArguments.map((arg) => {
           if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
@@ -107,6 +111,7 @@ function contracts(program: Program) {
         : sourceName || hint,
       "class",
     );
+    const name = type.kind === "Union" ? unionInterfaceName(baseName) : baseName;
     if (usedNames.has(name)) throw new Error(`Duplicate C# contract name: ${name}`);
     usedNames.add(name);
     if (type.kind === "Enum") {
@@ -114,7 +119,7 @@ function contracts(program: Program) {
       if (usedNames.has(extensionsName)) throw new Error(`Duplicate C# contract name: ${extensionsName}`);
       usedNames.add(extensionsName);
     }
-    names.set(type, name);
+    baseNames.set(type, baseName);
     if (type.kind === "Model") {
       for (const property of type.properties.values()) {
         const propertyType = unwrap(property.type);
@@ -128,7 +133,7 @@ function contracts(program: Program) {
       if (type.indexer) visit(type.indexer.value, `${name}Value`);
     } else if (type.kind === "Union") {
       for (const [index, variant] of [...type.variants.values()].entries()) {
-        visit(variant.type, `${name}Variant${index + 1}`);
+        visit(variant.type, `${baseName}Variant${index + 1}`);
       }
     }
   }
@@ -151,7 +156,8 @@ function contracts(program: Program) {
         if (usedNames.has(hookName)) throw new Error(`Duplicate C# contract name: ${hookName}`);
         usedNames.add(hookName);
       }
-      const name = `On${policy.getName(operation.name, "class")}Async`;
+      const prefix = iface.name === "Interceptor" ? "On" : "";
+      const name = `${prefix}${policy.getName(operation.name, "class")}Async`;
       if (methodNames.has(name)) throw new Error(`Duplicate C# hook method: ${interfaceName}.${name}`);
       methodNames.add(name);
       for (const parameter of operation.parameters.properties.values()) {
@@ -162,7 +168,7 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { names, aliases, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
+  return { baseNames, aliases, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
 }
 
 function unionInfo(type: Union) {
@@ -276,9 +282,10 @@ function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type |
   </>;
 }
 
-function UnionContract(props: { type: Union; name: string; info: UnionContractInfo }): Children {
+function UnionContract(props: { type: Union; baseName: string; info: UnionContractInfo }): Children {
   const { models, discriminator } = props.info;
-  const name = `${props.name}JsonConverter`;
+  const interfaceName = unionInterfaceName(props.baseName);
+  const converterName = `${props.baseName}JsonConverter`;
   const reference = <cs.Reference refkey={ef.efRefkey(props.type)} />;
   const defaultModel = models.find((model) => model.properties.get(discriminator)!.optional);
   const defaultType = defaultModel ? code`typeof(${<ef.TypeExpression type={defaultModel} />})` : "null";
@@ -288,12 +295,12 @@ function UnionContract(props: { type: Union; name: string; info: UnionContractIn
     </cs.DocSummary>
   );
   return <>
-    <cs.InterfaceDeclaration public name={props.name} refkey={ef.efRefkey(props.type)}
-      attributes={[<JsonConverterAttribute name={name} />]} doc={doc} />
+    <cs.InterfaceDeclaration public name={interfaceName} refkey={ef.efRefkey(props.type)}
+      attributes={[<JsonConverterAttribute name={converterName} />]} doc={doc} />
     <hbr /><hbr />
-    <JsonConverterDeclaration name={name}
+    <JsonConverterDeclaration name={converterName}
       baseType={code`DiscriminatedUnionJsonConverter<${reference}>`}
-      doc={<cs.DocSummary>{code`JSON converter for the <see cref="${props.name}" /> discriminated union.`}</cs.DocSummary>}
+      doc={<cs.DocSummary>{code`JSON converter for the <see cref="${interfaceName}" /> discriminated union.`}</cs.DocSummary>}
       baseArguments={[
         JSON.stringify(discriminator),
         <DictionaryInitializer keyType="(JsonValueKind, string)" valueType="Type"
@@ -342,9 +349,9 @@ const header = "// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-gen
 
 function GeneratedContracts(): Children {
   const { program } = useTsp();
-  const { names, aliases, builtIns, handlers, payloadTimestamp } = contracts(program);
+  const { baseNames, aliases, builtIns, handlers, payloadTimestamp } = contracts(program);
   const points = resolvePointMetadata(program);
-  const unions = [...names.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
+  const unions = [...baseNames.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
   const approvalRequest = approvalOperation
@@ -364,7 +371,7 @@ function GeneratedContracts(): Children {
         return std === "safeint" || std === "integer" ? "long" : fallback;
       },
     });
-  for (const [type] of names) {
+  for (const [type] of baseNames) {
     overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(type)} /> });
   }
   for (const [type, source] of aliases) {
@@ -373,8 +380,8 @@ function GeneratedContracts(): Children {
   for (const [type, name] of builtIns) {
     overrides.forType(type, { reference: () => name });
   }
-  const enumContracts = [...names.entries()].filter((entry): entry is [Enum, string] => entry[0].kind === "Enum");
-  const modelAndUnionContracts = [...names.entries()].filter(
+  const enumContracts = [...baseNames.entries()].filter((entry): entry is [Enum, string] => entry[0].kind === "Enum");
+  const modelAndUnionContracts = [...baseNames.entries()].filter(
     (entry): entry is [Model | Union, string] => entry[0].kind !== "Enum",
   );
   return <Experimental_ComponentOverrides overrides={overrides}>
@@ -393,7 +400,7 @@ function GeneratedContracts(): Children {
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
-            ? <UnionContract type={type} name={name} info={unionByType.get(type)!} />
+            ? <UnionContract type={type} baseName={name} info={unionByType.get(type)!} />
             : <ModelContract type={type} name={name} unions={unions} partial={partialModels.has(type)} />}
         </For>
       </cs.SourceFile>
@@ -415,8 +422,8 @@ function GeneratedContracts(): Children {
       <cs.SourceFile path="Responses.g.cs" header={header} using={["System", "System.Text.Json", "System.Text.Json.Nodes"]}>
         <List doubleHardline>
           <>#nullable enable</>
-          <ResponseFactories entries={points.entries} names={names} />
-          {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={names} />}
+          <ResponseFactories entries={points.entries} names={baseNames} />
+          {approvalOperation && <ApprovalRequestHelpers operation={approvalOperation} names={baseNames} />}
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Points.g.cs" header={header}

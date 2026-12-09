@@ -91,13 +91,7 @@ public sealed class InterceptionPointMetadata
     /// Gets the transform target metadata, or <see langword="null" /> when transforms are forbidden at this point.
     /// </summary>
     public TransformTarget? TransformTarget { get; }
-}
 
-/// <summary>
-/// Metadata lookup for every <see cref="InterceptionPoint" /> declared in the specification.
-/// </summary>
-public static class InterceptionPoints
-{
     private static readonly InterceptionPointMetadata _agentStartup = new(
         InterceptionPoint.AgentStartup,
         "agent_startup",

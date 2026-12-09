@@ -37,7 +37,7 @@ public sealed record HookCall(Draft.InterceptionPoint Point, JsonObject Request,
     public bool TryGetTarget(out JsonNode? target)
     {
         target = null;
-        if (Request is null || !Draft.InterceptionPoints.TryGet(Point, out var metadata))
+        if (Request is null || !Draft.InterceptionPointMetadata.TryGet(Point, out var metadata))
             return false;
 
         IReadOnlyList<string> path;
@@ -76,17 +76,17 @@ public abstract record HookOutcome
     /// <param name="Body">The wire hook response JSON object to validate against the point's response schema.</param>
     public sealed record Responded(JsonObject Body) : HookOutcome;
 
-    /// <summary>Raw wire hook response JSON text to be parsed strictly via <see cref="Jcs.Parse(string, int)" /> and validated.</summary>
+    /// <summary>Raw wire hook response JSON text to be parsed strictly via <see cref="JsonCanonicalizer.Parse(string, int)" /> and validated.</summary>
     /// <param name="Json">The unparsed wire hook response JSON text.</param>
     public sealed record RawJson(string Json) : HookOutcome;
 
-    /// <summary>The interceptor reports that it ran out of time (<see cref="HostErrors.InterceptorTimeout" />).</summary>
+    /// <summary>The interceptor reports that it ran out of time (<see cref="Draft.HostErrorReason.InterceptorTimeout" />).</summary>
     public sealed record TimedOut : HookOutcome;
 
-    /// <summary>The interceptor was cancelled (<see cref="HostErrors.InterceptorFailed" />); never continuable under <c>on_error: continue</c>.</summary>
+    /// <summary>The interceptor was cancelled (<see cref="Draft.HostErrorReason.InterceptorFailed" />); never continuable under <c>on_error: continue</c>.</summary>
     public sealed record Cancelled : HookOutcome;
 
-    /// <summary>The interceptor failed (<see cref="HostErrors.InterceptorFailed" />).</summary>
+    /// <summary>The interceptor failed (<see cref="Draft.HostErrorReason.InterceptorFailed" />).</summary>
     /// <param name="Detail">Optional payload-free failure detail safe to record in interception records.</param>
     public sealed record Failed(string? Detail) : HookOutcome;
 
@@ -98,7 +98,7 @@ public abstract record HookOutcome
 
     /// <summary>
     /// Wraps raw wire hook response JSON text so the emitter parses it strictly with
-    /// <see cref="Jcs.Parse(string, int)" /> and validates it against the point's response schema.
+    /// <see cref="JsonCanonicalizer.Parse(string, int)" /> and validates it against the point's response schema.
     /// </summary>
     /// <param name="rawJson">The raw wire hook response JSON text.</param>
     /// <returns>A <see cref="RawJson" /> outcome carrying <paramref name="rawJson" />.</returns>
@@ -119,7 +119,7 @@ public abstract record HookOutcome
 /// <remarks>
 /// Implementations must be safe for concurrent invocations when bound to a shared <see cref="HookEmitter" /> or
 /// used under parallel composition profiles. Any unhandled exception is caught by the emitter and mapped to
-/// <see cref="HostErrors.InterceptorFailed" />.
+/// <see cref="Draft.HostErrorReason.InterceptorFailed" />.
 /// </remarks>
 public interface IHookInterceptor
 {
@@ -136,7 +136,7 @@ public interface IHookInterceptor
 /// Consulted only for liftable denies in <see cref="Draft.Mode.Enforce" /> mode, and never at
 /// <see cref="Draft.InterceptionPoint.AgentShutdown" /> or in <see cref="Draft.Mode.EvaluateOnly" /> mode. The
 /// returned resolution must echo the request's <c>context_identity</c> and satisfy the
-/// <see cref="Draft.ApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
+/// <see cref="Draft.IApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
 /// </remarks>
 public interface IRawApprovalResolver
 {
@@ -174,12 +174,12 @@ public sealed record BindingOptions
 /// <param name="Compute">
 /// Computes a deterministic identity string over a candidate (or approval-redacted) request. Throwing
 /// <see cref="HookException" /> fails closed with its <see cref="HookException.Reason" />; any other exception
-/// fails closed with <see cref="HostErrors.ContextInvalid" />.
+/// fails closed with <see cref="Draft.HostErrorReason.ContextInvalid" />.
 /// </param>
 public sealed record IdentityProvider(string Name, Func<JsonObject, string> Compute)
 {
     /// <summary>Gets the built-in RFC 8785 / SHA-256 identity provider (<c>jcs-sha256</c>).</summary>
-    public static IdentityProvider JcsSha256 { get; } = new(Jcs.ProviderName, Jcs.ContextIdentity);
+    public static IdentityProvider JcsSha256 { get; } = new(JsonCanonicalizer.ProviderName, JsonCanonicalizer.ContextIdentity);
 }
 
 /// <summary>Raised to the host before an <c>on_error: continue</c> substitution takes effect (§6.3.1).</summary>
@@ -202,7 +202,7 @@ public sealed record ControlFailureNotice(
 /// <param name="Decision">The final decision (<see cref="Draft.Decision.Allow" />, <see cref="Draft.Decision.Deny" />, or <see cref="Draft.Decision.Transform" />).</param>
 /// <param name="Reason">Optional machine-readable reason identifier (including reserved <c>host_error:*</c> reasons).</param>
 /// <param name="Message">Optional untruncated human-readable message.</param>
-/// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="HostErrors.ControlFailedWarning" /> when continued).</param>
+/// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="Draft.HostWarningReason.ControlFailed" /> when continued).</param>
 /// <param name="ResultLabels">Unioned result labels across permitting verdicts, or empty on a deny.</param>
 /// <param name="Evidence">Optional offline-verifiable evidence attached to the deciding verdict.</param>
 /// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Draft.Decision.Deny" /> and an <c>approval</c> object is present.</param>

@@ -2,6 +2,7 @@
   "id": "AH-CTK-112",
   "title": "incremental mediation: residue no emission evaluated fails closed at end of stream — the truncated tail is self-denied host_error:streaming_unsupported, withheld, and never settles clean (§12.1 exception item 3, the same failure mode as the non-assembling host)",
   "spec_clause": "12.1",
+  "introduced_in": "draft",
   "part": "streaming/incremental",
   "capabilities": [
     "model_calls",

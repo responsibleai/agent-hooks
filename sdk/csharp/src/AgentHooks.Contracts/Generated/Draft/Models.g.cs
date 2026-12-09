@@ -834,7 +834,7 @@ public sealed class Summary
 public sealed partial class AgentStartupHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -845,12 +845,12 @@ public sealed partial class AgentStartupHookResponse
 /// Verdict choices for hooks that do not support transforms.
 /// </summary>
 [JsonConverter(typeof(NonTransformVerdictJsonConverter))]
-public interface NonTransformVerdict;
+public interface INonTransformVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="NonTransformVerdict" /> discriminated union.
+/// JSON converter for the <see cref="INonTransformVerdict" /> discriminated union.
 /// </summary>
-internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<NonTransformVerdict>
+internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonConverter<INonTransformVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="NonTransformVerdictJsonConverter" /> class.
@@ -870,7 +870,7 @@ internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonC
 /// allow: proceed. Absorbs warn through warnings[] (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class AllowVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -969,7 +969,7 @@ public sealed class VerificationPointers : Dictionary<string, string> {}
 /// deny: stop the action. Absorbs escalate through the approval block (§5.1).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict, PreModelHookResponseVerdict, PostModelHookResponseVerdict, PreToolHookResponseVerdict, PostToolHookResponseVerdict, OutputHookResponseVerdict
+public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1035,7 +1035,7 @@ public sealed class DenyVerdict : NonTransformVerdict, InputHookResponseVerdict,
 public sealed partial class InputHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required InputHookResponseVerdict Verdict { get; set; }
+    public required IInputHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1046,12 +1046,12 @@ public sealed partial class InputHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(InputHookResponseVerdictJsonConverter))]
-public interface InputHookResponseVerdict;
+public interface IInputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="InputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IInputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<InputHookResponseVerdict>
+internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IInputHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="InputHookResponseVerdictJsonConverter" /> class.
@@ -1072,7 +1072,7 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictInputHookTransform : InputHookResponseVerdict
+public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1143,7 +1143,7 @@ public sealed class InputHookTransform
 public sealed partial class PreModelHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PreModelHookResponseVerdict Verdict { get; set; }
+    public required IPreModelHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1154,12 +1154,12 @@ public sealed partial class PreModelHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(PreModelHookResponseVerdictJsonConverter))]
-public interface PreModelHookResponseVerdict;
+public interface IPreModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreModelHookResponseVerdict>
+internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreModelHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PreModelHookResponseVerdictJsonConverter" /> class.
@@ -1180,7 +1180,7 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreModelHookTransform : PreModelHookResponseVerdict
+public sealed class TransformVerdictPreModelHookTransform : IPreModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1251,7 +1251,7 @@ public sealed class PreModelHookTransform
 public sealed partial class PostModelHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PostModelHookResponseVerdict Verdict { get; set; }
+    public required IPostModelHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1262,12 +1262,12 @@ public sealed partial class PostModelHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(PostModelHookResponseVerdictJsonConverter))]
-public interface PostModelHookResponseVerdict;
+public interface IPostModelHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostModelHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostModelHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostModelHookResponseVerdict>
+internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostModelHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PostModelHookResponseVerdictJsonConverter" /> class.
@@ -1288,7 +1288,7 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostModelHookTransform : PostModelHookResponseVerdict
+public sealed class TransformVerdictPostModelHookTransform : IPostModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1359,7 +1359,7 @@ public sealed class PostModelHookTransform
 public sealed partial class PreToolHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PreToolHookResponseVerdict Verdict { get; set; }
+    public required IPreToolHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1370,12 +1370,12 @@ public sealed partial class PreToolHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(PreToolHookResponseVerdictJsonConverter))]
-public interface PreToolHookResponseVerdict;
+public interface IPreToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PreToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPreToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PreToolHookResponseVerdict>
+internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPreToolHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PreToolHookResponseVerdictJsonConverter" /> class.
@@ -1396,7 +1396,7 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPreToolHookTransform : PreToolHookResponseVerdict
+public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1467,7 +1467,7 @@ public sealed class PreToolHookTransform
 public sealed partial class PostToolHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required PostToolHookResponseVerdict Verdict { get; set; }
+    public required IPostToolHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1478,12 +1478,12 @@ public sealed partial class PostToolHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(PostToolHookResponseVerdictJsonConverter))]
-public interface PostToolHookResponseVerdict;
+public interface IPostToolHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="PostToolHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IPostToolHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<PostToolHookResponseVerdict>
+internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IPostToolHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PostToolHookResponseVerdictJsonConverter" /> class.
@@ -1504,7 +1504,7 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictPostToolHookTransform : PostToolHookResponseVerdict
+public sealed class TransformVerdictPostToolHookTransform : IPostToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1575,7 +1575,7 @@ public sealed class PostToolHookTransform
 public sealed partial class OutputHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required OutputHookResponseVerdict Verdict { get; set; }
+    public required IOutputHookResponseVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1586,12 +1586,12 @@ public sealed partial class OutputHookResponse
 /// Discriminated union selected by the <c>decision</c> property.
 /// </summary>
 [JsonConverter(typeof(OutputHookResponseVerdictJsonConverter))]
-public interface OutputHookResponseVerdict;
+public interface IOutputHookResponseVerdict;
 
 /// <summary>
-/// JSON converter for the <see cref="OutputHookResponseVerdict" /> discriminated union.
+/// JSON converter for the <see cref="IOutputHookResponseVerdict" /> discriminated union.
 /// </summary>
-internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<OutputHookResponseVerdict>
+internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnionJsonConverter<IOutputHookResponseVerdict>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="OutputHookResponseVerdictJsonConverter" /> class.
@@ -1612,7 +1612,7 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransformVerdictOutputHookTransform : OutputHookResponseVerdict
+public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1683,7 +1683,7 @@ public sealed class OutputHookTransform
 public sealed partial class AgentShutdownHookResponse
 {
     [JsonPropertyName("verdict")]
-    public required NonTransformVerdict Verdict { get; set; }
+    public required INonTransformVerdict Verdict { get; set; }
 
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1710,7 +1710,7 @@ public sealed partial class ApprovalRequest
     /// </summary>
     [JsonPropertyName("context")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public AgentContext? Context { get; set; }
+    public IAgentContext? Context { get; set; }
 }
 
 /// <summary>
@@ -1747,12 +1747,12 @@ public sealed class LiftableDeny
 /// metadata and optional namespaced extensions.
 /// </summary>
 [JsonConverter(typeof(AgentContextJsonConverter))]
-public interface AgentContext;
+public interface IAgentContext;
 
 /// <summary>
-/// JSON converter for the <see cref="AgentContext" /> discriminated union.
+/// JSON converter for the <see cref="IAgentContext" /> discriminated union.
 /// </summary>
-internal sealed class AgentContextJsonConverter : DiscriminatedUnionJsonConverter<AgentContext>
+internal sealed class AgentContextJsonConverter : DiscriminatedUnionJsonConverter<IAgentContext>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentContextJsonConverter" /> class.
@@ -1777,7 +1777,7 @@ internal sealed class AgentContextJsonConverter : DiscriminatedUnionJsonConverte
 /// <summary>
 /// The request at agent_startup: agent_init is required (§4.2).
 /// </summary>
-public sealed class AgentStartupContext : AgentContext
+public sealed class AgentStartupContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -1842,7 +1842,7 @@ public sealed class AgentStartupContext : AgentContext
 /// <summary>
 /// The request at input: input is required (§4.2).
 /// </summary>
-public sealed class InputContext : AgentContext
+public sealed class InputContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -1905,7 +1905,7 @@ public sealed class InputContext : AgentContext
 /// <summary>
 /// The request at pre_model_call: model and messages are required (§4.2).
 /// </summary>
-public sealed class PreModelCallContext : AgentContext
+public sealed class PreModelCallContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -1981,7 +1981,7 @@ public sealed class PreModelCallContext : AgentContext
 /// <summary>
 /// The request at post_model_call: model and response are required (§4.2).
 /// </summary>
-public sealed class PostModelCallContext : AgentContext
+public sealed class PostModelCallContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -2057,7 +2057,7 @@ public sealed class PostModelCallContext : AgentContext
 /// <summary>
 /// The request at pre_tool_call: tool_call is required (§4.2).
 /// </summary>
-public sealed class PreToolCallContext : AgentContext
+public sealed class PreToolCallContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -2122,7 +2122,7 @@ public sealed class PreToolCallContext : AgentContext
 /// <summary>
 /// The request at post_tool_call: tool_call and tool_result are required (§4.2).
 /// </summary>
-public sealed class PostToolCallContext : AgentContext
+public sealed class PostToolCallContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -2190,7 +2190,7 @@ public sealed class PostToolCallContext : AgentContext
 /// <summary>
 /// The request at output: output is required (§4.2).
 /// </summary>
-public sealed class OutputContext : AgentContext
+public sealed class OutputContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -2253,7 +2253,7 @@ public sealed class OutputContext : AgentContext
 /// <summary>
 /// The request at agent_shutdown: summary is required (§4.2).
 /// </summary>
-public sealed class AgentShutdownContext : AgentContext
+public sealed class AgentShutdownContext : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -2620,7 +2620,7 @@ public sealed class HostDeclaration
     /// </summary>
     [JsonPropertyName("surface")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Surface? Surface { get; set; }
+    public ISurface? Surface { get; set; }
 
     /// <summary>
     /// Host-specific extras, kept verbatim and never read by the loader. Keys
@@ -2861,12 +2861,12 @@ public sealed class Host
 /// The declared surface (§13.1) in file form, by output posture.
 /// </summary>
 [JsonConverter(typeof(SurfaceJsonConverter))]
-public interface Surface;
+public interface ISurface;
 
 /// <summary>
-/// JSON converter for the <see cref="Surface" /> discriminated union.
+/// JSON converter for the <see cref="ISurface" /> discriminated union.
 /// </summary>
-internal sealed class SurfaceJsonConverter : DiscriminatedUnionJsonConverter<Surface>
+internal sealed class SurfaceJsonConverter : DiscriminatedUnionJsonConverter<ISurface>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="SurfaceJsonConverter" /> class.
@@ -2887,7 +2887,7 @@ internal sealed class SurfaceJsonConverter : DiscriminatedUnionJsonConverter<Sur
 /// exposure_bound is absent.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class BufferedSurface : Surface
+public sealed class BufferedSurface : ISurface
 {
     /// <summary>
     /// Points the host emits; always includes agent_startup, input, output and
@@ -2978,7 +2978,7 @@ public sealed class UnanimousSupport
 /// written as false and exposure_bound is present.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class UnbufferedSurface : Surface
+public sealed class UnbufferedSurface : ISurface
 {
     /// <summary>
     /// Points the host emits; always includes agent_startup, input, output and
@@ -3019,12 +3019,12 @@ public sealed class UnbufferedSurface : Surface
 /// What the resolver returns (§9).
 /// </summary>
 [JsonConverter(typeof(ApprovalResolutionJsonConverter))]
-public interface ApprovalResolution;
+public interface IApprovalResolution;
 
 /// <summary>
-/// JSON converter for the <see cref="ApprovalResolution" /> discriminated union.
+/// JSON converter for the <see cref="IApprovalResolution" /> discriminated union.
 /// </summary>
-internal sealed class ApprovalResolutionJsonConverter : DiscriminatedUnionJsonConverter<ApprovalResolution>
+internal sealed class ApprovalResolutionJsonConverter : DiscriminatedUnionJsonConverter<IApprovalResolution>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ApprovalResolutionJsonConverter" /> class.
@@ -3045,7 +3045,7 @@ internal sealed class ApprovalResolutionJsonConverter : DiscriminatedUnionJsonCo
 /// approve: the resolver lifts the deny with an allow verdict.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class ApproveResolution : ApprovalResolution
+public sealed class ApproveResolution : IApprovalResolution
 {
     /// <summary>
     /// MUST equal the request's context_identity byte for byte (echo rule, §9);
@@ -3074,7 +3074,7 @@ public sealed class ApproveResolution : ApprovalResolution
 /// reject: the resolver keeps a deny.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class RejectResolution : ApprovalResolution
+public sealed class RejectResolution : IApprovalResolution
 {
     /// <summary>
     /// MUST equal the request's context_identity byte for byte (echo rule, §9);
@@ -3103,7 +3103,7 @@ public sealed class RejectResolution : ApprovalResolution
 /// unresolved: no decision; the deny stands and no verdict is carried.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class UnresolvedResolution : ApprovalResolution
+public sealed class UnresolvedResolution : IApprovalResolution
 {
     /// <summary>
     /// MUST equal the request's context_identity byte for byte (echo rule, §9);

@@ -108,7 +108,7 @@ null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses
 null where the wire contract permits it. Optional literal properties validate
 their value when present while remaining omittable. Component overrides also
 preserve literal wire values, arbitrary JSON, and 64-bit `safeint` integers (`long`). Raw
-`@alloy-js/csharp` components supply discriminated-union interfaces/converters,
+`@alloy-js/csharp` components supply `I`-prefixed discriminated-union interfaces/converters,
 dictionary models and extension-data members not covered by the framework.
 `enum-contract.tsx` emits all contract enums, their `{Enum}Extensions` wire helpers
 (`ToWire` / `TryParseWire`), and their `{Enum}JsonConverter` types into `Enums.g.cs`,
@@ -116,12 +116,12 @@ keeping `Models.g.cs` focused on models and discriminated unions.
 `json-components.tsx` shares converter declarations, converter attributes and
 dictionary initializers between enum and union emission.
 `operation-handler.tsx` maps the logical operations below to methods on
-`IInterceptor` and `IApprovalResolver`, named `On<Operation>Async` (for example,
-`OnPreToolCallAsync` and `OnResolveAsync`). Each accepts its typed request and
+`IInterceptor` and `IApprovalResolver`: hooks use `On<Operation>Async` (for example,
+`OnPreToolCallAsync`), while approval uses `ResolveAsync`. Each accepts its typed request and
 an optional cancellation token and returns a `Task` of the declared response.
 The pairings come from TypeSpec operations; no runtime dispatcher is generated.
-`point-metadata.tsx` derives per-point metadata (`InterceptionPoints`,
-`InterceptionPointMetadata`, and `TransformTarget` in `Points.g.cs`) from
+`point-metadata.tsx` derives per-point metadata (`InterceptionPointMetadata`,
+including its static lookups, and `TransformTarget` in `Points.g.cs`) from
 `InterceptionPoint`, `Interceptor`, and each hook's request and response models
 by convention—mapping each point to its wire name, request/response schemas and
 contract types, and transform target path, failing generation on missing,

@@ -23,7 +23,7 @@ public sealed class DeclarationTests
     {
         var configs = new List<JsonNode?>();
         var fromJson = HookEmitter.FromDeclaration(Document, Registry(configs));
-        var fromType = HookEmitter.FromDeclaration(ContractSerializer.Deserialize<Draft.HostDeclaration>(JsonNode.Parse(Document)), Registry());
+        var fromType = HookEmitter.FromDeclaration(HookSerializer.Deserialize<Draft.HostDeclaration>(JsonNode.Parse(Document)), Registry());
 
         Assert.Equal("public", (string?)configs.Single()!["permitted_collection"]);
         foreach (var emitter in new[] { fromJson, fromType })
@@ -431,7 +431,7 @@ public sealed class DeclarationTests
 
     private sealed class TypedApprove : Draft.IApprovalResolver
     {
-        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.IApprovalResolution> ResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(request.Approve("operator_approved"));
     }
 

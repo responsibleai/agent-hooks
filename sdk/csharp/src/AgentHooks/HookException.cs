@@ -1,9 +1,11 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using Draft = AgentHooks.Contracts.Draft;
+
 namespace AgentHooks;
 
 /// <summary>A reserved <c>host_error:*</c> failure (spec §11) carrying a payload-free detail.</summary>
-/// <param name="reason">The reserved <c>host_error:*</c> reason identifier (see <see cref="HostErrors" />).</param>
+/// <param name="reason">The reserved <c>host_error:*</c> reason identifier (see <see cref="Draft.HostErrorReason" />).</param>
 /// <param name="detail">Optional payload-free detail describing the failure.</param>
 /// <remarks>
 /// When thrown by a custom <see cref="IdentityProvider" />, <see cref="HookEmitter" /> maps <see cref="Reason" />
@@ -20,7 +22,7 @@ public sealed class HookException(string reason, string? detail = null)
 }
 
 /// <summary>The reserved host-synthesized reason and warning identifiers of spec §11 and §6.3.1.</summary>
-public static class HostErrors
+internal static class HostErrors
 {
     /// <summary>The candidate request failed schema, Unicode, or I-JSON validation, or identity computation failed.</summary>
     public const string ContextInvalid = "host_error:context_invalid";

@@ -5,7 +5,6 @@
   "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {

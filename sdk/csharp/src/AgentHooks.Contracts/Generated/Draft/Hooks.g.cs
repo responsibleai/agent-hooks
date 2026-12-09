@@ -175,7 +175,7 @@ public interface IApprovalResolver
     /// <param name="request">The approval request describing the liftable deny and presented context.</param>
     /// <param name="cancellationToken">A token that signals the operation should be canceled.</param>
     /// <returns>
-    /// A task that resolves to the <see cref="ApprovalResolution" />.
+    /// A task that resolves to the <see cref="IApprovalResolution" />.
     /// </returns>
-    Task<ApprovalResolution> OnResolveAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
+    Task<IApprovalResolution> ResolveAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
 }

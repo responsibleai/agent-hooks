@@ -2,6 +2,7 @@
   "id": "AH-CTK-140",
   "title": "§7.7.3: records.max_buffered at the bound (2^53 - 1) loads and the resolved form canonicalises on every path",
   "spec_clause": "7.7.3, 7.7.7, 4.4",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

@@ -2,6 +2,7 @@
   "id": "AH-CTK-111",
   "title": "incremental mediation: a terminating deny withholds the unreleased remainder — the denied segment and every chunk behind it, harmless or not — while the prefix released under covering verdicts stays released (§12.1 exception items 1–2; with the watermark-gated bound a permitted segment is released on its verdict, so the withheld-but-permitted clause of item 2 is structurally empty here and is exercised on the durable side by AH-CTK-113)",
   "spec_clause": "12.1, 12.1a",
+  "introduced_in": "draft",
   "part": "streaming/incremental",
   "capabilities": [
     "model_calls",
