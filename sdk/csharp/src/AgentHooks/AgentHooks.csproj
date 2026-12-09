@@ -11,7 +11,6 @@
   <ItemGroup>
     <!-- Ship the generated contracts inside this package: it is the SDK's only nupkg. -->
     <ProjectReference Include="../AgentHooks.Contracts/AgentHooks.Contracts.csproj" PrivateAssets="all" />
-    <PackageReference Include="JsonSchema.Net" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
     <EmbeddedResource Include="../../../../spec/draft/schema/generated/*.json"
                       LogicalName="AgentHooks.Schemas.%(Filename)%(Extension)" />

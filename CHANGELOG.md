@@ -6,6 +6,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- C#: `ResponsibleAI.AgentHooks` no longer depends on JsonSchema.Net; schema
+  validation uses a built-in validator for the JSON Schema 2020-12 keywords the
+  generated schemas use. Validation outcomes are unchanged; diagnostic message
+  wording may differ.
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
   Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.

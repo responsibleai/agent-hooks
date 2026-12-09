@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Json.Schema;
 
 namespace AgentHooks;
 
@@ -10,31 +9,20 @@ namespace AgentHooks;
 internal static class Schemas
 {
     private const string Prefix = "AgentHooks.Schemas.";
-    private static readonly EvaluationOptions Flag = new() { RequireFormatValidation = true };
-    private static readonly EvaluationOptions List = new() { RequireFormatValidation = true, OutputFormat = OutputFormat.List };
-
-    // Built together against a private registry so cross-document $refs resolve without mutating SchemaRegistry.Global.
-    private static readonly Lazy<IReadOnlyDictionary<string, JsonSchema>> All = new(() =>
-    {
-        var options = new BuildOptions { SchemaRegistry = new SchemaRegistry() };
-        return typeof(Schemas).Assembly.GetManifestResourceNames()
-            .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal))
-            .Select(n => n[Prefix.Length..^".json".Length])
-            .ToDictionary(n => n, n => JsonSchema.FromText(ReadText(n), options), StringComparer.Ordinal);
-    });
-
     private static readonly Lazy<IReadOnlyDictionary<string, JsonObject>> Documents = new(() =>
         typeof(Schemas).Assembly.GetManifestResourceNames()
             .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal))
             .Select(n => n[Prefix.Length..^".json".Length])
-            .ToDictionary(n => n, n => JsonNode.Parse(ReadText(n))!.AsObject(), StringComparer.Ordinal));
+            .ToDictionary(n => n, n => SchemaValidator.Materialize(JsonNode.Parse(ReadText(n))!.AsObject()), StringComparer.Ordinal));
+
+    private static readonly Lazy<SchemaValidator> Validator = new(() => new SchemaValidator(Documents.Value.Values));
 
     /// <summary>True when <paramref name="value"/> satisfies the schema generated for the TypeSpec model <paramref name="schema"/>.</summary>
     internal static bool IsValid(JsonNode? value, string schema) => IsValid(HookSerializer.Element(value), schema);
 
     /// <summary>True when <paramref name="value"/> satisfies the schema generated for the TypeSpec model <paramref name="schema"/>.</summary>
     internal static bool IsValid(JsonElement value, string schema) =>
-        Load(schema).Evaluate(value, Flag).IsValid;
+        Validator.Value.Validate(value, Load(schema), null);
 
     /// <summary>The failing instance locations and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Message)> Errors(JsonNode? value, string schema) =>
@@ -51,13 +39,9 @@ internal static class Schemas
     /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonElement value, string schema)
     {
-        var result = Load(schema).Evaluate(value, List);
-        if (result.IsValid) return [];
-        return (result.Details ?? [])
-            .Where(d => d.Errors is { Count: > 0 })
-            .SelectMany(d => d.Errors!.Select(kvp => (d.InstanceLocation.ToString(), kvp.Key, kvp.Value)))
-            .Distinct()
-            .ToList();
+        var errors = new List<SchemaValidator.Error>();
+        if (Validator.Value.Validate(value, Load(schema), errors)) return [];
+        return errors.Select(e => (e.Pointer, e.Keyword, e.Message)).Distinct().ToList();
     }
 
     /// <summary>
@@ -146,6 +130,6 @@ internal static class Schemas
         return reader.ReadToEnd();
     }
 
-    private static JsonSchema Load(string schema) =>
-        All.Value.TryGetValue(schema, out var loaded) ? loaded : throw new InvalidOperationException($"Missing generated schema: {schema}.");
+    private static JsonObject Load(string schema) =>
+        Documents.Value.TryGetValue(schema, out var loaded) ? loaded : throw new InvalidOperationException($"Missing generated schema: {schema}.");
 }

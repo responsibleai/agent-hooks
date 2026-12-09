@@ -118,4 +118,34 @@ public sealed class SchemasTests
         Assert.False(Schemas.IsValid(invalidContext, nameof(Draft.ApprovalRequest)));
         Assert.Contains(Schemas.Errors(invalidContext, nameof(Draft.ApprovalRequest)), e => e.Pointer.StartsWith("/context", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void PatternEndAnchorRejectsTrailingNewline()
+    {
+        JsonObject Response(string extension) => new()
+        {
+            ["verdict"] = new JsonObject { ["decision"] = "allow" },
+            ["extensions"] = new JsonObject { [extension] = 1 },
+        };
+        Assert.True(Schemas.IsValid(Response("acme"), nameof(Draft.PreToolHookResponse)));
+        Assert.False(Schemas.IsValid(Response("acme\n"), nameof(Draft.PreToolHookResponse)));
+    }
+
+    [Theory]
+    [InlineData("2026-02-30T00:00:00Z")]
+    [InlineData("2026-01-01T24:00:00Z")]
+    [InlineData("2026-01-01 00:00:00Z")]
+    public void DateTimeFormatRejectsImpossibleOrMalformedValues(string timestamp)
+    {
+        var request = ValidPreToolCallRequest();
+        request["timestamp"] = timestamp;
+        Assert.Contains(Schemas.DetailedErrors(request, nameof(Draft.PreToolCallRequest)), e => e.Pointer == "/timestamp" && e.Keyword == "format");
+    }
+
+    [Fact]
+    public void UnsupportedKeywordFailsLoudly()
+    {
+        var schema = new JsonObject { ["properties"] = new JsonObject { ["a"] = new JsonObject { ["dependentSchemas"] = new JsonObject() } } };
+        Assert.Throws<NotSupportedException>(() => new SchemaValidator([schema]));
+    }
 }
