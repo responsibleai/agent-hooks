@@ -11,7 +11,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 
 const ID_BASE = "https://responsibleai.github.io/agent-hooks/schema/";
 
@@ -49,6 +49,10 @@ export function specPages(root: string): SpecPage[] {
     if (!match) throw new Error(`${id}: the specification text must start with an H1`);
     return { id, title: match[1], body: match[2] };
   };
+  const releasePage = (id: string, version: string): SpecPage => {
+    const grammar = posix.relative(id, `schema/v${version}/path-grammar.abnf`);
+    return page(id, read(version).replaceAll("](schema/path-grammar.abnf)", `](${grammar})`));
+  };
   const versions = releasedVersions(root);
   if (versions.length === 0) throw new Error("spec/ has no released MAJOR.MINOR folder");
   // The draft links to source files beside it; point them at the published pages.
@@ -57,8 +61,8 @@ export function specPages(root: string): SpecPage[] {
     .replaceAll("](REFERENCE.md)", "](reference/)")
     .replaceAll("](schema/path-grammar.abnf)", "](../../schema/draft/path-grammar.abnf)");
   return [
-    page("spec", read(versions[0])),
-    ...versions.map((version) => page(`spec/${version}`, read(version))),
+    releasePage("spec", versions[0]),
+    ...versions.map((version) => releasePage(`spec/${version}`, version)),
     page("spec/draft", draft),
     page(
       "spec/draft/reference",
