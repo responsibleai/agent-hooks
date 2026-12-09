@@ -71,6 +71,20 @@ public sealed class DeclarationTests
     }
 
     [Fact]
+    public void AnUnknownProfileDoesNotSkipProfileIndependentConsistencyChecks()
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        document["configuration"]!["composition"]!["profile"] = "a_future/profile";
+        var bindings = document["bindings"]!.AsArray();
+        bindings.Add(bindings[0]!.DeepClone());
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:inconsistent", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer == "/bindings/1/id");
+    }
+
+    [Fact]
     public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
     {
         var baseline = JsonNode.Parse(Document)!.AsObject();

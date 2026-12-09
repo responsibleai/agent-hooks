@@ -720,9 +720,9 @@ internal static class Declarations
         var profile = WireEnum.Parse<Draft.CompositionProfile>(profileRaw, Draft.CompositionProfileExtensions.TryParseWire);
         var profileWire = (profile ?? Draft.CompositionProfile.SequentialFirstDeny).ToWire();
         var knob = Knob(profile ?? Draft.CompositionProfile.SequentialFirstDeny);
-        // §4.5: an unknown profile is refused at step 7; step 6 cannot judge its knobs.
-        if (profileRaw is null || profile is not null)
-            CheckConsistency(doc, points, caps, buffered, profiles, composition, profileWire, knob, f);
+        // §4.5: an unknown profile is refused at step 6; step 5 still runs every check that does not depend on it.
+        var profileKnown = profileRaw is null || profile is not null;
+        CheckConsistency(doc, points, caps, buffered, profiles, composition, profileKnown ? profileWire : null, knob, f);
         f.Refuse("inconsistent");
 
         // §4.5: a value this version does not define, where the host cannot honour it.
@@ -830,7 +830,7 @@ internal static class Declarations
 
     private static void CheckConsistency(
         JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered, JsonObject? profiles,
-        JsonObject? composition, string profile, string? knob, Findings f)
+        JsonObject? composition, string? profile, string? knob, Findings f)
     {
         foreach (var point in Floor.Where(p => !points.Contains(p)))
             f.Bad("/surface/interception_points", $"the §3.2 floor requires {Points.Wire(point)}");
@@ -845,9 +845,11 @@ internal static class Declarations
             if (buffered) f.Bad("/surface/capabilities", "incremental_output requires buffered_output: false (see spec §12.1)");
             if (!model) f.Bad("/surface/capabilities", "incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
         }
-        foreach (var other in Knobs.Where(k => k != knob && composition?.ContainsKey(k) == true))
-            f.Bad("/configuration/composition/" + other, $"{profile} does not consult {other}; the member is refused, not cleared");
-        if (profiles is not null)
+        // Knob and support-list checks depend on a recognized profile; the rest are profile-independent.
+        if (profile is not null)
+            foreach (var other in Knobs.Where(k => k != knob && composition?.ContainsKey(k) == true))
+                f.Bad("/configuration/composition/" + other, $"{profile} does not consult {other}; the member is refused, not cleared");
+        if (profile is not null && profiles is not null)
         {
             if (profiles[profile] is not JsonObject support)
                 f.Bad("/configuration/composition/profile", $"{profile} is not in surface.profiles");
