@@ -13,7 +13,8 @@
     }
   },
   "scripts": {
-    "build": "alloy build"
+    "build": "alloy build",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@alloy-js/core": "0.27.0-dev.0",

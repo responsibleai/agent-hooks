@@ -7,12 +7,10 @@ import { fileURLToPath } from "node:url";
 import { createTester } from "@typespec/compiler/testing";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 
-const tester = createTester(
-  resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
-  {
-    libraries: ["@agent-hooks/reference-docs", "@typespec/json-schema"],
-  },
-)
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../spec/scripts");
+const tester = createTester(projectRoot, {
+  libraries: ["@agent-hooks/reference-docs", "@typespec/json-schema"],
+})
   .importLibraries()
   .using("AgentHooks.Docs", "TypeSpec.JsonSchema");
 const emitter = tester.emit("@agent-hooks/reference-docs");
@@ -94,7 +92,7 @@ test("documents generic declarations, concrete envelopes, and inherited and nest
 
 test("reads augmented template categories without confusing another namespace's decorator", async () => {
   const collisionTester = createTester(
-    resolve(dirname(fileURLToPath(import.meta.url)), "../.."),
+    projectRoot,
     {
       libraries: ["@agent-hooks/reference-docs", "@typespec/json-schema"],
       features: ["auto-decorators"],

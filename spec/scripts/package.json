@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:reference": "pnpm --dir reference-docs run build",
+    "build:reference": "pnpm --filter @agent-hooks/reference-docs run build",
     "generate:reference": "pnpm run build:reference && tsx generate-reference.mts",
     "check:reference": "pnpm run build:reference && tsx generate-reference.mts --check",
-    "test:reference": "pnpm run build:reference && node --test reference-docs/test/*.test.mjs",
+    "test:reference": "pnpm run build:reference && pnpm --filter @agent-hooks/reference-docs run test",
     "cut": "tsx cut.ts",
     "test": "tsx --test *.test.ts",
     "typecheck:cut": "tsc -p tsconfig.cut.json",

@@ -42,7 +42,7 @@ The same declarations generate the [draft reference](../REFERENCE.md)
 via `pnpm run generate:reference`
 at the repository root. Add `@@category(AgentHooks.MyType, Categories.<member>)`
 to `spec/scripts/reference.tsp`, not to schema sources. The shared categories
-live in `spec/scripts/reference-docs/lib/main.tsp`. Every named project model,
+live in `emitters/reference-docs/lib/main.tsp`. Every named project model,
 enum, union, and scalar must have a category, including reusable and generic
 declarations. Anonymous shapes, concrete template instances, and imported
 library types are excluded. `pnpm run check:reference` validates completeness
