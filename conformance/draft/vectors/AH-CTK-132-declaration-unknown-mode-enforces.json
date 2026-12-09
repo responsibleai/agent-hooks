@@ -5,8 +5,7 @@
   "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
-    "host_declaration",
-    "model_calls"
+    "host_declaration"
   ],
   "host_declaration": {
     "spec": "agent-hooks/draft",
@@ -60,6 +59,13 @@
       {
         "interception_point": "input"
       }
+    ],
+    "interceptions_absent": [
+      "pre_model_call",
+      "post_model_call",
+      "pre_tool_call",
+      "post_tool_call",
+      "output"
     ],
     "records": [
       {
