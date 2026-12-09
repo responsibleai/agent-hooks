@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build:reference": "pnpm --filter @agent-hooks/reference-docs run build",
-    "generate:reference": "pnpm run build:reference && tsx generate-reference.mts",
-    "check:reference": "pnpm run build:reference && tsx generate-reference.mts --check",
+    "generate:reference": "pnpm run build:reference && tsp compile reference.tsp",
+    "check:reference": "pnpm run generate:reference && git diff --exit-code -- ../draft/REFERENCE.md",
     "test:reference": "pnpm run build:reference && pnpm --filter @agent-hooks/reference-docs run test",
     "cut": "tsx cut.ts",
     "test": "tsx --test *.test.ts",

@@ -449,7 +449,7 @@ model AgentShutdownContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -504,7 +504,7 @@ model AgentShutdownRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -576,7 +576,7 @@ model AgentStartupContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -631,7 +631,7 @@ model AgentStartupRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -693,7 +693,7 @@ model ContextMetadata {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -730,7 +730,7 @@ model HooksRequest<TPoint extends InterceptionPoint = InterceptionPoint> {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -797,7 +797,7 @@ model InputContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -852,7 +852,7 @@ model InputRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -999,7 +999,7 @@ model OutputContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1054,7 +1054,7 @@ model OutputRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1123,7 +1123,7 @@ model PostModelCallContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1194,7 +1194,7 @@ model PostModelCallRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1281,7 +1281,7 @@ model PostToolCallContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1344,7 +1344,7 @@ model PostToolCallRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1437,7 +1437,7 @@ model PreModelCallContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1504,7 +1504,7 @@ model PreModelCallRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1578,7 +1578,7 @@ model PreToolCallContext {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -1633,7 +1633,7 @@ model PreToolCallRequest {
 #### `spec`
 
 This version's wire string (§4.1). A released version's contexts
-carry that version's own string, agent-hooks/<major>.<minor>.
+carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
 
 Type: `"agent-hooks/draft"`.
 
@@ -2187,7 +2187,7 @@ Additional entries: `never`.
 
 #### `value`
 
-Type: `ToolResult.value`.
+Type: `unknown`.
 
 <a id="agenthooks-premodelhookresponse"></a>
 
@@ -2228,7 +2228,7 @@ Additional entries: `never`.
 
 #### `messages`
 
-Type: `PreModelCallRequest.messages`.
+Type: [`Message`](#agenthooks-message)[].
 
 <a id="agenthooks-pretoolhookresponse"></a>
 
@@ -2269,7 +2269,7 @@ Additional entries: `never`.
 
 #### `args`
 
-Type: `ToolCall.args`.
+Type: [`JsonObject`](#agenthooks-jsonobject).
 
 <a id="reference-verdicts"></a>
 
@@ -2448,7 +2448,7 @@ Additional entries: `never`.
 
 #### `artefact?`
 
-Content address (sha256:<hex>) or URI of an offline-verifiable proof.
+Content address (sha256:&lt;hex&gt;) or URI of an offline-verifiable proof.
 
 Type: `string`.
 

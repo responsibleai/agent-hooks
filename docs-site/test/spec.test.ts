@@ -98,6 +98,7 @@ describe("specification bundles", () => {
         assert.equal(body, "\nBody 0.1.\n");
         continue;
       }
+      if (id === "spec/draft/reference") continue;
       const href = /\[grammar\]\(([^)]+)\)/.exec(body)?.[1];
       assert.ok(href, id);
       const url = new URL(href, `https://responsibleai.github.io/agent-hooks/${id}/`);

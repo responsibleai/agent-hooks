@@ -112,8 +112,10 @@ def walk(root: Path) -> list[Path]:
         # their dependencies in place.
         folder = Path(dirpath)
         if (
-            folder.is_relative_to(root / "scripts") or folder == root / "draft"
-        ) and "node_modules" in dirnames:
+            folder.parent.name == "spec"
+            and folder.name in ("scripts", "draft")
+            and "node_modules" in dirnames
+        ):
             dirnames.remove("node_modules")
         for name in sorted(dirnames) + sorted(filenames):
             entries.append(Path(dirpath) / name)

@@ -263,6 +263,7 @@ test("keeps literal backticks and HTML metacharacters intact in source, examples
   const { outputs } = await emitter.compile(`
     @example(#{ text: "\`\`\`" })
     model Literal {
+      /** Wire string agent-hooks/<major>.<minor> or \`<kept>\`. */
       @pattern("^\`<a|b>&\`$")
       pattern?: string;
       text: "\`\`\`";
@@ -277,4 +278,19 @@ test("keeps literal backticks and HTML metacharacters intact in source, examples
   const { code } = await processor.render(source);
   assert.ok(code.includes('<code>^`&#x3C;a|b>&#x26;`$</code>'));
   assert.ok(code.includes('<code>"```"</code>'));
+  assert.ok(code.includes("agent-hooks/&#x3C;major>.&#x3C;minor> or <code>&#x3C;kept></code>."));
+});
+
+test("resolves model-property references to their underlying linked types", async () => {
+  const { outputs } = await emitter.compile(`
+    model Item { id: string; }
+    model Request { items: Item[]; }
+    model Transform { items: Request.items; }
+    @@category(Item, Categories.Common);
+    @@category(Request, Categories.Requests);
+    @@category(Transform, Categories.Responses);
+  `);
+  const page = outputs["REFERENCE.md"];
+  assert.match(page, /model Transform \{ items: Request\.items; \}/);
+  assert.match(page, /### `Transform`[\s\S]*#### `items`\n\nType: \[`Item`\]\(#item\)\[\]\./);
 });

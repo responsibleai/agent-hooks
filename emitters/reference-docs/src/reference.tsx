@@ -80,7 +80,12 @@ export function Reference(props: ReferenceProps) {
       .join("\n");
     return [getSummary(program, type), getDoc(program, type) ?? content]
       .filter((value): value is string => Boolean(value))
-      .join("\n\n");
+      .join("\n\n")
+      .replace(/`[^`]*`|<[A-Za-z][^>]*>/g, (match) =>
+        match.startsWith("`")
+          ? match
+          : match.replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+      );
   }
 
   function typeExpression(type: Type, active = new Set<Type>()): Children {
@@ -136,6 +141,8 @@ export function Reference(props: ReferenceProps) {
           );
         return code`{ ${<For each={properties} joiner="; ">{(property) => property}</For>} }`;
       }
+      case "ModelProperty":
+        return typeExpression(type.type, active);
       case "EnumMember":
         return declarations.has(type.enum) ? (
           <md.Link refkey={refkey(type.enum)} title={`\`${name}\``} />
