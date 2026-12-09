@@ -27,7 +27,7 @@ It adds four further rules:
 - An interim rule that interceptors MUST NOT rely on anything the advertised
   `spec` version does not define.
 - The host-declaration loader no longer refuses unknown members, so no pipeline step produces `declaration_error:unknown_field`; the code itself stays in the code set.
-- An explicit statement that unknown members are outside the §10.1 identity.
+- An explicit statement of where unknown members sit relative to the §10.1 identity: outside it at levels the §10.2 projection whitelists, hashed when nested in a member included whole.
 
 Config-time version and capability negotiation, which replaces the interim
 rule, is future work.
@@ -178,8 +178,9 @@ form (§7.7.3) contains only known members.
 - Known members keep every type, pattern, range and required-member
   constraint. An unknown member never substitutes for a missing required one.
 - §4.3 I-JSON value domain and duplicate-member prohibition, at every depth.
-- §10.1 context identity: unknown request members are outside the §10.2
-  projection and so outside the identity hash.
+- §10.1 context identity: unknown request members at the payload root or
+  inside a §10.2 subfield whitelist are outside the hash; those nested in a
+  member included whole (`messages`, `tool_call.args`) are hashed.
 - Payload-free records and the resolved declaration exclude unknown members.
 - `extensions` grammar, reservations and ownership.
 - Emitter sealing (§7.7.7): no mutation after construction.
@@ -351,9 +352,10 @@ negotiation.
 - **Payload-free auditing is preserved.** Unknown members are not copied
   into records or the resolved declaration, so openness opens no new
   disclosure path.
-- **Identity and canonicalization are unchanged.** Unknown members are
-  outside the §10.1 hash, so a sender cannot perturb context identity by
-  adding members.
+- **Identity and canonicalization are unchanged.** Unknown members at
+  levels the §10.2 projection whitelists are outside the §10.1 hash;
+  unknown members nested in a member included whole (e.g. `messages`,
+  `tool_call.args`) are hashed, exactly as any content there already is.
 - **Resource bounds are unchanged.** I-JSON limits and duplicate-member
   rejection still apply at every depth.
 

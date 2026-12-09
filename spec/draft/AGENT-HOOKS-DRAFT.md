@@ -531,8 +531,11 @@ exists (P-333, Future work), this is the operator's responsibility.
   constraint; an unknown member never stands in for a missing required one.
 - §4.3's interoperable value domain and the prohibition on duplicate member
   names apply at every depth, unknown members included.
-- Unknown request members are outside the §10.1 context identity: the §10.2
-  projection covers only defined required and conditional members.
+- Unknown request members are outside the §10.1 context identity only
+  where the §10.2 projection selects members: at the payload root and
+  inside the projected subfield whitelists (e.g. `tool_call.{id,name,args}`).
+  A projected member included whole — such as `messages` or
+  `tool_call.args` — is hashed with any unknown members nested inside it.
 - Unknown members never enter the payload-free interception record beyond its
   §10.3 projection, nor the resolved host declaration (§7.7.3).
 - `extensions` (§4.4, §5.5) keeps its namespace grammar, reservations and
