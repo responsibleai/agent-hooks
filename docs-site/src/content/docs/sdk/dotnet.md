@@ -59,7 +59,7 @@ mutations never leak across bindings or back to the caller.
 `EmitResult<TRequest>` with four properties:
 
 - `Proceeds`: `true` when the guarded action may run (an `allow` or `transform`
-  verdict, or any emission in `Draft.Mode.EvaluateOnly`); `false` when the host
+  verdict, or any emission in `Draft.EnforcementMode.EvaluateOnly`); `false` when the host
   must block the action.
 - `Request`: the effective typed request after any enforced whole-target
   transforms (the original instance when unchanged). **Always consume
@@ -197,7 +197,7 @@ closed [interception points](../concepts/interception-points.md):
 - `OnPostModelCall` (`Draft.PostModelCallRequest` → `Draft.PostModelHookResponse`)
 - `OnPreToolCall` (`Draft.PreToolCallRequest` → `Draft.PreToolHookResponse`)
 - `OnPostToolCall` (`Draft.PostToolCallRequest` → `Draft.PostToolHookResponse`)
-- `OnOutput` (`Draft.OutputRequest` → `Draft.OutputHookResponse`)
+- `OnOutput` (`Draft.AgentOutputRequest` → `Draft.OutputHookResponse`)
 - `OnAgentShutdown` (`Draft.AgentShutdownRequest` → `Draft.AgentShutdownHookResponse`)
 
 Each handler has signature `(TRequest request, CancellationToken ct) => Task<TResponse>`
@@ -213,12 +213,12 @@ expose whole-target transform factories:
 | Interception point | Response type | Factories |
 | --- | --- | --- |
 | `agent_startup` | `Draft.AgentStartupHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)` |
-| `input` | `Draft.InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(Draft.Input)` |
-| `pre_model_call` | `Draft.PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(Draft.Message[])` |
-| `post_model_call` | `Draft.PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(Draft.Response)` |
+| `input` | `Draft.InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(Draft.AgentInput)` |
+| `pre_model_call` | `Draft.PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(Draft.ModelMessage[])` |
+| `post_model_call` | `Draft.PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(Draft.ModelResponse)` |
 | `pre_tool_call` | `Draft.PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(JsonObject)` |
 | `post_tool_call` | `Draft.PostToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformValue(JsonElement)` |
-| `output` | `Draft.OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(Draft.Output)` |
+| `output` | `Draft.OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(Draft.AgentOutput)` |
 | `agent_shutdown` | `Draft.AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
 
 Transforms in the draft specification replace the **whole target member**, not
@@ -397,7 +397,7 @@ Draft.PreToolHookResponse response = await guard.OnPreToolCallAsync(request);
 ## Composition, mode, timeouts, and failure posture
 
 `HookEmitterBuilder` defaults to the specification baseline:
-`Draft.Mode.Enforce`, `Draft.CompositionProfile.SequentialFirstDeny` with
+`Draft.EnforcementMode.Enforce`, `Draft.CompositionProfile.SequentialFirstDeny` with
 `Draft.OnApproval.Stop`, `Draft.ConflictResolution.Deny`, a 5-second timeout,
 `Draft.OnError.Deny`, and `Draft.ToolSeamHostError.Continue`.
 
@@ -406,7 +406,7 @@ var emitter = HookEmitter.CreateBuilder()
     .WithComposition(
         Draft.CompositionProfile.SequentialFirstDeny,
         onApproval: Draft.OnApproval.Resume)
-    .WithMode(Draft.Mode.Enforce)
+    .WithMode(Draft.EnforcementMode.Enforce)
     .WithTimeouts(
         interceptor: TimeSpan.FromSeconds(2),
         approvalResolver: TimeSpan.FromSeconds(30))
@@ -432,7 +432,7 @@ Key behaviors:
   (knob: `onTransformConflict` = `Deny` | `Approval`), and `ParallelUnanimous`
   (knob: `onDisagreement` = `Deny` | `Approval`). Each profile consults only
   its own knob.
-- **Enforcement mode (`WithMode`)**: In `Draft.Mode.EvaluateOnly`, transforms
+- **Enforcement mode (`WithMode`)**: In `Draft.EnforcementMode.EvaluateOnly`, transforms
   are still validated against the point's request schema, but they are not
   applied to `result.Request`, the approval seam is not consulted, and
   `result.Proceeds` is always `true`. The emitted `InterceptionRecord` records
@@ -508,7 +508,7 @@ var emitter = HookEmitter.CreateBuilder()
 - `WithApprovalResolver` accepts a `Draft.IApprovalResolver`, an inline
   `Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>>`
   delegate, or a raw `IRawApprovalResolver` (`ResolveAsync(JsonObject, CancellationToken)`).
-- The approval seam is consulted only in `Draft.Mode.Enforce` and never at
+- The approval seam is consulted only in `Draft.EnforcementMode.Enforce` and never at
   `Draft.InterceptionPoint.AgentShutdown`. With no resolver registered,
   liftable denies are enforced as plain denies (`result.Verdict.IsLiftable == true`).
 
@@ -561,11 +561,11 @@ document, a file on disk, or a typed `Draft.HostDeclaration` instance.
 
 ```csharp
 var surface = new HostSurface(
-    new HashSet<Draft.Capability>
+    new HashSet<Draft.SurfaceCapability>
     {
-        Draft.Capability.HostDeclaration,
-        Draft.Capability.ModelCalls,
-        Draft.Capability.ToolCalls,
+        Draft.SurfaceCapability.HostDeclaration,
+        Draft.SurfaceCapability.ModelCalls,
+        Draft.SurfaceCapability.ToolCalls,
     },
     Draft.ToolSeamHostError.Continue);
 

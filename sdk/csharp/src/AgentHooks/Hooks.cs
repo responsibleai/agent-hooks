@@ -133,8 +133,8 @@ public interface IHookInterceptor
 /// <summary>The raw wire-JSON approval resolver seam (§9): wire approval request in, wire approval resolution out.</summary>
 /// <remarks>
 /// Prefer implementing the generated typed <see cref="Draft.IApprovalResolver" /> interface for application code.
-/// Consulted only for liftable denies in <see cref="Draft.Mode.Enforce" /> mode, and never at
-/// <see cref="Draft.InterceptionPoint.AgentShutdown" /> or in <see cref="Draft.Mode.EvaluateOnly" /> mode. The
+/// Consulted only for liftable denies in <see cref="Draft.EnforcementMode.Enforce" /> mode, and never at
+/// <see cref="Draft.InterceptionPoint.AgentShutdown" /> or in <see cref="Draft.EnforcementMode.EvaluateOnly" /> mode. The
 /// returned resolution must echo the request's <c>context_identity</c> and satisfy the
 /// <see cref="Draft.IApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
 /// </remarks>
@@ -199,16 +199,16 @@ public sealed record ControlFailureNotice(
 /// The combined in-process verdict decided by an emission, preserving the untruncated <see cref="Message" /> and
 /// full wire <see cref="Raw" /> JSON before <see cref="Draft.InterceptionRecord" /> projection.
 /// </summary>
-/// <param name="Decision">The final decision (<see cref="Draft.Decision.Allow" />, <see cref="Draft.Decision.Deny" />, or <see cref="Draft.Decision.Transform" />).</param>
+/// <param name="Decision">The final decision (<see cref="Draft.VerdictDecision.Allow" />, <see cref="Draft.VerdictDecision.Deny" />, or <see cref="Draft.VerdictDecision.Transform" />).</param>
 /// <param name="Reason">Optional machine-readable reason identifier (including reserved <c>host_error:*</c> reasons).</param>
 /// <param name="Message">Optional untruncated human-readable message.</param>
 /// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="Draft.HostWarningReason.ControlFailed" /> when continued).</param>
 /// <param name="ResultLabels">Unioned result labels across permitting verdicts, or empty on a deny.</param>
 /// <param name="Evidence">Optional offline-verifiable evidence attached to the deciding verdict.</param>
-/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Draft.Decision.Deny" /> and an <c>approval</c> object is present.</param>
+/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Draft.VerdictDecision.Deny" /> and an <c>approval</c> object is present.</param>
 /// <param name="Raw">An immutable snapshot of the full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
 public sealed record HookVerdict(
-    Draft.Decision Decision,
+    Draft.VerdictDecision Decision,
     string? Reason,
     string? Message,
     IReadOnlyList<Draft.WarningProjection> Warnings,
@@ -219,7 +219,7 @@ public sealed record HookVerdict(
 
 /// <summary>The outcome of one emission at the wire JSON level.</summary>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">The effective wire request after any enforced whole-target transforms.</param>
@@ -230,7 +230,7 @@ public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict V
 /// <summary>The outcome of one typed emission; <see cref="Request" /> is what the guarded action must consume.</summary>
 /// <typeparam name="TRequest">The generated draft request contract type.</typeparam>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">

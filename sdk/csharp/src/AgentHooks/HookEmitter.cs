@@ -6,7 +6,7 @@ using System.Globalization;
 using Draft = AgentHooks.Contracts.Draft;
 using static AgentHooks.Contracts.Draft.CompositionProfileExtensions;
 using static AgentHooks.Contracts.Draft.ConflictResolutionExtensions;
-using static AgentHooks.Contracts.Draft.ModeExtensions;
+using static AgentHooks.Contracts.Draft.EnforcementModeExtensions;
 using static AgentHooks.Contracts.Draft.OnApprovalExtensions;
 
 namespace AgentHooks;
@@ -28,7 +28,7 @@ namespace AgentHooks;
 /// </para>
 /// <para>
 /// Whole-target transforms are validated in both modes and applied to the effective request only in
-/// <see cref="Draft.Mode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
+/// <see cref="Draft.EnforcementMode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
 /// audit delivery never disrupts emission.
 /// </para>
 /// </remarks>
@@ -90,7 +90,7 @@ public sealed partial class HookEmitter
     public static HookEmitterBuilder CreateBuilder() => new();
 
     /// <summary>Gets the emitter's enforcement mode (§8).</summary>
-    public Draft.Mode Mode { get; }
+    public Draft.EnforcementMode Mode { get; }
 
     /// <summary>Gets the host's posture when a tool seam yields a host error (§7.7.3).</summary>
     public Draft.ToolSeamHostError ToolSeamPosture { get; }
@@ -171,7 +171,7 @@ public sealed partial class HookEmitter
         }
         outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken);
         var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, active.Length);
-        return new(Mode == Draft.Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
+        return new(Mode == Draft.EnforcementMode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
     }
 
     /// <summary>

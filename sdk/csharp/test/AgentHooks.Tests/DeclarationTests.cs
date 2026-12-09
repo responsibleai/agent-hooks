@@ -194,9 +194,9 @@ public sealed class DeclarationTests
           ]
         }
         """;
-        var surface = new HostSurface(new HashSet<Draft.Capability>
+        var surface = new HostSurface(new HashSet<Draft.SurfaceCapability>
         {
-            Draft.Capability.HostDeclaration, Draft.Capability.Streaming,
+            Draft.SurfaceCapability.HostDeclaration, Draft.SurfaceCapability.Streaming,
         });
         var registry = new HostRegistry(surface).AddKind("example.document_policy", binding =>
         {
@@ -229,8 +229,8 @@ public sealed class DeclarationTests
         var unbuffered = Assert.IsType<Draft.UnbufferedSurface>(typed.Surface);
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
-        typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
+        typed.Configuration.Mode = Draft.EnforcementMode.EvaluateOnly;
+        Assert.Equal(Draft.EnforcementMode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class DeclarationTests
         Assert.Equal(0, factoryCalls);
         Assert.Equal(1, validatorCalls);
         Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
-        Assert.Equal(Draft.Mode.Enforce, resolved.Configuration!.Mode);
+        Assert.Equal(Draft.EnforcementMode.Enforce, resolved.Configuration!.Mode);
         Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
         Assert.Equal(Draft.OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
         Assert.Equal(5000, resolved.Configuration.Timeouts!.InterceptorMs.Value);

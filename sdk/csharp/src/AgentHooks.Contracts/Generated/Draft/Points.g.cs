@@ -157,7 +157,7 @@ public sealed class InterceptionPointMetadata
         "output",
         "OutputRequest",
         "OutputHookResponse",
-        typeof(OutputRequest),
+        typeof(AgentOutputRequest),
         typeof(OutputHookResponse),
         new TransformTarget("output", ["output"])
     );

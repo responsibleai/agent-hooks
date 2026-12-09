@@ -8,7 +8,7 @@ namespace AgentHooks;
 
 /// <summary>Configures a <see cref="HookEmitter" />. Not thread-safe; the built emitter is immutable and thread-safe.</summary>
 /// <remarks>
-/// Defaults follow the draft specification: <see cref="Draft.Mode.Enforce" />,
+/// Defaults follow the draft specification: <see cref="Draft.EnforcementMode.Enforce" />,
 /// <see cref="Draft.CompositionProfile.SequentialFirstDeny" /> with <see cref="Draft.OnApproval.Stop" />,
 /// <see cref="Draft.ConflictResolution.Deny" />, <see cref="IdentityProvider.JcsSha256" />, a 5-second interceptor
 /// and resolver timeout, <see cref="Draft.OnError.Deny" />, and <see cref="Draft.ToolSeamHostError.Continue" />.
@@ -19,7 +19,7 @@ public sealed partial class HookEmitterBuilder
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<Draft.InterceptionPoint>? Points, TimeSpan? Timeout, Draft.OnError? OnError);
 
     internal readonly List<Binding> Bindings = [];
-    internal Draft.Mode Mode = Draft.Mode.Enforce;
+    internal Draft.EnforcementMode Mode = Draft.EnforcementMode.Enforce;
     internal Draft.CompositionProfile Profile = Draft.CompositionProfile.SequentialFirstDeny;
     internal Draft.OnApproval OnApproval = Draft.OnApproval.Stop;
     internal Draft.ConflictResolution OnTransformConflict = Draft.ConflictResolution.Deny;
@@ -136,7 +136,7 @@ public sealed partial class HookEmitterBuilder
     /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
-    public HookEmitterBuilder OnOutput(Func<Draft.OutputRequest, CancellationToken, Task<Draft.OutputHookResponse>> handler, BindingOptions? options = null) =>
+    public HookEmitterBuilder OnOutput(Func<Draft.AgentOutputRequest, CancellationToken, Task<Draft.OutputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.Output, handler, options);
 
     /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.AgentShutdown" />.</summary>
@@ -152,7 +152,7 @@ public sealed partial class HookEmitterBuilder
     /// <summary>Sets whether verdicts are enforced or evaluated and recorded only (§8).</summary>
     /// <param name="mode">The enforcement mode.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
-    public HookEmitterBuilder WithMode(Draft.Mode mode)
+    public HookEmitterBuilder WithMode(Draft.EnforcementMode mode)
     {
         Mode = mode;
         return this;

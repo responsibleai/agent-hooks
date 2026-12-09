@@ -3,7 +3,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.CapabilityExtensions;
+using static AgentHooks.Contracts.Draft.SurfaceCapabilityExtensions;
 using static AgentHooks.Contracts.Draft.OnErrorExtensions;
 using static AgentHooks.Contracts.Draft.ToolSeamHostErrorExtensions;
 
@@ -106,7 +106,7 @@ public static class Runner
     private static HookEmitterBuilder FromFields(JsonObject vector, Scripts scripts, HostSurface surface)
     {
         var builder = HookEmitter.CreateBuilder()
-            .WithMode(WireEnum.Parse<Draft.Mode>((string?)vector["mode"], Draft.ModeExtensions.TryParseWire) ?? Draft.Mode.Enforce)
+            .WithMode(WireEnum.Parse<Draft.EnforcementMode>((string?)vector["mode"], Draft.EnforcementModeExtensions.TryParseWire) ?? Draft.EnforcementMode.Enforce)
             .WithToolSeamPosture(surface.ToolSeamPosture);
         if (vector["composition"] is JsonObject c)
         {

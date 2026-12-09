@@ -142,7 +142,7 @@ without special test factories.
 - **Composition & mode:** `WithComposition` configures all four profiles
   (`SequentialFirstDeny`, `SequentialRunAll`, `ParallelStrictest`,
   `ParallelUnanimous`) and their knobs (`onApproval`, `onTransformConflict`,
-  `onDisagreement`). `WithMode(Draft.Mode.EvaluateOnly)` evaluates and records
+  `onDisagreement`). `WithMode(Draft.EnforcementMode.EvaluateOnly)` evaluates and records
   verdicts without blocking or applying transforms.
 - **Timeouts & failure posture:** The emitter enforces a 5000 ms default
   timeout (`WithTimeouts`, `BindingOptions.Timeout`). Failures map to reserved

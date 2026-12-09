@@ -6,8 +6,18 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): give generic generated types domain-specific names. Agent
+  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
+  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
+  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
+  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
+  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
+  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
+  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
+  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
+  schema names are unchanged.
 - Breaking (C#): rename generated types whose names collided with common .NET
-  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `TraceContext`, `Evidence` →
+  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
   `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
   `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
   references and recompile; JSON names and schema names are unchanged.
