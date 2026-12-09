@@ -81,7 +81,7 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
         // DateTimeOffset cannot represent every RFC 3339 offset or an instant just beyond its year range.
         // Keep the original text in WireTimestamp; this is only its DateTimeOffset API projection.
         utcTicks = Math.Clamp(utcTicks, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks);
-        value = new DateTimeOffset(new DateTime(utcTicks, DateTimeKind.Utc));
+        value = new DateTimeOffset(utcTicks, TimeSpan.Zero);
         return true;
     }
 
