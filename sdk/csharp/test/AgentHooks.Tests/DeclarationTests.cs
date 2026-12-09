@@ -50,6 +50,26 @@ public sealed class DeclarationTests
         Assert.Contains(error.Findings, f => f.Pointer == pointer);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    public void ExposureBoundIsRefusedUnlessOutputIsUnbuffered(bool? buffered, bool refused)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var surface = document["surface"]!.AsObject();
+        surface.Remove("buffered_output");
+        if (buffered is { } value) surface["buffered_output"] = value;
+        surface["exposure_bound"] = "one chunk";
+        surface["future_member"] = true;
+
+        var error = Record.Exception(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        // An unbuffered surface passes step 4; this host has no streaming capability, so step 6 refuses it instead.
+        var expected = refused ? "declaration_error:invalid_field" : "declaration_error:surface_unsupported";
+        Assert.Equal(expected, Assert.IsType<DeclarationException>(error).Code);
+    }
+
     [Fact]
     public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
     {

@@ -3090,7 +3090,8 @@ internal sealed class SurfaceJsonConverter : DiscriminatedUnionJsonConverter<ISu
 
 /// <summary>
 /// The surface of a host that buffers output (§12.1a), the default:
-/// exposure_bound is absent.
+/// exposure_bound is absent. An exposure_bound member is invalid here despite
+/// openness (§4.5, §7.7.4).
 /// </summary>
 public sealed class BufferedSurface : ISurface
 {

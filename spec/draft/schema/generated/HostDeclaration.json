@@ -358,7 +358,12 @@
                     "description": "§12.1a. false must be declared explicitly and requires exposure_bound."
                 }
             },
-            "description": "The surface of a host that buffers output (§12.1a), the default:\nexposure_bound is absent."
+            "description": "The surface of a host that buffers output (§12.1a), the default:\nexposure_bound is absent. An exposure_bound member is invalid here despite\nopenness (§4.5, §7.7.4).",
+            "not": {
+                "required": [
+                    "exposure_bound"
+                ]
+            }
         },
         "UnbufferedSurface": {
             "type": "object",

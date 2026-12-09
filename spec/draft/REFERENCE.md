@@ -3179,15 +3179,19 @@ Base type: `safeint`.
 ### `BufferedSurface`
 
 The surface of a host that buffers output (§12.1a), the default:
-exposure_bound is absent.
+exposure_bound is absent. An exposure_bound member is invalid here despite
+openness (§4.5, §7.7.4).
 
 ```typespec
+@extension("not", #{ required: #["exposure_bound"] })
 model BufferedSurface {
   ...SurfaceBase;
 
   buffered_output?: true = true;
 }
 ```
+
+not: `{"required":["exposure_bound"]}`
 
 #### `interception_points?`
 

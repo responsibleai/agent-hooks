@@ -113,3 +113,13 @@ test("unresolved resolution rejects any verdict member but keeps other unknown m
   const allow = await example("ApprovalResolution", "approve-allow");
   expectValidity("ApprovalResolution", { ...unresolved, verdict: allow.verdict }, false);
 });
+test("a buffered surface forbids exposure_bound but keeps other unknown members", async () => {
+  const declaration = await example("HostDeclaration", "document-policy");
+  const withSurface = (surface) => ({ ...declaration, surface: { ...declaration.surface, ...surface } });
+  expectValidity("HostDeclaration", withSurface({ future_member: { nested: true } }), true);
+  expectValidity("HostDeclaration", withSurface({ exposure_bound: "one chunk" }), false);
+  const { buffered_output, ...implicit } = declaration.surface;
+  expectValidity("HostDeclaration", { ...declaration, surface: { ...implicit, exposure_bound: "one chunk" } }, false);
+  expectValidity("HostDeclaration", withSurface({ buffered_output: false, exposure_bound: "one chunk" }), true);
+  expectValidity("HostDeclaration", withSurface({ buffered_output: false }), false);
+});
