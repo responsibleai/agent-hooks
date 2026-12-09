@@ -489,7 +489,8 @@ version they speak: a host MUST NOT emit an undefined `interception_point`
 | `failure.on_error` or a binding's `on_error` (§6.3.1, §7.7.5) | `deny`. |
 | `mode` (§8) | `enforce`. |
 | `on_disagreement`, `on_transform_conflict` (§7.2) | `deny`. |
-| `composition.profile`, `composition.on_approval` (§7.2), `posture.tool_seam_host_error`, a `surface` interception point or capability, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
+| `composition.profile`, `composition.on_approval` (§7.2), `posture.tool_seam_host_error`, a `surface` interception point or capability, a value in a defined profile's knob support list under `surface.profiles`, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
+| A `surface.profiles` key that is not a defined profile | Not a value: it is an unknown member, so it is ignored, never consulted, and dropped from the resolved declaration (§7.7.3). Its support lists are not checked. |
 | Descriptive values: message `role`, `input.role`, `summary.reason`, `response.finish_reason`, record members such as `resolved_by`, `substituted_for` or a §11 reason the reader does not know | Ignored or displayed verbatim; no control effect. |
 
 **Variant-selecting members.** `verdict.decision` (§5.1), approval resolution
@@ -1445,8 +1446,12 @@ default filled, composition knobs resolved exactly as §7.2 resolves
 them, `surface` filled from the host when absent, each binding's `at`,
 `timeout_ms` and `on_error` filled, `$schema` dropped, sets sorted (interception
 points in §3 lifecycle order, everything else lexically), bindings in
-document order, `host`, `id` and `extensions` verbatim, and every unknown
-member dropped (§4.5). Its RFC 8785
+document order, the defined `host` members (`name`, `version`)
+unchanged, `id`, top-level `extensions` and each binding's opaque
+`config` verbatim, `surface.profiles` (when stated) reduced to the
+defined profiles, each carrying only the support list of the knob it
+consults, and every other unknown member dropped at every level (§4.5).
+Its RFC 8785
 canonical JSON is the equivalence oracle of §7.7.7. The resolved form
 is the selected specification's shape. Under this draft,
 `failure.on_error` and each binding's `on_error` are filled (`deny`
@@ -1593,7 +1598,7 @@ the vocabulary of a synthesized deny on an emission that happened; a
 refused document happens before any emitter exists, so there is no
 context, record or verdict to carry a reason, and a load failure MUST
 NOT look like an emission result in an audit log. Refusal has its own
-namespace, `declaration_error:<class>`, with nine classes:
+namespace, `declaration_error:<class>`, with ten classes:
 
 | Class | Covers |
 | --- | --- |
@@ -1913,8 +1918,12 @@ not the verdict verbatim:
 - the `transform` member and every replacement payload are DROPPED, including
   nested input, messages, response, args, result value, and output content; the
   `decision: "transform"` is retained;
-- `evidence` is kept — it is an opaque offline pointer by design
-  (§5.3) and is bounded by the §5.3 size cap.
+- `evidence` is kept with its defined members (`artefact`,
+  `verification_pointers`) — it is an opaque offline pointer by design
+  (§5.3) and is bounded by the §5.3 size cap;
+- unknown members (§4.5) of the verdict, of each `warnings[]` entry and
+  of `evidence` are not carried into the record; the projection is built
+  from the defined members above.
 
 The projection guarantees: a record never contains target-derived
 content beyond what an interceptor deliberately placed in a bounded

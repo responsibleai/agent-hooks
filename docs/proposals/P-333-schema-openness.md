@@ -84,8 +84,10 @@ Non-goals:
 - Version or capability negotiation. This is deferred; see Future work.
 - Changing the meaning, type or constraints of any known member.
 - Changing `extensions` namespace rules, I-JSON/duplicate-member rules,
-  §10.1 identity/canonicalization, record projections, or emitter
-  sealing (§7.7.7).
+  §10.1 identity/canonicalization, the record projection rules for
+  defined members, or emitter sealing (§7.7.7). (§10.3 now states that
+  unknown verdict, warning and evidence members are not carried into
+  records.)
 - Released contracts (`spec/0.1`, `conformance/0.1`) are untouched.
 
 ## Specification
@@ -111,7 +113,8 @@ document, and MUST apply this fail-safe meaning:
 | `on_error` (failure block or binding) | `deny` |
 | `mode` | `enforce` |
 | `on_disagreement`, `on_transform_conflict` | `deny` |
-| `composition.profile`, `composition.on_approval`, `posture.tool_seam_host_error`, surface point or capability, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
+| `composition.profile`, `composition.on_approval`, `posture.tool_seam_host_error`, surface point or capability, a value in a defined profile's `surface.profiles` support list, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
+| A `surface.profiles` key that is not a defined profile | An unknown member: ignored, its lists never consulted, dropped from the resolved declaration |
 | Descriptive values (`role`, `summary.reason`, `finish_reason`, record reasons, `resolved_by`, …) | Ignored or displayed verbatim |
 
 Senders MUST still emit only values defined by the version they speak.
@@ -177,7 +180,10 @@ pipeline has one fewer step (§7.7.6 renumbered). The code
 its default applies, where previously the declaration failed to load. Defaults
 are chosen fail-safe (`on_error` defaults to deny, `mode` to enforce), so a
 typo costs configuration intent, not enforcement. The resolved declaration
-form (§7.7.3) contains only known members.
+form (§7.7.3) contains only known members: the defined `host` values
+unchanged, defined profiles with only the support list of the knob each
+consults, and unknown members dropped at every level outside the opaque
+binding `config` and top-level `extensions`.
 
 **What does not change.**
 
@@ -187,7 +193,9 @@ form (§7.7.3) contains only known members.
 - §10.1 context identity: unknown request members at the payload root or
   inside a §10.2 subfield whitelist are outside the hash; those nested in a
   member included whole (`messages`, `tool_call.args`) are hashed.
-- Payload-free records and the resolved declaration exclude unknown members.
+- Payload-free records exclude unknown verdict, warning and evidence
+  members (§10.3); the resolved declaration excludes unknown members
+  outside binding `config` and `extensions` (§7.7.3).
 - `extensions` grammar, reservations and ownership.
 - Emitter sealing (§7.7.7): no mutation after construction.
 
