@@ -3,12 +3,17 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ResponsibleAI.AgentHooks;
 
 // RFC 3339 date-times: UTC values serialize with "Z" rather than "+00:00".
 internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
 {
+    private static readonly Regex Rfc3339Pattern = new(
+        @"^(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})[Tt](?<hour>[0-9]{2}):(?<minute>[0-9]{2}):(?<second>[0-9]{2})(?:\.(?<fraction>[0-9]+))?(?<zone>[Zz]|[+-][0-9]{2}:[0-9]{2})\z",
+        RegexOptions.CultureInvariant);
+
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         return Parse(reader.TokenType == JsonTokenType.String ? reader.GetString() : null);
@@ -22,7 +27,63 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
     }
 
     internal static bool TryParse(string? text, out DateTimeOffset value) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+        TryParseRfc3339(text, out value);
+
+    private static bool TryParseRfc3339(string? text, out DateTimeOffset value)
+    {
+        value = default;
+        if (text is null) return false;
+        var match = Rfc3339Pattern.Match(text);
+        if (!match.Success) return false;
+
+        int Part(string name) => int.Parse(match.Groups[name].Value, CultureInfo.InvariantCulture);
+
+        var year = Part("year");
+        var month = Part("month");
+        var day = Part("day");
+        var hour = Part("hour");
+        var minute = Part("minute");
+        var second = Part("second");
+        if (year == 0 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)
+            || hour > 23 || minute > 59 || second > 60)
+            return false;
+
+        var zone = match.Groups["zone"].Value;
+        var offsetMinutes = 0;
+        if (zone is not ("Z" or "z"))
+        {
+            var zoneHour = int.Parse(zone.AsSpan(1, 2), CultureInfo.InvariantCulture);
+            var zoneMinute = int.Parse(zone.AsSpan(4, 2), CultureInfo.InvariantCulture);
+            if (zoneHour > 23 || zoneMinute > 59) return false;
+            offsetMinutes = (zoneHour * 60 + zoneMinute) * (zone[0] == '+' ? 1 : -1);
+        }
+
+        long fractionalTicks = 0;
+        var fraction = match.Groups["fraction"].Value;
+        for (var i = 0; i < Math.Min(fraction.Length, 7); i++)
+            fractionalTicks = fractionalTicks * 10 + fraction[i] - '0';
+        for (var i = fraction.Length; i < 7; i++)
+            fractionalTicks *= 10;
+
+        var local = new DateTime(year, month, day, hour, minute, Math.Min(second, 59), DateTimeKind.Unspecified)
+            .AddTicks(fractionalTicks);
+        var utcTicks = local.Ticks - (long)offsetMinutes * TimeSpan.TicksPerMinute;
+        if (second == 60)
+        {
+            if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks) return false;
+            var precedingUtcSecond = new DateTime(utcTicks, DateTimeKind.Utc);
+            if (precedingUtcSecond.Day != DateTime.DaysInMonth(precedingUtcSecond.Year, precedingUtcSecond.Month)
+                || precedingUtcSecond.Hour != 23 || precedingUtcSecond.Minute != 59 || precedingUtcSecond.Second != 59)
+                return false;
+            utcTicks += TimeSpan.TicksPerSecond;
+        }
+
+        // DateTimeOffset cannot represent every RFC 3339 offset or an instant just beyond its year range.
+        // Keep the original text in WireTimestamp; this is only its DateTimeOffset API projection.
+        utcTicks = Math.Clamp(utcTicks, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks);
+        value = new DateTimeOffset(new DateTime(utcTicks, DateTimeKind.Utc));
+        return true;
+    }
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
         writer.WriteStringValue(Format(value));

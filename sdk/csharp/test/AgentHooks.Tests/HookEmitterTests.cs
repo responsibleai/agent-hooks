@@ -427,6 +427,30 @@ public sealed class HookEmitterTests
         Assert.Null(untraced.Record.Trace);
     }
 
+    [Fact]
+    public async Task TypedDispatchPreservesRfc3339TimestampOutsideDateTimeOffsetOffsetRange()
+    {
+        var calls = 0;
+        var expectedInstant = DateTimeOffset.Parse("2025-12-31T00:01:00Z");
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((request, _) =>
+            {
+                calls++;
+                Assert.Equal(expectedInstant, request.Timestamp);
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "2026-01-01T00:00:00+23:59";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal(1, calls);
+        Assert.Equal(expectedInstant, result.Record.Timestamp);
+        Assert.Equal("2025-12-31T00:01:00Z", HookSerializer.Serialize(result.Record)["timestamp"]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData("9223372036854775808", true)]
     [InlineData("9223372036854775808", false)]

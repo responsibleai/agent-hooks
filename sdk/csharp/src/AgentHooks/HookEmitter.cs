@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Globalization;
 using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
 using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
 using static ResponsibleAI.AgentHooks.EnforcementModeExtensions;
@@ -313,8 +312,7 @@ public sealed partial class HookEmitter
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,
         };
-        if (SafeString(request["timestamp"]) is { } timestamp
-            && DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        if (SafeString(request["timestamp"]) is { } timestamp && DateTimeJsonConverter.TryParse(timestamp, out _))
             record["timestamp"] = timestamp;
         if (request["trace"] is JsonObject trace)
         {

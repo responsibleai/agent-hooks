@@ -75,6 +75,15 @@ function arrayElement(type: Type): Type | undefined {
   return type.kind === "Model" && type.name === "Array" && type.indexer ? unwrap(type.indexer.value) : undefined;
 }
 
+function scalarChain(type: Type): Type[] {
+  const scalars: Type[] = [];
+  for (let current: Type | undefined = nullableInner(unwrap(type)) ?? unwrap(type);
+    current?.kind === "Scalar"; current = current.baseScalar) {
+    scalars.push(current);
+  }
+  return scalars;
+}
+
 /** C# verbatim string, so ECMA-262 pattern escapes survive unchanged. */
 function verbatim(value: string): string {
   return `@"${value.replaceAll('"', '""')}"`;
@@ -101,15 +110,25 @@ function validationAttributes(program: Program, property: ModelProperty): Childr
   const inner = nullableInner(type) ?? type;
   const element = arrayElement(inner);
   const where = `${property.model?.name ?? ""}.${property.name}`;
+  const scalarAnnotations = scalarChain(inner);
+  const itemScalars = element ? scalarChain(element) : [];
   const unsupported = constraint(program, property, getMinValueExclusiveAsNumeric) !== undefined
     || constraint(program, property, getMaxValueExclusiveAsNumeric) !== undefined
-    || constraint(program, property, getFormat) !== undefined;
+    || constraint(program, property, getFormat) !== undefined
+    || scalarAnnotations.some((scalar) => getExtensions(program, scalar).length > 0);
   if (unsupported || getExtensions(program, property).length > 0) {
     throw new Error(`Unsupported wire constraint on ${where}.`);
   }
-  if (element?.kind === "Scalar" && (getPattern(program, element) ?? getMinLength(program, element)
-    ?? getMaxLength(program, element) ?? getMinValueAsNumeric(program, element) ?? getMaxValueAsNumeric(program, element))
-    !== undefined) {
+  if (itemScalars.some((scalar) =>
+    getPattern(program, scalar) !== undefined
+    || getMinLength(program, scalar) !== undefined
+    || getMaxLength(program, scalar) !== undefined
+    || getMinValueAsNumeric(program, scalar) !== undefined
+    || getMaxValueAsNumeric(program, scalar) !== undefined
+    || getMinValueExclusiveAsNumeric(program, scalar) !== undefined
+    || getMaxValueExclusiveAsNumeric(program, scalar) !== undefined
+    || getFormat(program, scalar) !== undefined
+    || getExtensions(program, scalar).length > 0)) {
     throw new Error(`Unsupported array item constraint on ${where}.`);
   }
   const attributes: Children[] = [];
