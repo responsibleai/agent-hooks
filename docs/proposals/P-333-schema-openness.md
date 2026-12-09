@@ -419,7 +419,7 @@ Rewritten and added draft vectors (`conformance/draft/vectors/`):
 
 | Vector | Expected result |
 | --- | --- |
-| AH-CTK-102 `…` (transform output missing required `content`) | `host_error:verdict_invalid`, short-circuit; previously an unknown member |
+| AH-CTK-102 `-runall-invalid-transform-others-still-run` (transform output missing required `content`) | `host_error:verdict_invalid` for that slot; under `run_all` the second interceptor still runs; previously an unknown member |
 | AH-CTK-127 `-declaration-legacy-member-ignored` | Declaration loads, run completes |
 | AH-CTK-130 `-declaration-unknown-top-level-ignored` | Loads |
 | AH-CTK-131 `-declaration-unknown-nested-ignored` | Loads |
