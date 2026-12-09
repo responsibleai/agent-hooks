@@ -204,6 +204,28 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task WarningsDeduplicateOnReasonAndMessageOnly()
+    {
+        static HookOutcome Allow(string extra) => new JsonObject
+        {
+            ["verdict"] = new JsonObject
+            {
+                ["decision"] = "allow",
+                ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["future"] = extra }),
+            },
+        };
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(Allow("a")))
+            .Use((_, _) => Task.FromResult(Allow("b")))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("w", Assert.Single(result.Verdict.Warnings).Reason);
+    }
+
+    [Fact]
     public void HostFailuresAreRecordedWithoutIdentities()
     {
         var record = HookEmitter.CreateBuilder().Build()

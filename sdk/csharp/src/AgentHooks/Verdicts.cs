@@ -75,7 +75,7 @@ internal static class Verdicts
     {
         var result = (JsonObject)combined.DeepClone();
         var sources = pool.ToList();
-        var warnings = Distinct(sources.SelectMany(v => v["warnings"] as JsonArray ?? []));
+        var warnings = Distinct(sources.SelectMany(v => v["warnings"] as JsonArray ?? []), WarningKey);
         if (warnings.Count > 0) result["warnings"] = warnings;
         result.Remove("result_labels");
         if (Permits(result))
@@ -163,9 +163,15 @@ internal static class Verdicts
     /// <summary>A UTF-8 label of 1–128 bytes, as control-failure notices require.</summary>
     internal static bool IsLabel(string value) => value.Length > 0 && Encoding.UTF8.GetByteCount(value) <= 128;
 
-    private static JsonArray Distinct(IEnumerable<JsonNode?> items)
+    private static JsonArray Distinct(IEnumerable<JsonNode?> items, Func<JsonNode?, string>? key = null)
     {
+        key ??= item => JsonCanonicalizer.Canonicalize(item);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return new JsonArray(items.Where(item => seen.Add(JsonCanonicalizer.Canonicalize(item))).Select(item => item?.DeepClone()).ToArray());
+        return new JsonArray(items.Where(item => seen.Add(key(item))).Select(item => item?.DeepClone()).ToArray());
     }
+
+    /// <summary>§7.3: two warnings are equal iff their <c>reason</c> and <c>message</c> are equal; other members do not count.</summary>
+    private static string WarningKey(JsonNode? item) => item is JsonObject warning
+        ? JsonCanonicalizer.Canonicalize(new JsonArray(warning["reason"]?.DeepClone(), warning["message"]?.DeepClone()))
+        : JsonCanonicalizer.Canonicalize(item);
 }
