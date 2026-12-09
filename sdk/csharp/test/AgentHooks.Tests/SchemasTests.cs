@@ -197,18 +197,20 @@ public sealed class SchemasTests
         Assert.Contains(Schemas.DetailedErrors(declaration, nameof(Draft.HostDeclaration)), e => e.Keyword == "uniqueItems");
         declaration["surface"]!["interception_points"]!.AsArray().RemoveAt(3);
         Assert.Contains(Schemas.DetailedErrors(declaration, nameof(Draft.HostDeclaration)), e => e.Keyword == "minItems");
+        declaration["surface"]!["interception_points"] = new JsonArray("bad", "bad");
+        Assert.Contains(Schemas.DetailedErrors(declaration, nameof(Draft.HostDeclaration)), e => e.Keyword == "minItems");
     }
 
     [Theory]
     [InlineData("2024-02-29t23:59:59.123456789z", true)]
-    [InlineData("2026-01-01T00:00:00+23:59", true)]
-    [InlineData("1998-12-31T23:59:60Z", true)]
-    [InlineData("1999-01-01T00:59:60+01:00", true)]
+    [InlineData("2026-01-01T00:00:00+14:00", true)]
+    [InlineData("2026-01-01T00:00:00+23:59", false)]
+    [InlineData("1998-12-31T23:59:60Z", false)]
     [InlineData("2026-02-29T00:00:00Z", false)]
     [InlineData("2026-01-01T24:00:00Z", false)]
     [InlineData("2026-01-01T00:00:00", false)]
     [InlineData("2026-01-01T00:00:00Z\n", false)]
-    public void TimestampUsesRfc3339RatherThanDotNetParsingRules(string timestamp, bool valid)
+    public void TimestampMustBeRfc3339AndRepresentable(string timestamp, bool valid)
     {
         var request = ValidPreToolCallRequest();
         request["timestamp"] = timestamp;

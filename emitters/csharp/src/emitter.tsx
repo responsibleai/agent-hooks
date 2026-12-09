@@ -405,17 +405,18 @@ function UnionContract(props: { type: Union; baseName: string; info: UnionContra
 
 function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
   const { program } = useTsp();
+  const validation = modelValidationAttributes(program, props.type);
   const interfaces = props.unions.filter((union) => union.models.includes(props.type))
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
   // The framework owns ordinary model declarations. Alloy supplies dictionaries
   // and extension-data members, which the C# framework does not yet expose.
   if (closed(props.type)) {
+    if (validation.length > 0) throw new Error(`Key patterns are only supported on dictionaries: ${props.type.name}.`);
     return <ef.ClassDeclaration public sealed partial={props.partial} type={props.type} name={props.name}
       jsonAttributes interfaceTypes={interfaces}
       attributes={[<cs.Attribute name="JsonUnmappedMemberHandling" args={["JsonUnmappedMemberHandling.Disallow"]} />]} />;
   }
   const dictionary = props.type.properties.size === 0;
-  const validation = modelValidationAttributes(program, props.type);
   return <cs.ClassDeclaration public sealed name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces} attributes={validation.length > 0 ? validation : undefined}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}

@@ -16,10 +16,13 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
 
     internal static DateTimeOffset Parse(string? text)
     {
-        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+        if (!TryParse(text, out var value))
             throw new JsonException("Expected an RFC 3339 date-time string.");
         return value;
     }
+
+    internal static bool TryParse(string? text, out DateTimeOffset value) =>
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
         writer.WriteStringValue(Format(value));

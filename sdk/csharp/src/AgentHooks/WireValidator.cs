@@ -161,10 +161,10 @@ internal static class WireValidator
         }
         var before = errors.Count;
         Check(value, member.Shape, path, member.Closed, errors);
-        if (errors.Count != before) return;
+        var valid = errors.Count == before;
         switch (value.ValueKind)
         {
-            case JsonValueKind.String:
+            case JsonValueKind.String when valid:
                 var text = value.GetString()!;
                 var length = text.EnumerateRunes().Count();
                 if (member.Length is { Min: >= 0 } && length < member.Length.Min)
@@ -174,7 +174,7 @@ internal static class WireValidator
                 if (member.Pattern is { } pattern && !pattern.IsMatch(text))
                     errors.Add(new(path, "pattern", "String does not match the required pattern."));
                 break;
-            case JsonValueKind.Number when member.Range is { } range:
+            case JsonValueKind.Number when valid && member.Range is { } range:
                 if (!double.IsNaN(range.Min) && Compare(value.GetRawText(), range.Min) < 0)
                     errors.Add(new(path, "minimum", $"Number should be at least {range.Min.ToString("R", CultureInfo.InvariantCulture)}."));
                 if (!double.IsNaN(range.Max) && Compare(value.GetRawText(), range.Max) > 0)
@@ -186,8 +186,9 @@ internal static class WireValidator
                     errors.Add(new(path, "minItems", $"Array violates minItems {items.Min}."));
                 if (items.Max >= 0 && count > items.Max)
                     errors.Add(new(path, "maxItems", $"Array violates maxItems {items.Max}."));
-                // Unique arrays are string or enum arrays (enforced by the emitter), so ordinal equality is exact.
-                if (items.Unique && value.EnumerateArray().Select(e => e.GetString()).Distinct(StringComparer.Ordinal).Count() != count)
+                // Unique arrays are string or enum arrays (enforced by the emitter), so ordinal equality is exact
+                // once every item is a string.
+                if (items.Unique && valid && value.EnumerateArray().Select(e => e.GetString()).Distinct(StringComparer.Ordinal).Count() != count)
                     errors.Add(new(path, "uniqueItems", "Array items must be unique."));
                 break;
         }
@@ -287,24 +288,10 @@ internal static class WireValidator
         return new Regex(translated.ToString(), RegexOptions.ECMAScript | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     });
 
-    private static bool IsDateTime(string value)
-    {
-        if (!DateTimeSyntax.IsMatch(value)) return false;
-        int At(int start) => int.Parse(value.AsSpan(start, 2), CultureInfo.InvariantCulture);
-        var year = int.Parse(value.AsSpan(0, 4), CultureInfo.InvariantCulture);
-        var (month, day, hour, minute, second) = (At(5), At(8), At(11), At(14), At(17));
-        if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year == 0 ? 400 : year, month)) return false;
-        if (hour > 23 || minute > 59 || second > 60) return false;
-        var offset = 0;
-        if (value[^1] is not ('Z' or 'z'))
-        {
-            var (offsetHour, offsetMinute) = (At(value.Length - 5), At(value.Length - 2));
-            if (offsetHour > 23 || offsetMinute > 59) return false;
-            offset = (offsetHour * 60 + offsetMinute) * (value[^6] == '+' ? 1 : -1);
-        }
-        // RFC 3339 permits leap seconds at 23:59 UTC, including offset spellings.
-        return second < 60 || (hour * 60 + minute - offset + 1440) % 1440 == 1439;
-    }
+    // RFC 3339 syntax, and representable by the contracts' parser so typed dispatch never rejects a valid request.
+    // That excludes leap seconds and offsets beyond ±14:00, which DateTimeOffset cannot hold.
+    private static bool IsDateTime(string value) =>
+        DateTimeSyntax.IsMatch(value) && DateTimeJsonConverter.TryParse(value, out _);
 
     // Exact comparison of a JSON number's text with an integral bound: no rounding through double or decimal.
     private static int Compare(string number, double bound)
@@ -328,13 +315,10 @@ internal static class WireValidator
         var mantissa = exponentIndex < 0 ? text : text[..exponentIndex];
         var dot = mantissa.IndexOf('.');
         if (dot >= 0) exponent -= mantissa.Length - dot - 1;
-        var significand = BigInteger.Parse(mantissa.Replace(".", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
-        if (significand.IsZero) return (BigInteger.Zero, BigInteger.Zero);
-        while (significand % 10 == 0)
-        {
-            significand /= 10;
-            exponent++;
-        }
-        return (significand, exponent);
+        var digits = mantissa.Replace(".", "", StringComparison.Ordinal);
+        var trimmed = digits.TrimEnd('0');
+        if (trimmed.TrimStart('-').Length == 0) return (BigInteger.Zero, BigInteger.Zero);
+        exponent += digits.Length - trimmed.Length;
+        return (BigInteger.Parse(trimmed, CultureInfo.InvariantCulture), exponent);
     }
 }
