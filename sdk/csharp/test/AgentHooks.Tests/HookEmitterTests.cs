@@ -334,6 +334,27 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task AResolutionOutsideTheIJsonDomainDoesNotLiftTheDenyUnderContinue()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(LiftableDeny()), Continue)
+            .OnControlFailure(_ => { })
+            .WithApprovalResolver(new Resolver(request => new JsonObject
+            {
+                ["context_identity"] = request["context_identity"]!.DeepClone(),
+                ["outcome"] = "approve",
+                ["verdict"] = new JsonObject { ["decision"] = "allow", ["future"] = 9007199254740992L },
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.All(result.Record.Verdicts!, v => Assert.Null(v.SubstitutedFor));
+    }
+
+    [Fact]
     public async Task ARejectionKeepsTheResolverWarningsAlongsideThePool()
     {
         var emitter = HookEmitter.CreateBuilder()

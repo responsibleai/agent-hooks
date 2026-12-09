@@ -302,6 +302,8 @@ public sealed partial class HookEmitter
         try
         {
             UnicodeValidation.CheckObjectGraph(resolution);
+            // The whole resolution, unknown members included (§4.5), must be in the I-JSON domain (§4.3).
+            JsonCanonicalizer.Canonicalize(resolution);
             if (resolved["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return Fail(HostErrors.VerdictInvalid, "evidence canonical size exceeds 10240 bytes (see spec §5.3)");
         }
