@@ -12,19 +12,18 @@ A minimal host with one control interceptor:
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentHooks;
-using Draft = AgentHooks.Contracts.Draft;
+using ResponsibleAI.AgentHooks;
 
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((call, _) => Task.FromResult(
         call.ToolCall.Name == "send_email"
-            ? Draft.PreToolHookResponse.Deny("egress_blocked")
-            : Draft.PreToolHookResponse.Allow()),
+            ? PreToolHookResponse.Deny("egress_blocked")
+            : PreToolHookResponse.Allow()),
         new BindingOptions { Name = "egress-guard" })
     .WithRecordSink(record => Console.WriteLine($"{record.InterceptionPoint}: {record.Verdict.Decision}"))
     .Build();
 
-var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
+var result = await emitter.EmitAsync(new PreToolCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow,
     ToolCall = new() { Id = "t-1", Name = "send_email", Args = new() { ["body"] = "hi" } },
@@ -55,12 +54,12 @@ Every generated response type has `Allow()` and `Deny(reason, message?)` factori
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((request, ct) => Task.FromResult(
-        Draft.PreToolHookResponse.TransformArgs(new JsonObject
+        PreToolHookResponse.TransformArgs(new JsonObject
         {
             ["query"] = "redacted",
         })))
     .OnPostToolCall((request, ct) => Task.FromResult(
-        Draft.PostToolHookResponse.TransformValue(JsonSerializer.SerializeToElement("redacted"))))
+        PostToolHookResponse.TransformValue(JsonSerializer.SerializeToElement("redacted"))))
     .Build();
 ```
 
@@ -69,8 +68,8 @@ replaces the entire result, including JSON null. Always consume the effective
 `result.Request` after checking `Proceeds`.
 
 Reusable policies can implement any of the generated per-point interfaces,
-`Draft.IAgentStartupHook` through `Draft.IAgentShutdownHook` (for example
-`Draft.IPreToolCallHook`). Register an instance with
+`IAgentStartupHook` through `IAgentShutdownHook` (for example
+`IPreToolCallHook`). Register an instance with
 `builder.AddHook(hook, new BindingOptions { Name = "policy" })`; each implemented
 point is bound automatically. These optional interfaces use `Task<TResponse>`
 and the same constructible generated requests as delegates, so policies can

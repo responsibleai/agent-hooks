@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
@@ -74,6 +74,7 @@ test("readPinnedSpecVersion reads the checked-in pin and rejects invalid values"
 
 test("resolveCliEntry returns JS CLI entrypoints outside node_modules/.bin and runs via process.execPath with shell:false", () => {
   const entries = [
+    ["tspd", resolveCliEntry(EMITTER_DIR, "@typespec/tspd", "tspd")],
     ["tsc", resolveCliEntry(EMITTER_DIR, "typescript", "tsc")],
     ["babel", resolveCliEntry(EMITTER_DIR, "@babel/cli", "babel")],
     ["tsp", resolveCliEntry(REPO_ROOT, "@typespec/compiler", "tsp")],
@@ -140,11 +141,24 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   mkdirSync(join(spacedRepo, "spec"), { recursive: true });
   mkdirSync(join(spacedRepo, "emitters/csharp"), { recursive: true });
   mkdirSync(join(spacedRepo, "sdk/csharp/scripts"), { recursive: true });
-  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks.Contracts/Generated/Draft"), { recursive: true });
+  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft"), { recursive: true });
 
   cpSync(join(REPO_ROOT, "package.json"), join(spacedRepo, "package.json"));
-  symlinkSync(join(REPO_ROOT, "node_modules"), join(spacedRepo, "node_modules"), "junction");
-  for (const name of ["package.json", "tsconfig.json", "babel.config.json", "src"]) {
+  const repoNodeModules = join(REPO_ROOT, "node_modules");
+  const spacedNodeModules = join(spacedRepo, "node_modules");
+  mkdirSync(join(spacedNodeModules, "@agent-hooks"), { recursive: true });
+  for (const entry of readdirSync(repoNodeModules)) {
+    if (entry === "@agent-hooks") continue;
+    const src = join(repoNodeModules, entry);
+    if (!statSync(src).isDirectory()) continue;
+    symlinkSync(realpathSync(src), join(spacedNodeModules, entry), "junction");
+  }
+  symlinkSync(
+    join(spacedRepo, "emitters/csharp"),
+    join(spacedNodeModules, "@agent-hooks/emitter-csharp"),
+    "junction",
+  );
+  for (const name of ["package.json", "tsconfig.json", "babel.config.json", "tspconfig.yaml", "lib", "src"]) {
     cpSync(join(EMITTER_DIR, name), join(spacedRepo, "emitters/csharp", name), { recursive: true });
   }
   symlinkSync(join(EMITTER_DIR, "node_modules"), join(spacedRepo, "emitters/csharp/node_modules"), "junction");
@@ -160,6 +174,7 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
 
   const specDest = join(spacedRepo, "spec/0.8");
   cpSync(join(REPO_ROOT, "spec/draft/main.tsp"), join(specDest, "main.tsp"));
+  cpSync(join(REPO_ROOT, "spec/draft/csharp-names.tsp"), join(specDest, "csharp-names.tsp"));
   cpSync(join(REPO_ROOT, "spec/draft/schema/src"), join(specDest, "schema/src"), { recursive: true });
   cpSync(join(REPO_ROOT, "spec/draft/tspconfig.yaml"), join(specDest, "tspconfig.yaml"));
   for (const entry of readdirSync(join(specDest, "schema/src"), { recursive: true, encoding: "utf8" })) {
@@ -187,7 +202,7 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   );
 
   // Guard check: an unowned file in the output directory must be preserved and refuse generation.
-  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks.Contracts/Generated/Draft");
+  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft");
   const sentinel = join(trackedDir, "keep.txt");
   writeFileSync(sentinel, "keep-me\n", "utf8");
   assert.throws(() => generateCSharpContracts({ repoRoot: spacedRepo }));
@@ -226,13 +241,19 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   });
   assert.equal(edition, "0.8");
   assert.equal(outputDir, trackedDir);
-  assert.equal(observed.length, 3);
+  assert.equal(observed.length, 5);
   for (const call of observed) {
     assert.equal(call.command, process.execPath);
     assert.equal(call.options.shell, false);
   }
+  const generatedDefTs = readFileSync(join(spacedRepo, "emitters/csharp/generated-defs/AgentHooks.CSharp.ts"), "utf8");
+  assert.ok(generatedDefTs.startsWith("// Copyright (c) Microsoft. All rights reserved.\n\n"));
+  assert.ok(existsSync(join(spacedRepo, "emitters/csharp/generated-defs/AgentHooks.CSharp.js")));
   const models = readFileSync(join(trackedDir, "Models.g.cs"), "utf8");
   assert.ok(models.includes("// Generated from spec/0.8/schema/src/. Do not edit by hand."));
+  assert.ok(models.includes("#pragma warning disable CS1591"));
+  assert.ok(models.includes("namespace ResponsibleAI.AgentHooks;"));
+  assert.ok(models.includes("public sealed class AgentInputRequest"));
   assert.ok(models.includes('get { return "agent-hooks/0.8"; }'));
 
   const cliRes = spawnSync(

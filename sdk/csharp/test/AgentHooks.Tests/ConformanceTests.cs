@@ -1,10 +1,9 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 using System.Text.Json.Nodes;
-using AgentHooks.Conformance;
 using Xunit;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The CTK vectors for the compiled specification bundle against the in-tree reference harness.</summary>
 [Trait("Category", "draft")]

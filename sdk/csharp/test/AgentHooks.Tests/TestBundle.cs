@@ -3,7 +3,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 internal static class TestBundle
 {

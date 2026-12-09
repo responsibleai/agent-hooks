@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Validates wire JSON against the embedded schemas generated from the draft TypeSpec.</summary>
 internal static class Schemas

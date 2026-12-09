@@ -6,12 +6,9 @@
     <PackageTags>agent-hooks;ai;agents;safety;policy;interception;guardrails</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <RootNamespace>AgentHooks</RootNamespace>
-    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackContracts</TargetsForTfmSpecificBuildOutput>
+    <RootNamespace>ResponsibleAI.AgentHooks</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Ship the generated contracts inside this package: it is the SDK's only nupkg. -->
-    <ProjectReference Include="../AgentHooks.Contracts/AgentHooks.Contracts.csproj" PrivateAssets="all" />
     <PackageReference Include="JsonSchema.Net" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
     <EmbeddedResource Include="$(AgentHooksSpecRoot)/schema/generated/*.json"
@@ -19,10 +16,10 @@
   </ItemGroup>
   <PropertyGroup>
     <_SpecPropsPath>$(MSBuildThisFileDirectory)../../Directory.Build.props</_SpecPropsPath>
-    <_GeneratedModelsPath>$(MSBuildThisFileDirectory)../AgentHooks.Contracts/Generated/Draft/Models.g.cs</_GeneratedModelsPath>
+    <_GeneratedModelsPath>$(MSBuildThisFileDirectory)Generated/Draft/Models.g.cs</_GeneratedModelsPath>
   </PropertyGroup>
   <ItemGroup>
-    <_GeneratedContractFiles Include="$(MSBuildThisFileDirectory)../AgentHooks.Contracts/Generated/Draft/*.g.cs" />
+    <_GeneratedContractFiles Include="$(MSBuildThisFileDirectory)Generated/Draft/*.g.cs" />
   </ItemGroup>
   <Target Name="CheckSpecBundle" BeforeTargets="CoreCompile;AssignTargetPaths;GenerateNuspec">
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AgentHooksSpecVersion)', '^(draft|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'))"
@@ -40,13 +37,7 @@
           Condition="'$(NoBuild)' == 'true'"
           DependsOnTargets="CheckSpecBundle"
           Inputs="$(_SpecPropsPath);@(_GeneratedContractFiles);@(EmbeddedResource)"
-          Outputs="$(TargetPath);$(OutDir)AgentHooks.Contracts.dll">
-    <Error Text="Cannot pack with --no-build: built assemblies in '$(OutDir)' are missing or older than Directory.Build.props, Generated/Draft/*.g.cs, or spec/$(AgentHooksSpecVersion) schemas. Run 'dotnet pack' without --no-build so the package rebuilds." />
-  </Target>
-  <Target Name="PackContracts">
-    <ItemGroup>
-      <BuildOutputInPackage Include="$(OutDir)AgentHooks.Contracts.dll" />
-      <BuildOutputInPackage Include="$(OutDir)AgentHooks.Contracts.xml" />
-    </ItemGroup>
+          Outputs="$(TargetPath)">
+    <Error Text="Cannot pack with --no-build: built assembly in '$(OutDir)' is missing or older than Directory.Build.props, Generated/Draft/*.g.cs, or spec/$(AgentHooksSpecVersion) schemas. Run 'dotnet pack' without --no-build so the package rebuilds." />
   </Target>
 </Project>

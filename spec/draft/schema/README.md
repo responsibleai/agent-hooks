@@ -38,6 +38,17 @@ before resolving roots, rather than expecting self-contained documents.
 There is no per-root compilation, synthetic approval model, JSON reordering,
 reference rewriting or strict-schema derivation.
 
+The same declarations generate the [draft reference](../REFERENCE.md)
+via `pnpm run generate:reference`
+at the repository root. Add `@@category(AgentHooks.MyType, Categories.<member>)`
+to `spec/scripts/reference.tsp`, not to schema sources. The shared categories
+live in `emitters/reference-docs/lib/main.tsp`. Every named project model,
+enum, union, and scalar must have a category, including reusable and generic
+declarations. Anonymous shapes, concrete template instances, and imported
+library types are excluded. `pnpm run check:reference` validates completeness
+and detects stale documentation. Only reference generation loads the docs
+entrypoint/library; schema compilation and normative JSON Schemas are unaffected.
+
 ## Generate and check
 
 Use Node.js 22 or later. From the repository root:
@@ -79,7 +90,7 @@ drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-sourc
 ## C# contract generation
 
 `spec/draft/main.tsp` imports this source and drives the experimental,
-Rust-independent `sdk/csharp/src/AgentHooks.Contracts/` assembly. From the repository root, run
+Rust-independent contracts in `sdk/csharp/src/AgentHooks/Generated/`. From the repository root, run
 `pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
 `Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
 before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
@@ -91,6 +102,10 @@ package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework
 TypeSpec context, model/enum declarations, properties, documentation and type
 references. Only declarations reachable from `@jsonSchema` roots or hook
 operations are emitted; spread-only helpers do not become standalone contracts.
+Some declarations get C#-only names (`CSHARP_NAMES`) because the TypeSpec name
+collides with a common .NET type or is too generic outside the spec, for example
+`Trace` → `TraceContext` and `Decision` → `VerdictDecision`. Schema and wire names
+are unchanged, and `TypeNameCollisionTests` fails on any new `CS0104` ambiguity.
 Optional properties map to C# nullable types and are omitted when
 null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses
 `Optional<JsonElement>`, so an absent member stays distinct from explicit JSON

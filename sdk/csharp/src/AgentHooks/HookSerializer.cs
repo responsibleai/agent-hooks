@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 [assembly: InternalsVisibleTo("AgentHooks.Conformance")]
 [assembly: InternalsVisibleTo("AgentHooks.Tests")]
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Strict wire-JSON serializer for generated hook contracts and JSON nodes.</summary>
 /// <remarks>

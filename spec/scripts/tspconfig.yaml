@@ -1,0 +1,7 @@
+# Copyright (c) Microsoft. All rights reserved.
+
+emit:
+  - "@agent-hooks/reference-docs"
+options:
+  "@agent-hooks/reference-docs":
+    emitter-output-dir: "{project-root}/../draft"
