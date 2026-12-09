@@ -53,15 +53,26 @@ public sealed class DeclarationTests
     [Fact]
     public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
     {
-        var document = JsonNode.Parse(Document)!.AsObject();
+        var baseline = JsonNode.Parse(Document)!.AsObject();
+        baseline["host"] = new JsonObject { ["name"] = "example-host" };
+        var document = baseline.DeepClone().AsObject();
         document["surprise"] = true;
         document["configuration"]!.AsObject()["surprise"] = new JsonObject { ["nested"] = 1 };
         document["bindings"]![0]!.AsObject()["surprise"] = "x";
+        document["host"]!.AsObject()["future"] = "x";
+        var profiles = document["surface"]!["profiles"]!.AsObject();
+        profiles["sequential/first_deny"]!.AsObject()["future_knob"] = new JsonArray("x");
+        profiles["a_future/profile"] = new JsonObject { ["future_knob"] = new JsonArray("x") };
 
-        var plain = HookEmitter.FromDeclaration(Document, Registry());
+        var plain = HookEmitter.FromDeclaration(baseline.ToJsonString(), Registry());
         var extended = HookEmitter.FromDeclaration(document.ToJsonString(), Registry());
 
         Assert.Equal(JsonCanonicalizer.Canonicalize(plain.ResolvedDeclaration!), JsonCanonicalizer.Canonicalize(extended.ResolvedDeclaration!));
+
+        // Binding config is opaque to the loader (§7.7.5), so its members are retained, not projected.
+        document["bindings"]![0]!["config"]!.AsObject()["future"] = "kept";
+        var configured = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+        Assert.Equal("kept", (string?)configured["bindings"]![0]!["config"]!["future"]);
     }
 
     [Theory]

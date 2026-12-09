@@ -961,12 +961,14 @@ internal static class Declarations
             var resolvedProfiles = new JsonObject();
             foreach (var (profileKey, supportNode) in profiles)
             {
+                // §4.5: only the four defined profiles and the knob each consults survive; unknown members are dropped.
+                if (WireEnum.Parse<Draft.CompositionProfile>(profileKey, Draft.CompositionProfileExtensions.TryParseWire) is not { } known)
+                    continue;
                 var resolvedSupport = new JsonObject();
-                if (supportNode is JsonObject support)
-                    foreach (var (knobKey, valuesNode) in support)
-                        resolvedSupport[knobKey] = valuesNode is JsonArray arr
-                            ? new JsonArray(arr.Select(Str).OfType<string>().Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
-                            : valuesNode?.DeepClone();
+                if (supportNode is JsonObject support && Knob(known) is { } supportKnob && support[supportKnob] is { } valuesNode)
+                    resolvedSupport[supportKnob] = valuesNode is JsonArray arr
+                        ? new JsonArray(arr.Select(Str).OfType<string>().Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
+                        : valuesNode.DeepClone();
                 resolvedProfiles[profileKey] = resolvedSupport;
             }
             resolvedSurface["profiles"] = resolvedProfiles;
@@ -976,7 +978,13 @@ internal static class Declarations
 
         var resolved = new JsonObject { ["spec"] = HookEmitter.SpecVersion };
         if (Str(doc["id"]) is { } id) resolved["id"] = id;
-        if (doc["host"] is JsonObject host) resolved["host"] = host.DeepClone();
+        if (doc["host"] is JsonObject host)
+        {
+            var resolvedHost = new JsonObject();
+            foreach (var (key, value) in host)
+                if (key is "name" or "version") resolvedHost[key] = value?.DeepClone();
+            resolved["host"] = resolvedHost;
+        }
         resolved["configuration"] = new JsonObject
         {
             ["mode"] = b.Mode.ToWire(),
