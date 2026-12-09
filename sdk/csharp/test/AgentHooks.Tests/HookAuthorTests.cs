@@ -48,11 +48,11 @@ public sealed class HookAuthorTests
     public async Task DelegatesEnforceWholeTargetTransforms(string example, string? target)
     {
         var content = JsonSerializer.SerializeToElement("redacted");
-        var input = new Draft.Input { Content = content, Role = Draft.InputRole.User };
-        Draft.Message[] messages = [new() { Content = content, Role = "user" }];
-        var response = new Draft.Response { Content = content, ToolCalls = [], FinishReason = "stop" };
+        var input = new Draft.AgentInput { Content = content, Role = Draft.AgentInputRole.User };
+        Draft.ModelMessage[] messages = [new() { Content = content, Role = "user" }];
+        var response = new Draft.ModelResponse { Content = content, ToolCalls = [], FinishReason = "stop" };
         var args = new JsonObject { ["query"] = "redacted" };
-        var output = new Draft.Output { Content = content };
+        var output = new Draft.AgentOutput { Content = content };
         var builder = HookEmitter.CreateBuilder();
         var named = new BindingOptions { Name = "rewrite" };
         switch (example)
@@ -90,7 +90,7 @@ public sealed class HookAuthorTests
         Assert.True(result.Proceeds);
         Assert.True(JsonNode.DeepEquals(original, request));
         Assert.Equal("rewrite", Assert.Single(result.Record.Verdicts!).Name);
-        Assert.Equal(target is null ? Draft.Decision.Allow : Draft.Decision.Transform, result.Record.Verdict.Decision);
+        Assert.Equal(target is null ? Draft.VerdictDecision.Allow : Draft.VerdictDecision.Transform, result.Record.Verdict.Decision);
         Assert.Null(HookSerializer.Serialize(result.Record)["verdict"]!["transform"]);
         if (target is not null)
         {
@@ -178,7 +178,7 @@ public sealed class HookAuthorTests
 
         Assert.True(result.Proceeds);
         Assert.Equal(JsonValueKind.Null, result.Request.ToolResult.Value.ValueKind);
-        Assert.Equal(Draft.Decision.Transform, result.Record.Verdict.Decision);
+        Assert.Equal(Draft.VerdictDecision.Transform, result.Record.Verdict.Decision);
         Assert.Equal(JsonValueKind.Object, request.ToolResult.Value.ValueKind);
     }
 
@@ -233,7 +233,7 @@ public sealed class HookAuthorTests
             .Build();
         var approved = await approvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(approved.Proceeds);
-        Assert.Equal(Draft.Decision.Allow, approved.Verdict.Decision);
+        Assert.Equal(Draft.VerdictDecision.Allow, approved.Verdict.Decision);
         Assert.Equal("ok", approved.Verdict.Reason);
         Assert.Equal("approved by operator", approved.Verdict.Message);
         Assert.False(approved.Verdict.IsLiftable);
@@ -306,7 +306,7 @@ public sealed class HookAuthorTests
             Denied(Draft.InterceptionPoint.PreToolCall, Draft.PreToolHookResponse.Deny("policy_blocked"));
         public Task<Draft.PostToolHookResponse> OnPostToolCallAsync(Draft.PostToolCallRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.PostToolCall, Draft.PostToolHookResponse.Deny("policy_blocked"));
-        public Task<Draft.OutputHookResponse> OnOutputAsync(Draft.OutputRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.OutputHookResponse> OnOutputAsync(Draft.AgentOutputRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.Output, Draft.OutputHookResponse.Deny("policy_blocked"));
         public Task<Draft.AgentShutdownHookResponse> OnAgentShutdownAsync(Draft.AgentShutdownRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.AgentShutdown, Draft.AgentShutdownHookResponse.Deny("policy_blocked"));

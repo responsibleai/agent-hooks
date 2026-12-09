@@ -89,9 +89,9 @@ internal static class Verdicts
     /// <summary>Projects a combined wire verdict into the typed in-process <see cref="HookVerdict" />.</summary>
     internal static HookVerdict ToHookVerdict(JsonObject verdict)
     {
-        var decision = Draft.DecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
+        var decision = Draft.VerdictDecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
             ? parsed
-            : Draft.Decision.Deny;
+            : Draft.VerdictDecision.Deny;
         var reason = Reason(verdict);
         var message = verdict["message"] is JsonValue m && m.TryGetValue(out string? text) ? text : null;
         IReadOnlyList<Draft.WarningProjection> warnings = verdict["warnings"] is JsonArray warningArray && warningArray.Count > 0

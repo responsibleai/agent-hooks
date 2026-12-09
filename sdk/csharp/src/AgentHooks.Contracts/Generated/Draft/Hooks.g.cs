@@ -134,7 +134,7 @@ public interface IOutputHook
     /// <returns>
     /// A task that resolves to the <see cref="OutputHookResponse" />.
     /// </returns>
-    Task<OutputHookResponse> OnOutputAsync(OutputRequest request, CancellationToken cancellationToken = default);
+    Task<OutputHookResponse> OnOutputAsync(AgentOutputRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

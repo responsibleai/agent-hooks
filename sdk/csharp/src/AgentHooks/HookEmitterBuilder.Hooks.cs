@@ -77,7 +77,7 @@ public sealed partial class HookEmitterBuilder
             Draft.InterceptionPoint.PostToolCall when hook is Draft.IPostToolCallHook h =>
                 HookSerializer.Serialize(await h.OnPostToolCallAsync(HookSerializer.Deserialize<Draft.PostToolCallRequest>(call.Request), cancellationToken)),
             Draft.InterceptionPoint.Output when hook is Draft.IOutputHook h =>
-                HookSerializer.Serialize(await h.OnOutputAsync(HookSerializer.Deserialize<Draft.OutputRequest>(call.Request), cancellationToken)),
+                HookSerializer.Serialize(await h.OnOutputAsync(HookSerializer.Deserialize<Draft.AgentOutputRequest>(call.Request), cancellationToken)),
             Draft.InterceptionPoint.AgentShutdown when hook is Draft.IAgentShutdownHook h =>
                 HookSerializer.Serialize(await h.OnAgentShutdownAsync(HookSerializer.Deserialize<Draft.AgentShutdownRequest>(call.Request), cancellationToken)),
             _ => throw new InvalidOperationException($"Hook does not implement an interface for {call.Point}."),
