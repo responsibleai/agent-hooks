@@ -18,9 +18,9 @@ import type {
   HookInterface,
   ObjectTag,
   WireType,
-} from "./contract.mts";
+} from "./contract.js";
 
-export type * from "./contract.mts";
+export type * from "./contract.js";
 
 const unknown: WireType = { kind: "json" };
 

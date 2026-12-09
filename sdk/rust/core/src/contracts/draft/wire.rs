@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-// Fixed support code for the generated JSON-only Serde implementations.
-export const codec = String.raw`use serde::de::{Error as _, MapAccess, Visitor};
+// Included in the generated draft module so its macros and types share that scope.
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -28,7 +28,9 @@ const MAX_JSON_DEPTH: usize = 127;
 const JSON_DEPTH_ERROR: &str = "draft contract JSON recursion limit exceeded";
 
 fn enter_container<E: serde::ser::Error>(budget: usize) -> Result<usize, E> {
-    budget.checked_sub(1).ok_or_else(|| E::custom(JSON_DEPTH_ERROR))
+    budget
+        .checked_sub(1)
+        .ok_or_else(|| E::custom(JSON_DEPTH_ERROR))
 }
 
 trait Wire: Sized {
@@ -286,7 +288,11 @@ macro_rules! json_primitive {
                     .map_err(|_| WireError(concat!("expected JSON ", stringify!($type))))
             }
 
-            fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(
+                &self,
+                serializer: S,
+                _budget: usize,
+            ) -> Result<S::Ok, S::Error> {
                 self.serialize(serializer)
             }
         }
@@ -360,7 +366,10 @@ impl<T: Wire> Wire for BTreeMap<String, T> {
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         let budget = enter_container::<S::Error>(budget)?;
-        serializer.collect_map(self.iter().map(|(key, value)| (key, Checked(value, budget))))
+        serializer.collect_map(
+            self.iter()
+                .map(|(key, value)| (key, Checked(value, budget))),
+        )
     }
 }
 
@@ -378,7 +387,11 @@ macro_rules! wire_literal {
                 Ok(Self)
             }
 
-            fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(
+                &self,
+                serializer: S,
+                _budget: usize,
+            ) -> Result<S::Ok, S::Error> {
                 $value.serialize(serializer)
             }
         }
@@ -483,4 +496,4 @@ fn reject_collisions<T, E: serde::ser::Error>(
         ));
     }
     Ok(())
-}`;
+}

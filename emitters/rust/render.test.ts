@@ -2,25 +2,36 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderDraftContracts } from "./render.mts";
+import type { ContractGraph, Declaration } from "./contract.js";
+import { renderDraftContracts } from "./render.js";
 
-const graph = (...declarations) => ({ roots: declarations.map(({ name }) => name), declarations, interfaces: [] });
+const graph = (...declarations: readonly Declaration[]): ContractGraph =>
+  ({ roots: declarations.map(({ name }) => name), declarations, interfaces: [] });
 
-test("Alloy fields and Serde use the same Rust identifier, with the exact wire key", () => {
+test("Alloy preserves non-empty struct layout and Serde uses the exact wire keys", () => {
   const source = renderDraftContracts(graph({
     kind: "model",
     name: "HookRequest",
     doc: "A hook request.\r\n}\u2028pub struct NotCode;",
     fields: [
-      { wireName: "type", type: { kind: "string" }, optional: false },
+      { wireName: "type", type: { kind: "string" }, optional: false, doc: "The hook type." },
       { wireName: "retryCount", type: { kind: "integer" }, optional: true },
     ],
-    additional: null,
+    additional: { kind: "json" },
   }));
   assert.match(source, /\/\/\/ A hook request\.\n\/\/\/ }\n\/\/\/ pub struct NotCode;/);
-  assert.match(source, /pub type_: String,/);
+  const start = source.indexOf("pub struct HookRequest");
+  assert.notEqual(start, -1);
+  assert.equal(source.slice(start, source.indexOf("\n}", start) + 2), [
+    "pub struct HookRequest {",
+    "    pub retry_count: Option<Integer>,",
+    "    /// The hook type.",
+    "    pub type_: String,",
+    "    /// Additional wire members, excluding the model's declared keys.",
+    "    pub additional: BTreeMap<String, Json>,",
+    "}",
+  ].join("\n"));
   assert.match(source, /type_: object\.required\("type"\)\?/);
-  assert.match(source, /pub retry_count: Option<Integer>,/);
   assert.match(source, /retry_count: object\.optional\("retryCount"\)\?/);
 });
 
@@ -32,7 +43,7 @@ test("Alloy keeps a long empty model braced so its codec can construct it", () =
 });
 
 test("colliding Rust identifiers are rejected before code is generated", () => {
-  const model = {
+  const model: Declaration = {
     name: "HookRequest",
     kind: "model",
     additional: null,

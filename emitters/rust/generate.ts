@@ -2,8 +2,8 @@
 
 import { join } from "node:path";
 import { compile, formatDiagnostic, NodeHost } from "@typespec/compiler";
-import { inspectDraftContracts } from "./inspect.mts";
-import { renderDraftContracts } from "./render.mts";
+import { inspectDraftContracts } from "./inspect.js";
+import { renderDraftContracts } from "./render.js";
 
 export async function generateDraftContracts(root: string): Promise<string> {
   const program = await compile(NodeHost, join(root, "spec", "draft", "main.tsp"), { noEmit: true });

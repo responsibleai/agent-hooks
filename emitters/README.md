@@ -38,8 +38,9 @@ Other unsupported constraints and extensions fail generation.
 [`rust`](./rust) compiles [`spec/draft`](../spec/draft) and uses
 `@alloy-js/rust` to generate the [typed Rust draft contract](../sdk/rust/core/src/contracts/draft/mod.rs).
 Alloy renders its structs, enums, and hook traits; the generator supplies the
-Serde wire codecs. The preview does not change `pnpm generate`, the stable
-Rust API, or any other SDK.
+spec-specific Serde implementations. Fixed JSON wire helpers live in the
+[Rust SDK](../sdk/rust/core/src/contracts/draft/wire.rs). The preview does not
+change `pnpm generate`, the stable Rust API, or any other SDK.
 
 From the Agent Hooks root, use Node.js 22.18 or later, `pnpm`, and Rust with
 `rustfmt` on `PATH`. Restore the pinned TypeSpec tools, then build
@@ -58,13 +59,14 @@ git -C "$alloy" checkout --detach ced7b241a45595284fbade70f1e969adee9e1fff
   pnpm "--config.registry=$registry" --filter '@alloy-js/rust...' install --frozen-lockfile --ignore-scripts &&
   pnpm --filter '@alloy-js/rust...' run build
 )
-node emitters/rust/generate-local.mjs "$alloy"
-node emitters/rust/generate-local.mjs "$alloy" --check
+node emitters/rust/generate-local.ts "$alloy"
+node emitters/rust/generate-local.ts "$alloy" --check
 cargo test --locked --manifest-path sdk/rust/Cargo.toml -p agent-hooks-sdk \
   --features unstable-draft-contracts --test draft_contracts
 ```
 
-Generation writes only the Rust draft module. `--check` type-checks the
-generator, runs its renderer tests, and compares a fresh generation with
-the checked-in module without rewriting it. Both modes use Alloy Core and
-Rust from the same local build, not the published Alloy Rust npm package.
+Both modes run `alloy build` to compile and type-check the generator's TSX
+sources. Generation writes only the Rust draft `mod.rs`. `--check` also runs
+the renderer tests and compares a fresh generation with the checked-in module
+without rewriting it. Both modes use Alloy Core and Rust from the same local
+build, not the published Alloy Rust npm package.

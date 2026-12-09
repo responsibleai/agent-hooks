@@ -1,7 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { createNamePolicy, render, type Children } from "@alloy-js/core";
-import { List, Output } from "@alloy-js/core/stc";
+import { createNamePolicy, List, Output, render, type Children } from "@alloy-js/core";
 import {
   AssociatedType,
   CrateDirectory,
@@ -16,7 +15,7 @@ import {
   SourceFile,
   StructDeclaration,
   TraitDeclaration,
-} from "@alloy-js/rust/stc";
+} from "@alloy-js/rust";
 import {
   checkValueCycles,
   type ContractGraph,
@@ -25,8 +24,7 @@ import {
   type Operation,
   type WireLiteral,
   type WireType,
-} from "./inspect.mts";
-import { codec } from "./codec.mts";
+} from "./inspect.js";
 
 type Model = Extract<Declaration, { kind: "model" }>;
 type Union = Extract<Declaration, { kind: "union" }>;
@@ -36,11 +34,11 @@ const derives = ["Clone", "Debug"];
 const namePolicy = createNamePolicy((name) => name);
 
 function commaLines(children: readonly Children[]): Children {
-  return List({ children: [...children], comma: true, hardline: true, enderPunctuation: true });
+  return <List comma hardline enderPunctuation>{[...children]}</List>;
 }
 
 function sections(...children: Children[]): Children {
-  return List({ children, doubleHardline: true });
+  return <List doubleHardline>{children}</List>;
 }
 
 const keywords = new Set(
@@ -191,30 +189,39 @@ class Renderer {
       return { id, key, type, optional: field.optional, doc: field.doc };
     });
     const additional = model.additional === null ? null : this.#type(model.additional);
-    const members = fields.map((field) => Field({
-      name: field.id,
-      type: field.optional ? `Option<${field.type}>` : field.type,
-      pub: true,
-      doc: doc(field.doc),
-    }));
+    const members = fields.map((field) => (
+      <Field
+        name={field.id}
+        type={field.optional ? `Option<${field.type}>` : field.type}
+        pub
+        doc={doc(field.doc)}
+      />
+    ));
     if (additional !== null) {
-      members.push(Field({
-        name: "additional",
-        type: `BTreeMap<String, ${additional}>`,
-        pub: true,
-        doc: "Additional wire members, excluding the model's declared keys.",
-      }));
+      members.push(
+        <Field
+          name="additional"
+          type={`BTreeMap<String, ${additional}>`}
+          pub
+          doc="Additional wire members, excluding the model's declared keys."
+        />,
+      );
     }
     const documentation = doc(model.doc);
     const declaration = members.length > 0
-      ? StructDeclaration({ name, doc: documentation, kind: "struct", pub: true, derives })
-        .children(commaLines(members))
+      ? <StructDeclaration name={name} doc={documentation} kind="struct" pub derives={derives}>
+          {commaLines(members)}
+        </StructDeclaration>
       // Preserve the braced form used by the codec even for long, empty models.
-      : RustDeclaration({
-        name, nameKind: "struct", pub: true,
-        doc: documentation ? DocComment().children(documentation) : undefined,
-        attributes: [DeriveAttribute({ traits: derives })],
-      }).children("struct ", Name(), " {}");
+      : <RustDeclaration
+          name={name}
+          nameKind="struct"
+          pub
+          doc={documentation ? <DocComment>{documentation}</DocComment> : undefined}
+          attributes={[<DeriveAttribute traits={derives} />]}
+        >
+          {"struct "}<Name />{" {}"}
+        </RustDeclaration>;
     const object = fields.length === 0 ? "object" : "mut object";
     const result = [`impl ${name} {`, `    fn from_object(${object}: Object) -> WireResult<Self> {`];
     if (additional === null) {
@@ -296,11 +303,11 @@ class Renderer {
       text: rustString(claim(values, member.value, "duplicate enum wire value")),
     }));
     if (members.length === 0) fail("empty enum");
-    const definition = EnumDeclaration({
-      name, doc: doc(declaration.doc), pub: true, derives: ["Clone", "Copy", "Debug", "Eq", "PartialEq"],
-    }).children(commaLines(members.map((member) =>
-      EnumVariant({ name: member.id, doc: doc(member.doc) }),
-    )));
+    const definition = (
+      <EnumDeclaration name={name} doc={doc(declaration.doc)} pub derives={["Clone", "Copy", "Debug", "Eq", "PartialEq"]}>
+        {commaLines(members.map((member) => <EnumVariant name={member.id} doc={doc(member.doc)} />))}
+      </EnumDeclaration>
+    );
     return sections(definition, [
       `impl Wire for ${name} {`,
       "    fn decode(raw: &RawValue) -> WireResult<Self> {",
@@ -320,9 +327,9 @@ class Renderer {
 
   #alias(declaration: Extract<Declaration, { kind: "alias" }>, name: string): Children {
     const base = this.#type(declaration.type);
-    const definition = StructDeclaration({
-      name, doc: doc(declaration.doc), pub: true, derives, tuple: [{ type: base, pub: true }],
-    });
+    const definition = (
+      <StructDeclaration name={name} doc={doc(declaration.doc)} pub derives={derives} tuple={[{ type: base, pub: true }]} />
+    );
     return sections(definition, [
       `impl Wire for ${name} {`,
       "    fn decode(raw: &RawValue) -> WireResult<Self> {",
@@ -381,10 +388,11 @@ class Renderer {
     });
     // Branches are boxed uniformly; large context and verdict variants do not
     // force unrelated branches to embed or move the largest payload.
-    const definition = EnumDeclaration({ name, doc: doc(union.doc), pub: true, derives })
-      .children(commaLines(branches.map(({ id }) =>
-        EnumVariant({ name: id, tuple: [`Box<${id}>`] }),
-      )));
+    const definition = (
+      <EnumDeclaration name={name} doc={doc(union.doc)} pub derives={derives}>
+        {commaLines(branches.map(({ id }) => <EnumVariant name={id} tuple={[`Box<${id}>`]} />))}
+      </EnumDeclaration>
+    );
     return sections(definition, [
       ...branches.flatMap(({ id }) => [
         `impl From<${id}> for ${name} {`,
@@ -431,20 +439,27 @@ class Renderer {
     const method = fieldName(operation.name);
     const request = this.#type(operation.request);
     const response = this.#type(operation.response);
-    return TraitDeclaration({
-      name, doc: doc(comment), pub: true, supertraits: ["Send", "Sync"],
-      attributes: ["async_trait::async_trait"],
-    }).children(sections(
-      AssociatedType({ name: "Error", bounds: ["std::error::Error", "Send", "Sync"] }),
-      FunctionDeclaration({
-        name: method,
-        doc: doc(operation.doc),
-        async: true,
-        receiver: "&self",
-        parameters: [{ name: "request", type: request }],
-        returnType: `Result<${response}, Self::Error>`,
-      }),
-    ));
+    return (
+      <TraitDeclaration
+        name={name}
+        doc={doc(comment)}
+        pub
+        supertraits={["Send", "Sync"]}
+        attributes={["async_trait::async_trait"]}
+      >
+        {sections(
+          <AssociatedType name="Error" bounds={["std::error::Error", "Send", "Sync"]} />,
+          <FunctionDeclaration
+            name={method}
+            doc={doc(operation.doc)}
+            async
+            receiver="&self"
+            parameters={[{ name: "request", type: request }]}
+            returnType={`Result<${response}, Self::Error>`}
+          />,
+        )}
+      </TraitDeclaration>
+    );
   }
 
   #interface(spec: HookInterface): Children {
@@ -463,9 +478,7 @@ class Renderer {
     });
     const traits = hooks.map(([name, operation]) => this.#trait(name, operation));
     const bounds = hooks.map(([name]) => name);
-    const combined = TraitDeclaration({
-      name: "Interceptor", doc: doc(spec.doc), pub: true, supertraits: bounds,
-    });
+    const combined = <TraitDeclaration name="Interceptor" doc={doc(spec.doc)} pub supertraits={bounds} />;
     const blanket = `impl<T> Interceptor for T where T: ${bounds.join(" + ")} + ?Sized {}`;
     const implementation = blanket.length <= 100 ? blanket : [
       "impl<T> Interceptor for T where",
@@ -513,14 +526,18 @@ class Renderer {
       "/// TypeSpec public draft JSON Schema roots covered by this module.",
       list("pub const SCHEMA_ROOTS: &[&str] = &[", roots, "];"),
     ].join("\n");
-    const file = SourceFile({ path: "mod.rs" }).children(sections(
-      header, codec, schemaRoots, ...(literals.length === 0 ? [] : [literals.join("\n")]),
-      ...declarations, ...interfaces,
-    ));
-    const crate = CrateDirectory({
-      name: "agent_hooks_draft", srcDir: null, includeCargoToml: false,
-    }).children(file);
-    const output = Output({ namePolicy }).children(crate);
+    const output = (
+      <Output namePolicy={namePolicy}>
+        <CrateDirectory name="agent_hooks_draft" srcDir={null} includeCargoToml={false}>
+          <SourceFile path="mod.rs">
+            {sections(
+              header, 'include!("wire.rs");', schemaRoots, ...(literals.length === 0 ? [] : [literals.join("\n")]),
+              ...declarations, ...interfaces,
+            )}
+          </SourceFile>
+        </CrateDirectory>
+      </Output>
+    );
     const { contents } = render(output, { tabWidth: 4, printWidth: 100 });
     const [directory] = contents;
     if (contents.length !== 1 || directory?.kind !== "directory" || directory.contents.length !== 1) {

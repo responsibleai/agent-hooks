@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const revision = "ced7b241a45595284fbade70f1e969adee9e1fff";
 const [checkout, flag, ...extra] = process.argv.slice(2);
 if (!checkout || checkout.startsWith("--") || (flag !== undefined && flag !== "--check") || extra.length) {
-  throw new Error("Usage: node emitters/rust/generate-local.mjs <built Alloy checkout> [--check]");
+  throw new Error("Usage: node emitters/rust/generate-local.ts <built Alloy checkout> [--check]");
 }
 
 const alloy = resolve(checkout);
@@ -27,14 +27,11 @@ const packages = new Map([
   ["@alloy-js/rust", join(alloy, "packages", "rust")],
   ["@typespec/compiler", join(root, "node_modules", "@typespec", "compiler")],
   ["@typespec/json-schema", join(root, "node_modules", "@typespec", "json-schema")],
+  ["@types/node", join(alloy, "node_modules", "@types", "node")],
 ]);
 for (const name of ["core", "rust"]) {
   await access(join(alloy, "packages", name, "dist", "src", "index.js"));
 }
-if (flag === "--check") {
-  packages.set("@types/node", join(alloy, "node_modules", "@types", "node"));
-}
-
 const staging = await mkdtemp(join(tmpdir(), "agent-hooks-rust-alloy-"));
 try {
   // Use both Alloy packages from one build so they share the same context.
@@ -44,23 +41,28 @@ try {
     await mkdir(dirname(link), { recursive: true });
     await symlink(source, link, process.platform === "win32" ? "junction" : "dir");
   }
-  for (const file of ["codec.mts", "contract.mts", "generate.mts", "inspect.mts", "render.mts", "render.test.mjs"]) {
+  for (const file of [
+    "contract.ts", "generate-local.ts", "generate.ts", "inspect.ts", "render.tsx", "render.test.ts", "tsconfig.json",
+  ]) {
     await copyFile(new URL(file, import.meta.url), join(staging, file));
   }
+  await writeFile(join(staging, "package.json"), '{"type":"module"}\n', "utf8");
 
-  const run = (command, args) => execFileSync(command, args, {
-    cwd: staging,
-    stdio: "inherit",
-    timeout: 60_000,
-  });
+  function run(command: string, args: readonly string[]): void {
+    execFileSync(command, args, {
+      cwd: staging,
+      stdio: "inherit",
+      timeout: 60_000,
+    });
+  }
+  run(process.execPath, [join(alloy, "packages", "cli", "cmd", "alloy.js"), "build", "--prod"]);
+  const dist = join(staging, "dist");
   if (flag === "--check") {
-    const tsc = join(alloy, "packages", "rust", "node_modules", "typescript", "bin", "tsc");
-    run(process.execPath, [tsc, "--strict", "--noEmit", "--skipLibCheck", "--allowImportingTsExtensions",
-      "--target", "ES2022", "--module", "NodeNext", "--types", "node", "generate.mts"]);
-    run(process.execPath, ["--test", "render.test.mjs"]);
+    run(process.execPath, ["--test", join(dist, "render.test.js")]);
   }
 
-  const { generateDraftContracts } = await import(pathToFileURL(join(staging, "generate.mts")).href);
+  const { generateDraftContracts }: typeof import("./generate.js") =
+    await import(pathToFileURL(join(dist, "generate.js")).href);
   const formatted = join(staging, "mod.rs");
   await writeFile(formatted, await generateDraftContracts(root), "utf8");
   run("rustfmt", ["--edition", "2021", formatted]);
