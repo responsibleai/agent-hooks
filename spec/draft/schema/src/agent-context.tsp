@@ -207,6 +207,7 @@ model OutputContext {
 }
 
 // Example: [agent-shutdown.json](../examples/AgentContext/agent-shutdown.json)
+// Example: [with telemetry](../examples/AgentContext/agent-shutdown-with-telemetry.json)
 /** The request at agent_shutdown: summary is required (§4.2). */
 model AgentShutdownContext {
   ...HooksRequest<InterceptionPoint.AgentShutdown>;
