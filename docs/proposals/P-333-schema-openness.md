@@ -1,9 +1,9 @@
-# P-37: Open draft schema objects and value sets
+# P-333: Open draft schema objects and value sets
 
 - **Status:** Draft
 - **Created:** 2026-12-08
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
-- **PR:** https://github.com/CaitieM20/agent-hooks/pull/37
+- **PR:** https://github.com/responsibleai/agent-hooks/pull/333
 
 See the [proposal process](README.md) for decision authority and lifecycle.
 

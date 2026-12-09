@@ -463,7 +463,7 @@ Every object this specification defines is **open**, and every value set it
 defines is **open**. A sender that implements a later revision may add members
 and values; a receiver that implements an earlier one keeps working. This is the
 same forward-compatibility model as MCP and most JSON wire protocols. It is a
-deliberate choice over closed shapes; see P-37 for the alternatives considered.
+deliberate choice over closed shapes; see P-333 for the alternatives considered.
 
 **Unknown members.** A receiver — host, interceptor, approval resolver,
 declaration loader, record consumer or SDK — MUST ignore an object member this
@@ -507,7 +507,7 @@ that are not defined in the specification version the host advertises in the
 request's `spec`. A newer field an older host ignores — for example a narrowing
 condition on an `allow` — has no effect, so an interceptor that needs it must
 not run against that host. Until config-time version and capability negotiation
-exists (P-37, Future work), this is the operator's responsibility.
+exists (P-333, Future work), this is the operator's responsibility.
 
 **What openness does not change.**
 
