@@ -20,6 +20,13 @@ for (const id of schemas.values()) {
   assert.ok(ajv.getSchema(id), `schema must compile: ${id}`);
 }
 
+// Schema-level openness cases with no conformance-vector equivalent. Behaviour
+// that every SDK must implement is in conformance/draft/vectors instead:
+// AH-CTK-172 (unknown response member), AH-CTK-130/131 (unknown declaration
+// members), AH-CTK-132/157 (unknown mode/on_error values), AH-CTK-184 (bad
+// extensions namespace), AH-CTK-185 (unknown decision) and AH-CTK-186 (unknown
+// members through a pre_tool_call transform).
+
 async function example(type, name) {
   return JSON.parse(await readFile(new URL(`examples/${type}/${name}.json`, root), "utf8"));
 }
@@ -30,7 +37,7 @@ function expectValidity(type, value, expected) {
   assert.equal(validate(value), expected, `${type}: ${JSON.stringify(validate.errors)}`);
 }
 
-test("unknown members validate everywhere: requests, responses, verdicts, approvals, declarations, records", async () => {
+test("unknown members validate in requests, verdicts, approvals and records", async () => {
   const shutdown = await example("AgentContext", "agent-shutdown");
   shutdown.summary.elapsed_cpu_ms = 25;
   shutdown.trace = { trace_id: "0123456789abcdef0123456789abcdef", sampling_hint: { sampled: true } };
@@ -43,7 +50,6 @@ test("unknown members validate everywhere: requests, responses, verdicts, approv
     ["input", "InputRequest", "input"],
     ["pre-model-call", "PreModelCallRequest", "model"],
     ["post-model-call", "PostModelCallRequest", "response"],
-    ["pre-tool-call", "PreToolCallRequest", "tool_call"],
     ["post-tool-call", "PostToolCallRequest", "tool_result"],
     ["output", "OutputRequest", "output"],
   ];
@@ -53,12 +59,7 @@ test("unknown members validate everywhere: requests, responses, verdicts, approv
     expectValidity(type, request, true);
   }
 
-  expectValidity("InputHookResponse", { verdict: { decision: "allow", scope: "session" }, future: 1 }, true);
-
-  const declaration = await example("HostDeclaration", "document-policy");
-  declaration.configuration.future_control = true;
-  declaration.future_root = {};
-  expectValidity("HostDeclaration", declaration, true);
+  expectValidity("InputHookResponse", { verdict: { decision: "allow", scope: "session" } }, true);
 
   const resolution = await example("ApprovalResolution", "approve-allow");
   expectValidity("ApprovalResolution", { ...resolution, future: true }, true);
@@ -68,11 +69,6 @@ test("unknown members validate everywhere: requests, responses, verdicts, approv
 });
 
 test("unknown values in open value sets validate; the spec gives them their fail-safe meaning", async () => {
-  const declaration = await example("HostDeclaration", "document-policy");
-  declaration.configuration.mode = "audit";
-  declaration.configuration.failure = { on_error: "retry" };
-  expectValidity("HostDeclaration", declaration, true);
-
   const shutdown = await example("AgentContext", "agent-shutdown");
   shutdown.summary.reason = "paused";
   expectValidity("AgentShutdownRequest", shutdown, true);
@@ -82,16 +78,13 @@ test("unknown values in open value sets validate; the spec gives them their fail
 });
 
 test("variant-selecting discriminators stay closed; unknown values fail validation (§4.5)", async () => {
-  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, false);
   const resolution = await example("ApprovalResolution", "approve-allow");
   expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, false);
   const input = await example("AgentContext", "input");
   expectValidity("AgentContext", { ...input, interception_point: "custom_hook" }, false);
 });
 
-test("openness never relaxes known members, discriminators or namespace syntax", async () => {
-  const response = { verdict: { decision: "allow" } };
-  expectValidity("InputHookResponse", { ...response, extensions: { "bad-key": {} } }, false);
+test("openness never relaxes known members or discriminators", async () => {
   expectValidity("InputHookResponse", {}, false);
   expectValidity("InputHookResponse", { verdict: { decision: 7 } }, false);
   // A known decision keeps its own shape: an unknown member cannot stand in for transform.

@@ -177,6 +177,20 @@ public sealed class GeneratedContractTests
     }
 
     [Fact]
+    public void TypedTransformReplacementPreservesUnknownMembers()
+    {
+        // §4.5/§5.1.2.4: an interceptor SDK MUST preserve unknown members when it re-serializes a replacement.
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/input.json")))!;
+        json["input"]!["future_member"] = new JsonObject { ["nested"] = new JsonObject { ["flag"] = true }, ["n"] = 3 };
+        var request = JsonSerializer.Deserialize<Draft.InputRequest>(json.ToJsonString())!;
+        request.Input.Content = JsonSerializer.SerializeToElement("rewritten");
+
+        var replacement = JsonNode.Parse(JsonSerializer.Serialize(new Draft.InputHookTransform { Input = request.Input }))!;
+        Assert.Equal("rewritten", (string?)replacement["input"]!["content"]);
+        Assert.True(JsonNode.DeepEquals(json["input"]!["future_member"], replacement["input"]!["future_member"]));
+    }
+
+    [Fact]
     public void IntegersAndOpenMetadataAreLossless()
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/pre-tool-call.json")))!;

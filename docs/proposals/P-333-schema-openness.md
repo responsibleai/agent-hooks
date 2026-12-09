@@ -22,7 +22,8 @@ falls back to a more permissive behaviour.
 
 It adds four further rules:
 
-- A SHOULD-preserve rule for unknown members in transform replacements.
+- A MUST-preserve rule for unknown members in transform replacements,
+  covered by conformance vector AH-CTK-186.
 - An interim rule that interceptors MUST NOT rely on anything the advertised
   `spec` version does not define.
 - Removal of `declaration_error:unknown_field`.
@@ -67,8 +68,13 @@ additions to the standard contract.
 
 Goals:
 
-- Additive revisions (new optional members, new values) never cause a hard
-  parse or validation failure in an older peer.
+- Additive changes (new optional members, new values) never cause a hard
+  parse or validation failure in a peer that reads them. The design intent is
+  that versions with no breaking change between them (for example 1.0 and 1.1)
+  interoperate, and openness is what makes additive changes safe for that.
+  Today §3 still requires a receiver to know the named `spec` version, so
+  cross-version acceptance depends on the deferred version work (Future
+  work).
 - An unknown value that controls enforcement never results in more permissive
   behaviour.
 - A minimal receiving burden for SDKs: ignore what you don't know.
@@ -93,7 +99,8 @@ not define. An ignored member has no effect. It is not an error, it does not
 change the meaning of any known member, and it never acquires control
 semantics, however it is named or nested. An unknown `scope` or `conditions`
 inside an `allow` is ignored. Ignoring is the whole receiving requirement:
-SDKs need not round-trip unknown members losslessly.
+SDKs need not otherwise round-trip unknown members losslessly. The one
+exception is a transform replacement (below).
 
 **Unknown values.** Every listed value set other than a variant selector is
 open. A receiver MUST accept an unlisted string without rejecting the
@@ -126,11 +133,15 @@ A later revision adds a decision, outcome or point as a new variant. That is
 purely additive and needs no catch-all arm in today's schema.
 
 **Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
-SDKs SHOULD preserve unknown members when they re-serialize a replacement. A
-member absent from the replacement is **removed**: the host MUST NOT restore
-it from the original, whether or not it knows the member. An interceptor on an
-older SDK that drops a newer member therefore removes it. This is the
-documented cost of not requiring lossless round-trip.
+SDKs MUST preserve unknown members when they re-serialize a replacement, so an
+interceptor that edits one known member does not strip members a newer host
+added. A member absent from the replacement is **removed**: the host MUST NOT
+restore it from the original, whether or not it knows the member. Every SDK
+must behave the same way here, so the rule is a conformance requirement
+(AH-CTK-186), not a SHOULD: a pre_tool_call `args` transform that keeps extra
+scalar and nested arguments and edits one known argument is accepted, and the
+tool receives exactly the replacement. Members outside the replaced target,
+such as an unknown `tool_call` member, are unchanged.
 
 **Version boundary (interim).** Interceptors MUST NOT rely on members or
 values that are not defined in the specification version the host advertises
@@ -198,8 +209,8 @@ APIs).
 
 | Advantages | Costs and risks |
 | --- | --- |
-| No additive revision causes a hard cross-version failure; hosts and interceptors upgrade independently. | **An older host silently ignores a newer restricting field.** If draft N+1 adds `allow.scope` or `allow.conditions`, an N host treats `{decision: allow, scope: …}` as an unconditional allow, rather than failing closed. |
-| Minimal SDK burden: ignore unknown members; no lossless round-trip. | Declaration typos are silently ignored (mitigated by fail-safe defaults). |
+| Additive changes never cause a hard schema failure, which is what lets versions with no breaking change between them (for example 1.0 and 1.1) interoperate once version acceptance lands (Future work). | **An older host silently ignores a newer restricting field.** If draft N+1 adds `allow.scope` or `allow.conditions`, an N host treats `{decision: allow, scope: …}` as an unconditional allow, rather than failing closed. |
+| Small SDK burden: ignore unknown members; lossless round-trip only inside transform replacements. | Declaration typos are silently ignored (mitigated by fail-safe defaults). |
 | Unknown control values are still safe: they take fail-safe meanings, never a more permissive one. | Misplaced known members (e.g. `transform` on an `allow`) are ignored rather than rejected. |
 | One uniform rule; no per-object classification to maintain. | Schema validation alone no longer catches many authoring mistakes; `host_error:transform_invalid` becomes largely unreachable structurally (see Conformance). |
 
@@ -261,7 +272,7 @@ keep generated unions simple.
 
 Option A. The draft's dominant failure mode is hard interop breakage
 between independently released hosts and interceptors, and every additive
-change triggers it. Option A removes that failure mode. It keeps every
+change triggers it. Option A removes that failure mode at the schema level. It keeps every
 unknown *value* in a control position fail-safe, and it confines the
 remaining risk (silently ignored new restricting *members*) to a clearly
 stated interim rule and a future negotiation mechanism. Option B remains a
@@ -293,6 +304,15 @@ negotiation.
    proves necessary, add an Option B2 style `critical` list to control
    objects. It should be added only with a demonstrated need and only once
    negotiation can exclude hosts that predate `critical`.
+
+3. **Minor-version compatibility.** The intended model is that versions with
+   no breaking change between them (for example 1.0 and 1.1) interoperate:
+   openness makes the additive difference safe to read. This proposal does not
+   deliver that model. §3 still requires a receiver to know the named `spec`
+   version, and a host refuses an unknown declaration version with
+   `spec_unsupported`; neither rule changes here. Version acceptance and
+   negotiation, including hosts and SDKs that accept more than one wire
+   version, are deferred to a separate PR and release.
 3. **Typed SDK value sets.** Generated SDK enums should gain an "unknown"
    representation so typed decoding follows the §4.5 fallbacks instead of
    failing (which is fail-safe but not interoperable). See the next section.
@@ -347,12 +367,20 @@ The change applies to the draft only. Classified under
   - **Gap:** typed C# enums stay closed, so typed decoding of an unknown
     value fails rather than mapping to a fallback. The failure is fail-safe,
     but raw-JSON paths are needed for full fidelity.
-  - Unknown members are not preserved through typed transform
-    re-serialization; the SHOULD is not met yet.
+  - Typed models re-emit unknown members through their extension-data bag,
+    so a typed transform replacement keeps them
+    (`GeneratedContractTests.TypedTransformReplacementPreservesUnknownMembers`).
+    An unknown value in a typed enum member still fails decoding (gap above).
+  - The reference CTK harness forwards the model's tool call whole, so
+    unknown `tool_call` members reach `pre_tool_call` and the effective call.
+    Its scripted interceptor returns raw JSON, so AH-CTK-186 checks the host
+    side (accept and forward exactly); the typed SDK side is the unit test
+    above.
 - **Go, Rust, Python, TypeScript:** not migrated in this PR. They still
   reject unknown members, still emit or expect `unknown_field`, and do not
   implement the fallbacks. Their draft CTK jobs are advisory in CI and are
-  expected to fail the rewritten vectors until migrated. This is follow-up
+  expected to fail the rewritten and new vectors (including AH-CTK-186)
+  until migrated. This is follow-up
   work per SDK.
 
 ## Conformance and tests
@@ -370,6 +398,7 @@ Rewritten and added draft vectors (`conformance/draft/vectors/`):
 | AH-CTK-157 `-declaration-unknown-on-error-denies` | Binding `on_error: "ignore"` → deny on failure |
 | AH-CTK-172 `-response-unknown-member-ignored` | `allow` stands; run completes |
 | AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` (`return_invalid`: fails schema validation) → deny, `verdict_invalid`, tool not invoked |
+| AH-CTK-186 `-transform-preserves-unknown-tool-members` (new) | pre_tool_call `args` transform keeps extra scalar and nested args and edits `url`; accepted, the tool receives exactly the replacement, and an unknown `tool_call` member is unchanged at post_tool_call |
 
 AH-CTK-171 (cross-hook transform) and AH-CTK-184 (invalid `extensions`
 namespace) are unchanged: they still fail for structural reasons that
@@ -377,10 +406,12 @@ openness does not affect.
 
 Other evidence:
 
-- `spec/scripts/schema-openness.test.mjs`: unknown members validate on every
-  object; unknown values validate in every open value set; undefined
-  `decision`, `outcome` and `interception_point` values are rejected; known
-  member types and the `extensions` namespace are still enforced.
+- `spec/scripts/schema-openness.test.mjs`: schema-level cases with no
+  conformance-vector equivalent. Unknown members validate in request, verdict,
+  approval and record schemas; unknown values validate in open descriptive value
+  sets (`role`, `summary.reason`); undefined `outcome` and `interception_point`
+  values are rejected; known member types are still enforced. Behaviour every
+  SDK must implement is in the vectors above.
 - `conformance/scripts/vector-schema.test.mjs`: unmarked unknown members are
   now valid responses.
 

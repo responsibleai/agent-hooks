@@ -95,18 +95,15 @@ public sealed class ReferenceHarness : IHarness
         async Task<JsonNode?> CallToolAsync(JsonObject call)
         {
             var name = (string)call["name"]!;
-            var identity = new JsonObject { ["id"] = call["id"]!.DeepClone(), ["name"] = name };
-            var toolCall = (JsonObject)identity.DeepClone();
-            toolCall["args"] = call["args"]!.DeepClone();
+            // The model's tool call is forwarded whole, including members this version does not define (§4.5).
+            var toolCall = call.DeepClone().AsObject();
             var pre = await Emit(Draft.InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall });
             if (!pre.Proceeds) return $"blocked: {pre.Verdict.Reason}";
 
-            var args = pre.Request["tool_call"]!["args"]!.DeepClone().AsObject();
+            var executed = pre.Request["tool_call"]!.DeepClone().AsObject();
+            var args = executed["args"]!.DeepClone().AsObject();
             var (value, isError) = scenario.Tools[name].Invoke(args);
             tools.Add(new JsonObject { ["name"] = name, ["args"] = args.DeepClone() });
-
-            var executed = (JsonObject)identity.DeepClone();
-            executed["args"] = args;
             var post = await Emit(Draft.InterceptionPoint.PostToolCall, new()
             {
                 ["tool_call"] = executed,
