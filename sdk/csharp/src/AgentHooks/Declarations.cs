@@ -730,6 +730,9 @@ internal static class Declarations
             f.Bad("/configuration/composition/profile", $"unknown composition profile {profileRaw}");
         UnknownValues<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
         UnknownValues<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire, "/surface/capabilities", f);
+        // §4.5: on_approval has no fail-safe fallback; an omitted value is stop, an unknown one is refused.
+        if (knob == "on_approval" && UnknownOnApproval(composition) is { } onApprovalRaw)
+            f.Bad("/configuration/composition/on_approval", $"unknown on_approval {onApprovalRaw}");
         var postureRaw = Str(cfg?["posture"]?["tool_seam_host_error"]);
         if (postureRaw is not null && WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire) is null)
             f.Bad("/configuration/posture/tool_seam_host_error", $"unknown posture {postureRaw}");
@@ -848,11 +851,11 @@ internal static class Declarations
         {
             if (profiles[profile] is not JsonObject support)
                 f.Bad("/configuration/composition/profile", $"{profile} is not in surface.profiles");
-            else if (knob is not null)
+            else if (knob is not null && !(knob == "on_approval" && UnknownOnApproval(composition) is not null))
             {
                 // §7.2: an omitted knob takes its default, and an omitted support list admits only that default.
                 var fallback = knob == "on_approval" ? Draft.OnApproval.Stop.ToWire() : Draft.ConflictResolution.Deny.ToWire();
-                // §4.5: an unknown knob value takes the fail-safe default.
+                // §4.5: an unknown on_approval is refused at step 6; other unknown knob values take the fail-safe default.
                 var raw = Str(composition?[knob]);
                 var known = knob == "on_approval"
                     ? WireEnum.Parse<Draft.OnApproval>(raw, Draft.OnApprovalExtensions.TryParseWire)?.ToWire()
@@ -879,6 +882,12 @@ internal static class Declarations
             return points.Contains(pre) && points.Contains(post);
         }
     }
+
+    /// <summary>A present <c>on_approval</c> value this version does not define (§4.5), or <see langword="null" />.</summary>
+    private static string? UnknownOnApproval(JsonObject? composition) =>
+        Str(composition?["on_approval"]) is { } raw && WireEnum.Parse<Draft.OnApproval>(raw, Draft.OnApprovalExtensions.TryParseWire) is null
+            ? raw
+            : null;
 
     /// <summary>The knob a profile consults (§7.4–§7.5); <c>sequential/run_all</c> has none.</summary>
     private static string? Knob(Draft.CompositionProfile profile) => profile switch

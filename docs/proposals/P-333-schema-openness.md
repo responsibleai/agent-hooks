@@ -22,7 +22,7 @@ falls back to a more permissive behaviour.
 
 It adds four further rules:
 
-- A SHOULD-preserve rule for unknown members in transform replacements.
+- A MUST-preserve rule for unknown members in transform replacements.
   Conformance vector AH-CTK-186 covers the host side of that path.
 - An interim rule that interceptors MUST NOT rely on anything the advertised
   `spec` version does not define.
@@ -110,12 +110,21 @@ document, and MUST apply this fail-safe meaning:
 | --- | --- |
 | `on_error` (failure block or binding) | `deny` |
 | `mode` | `enforce` |
-| `on_approval` | `stop` |
 | `on_disagreement`, `on_transform_conflict` | `deny` |
-| `composition.profile`, `posture.tool_seam_host_error`, surface point or capability, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
+| `composition.profile`, `composition.on_approval`, `posture.tool_seam_host_error`, surface point or capability, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
 | Descriptive values (`role`, `summary.reason`, `finish_reason`, record reasons, `resolved_by`, …) | Ignored or displayed verbatim |
 
 Senders MUST still emit only values defined by the version they speak.
+
+`on_approval` has no fail-safe fallback. `stop` ends the emission after an
+approval and skips the remaining interceptors, while `resume` keeps consulting
+them, so mapping an unknown value to `stop` could skip a restricting
+interceptor the declaration's author expected to run, and mapping it to
+`resume` would guess at semantics the author did not state. A present but
+unknown `on_approval` is therefore refused as `surface_unsupported`
+(AH-CTK-187). This is declaration-semantic validation: the schema value set
+stays open. An omitted `on_approval` still defaults to `stop` (§7.2;
+AH-CTK-120, AH-CTK-188).
 
 **Variant selectors stay closed.** `verdict.decision`, approval `outcome` and
 request `interception_point` choose which shape the rest of the object takes.
@@ -133,20 +142,19 @@ A later revision adds a decision, outcome or point as a new variant. That is
 purely additive and needs no catch-all arm in today's schema.
 
 **Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
-SDKs SHOULD preserve unknown members when they re-serialize a replacement, so
+SDKs MUST preserve unknown members when they re-serialize a replacement, so
 an interceptor that edits one known member does not strip members a newer host
-added. A member absent from the replacement is **removed**: the host MUST NOT
-restore it from the original, whether or not it knows the member. AH-CTK-186
-covers the host side, which is already MUST-level: a pre_tool_call `args`
+added. Every SDK must behave the same way here, so this is a MUST rather than
+a SHOULD. A member absent from the replacement is **removed**: the host MUST
+NOT restore it from the original, whether or not it knows the member.
+
+Conformance vector AH-CTK-186 covers the host side: a pre_tool_call `args`
 transform that keeps extra scalar and nested arguments and edits one known
 argument is accepted, and the tool receives exactly the replacement. Members
 outside the replaced target, such as an unknown `tool_call` member, are
-unchanged.
-
-> **Open question for review.** Because every SDK should behave the same way
-> here, the SDK preservation rule may belong at MUST rather than SHOULD. This
-> proposal keeps the existing SHOULD wording; raising it to MUST is a
-> normative change left for reviewers to decide.
+unchanged. Its scripted interceptor returns raw JSON, so the SDK side
+(re-serializing through typed models) is covered by SDK unit tests; in C#,
+`GeneratedContractTests.TypedTransformReplacementPreservesUnknownMembers`.
 
 **Version boundary (interim).** Interceptors MUST NOT rely on members or
 values that are not defined in the specification version the host advertises
@@ -403,6 +411,8 @@ Rewritten and added draft vectors (`conformance/draft/vectors/`):
 | AH-CTK-157 `-declaration-unknown-on-error-denies` | Binding `on_error: "ignore"` → deny on failure |
 | AH-CTK-172 `-response-unknown-member-ignored` | `allow` stands; run completes |
 | AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` (`return_invalid`: fails schema validation) → deny, `verdict_invalid`, tool not invoked |
+| AH-CTK-187 `-declaration-refusal-unknown-on-approval` (new) | `sequential/first_deny` with `on_approval: "escalate"` → refused as `declaration_error:surface_unsupported` |
+| AH-CTK-188 `-declaration-omitted-on-approval-stops` (new) | `sequential/first_deny` declared, `on_approval` omitted → loads; records stamp `composition.on_approval: "stop"` |
 | AH-CTK-186 `-transform-preserves-unknown-tool-members` (new) | pre_tool_call `args` transform keeps extra scalar and nested args and edits `url`; accepted, the tool receives exactly the replacement, and an unknown `tool_call` member is unchanged at post_tool_call |
 
 AH-CTK-171 (cross-hook transform) and AH-CTK-184 (invalid `extensions`

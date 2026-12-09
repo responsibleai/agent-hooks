@@ -472,7 +472,9 @@ effect: it is not an error, it does not change the meaning of any known member,
 and it never acquires control semantics, however it is named or nested. An
 unknown `scope`, `conditions`, `policy` or `mode` member inside a verdict is
 ignored exactly like an unknown `trace` member. Ignoring is the whole receiving
-requirement; an SDK need not round-trip unknown members losslessly.
+requirement; an SDK need not otherwise round-trip unknown members losslessly.
+The one exception is a transform replacement, which an interceptor SDK MUST
+re-serialize with its unknown members intact (below).
 
 **Unknown values.** Where a member's value set is listed by this specification
 (a mode, a profile, a capability, a reason code, a role), a receiver MUST accept a string outside the list without
@@ -486,9 +488,8 @@ version they speak: a host MUST NOT emit an undefined `interception_point`
 | --- | --- |
 | `failure.on_error` or a binding's `on_error` (§6.3.1, §7.7.5) | `deny`. |
 | `mode` (§8) | `enforce`. |
-| `on_approval` (§7.2) | `stop`. |
 | `on_disagreement`, `on_transform_conflict` (§7.2) | `deny`. |
-| `composition.profile`, `posture.tool_seam_host_error`, a `surface` interception point or capability, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
+| `composition.profile`, `composition.on_approval` (§7.2), `posture.tool_seam_host_error`, a `surface` interception point or capability, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
 | Descriptive values: message `role`, `input.role`, `summary.reason`, `response.finish_reason`, record members such as `resolved_by`, `substituted_for` or a §11 reason the reader does not know | Ignored or displayed verbatim; no control effect. |
 
 **Variant-selecting members.** `verdict.decision` (§5.1), approval resolution
@@ -510,7 +511,7 @@ purely additive, and the version boundary below keeps it from reaching a peer
 that does not define it.
 
 **Transforms.** A `transform` replaces a whole member (§5.1.2.4). Interceptor
-SDKs SHOULD preserve unknown members when they re-serialize a transform's
+SDKs MUST preserve unknown members when they re-serialize a transform's
 replacement value, so that an interceptor built on an older SDK does not strip
 members added by a newer host. A member absent from the replacement is
 **removed**: the host MUST NOT restore it from the original, whether or not the
@@ -704,7 +705,7 @@ example, this is a complete `pre_tool_call` response:
   as instructions to preserve existing values.
   An interceptor returning a complete replacement is responsible for carrying
   forward members it intends to retain within that member; interceptor SDKs
-  SHOULD preserve unknown members when re-serializing it (§4.5). A member the
+  MUST preserve unknown members when re-serializing it (§4.5). A member the
   replacement omits is removed: the host MUST NOT restore it from the original,
   known or unknown. Members outside the replaced target remain unchanged.
 - Before applying a transform, the host MUST construct a candidate request
@@ -1410,7 +1411,7 @@ are written as JSON integers without a fraction or an exponent
 | --- | --- | --- | --- |
 | `mode` | `enforce`, `evaluate_only` | `enforce` | §8 |
 | `composition.profile` | the §7.2 profiles | `sequential/first_deny` | |
-| `composition.on_approval` | `stop`, `resume` | `stop` | `sequential/first_deny` only |
+| `composition.on_approval` | `stop`, `resume` | `stop` | `sequential/first_deny` only; omitted means `stop`, an unknown value is refused (§4.5) |
 | `composition.on_disagreement` | `deny`, `approval` | `deny` | `parallel/unanimous` only |
 | `composition.on_transform_conflict` | `deny`, `approval` | `deny` | `parallel/strictest` only |
 | `identity_provider` | `"jcs-sha256"`, a registered custom name, `null` | `"jcs-sha256"` | §10.1 name rules; `null` is identity-unbound |
