@@ -1592,6 +1592,7 @@ namespace, `declaration_error:<class>`, with nine classes:
 | `declaration_error:unreadable` | not a regular file, over 1 MiB, not strict UTF-8, byte-order mark, I/O error |
 | `declaration_error:malformed` | not JSON, root not an object, duplicate key, depth over 32, text over 1 MiB, non-finite number from the value path |
 | `declaration_error:spec_unsupported` | `spec` missing, naming no specification version the loader supports, or a malformed value |
+| `declaration_error:unknown_field` | retained in the code set; no step of this pipeline produces it, because an unknown member is ignored (§4.5) |
 | `declaration_error:invalid_field` | wrong type, pattern, range, a required-iff rule, or an integer token outside the I-JSON safe range anywhere in the document |
 | `declaration_error:inconsistent` | a step 5 rule |
 | `declaration_error:surface_unsupported` | a step 6 mismatch |

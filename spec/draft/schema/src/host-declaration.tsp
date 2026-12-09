@@ -79,6 +79,12 @@ enum DeclarationErrorCode {
   SpecUnsupported: "declaration_error:spec_unsupported",
 
   /**
+   * Retained in the code set. The draft loading pipeline (§7.7.6) does not
+   * produce it: an unknown member is ignored (§4.5), not refused.
+   */
+  UnknownField: "declaration_error:unknown_field",
+
+  /**
    * Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
    * token anywhere in the document, config values included, lies outside the
    * I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could

@@ -3369,6 +3369,8 @@ enum DeclarationErrorCode {
 
   SpecUnsupported: "declaration_error:spec_unsupported",
 
+  UnknownField: "declaration_error:unknown_field",
+
   InvalidField: "declaration_error:invalid_field",
 
   Inconsistent: "declaration_error:inconsistent",
@@ -3404,6 +3406,13 @@ Step 3. spec is missing, names no specification version the loader
 supports, or is a malformed value. The error names the supported set.
 
 Value: `"declaration_error:spec_unsupported"`.
+
+#### `UnknownField`
+
+Retained in the code set. The draft loading pipeline (§7.7.6) does not
+produce it: an unknown member is ignored (§4.5), not refused.
+
+Value: `"declaration_error:unknown_field"`.
 
 #### `InvalidField`
 

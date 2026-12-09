@@ -338,6 +338,11 @@ public enum DeclarationErrorCode
     /// </summary>
     SpecUnsupported,
     /// <summary>
+    /// Retained in the code set. The draft loading pipeline (§7.7.6) does not
+    /// produce it: an unknown member is ignored (§4.5), not refused.
+    /// </summary>
+    UnknownField,
+    /// <summary>
     /// Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
     /// token anywhere in the document, config values included, lies outside the
     /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
@@ -394,6 +399,7 @@ public static class DeclarationErrorCodeExtensions
             DeclarationErrorCode.Unreadable => "declaration_error:unreadable",
             DeclarationErrorCode.Malformed => "declaration_error:malformed",
             DeclarationErrorCode.SpecUnsupported => "declaration_error:spec_unsupported",
+            DeclarationErrorCode.UnknownField => "declaration_error:unknown_field",
             DeclarationErrorCode.InvalidField => "declaration_error:invalid_field",
             DeclarationErrorCode.Inconsistent => "declaration_error:inconsistent",
             DeclarationErrorCode.SurfaceUnsupported => "declaration_error:surface_unsupported",
@@ -418,6 +424,7 @@ public static class DeclarationErrorCodeExtensions
             "declaration_error:unreadable" => DeclarationErrorCode.Unreadable,
             "declaration_error:malformed" => DeclarationErrorCode.Malformed,
             "declaration_error:spec_unsupported" => DeclarationErrorCode.SpecUnsupported,
+            "declaration_error:unknown_field" => DeclarationErrorCode.UnknownField,
             "declaration_error:invalid_field" => DeclarationErrorCode.InvalidField,
             "declaration_error:inconsistent" => DeclarationErrorCode.Inconsistent,
             "declaration_error:surface_unsupported" => DeclarationErrorCode.SurfaceUnsupported,

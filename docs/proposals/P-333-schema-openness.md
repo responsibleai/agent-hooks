@@ -26,7 +26,7 @@ It adds four further rules:
   Conformance vector AH-CTK-186 covers the host side of that path.
 - An interim rule that interceptors MUST NOT rely on anything the advertised
   `spec` version does not define.
-- Removal of `declaration_error:unknown_field`.
+- The host-declaration loader no longer refuses unknown members, so no pipeline step produces `declaration_error:unknown_field`; the code itself stays in the code set.
 - An explicit statement that unknown members are outside the §10.1 identity.
 
 Config-time version and capability negotiation, which replaces the interim
@@ -163,8 +163,10 @@ in the request's `spec`. This rule exists because an older host silently
 ignores a newer restricting field; see the Rationale section. Config-time
 negotiation (Future work) replaces this rule.
 
-**Host declaration.** `declaration_error:unknown_field` is removed, and the
-loader pipeline has one fewer step (§7.7.6 renumbered; nine error classes).
+**Host declaration.** The loader no longer refuses unknown members, so its
+pipeline has one fewer step (§7.7.6 renumbered). The code
+`declaration_error:unknown_field` stays in `DeclarationErrorCode` and the
+§7.7.6 code table, but no pipeline step produces it.
 **Trade-off:** a misspelt optional key (`on_eror`) is now silently ignored and
 its default applies, where previously the declaration failed to load. Defaults
 are chosen fail-safe (`on_error` defaults to deny, `mode` to enforce), so a
@@ -205,7 +207,7 @@ form (§7.7.3) contains only known members.
   `InterceptionRecord`, host-declaration bindings) use a named wrapper
   `union OpenInterceptionPoint { InterceptionPoint, string, }` rather than a
   second literal list.
-- `DeclarationErrorCode.UnknownField` is removed.
+- `DeclarationErrorCode.UnknownField` is retained; only the loader step that produced it is removed.
 - Generated JSON Schemas and C# contracts are regenerated with
   `pnpm generate`. `spec/draft/schema/README.md` and `CONTRIBUTING.md` now
   describe open objects and named extensible unions, not sealing.
@@ -299,7 +301,7 @@ negotiation.
 
 - P-193 (host declaration spec versioning) introduced the `spec` member
   that the interim rule relies on, and `declaration_error:unknown_field`,
-  which this proposal removes. P-193 and P-008 are historical and not edited.
+  which this proposal keeps in the code set but no longer produces. P-193 and P-008 are historical and not edited.
 - P-213 (optional metadata without null) is unchanged: unknown members are
   ignored, and known optional members are still omitted rather than null.
 
@@ -366,7 +368,7 @@ The change applies to the draft only. Classified under
   selectors remain invalid, as before. This changes observable
   behaviour for those inputs: for example, a response with an unknown
   envelope member now applies its verdict instead of `verdict_invalid`.
-- **Declaration contract:** `declaration_error:unknown_field` is removed.
+- **Declaration contract:** `declaration_error:unknown_field` is no longer produced (the code stays defined).
   Declarations that previously failed to load because of unknown keys now
   load.
 - **Released 0.1** contracts and vectors are unchanged.
@@ -381,7 +383,7 @@ The change applies to the draft only. Classified under
   - Union discriminators are unchanged; an undefined `decision` or
     `outcome` fails schema validation and is handled as `verdict_invalid`/
     `approval_resolver_failed` by the existing paths.
-  - The declaration loader drops the `unknown_field` step and applies the
+  - The declaration loader no longer emits `unknown_field` and applies the
     §4.5 fallbacks.
   - **Gap:** typed C# enums stay closed, so typed decoding of an unknown
     value fails rather than mapping to a fallback. The failure is fail-safe,
