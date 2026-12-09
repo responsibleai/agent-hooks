@@ -17,20 +17,11 @@
     <DebugType>embedded</DebugType>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <Version>0.1.0-beta.4</Version>
-    <AgentHooksRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</AgentHooksRepoRoot>
-    <AgentHooksSpecBundle Condition="'$(AgentHooksSpecBundle)' == ''">draft</AgentHooksSpecBundle>
-    <AgentHooksIsValidNumberedBundle>$([System.Text.RegularExpressions.Regex]::IsMatch('$(AgentHooksSpecBundle)', '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'))</AgentHooksIsValidNumberedBundle>
-    <AgentHooksSpecRoot>$(AgentHooksRepoRoot)/spec/$(AgentHooksSpecBundle)</AgentHooksSpecRoot>
-    <AgentHooksConformanceRoot>$(AgentHooksRepoRoot)/conformance/$(AgentHooksSpecBundle)</AgentHooksConformanceRoot>
-    <AgentHooksGeneratedContractsDir Condition="'$(AgentHooksSpecBundle)' == 'draft'">$(MSBuildThisFileDirectory)src/AgentHooks.Contracts/Generated/Draft</AgentHooksGeneratedContractsDir>
-    <AgentHooksGeneratedContractsDir Condition="'$(AgentHooksSpecBundle)' != 'draft'">$(MSBuildThisFileDirectory)src/AgentHooks.Contracts/obj/Generated/$(AgentHooksSpecBundle)</AgentHooksGeneratedContractsDir>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(AgentHooksSpecBundle)' != 'draft' and '$(AgentHooksIsValidNumberedBundle)' == 'true'">
-    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)/obj/bundles/$(AgentHooksSpecBundle)/</BaseIntermediateOutputPath>
-    <BaseOutputPath>$(MSBuildProjectDirectory)/bin/bundles/$(AgentHooksSpecBundle)/</BaseOutputPath>
-    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <!-- Checked-in specification bundle under spec/ that the C# SDK builds and regenerates against (draft or MAJOR.MINOR). -->
+    <AgentHooksSpecVersion>draft</AgentHooksSpecVersion>
+    <AgentHooksSpecRoot>$(MSBuildThisFileDirectory)../../spec/$(AgentHooksSpecVersion)</AgentHooksSpecRoot>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="AgentHooksSpecBundle" Value="$(AgentHooksSpecBundle)" />
+    <AssemblyMetadata Include="AgentHooksSpecVersion" Value="$(AgentHooksSpecVersion)" />
   </ItemGroup>
 </Project>

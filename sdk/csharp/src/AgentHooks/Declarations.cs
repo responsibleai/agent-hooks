@@ -279,7 +279,6 @@ public sealed partial class HookEmitter
     /// <exception cref="DeclarationException">The declaration is refused by one of the §7.7.6 validation stages or a registered config validator.</exception>
     public static Draft.HostDeclaration ValidateDeclaration(string json, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
         return Declarations.Validate(json, registry);
@@ -298,7 +297,6 @@ public sealed partial class HookEmitter
     /// </exception>
     public static Draft.HostDeclaration ValidateDeclarationFile(string path, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
         return ValidateDeclaration(Declarations.ReadDocument(path), registry);
@@ -317,7 +315,6 @@ public sealed partial class HookEmitter
     /// </exception>
     public static Draft.HostDeclaration ValidateDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
         return ValidateDeclaration(Declarations.SerializeDeclaration(declaration), registry);
@@ -338,7 +335,6 @@ public sealed partial class HookEmitter
     /// </remarks>
     public static HookEmitter FromDeclaration(string json, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
         return Declarations.Load(json, registry).Build();
@@ -356,7 +352,6 @@ public sealed partial class HookEmitter
     /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationFileAsync(string, HostRegistry, CancellationToken)" /> instead.</exception>
     public static HookEmitter FromDeclarationFile(string path, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
         return FromDeclaration(Declarations.ReadDocument(path), registry);
@@ -374,7 +369,6 @@ public sealed partial class HookEmitter
     /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(Draft.HostDeclaration, HostRegistry, CancellationToken)" /> instead.</exception>
     public static HookEmitter FromDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
         return FromDeclaration(Declarations.SerializeDeclaration(declaration), registry);
@@ -393,7 +387,6 @@ public sealed partial class HookEmitter
     public static async Task<HookEmitter> FromDeclarationAsync(
         string json, HostRegistry registry, CancellationToken cancellationToken = default)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
         return (await Declarations.LoadAsync(json, registry, cancellationToken)).Build();
@@ -415,7 +408,6 @@ public sealed partial class HookEmitter
     public static Task<HookEmitter> FromDeclarationFileAsync(
         string path, HostRegistry registry, CancellationToken cancellationToken = default)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
         return FromDeclarationAsync(Declarations.ReadDocument(path), registry, cancellationToken);
@@ -437,7 +429,6 @@ public sealed partial class HookEmitter
     public static Task<HookEmitter> FromDeclarationAsync(
         Draft.HostDeclaration declaration, HostRegistry registry, CancellationToken cancellationToken = default)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
         return FromDeclarationAsync(Declarations.SerializeDeclaration(declaration), registry, cancellationToken);

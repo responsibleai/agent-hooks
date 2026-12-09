@@ -35,7 +35,7 @@ namespace AgentHooks;
 public sealed partial class HookEmitter
 {
     /// <summary>The specification wire version string emitted and accepted by this SDK, derived from the compiled specification bundle.</summary>
-    public static string SpecVersion => BundleIntegrity.SpecVersion;
+    public static string SpecVersion { get; } = new Draft.HostDeclaration { Bindings = [] }.Spec;
 
     private static readonly HashSet<string> ContainerKeywords = new(StringComparer.Ordinal)
     {
@@ -68,7 +68,6 @@ public sealed partial class HookEmitter
 
     internal HookEmitter(HookEmitterBuilder builder)
     {
-        BundleIntegrity.EnsureVerified();
         Mode = builder.Mode;
         ToolSeamPosture = builder.ToolSeamPosture;
         _bindings = builder.Bindings
@@ -88,11 +87,7 @@ public sealed partial class HookEmitter
 
     /// <summary>Creates a new builder for configuring a <see cref="HookEmitter" />.</summary>
     /// <returns>A new <see cref="HookEmitterBuilder" /> initialized with specification defaults.</returns>
-    public static HookEmitterBuilder CreateBuilder()
-    {
-        BundleIntegrity.EnsureVerified();
-        return new();
-    }
+    public static HookEmitterBuilder CreateBuilder() => new();
 
     /// <summary>Gets the emitter's enforcement mode (§8).</summary>
     public Draft.Mode Mode { get; }
@@ -121,7 +116,6 @@ public sealed partial class HookEmitter
     public async Task<EmitResult<TRequest>> EmitAsync<TRequest>(TRequest request, CancellationToken cancellationToken = default)
         where TRequest : class
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(request);
         var wire = HookSerializer.Serialize(request);
         var result = await EmitAsync(wire, cancellationToken);
@@ -159,7 +153,6 @@ public sealed partial class HookEmitter
     /// </remarks>
     public async Task<EmitResult> EmitAsync(JsonObject request, CancellationToken cancellationToken = default)
     {
-        BundleIntegrity.EnsureVerified();
         ArgumentNullException.ThrowIfNull(request);
         var state = (JsonObject)request.DeepClone();
         var point = Points.Parse(state["interception_point"]);
@@ -194,7 +187,6 @@ public sealed partial class HookEmitter
     public Draft.InterceptionRecord RecordHostFailure(
         Draft.InterceptionPoint point, string? detail = null, string? timestamp = null)
     {
-        BundleIntegrity.EnsureVerified();
         var basis = new JsonObject { ["interception_point"] = Points.Wire(point) };
         if (timestamp is not null) basis["timestamp"] = timestamp;
         var registered = _bindings.Count(b => b.Points?.Contains(point) ?? true);

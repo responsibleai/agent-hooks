@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "dotnet build",
-    "generate:bundle": "node scripts/generate-bundle.mjs",
+    "generate": "node scripts/generate.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {

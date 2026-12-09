@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "rimraf schema/generated && tsp compile ."
+    "build": "rimraf schema/generated && tsp compile . --emit @typespec/json-schema"
   },
   "devDependencies": {
     "@agent-hooks/emitter-csharp": "workspace:*",

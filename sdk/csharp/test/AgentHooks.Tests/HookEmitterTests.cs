@@ -587,7 +587,6 @@ public sealed class HookEmitterTests
     public async Task WrongSpecEditionFailsClosedBeforeDispatch()
     {
         Assert.Equal($"agent-hooks/{TestBundle.Name}", HookEmitter.SpecVersion);
-        Assert.Equal(25, Schemas.EmbeddedNames().Count);
         var calls = 0;
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })

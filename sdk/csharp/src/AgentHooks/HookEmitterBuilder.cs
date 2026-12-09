@@ -15,9 +15,6 @@ namespace AgentHooks;
 /// </remarks>
 public sealed partial class HookEmitterBuilder
 {
-    /// <summary>Initializes a new <see cref="HookEmitterBuilder" /> with specification defaults.</summary>
-    public HookEmitterBuilder() => BundleIntegrity.EnsureVerified();
-
     internal sealed record Binding(
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<Draft.InterceptionPoint>? Points, TimeSpan? Timeout, Draft.OnError? OnError);
 

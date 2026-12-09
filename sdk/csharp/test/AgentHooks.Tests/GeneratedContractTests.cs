@@ -308,4 +308,85 @@ public sealed class GeneratedContractTests
             Assert.Equal(mode, parsed);
         }
     }
+
+    [Fact]
+    public void CompiledEditionAgreesAcrossContractsAndEmbeddedSchemas()
+    {
+        var expectedSpec = $"agent-hooks/{TestBundle.Name}";
+        var expectedUriPrefix = TestBundle.Name == "draft"
+            ? "https://responsibleai.github.io/agent-hooks/schema/draft/"
+            : $"https://responsibleai.github.io/agent-hooks/schema/v{TestBundle.Name}/";
+
+        Assert.Equal(expectedSpec, HookEmitter.SpecVersion);
+
+        var epoch = DateTimeOffset.UnixEpoch;
+        var tool = new Draft.ToolCall { Id = "t", Name = "n", Args = new JsonObject() };
+        var model = new Draft.Model { Id = "m" };
+        var contractSpecs = new[]
+        {
+            new Draft.HostDeclaration { Bindings = [] }.Spec,
+            new Draft.AgentStartupRequest { Timestamp = epoch, AgentInit = new Draft.AgentInit { ToolsRegistered = [] } }.Spec,
+            new Draft.InputRequest { Timestamp = epoch, Input = new Draft.Input { Role = Draft.InputRole.User, Content = default } }.Spec,
+            new Draft.PreModelCallRequest { Timestamp = epoch, Model = model, Messages = [] }.Spec,
+            new Draft.PostModelCallRequest { Timestamp = epoch, Model = model, Response = new Draft.Response { Content = default, ToolCalls = [], FinishReason = "stop" } }.Spec,
+            new Draft.PreToolCallRequest { Timestamp = epoch, ToolCall = tool }.Spec,
+            new Draft.PostToolCallRequest { Timestamp = epoch, ToolCall = tool, ToolResult = new Draft.ToolResult { Value = default, IsError = false } }.Spec,
+            new Draft.OutputRequest { Timestamp = epoch, Output = new Draft.Output { Content = default } }.Spec,
+            new Draft.AgentShutdownRequest { Timestamp = epoch, Summary = new Draft.Summary { Reason = Draft.SummaryReason.Completed } }.Spec,
+        };
+        Assert.All(contractSpecs, spec => Assert.Equal(expectedSpec, spec));
+
+        const string prefix = "AgentHooks.Schemas.";
+        var resources = typeof(HookEmitter).Assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToArray();
+        Assert.NotEmpty(resources);
+
+        var rootSpecCount = 0;
+        var nestedAgentContextSpecCount = 0;
+        foreach (var resource in resources)
+        {
+            var schemaName = resource[prefix.Length..^".json".Length];
+            using var stream = typeof(HookEmitter).Assembly.GetManifestResourceStream(resource)!;
+            using var doc = JsonDocument.Parse(stream);
+            var root = doc.RootElement;
+            Assert.Equal($"{expectedUriPrefix}{schemaName}.json", root.GetProperty("$id").GetString());
+
+            var specMembers = new List<(string Path, string? Const)>();
+            CollectSpecMembers(root, "$", specMembers);
+            foreach (var (path, constVal) in specMembers)
+            {
+                Assert.Equal(expectedSpec, constVal);
+                if (path == "$.properties.spec") rootSpecCount++;
+                else if (schemaName == "AgentContext" && path.StartsWith("$.$defs.", StringComparison.Ordinal)) nestedAgentContextSpecCount++;
+            }
+        }
+
+        Assert.Equal(9, rootSpecCount);
+        Assert.Equal(8, nestedAgentContextSpecCount);
+
+        static void CollectSpecMembers(JsonElement node, string path, List<(string Path, string? Const)> results)
+        {
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in node.EnumerateObject())
+                {
+                    if (prop.Name == "properties" && prop.Value.ValueKind == JsonValueKind.Object &&
+                        prop.Value.TryGetProperty("spec", out var specSchema) && specSchema.ValueKind == JsonValueKind.Object)
+                    {
+                        var constVal = specSchema.TryGetProperty("const", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                        results.Add(($"{path}.properties.spec", constVal));
+                    }
+                    CollectSpecMembers(prop.Value, $"{path}.{prop.Name}", results);
+                }
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+            {
+                var i = 0;
+                foreach (var item in node.EnumerateArray())
+                    CollectSpecMembers(item, $"{path}[{i++}]", results);
+            }
+        }
+    }
 }

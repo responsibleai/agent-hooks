@@ -76,7 +76,6 @@ public static class JsonCanonicalizer
     /// </remarks>
     public static string ContextIdentity(JsonObject request)
     {
-        BundleIntegrity.EnsureVerified();
         var context = ToElement(request);
         Draft.InterceptionPoint? point = context.TryGetProperty("interception_point", out var ip) &&
             ip.ValueKind == JsonValueKind.String &&

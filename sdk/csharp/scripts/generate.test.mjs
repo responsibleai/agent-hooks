@@ -8,7 +8,9 @@ import {
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { generateBundle, resolveCliEntry, runNodeCli } from "./generate-bundle.mjs";
+import {
+  generateCSharpContracts, readPinnedSpecVersion, resolveCliEntry, runNodeCli,
+} from "./generate.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 const EMITTER_DIR = resolve(REPO_ROOT, "emitters/csharp");
@@ -20,6 +22,20 @@ function makeWorkspace(t, prefix) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test("readPinnedSpecVersion reads the checked-in pin and rejects invalid values", (t) => {
+  assert.equal(readPinnedSpecVersion(join(REPO_ROOT, "sdk/csharp/Directory.Build.props")), "draft");
+
+  const dir = makeWorkspace(t, "agent-hooks-pin-");
+  const props = join(dir, "Directory.Build.props");
+  writeFileSync(props, "<Project><PropertyGroup><AgentHooksSpecVersion>0.8</AgentHooksSpecVersion></PropertyGroup></Project>", "utf8");
+  assert.equal(readPinnedSpecVersion(props), "0.8");
+
+  for (const invalid of ["../bad", "00.8", "v0.8", "0.8.0", ""]) {
+    writeFileSync(props, `<Project><PropertyGroup><AgentHooksSpecVersion>${invalid}</AgentHooksSpecVersion></PropertyGroup></Project>`, "utf8");
+    assert.throws(() => readPinnedSpecVersion(props));
+  }
+});
 
 test("resolveCliEntry returns JS CLI entrypoints outside node_modules/.bin and runs via process.execPath with shell:false", () => {
   const entries = [
@@ -44,82 +60,70 @@ test("resolveCliEntry returns JS CLI entrypoints outside node_modules/.bin and r
   }
 });
 
-test("runNodeCli always invokes process.execPath with shell:false and forwards argv verbatim", () => {
+test("runNodeCli always invokes process.execPath with shell:false and preserves spaces/metacharacters", (t) => {
   const calls = [];
-  const fakeSpawn = (command, args, options) => {
-    calls.push({ command, args, options });
-    return { status: 0 };
-  };
-
   const cli = "C:\\Users\\Build Agent\\agent hooks (1)\\node_modules\\@typespec\\compiler\\cmd\\tsp.js";
-  const args = [
+  const fakeArgs = [
     "compile",
     "C:\\Users\\Build Agent\\agent hooks (1)\\spec\\0.8",
     "--option",
-    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\out & test",
+    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\Generated\\Draft",
   ];
   const cwd = "C:\\Users\\Build Agent\\agent hooks (1)";
-
-  runNodeCli(cli, args, cwd, fakeSpawn);
-
+  runNodeCli(cli, fakeArgs, cwd, (command, args, options) => {
+    calls.push({ command, args, options });
+    return { status: 0 };
+  });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].command, process.execPath);
-  assert.deepEqual(calls[0].args, [cli, ...args]);
+  assert.deepEqual(calls[0].args, [cli, ...fakeArgs]);
   assert.equal(calls[0].options.shell, false);
   assert.equal(calls[0].options.cwd, cwd);
-  assert.equal(calls[0].options.stdio, "inherit");
 
-  assert.throws(
-    () => runNodeCli(cli, args, cwd, () => ({ status: 7 })),
-    (err) => err instanceof Error && err.exitCode === 7,
-  );
-});
-
-test("runNodeCli preserves spaces and Windows shell metacharacters across real child execution", (t) => {
   const root = makeWorkspace(t, "agent-hooks-cli-");
   const spacedDir = join(root, "checkout with spaces (1) & test");
   mkdirSync(spacedDir, { recursive: true });
-  const cliScript = join(spacedDir, "echo-argv.mjs");
+  const script = join(spacedDir, "echo-argv.mjs");
   const outFile = join(spacedDir, "argv result (1).json");
   writeFileSync(
-    cliScript,
+    script,
     "import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[2], JSON.stringify(process.argv.slice(3)));\n",
     "utf8",
   );
-
   const expectedArgs = [
     "--option",
-    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "obj", "Generated", ".stage-0.8-abc", "csharp")}`,
+    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "Generated", "Draft")}`,
     "value with spaces & ampersand ^ caret %TEMP% (parens)",
   ];
-
-  runNodeCli(cliScript, [outFile, ...expectedArgs], spacedDir);
-
-  const observed = JSON.parse(readFileSync(outFile, "utf8"));
-  assert.deepEqual(observed, expectedArgs);
+  runNodeCli(script, [outFile, ...expectedArgs], spacedDir);
+  assert.deepEqual(JSON.parse(readFileSync(outFile, "utf8")), expectedArgs);
 });
 
-test("generateBundle runs end-to-end inside a checkout path containing spaces and parentheses", (t) => {
+test("generateCSharpContracts regenerates tracked output for pinned edition in spaced checkout and refuses unowned files", (t) => {
   const root = makeWorkspace(t, "agent-hooks-e2e-");
   const spacedRepo = join(root, "agent hooks checkout (1)");
   mkdirSync(join(spacedRepo, "spec"), { recursive: true });
   mkdirSync(join(spacedRepo, "emitters/csharp"), { recursive: true });
   mkdirSync(join(spacedRepo, "sdk/csharp/scripts"), { recursive: true });
+  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks.Contracts/Generated/Draft"), { recursive: true });
 
-  // Prepare minimal isolated repo layout inside the spaced path, reusing installed node_modules read-only.
   cpSync(join(REPO_ROOT, "package.json"), join(spacedRepo, "package.json"));
   symlinkSync(join(REPO_ROOT, "node_modules"), join(spacedRepo, "node_modules"), "junction");
-
   for (const name of ["package.json", "tsconfig.json", "babel.config.json", "src"]) {
     cpSync(join(EMITTER_DIR, name), join(spacedRepo, "emitters/csharp", name), { recursive: true });
   }
   symlinkSync(join(EMITTER_DIR, "node_modules"), join(spacedRepo, "emitters/csharp/node_modules"), "junction");
+  cpSync(join(REPO_ROOT, "sdk/csharp/scripts/generate.mjs"), join(spacedRepo, "sdk/csharp/scripts/generate.mjs"));
+  cpSync(join(REPO_ROOT, "sdk/csharp/Directory.Build.props"), join(spacedRepo, "sdk/csharp/Directory.Build.props"));
 
-  cpSync(join(REPO_ROOT, "sdk/csharp/scripts/generate-bundle.mjs"), join(spacedRepo, "sdk/csharp/scripts/generate-bundle.mjs"));
+  const propsPath = join(spacedRepo, "sdk/csharp/Directory.Build.props");
+  writeFileSync(
+    propsPath,
+    readFileSync(propsPath, "utf8").replace("<AgentHooksSpecVersion>draft</AgentHooksSpecVersion>", "<AgentHooksSpecVersion>0.8</AgentHooksSpecVersion>"),
+    "utf8",
+  );
 
-  // Stage a disposable 0.8 spec bundle inside the spaced checkout and compile its matching JSON schemas.
-  const bundle = "0.8";
-  const specDest = join(spacedRepo, "spec", bundle);
+  const specDest = join(spacedRepo, "spec/0.8");
   cpSync(join(REPO_ROOT, "spec/draft/main.tsp"), join(specDest, "main.tsp"));
   cpSync(join(REPO_ROOT, "spec/draft/schema/src"), join(specDest, "schema/src"), { recursive: true });
   cpSync(join(REPO_ROOT, "spec/draft/tspconfig.yaml"), join(specDest, "tspconfig.yaml"));
@@ -127,8 +131,8 @@ test("generateBundle runs end-to-end inside a checkout path containing spaces an
     if (extname(entry) !== ".tsp") continue;
     const file = join(specDest, "schema/src", entry);
     const updated = readFileSync(file, "utf8")
-      .replaceAll("https://responsibleai.github.io/agent-hooks/schema/draft/", `https://responsibleai.github.io/agent-hooks/schema/v${bundle}/`)
-      .replaceAll("agent-hooks/draft", `agent-hooks/${bundle}`);
+      .replaceAll("https://responsibleai.github.io/agent-hooks/schema/draft/", "https://responsibleai.github.io/agent-hooks/schema/v0.8/")
+      .replaceAll("agent-hooks/draft", "agent-hooks/0.8");
     writeFileSync(file, updated, "utf8");
   }
   const tspCli = resolveCliEntry(spacedRepo, "@typespec/compiler", "tsp");
@@ -147,38 +151,60 @@ test("generateBundle runs end-to-end inside a checkout path containing spaces an
     spacedRepo,
   );
 
-  // Execute generateBundle via the exported API (with spawn spy confirming shell:false) and via CLI subprocess.
-  const observedOptions = [];
-  const spySpawn = (command, args, options) => {
-    observedOptions.push({ command, args, options });
-    return spawnSync(command, args, options);
-  };
-  const targetDir = generateBundle(bundle, { repoRoot: spacedRepo, spawn: spySpawn });
+  // Guard check: an unowned file in the output directory must be preserved and refuse generation.
+  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks.Contracts/Generated/Draft");
+  const sentinel = join(trackedDir, "keep.txt");
+  writeFileSync(sentinel, "keep-me\n", "utf8");
+  assert.throws(() => generateCSharpContracts({ repoRoot: spacedRepo }));
+  assert.equal(readFileSync(sentinel, "utf8"), "keep-me\n");
+  rmSync(sentinel);
 
-  assert.equal(observedOptions.length, 3);
-  for (const call of observedOptions) {
+  // Guard check: direct emitter invocation targeting an arbitrary external directory must fail without deleting it.
+  const externalDir = join(root, "arbitrary external dir");
+  mkdirSync(externalDir, { recursive: true });
+  const extSentinel = join(externalDir, "keep.txt");
+  writeFileSync(extSentinel, "keep-ext\n", "utf8");
+  const badDirect = spawnSync(
+    process.execPath,
+    [
+      tspCli,
+      "compile",
+      specDest,
+      "--emit",
+      join(spacedRepo, "emitters/csharp"),
+      "--option",
+      `@agent-hooks/emitter-csharp.emitter-output-dir=${externalDir}`,
+    ],
+    { cwd: spacedRepo, shell: false, encoding: "utf8" },
+  );
+  assert.notEqual(badDirect.status, 0);
+  assert.equal(readFileSync(extSentinel, "utf8"), "keep-ext\n");
+
+  // Clean pinned generation via API (confirming process.execPath + shell:false) and via CLI subprocess.
+  const observed = [];
+  const { edition, outputDir } = generateCSharpContracts({
+    repoRoot: spacedRepo,
+    spawn: (command, args, options) => {
+      observed.push({ command, args, options });
+      return spawnSync(command, args, options);
+    },
+  });
+  assert.equal(edition, "0.8");
+  assert.equal(outputDir, trackedDir);
+  assert.equal(observed.length, 3);
+  for (const call of observed) {
     assert.equal(call.command, process.execPath);
     assert.equal(call.options.shell, false);
-    assert.ok(!/\.(cmd|bat|ps1)$/i.test(call.args[0]), `unexpected shell shim: ${call.args[0]}`);
   }
-  assert.ok(targetDir.includes("agent hooks checkout (1)"));
-  for (const file of ["Enums.g.cs", "Hooks.g.cs", "Models.g.cs", "Points.g.cs", "Responses.g.cs", "bundle-manifest.json"]) {
-    assert.ok(existsSync(join(targetDir, file)), `missing generated output: ${file}`);
-  }
-  const models = readFileSync(join(targetDir, "Models.g.cs"), "utf8");
+  const models = readFileSync(join(trackedDir, "Models.g.cs"), "utf8");
+  assert.ok(models.includes("// Generated from spec/0.8/schema/src/. Do not edit by hand."));
   assert.ok(models.includes('get { return "agent-hooks/0.8"; }'));
-  const manifest = JSON.parse(readFileSync(join(targetDir, "bundle-manifest.json"), "utf8"));
-  assert.equal(manifest.bundle, bundle);
-  assert.equal(manifest.specVersion, "agent-hooks/0.8");
-  assert.match(manifest.inputFingerprint, /^[0-9a-f]{64}$/);
-  assert.match(manifest.outputFingerprint, /^[0-9a-f]{64}$/);
 
-  // Also invoke the script directly as a CLI subprocess from the spaced checkout.
   const cliRes = spawnSync(
     process.execPath,
-    [join(spacedRepo, "sdk/csharp/scripts/generate-bundle.mjs"), bundle],
+    [join(spacedRepo, "sdk/csharp/scripts/generate.mjs")],
     { cwd: join(spacedRepo, "sdk/csharp"), shell: false, encoding: "utf8" },
   );
   assert.equal(cliRes.status, 0, `CLI invocation failed: ${cliRes.stderr}`);
-  assert.ok(cliRes.stdout.includes("Generated C# contracts for spec/0.8 ->"));
+  assert.ok(cliRes.stdout.includes("Generated C# contracts from spec/0.8 ->"));
 });

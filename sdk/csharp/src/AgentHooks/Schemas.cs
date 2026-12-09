@@ -138,15 +138,6 @@ internal static class Schemas
     /// <summary>The raw schema document, for structural walks.</summary>
     internal static JsonObject Document(string name) => JsonNode.Parse(ReadText(name))!.AsObject();
 
-    internal static HashSet<string> EmbeddedNames() => typeof(Schemas).Assembly.GetManifestResourceNames()
-        .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
-        .Select(n => n[Prefix.Length..^".json".Length])
-        .ToHashSet(StringComparer.Ordinal);
-
-    internal static string ReadRawText(string name) => ReadText(name);
-
-    internal static void VerifyLoaded(string schema) => _ = Load(schema);
-
     private static string ReadText(string name)
     {
         using var stream = typeof(Schemas).Assembly.GetManifestResourceStream($"{Prefix}{name}.json")

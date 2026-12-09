@@ -28,7 +28,6 @@ public static class HookSerializer
     /// </exception>
     public static JsonObject Serialize<T>(T value) where T : notnull
     {
-        BundleIntegrity.EnsureVerified();
         UnicodeValidation.CheckObjectGraph(value, Options.MaxDepth);
         return JsonSerializer.SerializeToNode(value, value.GetType(), Options) is JsonObject obj
             ? obj
@@ -45,7 +44,6 @@ public static class HookSerializer
     /// </exception>
     public static T Deserialize<T>(JsonNode? node)
     {
-        BundleIntegrity.EnsureVerified();
         UnicodeValidation.CheckObjectGraph(node, Options.MaxDepth);
         return node.Deserialize<T>(Options) ?? throw new JsonException($"Expected {typeof(T).Name}, found null.");
     }

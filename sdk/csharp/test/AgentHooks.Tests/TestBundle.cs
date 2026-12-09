@@ -2,7 +2,6 @@
 
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Draft = AgentHooks.Contracts.Draft;
 
 namespace AgentHooks.Tests;
 
@@ -24,23 +23,9 @@ internal static class TestBundle
 
     private static string ResolveName()
     {
-        static string? Meta(Assembly asm, string key) =>
-            asm.GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(a => a.Key == key)?.Value;
-
-        var testBundle = Meta(typeof(TestBundle).Assembly, "AgentHooksSpecBundle");
-        var sdkBundle = Meta(typeof(HookEmitter).Assembly, "AgentHooksSpecBundle");
-        var contractsBundle = Meta(typeof(Draft.HostDeclaration).Assembly, "AgentHooksSpecBundle");
-        if (string.IsNullOrEmpty(testBundle) || testBundle != sdkBundle || testBundle != contractsBundle)
-            throw new InvalidOperationException(
-                $"Test/SDK/Contracts spec bundle mismatch: test='{testBundle}', sdk='{sdkBundle}', contracts='{contractsBundle}'.");
-
-        var testFp = Meta(typeof(TestBundle).Assembly, "AgentHooksBundleFingerprint");
-        var sdkFp = Meta(typeof(HookEmitter).Assembly, "AgentHooksBundleFingerprint");
-        var contractsFp = Meta(typeof(Draft.HostDeclaration).Assembly, "AgentHooksBundleFingerprint");
-        if (string.IsNullOrEmpty(testFp) || testFp != sdkFp || testFp != contractsFp)
-            throw new InvalidOperationException(
-                $"Test/SDK/Contracts bundle fingerprint mismatch: test='{testFp}', sdk='{sdkFp}', contracts='{contractsFp}'.");
-
-        return testBundle;
+        var edition = typeof(HookEmitter).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(a => a.Key == "AgentHooksSpecVersion")?.Value;
+        return string.IsNullOrEmpty(edition) ? "draft" : edition;
     }
 }

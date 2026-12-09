@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId Condition="'$(PackageId)' == ''">ResponsibleAI.AgentHooks</PackageId>
-    <Description Condition="'$(AgentHooksSpecBundle)' == 'draft'">Native C# Agent Hooks SDK (draft spec): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
-    <Description Condition="'$(AgentHooksSpecBundle)' != 'draft'">Native C# Agent Hooks SDK (spec $(AgentHooksSpecBundle)): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
+    <PackageId>ResponsibleAI.AgentHooks</PackageId>
+    <Description Condition="'$(AgentHooksSpecVersion)' == 'draft'">Native C# Agent Hooks SDK (draft spec): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
+    <Description Condition="'$(AgentHooksSpecVersion)' != 'draft'">Native C# Agent Hooks SDK (spec $(AgentHooksSpecVersion)): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
     <PackageTags>agent-hooks;ai;agents;safety;policy;interception;guardrails</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -17,14 +17,11 @@
     <EmbeddedResource Include="$(AgentHooksSpecRoot)/schema/generated/*.json"
                       LogicalName="AgentHooks.Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
-  <Target Name="VerifyPackedBundle" BeforeTargets="GenerateNuspec" DependsOnTargets="ValidateAgentHooksBundle">
-    <ItemGroup>
-      <_PackAssembliesToVerify Include="$(TargetPath)" />
-      <_PackAssembliesToVerify Include="$(OutDir)AgentHooks.Contracts.dll" />
-    </ItemGroup>
-    <VerifyAgentHooksAssemblyMetadataTask AssemblyPaths="@(_PackAssembliesToVerify)"
-                                          ExpectedBundle="$(AgentHooksSpecBundle)"
-                                          ExpectedFingerprint="$(AgentHooksBundleFingerprint)" />
+  <Target Name="CheckSpecBundle" BeforeTargets="AssignTargetPaths;GenerateNuspec">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AgentHooksSpecVersion)', '^(draft|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'))"
+           Text="Invalid AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Expected 'draft' or MAJOR.MINOR (for example, '0.8')." />
+    <Error Condition="!Exists('$(AgentHooksSpecRoot)/schema/src/main.tsp') or !Exists('$(AgentHooksSpecRoot)/schema/generated/HostDeclaration.json')"
+           Text="Specification bundle 'spec/$(AgentHooksSpecVersion)' is missing under '$(AgentHooksSpecRoot)'." />
   </Target>
   <Target Name="PackContracts">
     <ItemGroup>

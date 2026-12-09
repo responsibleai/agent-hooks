@@ -2,8 +2,8 @@
 
 A managed .NET 8 host SDK for the
 [agent-hooks specification](https://github.com/responsibleai/agent-hooks/tree/main/spec)
-(targeting `spec/draft` by default, or a numbered `spec/<MAJOR.MINOR>` bundle
-when built with `-p:AgentHooksSpecBundle=<MAJOR.MINOR>`):
+(targeting the specification bundle pinned by `AgentHooksSpecVersion` in
+`Directory.Build.props`, `draft` by default):
 typed interception points, all four composition profiles, evaluation mode,
 timeouts and failure posture, the approval seam, RFC 8785 context identity,
 payload-free audit records, and host declarations. No native libraries or
@@ -198,11 +198,9 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
-`src/AgentHooks.Contracts/Generated/Draft/` and the embedded draft JSON Schemas
-are produced by `pnpm generate` from `spec/draft` (emitter in
-`emitters/csharp/`); never edit them by hand. CI checks drift with
-`git diff --exit-code` after generating. To build against a cut numbered bundle
-`spec/<MAJOR.MINOR>`, generate contracts with
-`pnpm --dir sdk/csharp run generate:bundle -- <MAJOR.MINOR>` and pass
-`-p:AgentHooksSpecBundle=<MAJOR.MINOR>` to `dotnet build`, `dotnet test`, or
-`dotnet pack`.
+`src/AgentHooks.Contracts/Generated/Draft/` is produced by `pnpm generate`
+from the specification bundle selected by `<AgentHooksSpecVersion>` in
+`sdk/csharp/Directory.Build.props` (`draft` by default, or a cut
+`spec/<MAJOR.MINOR>` bundle); never edit generated files by hand. After
+changing `<AgentHooksSpecVersion>` or `emitters/csharp/`, run `pnpm generate`
+and commit the regenerated output. CI checks drift with `git diff --exit-code`.
