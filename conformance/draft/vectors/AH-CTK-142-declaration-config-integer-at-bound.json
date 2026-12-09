@@ -2,6 +2,7 @@
   "id": "AH-CTK-142",
   "title": "§7.7.6: an integer at the bound (2^53 - 1) inside a binding config loads and the resolved form canonicalises on every path",
   "spec_clause": "7.7.6, 7.7.7, 7.7.5, 4.4",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

@@ -2,9 +2,9 @@
   "id": "AH-CTK-089",
   "title": "identity_provider=null: unbound records (null identities) and a null echo through the seam",
   "spec_clause": "9, 10.1, 10.3",
+  "introduced_in": "draft",
   "part": "identity_provider",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "identity_provider": null,

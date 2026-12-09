@@ -125,6 +125,7 @@ test("draft vectors use dotted request paths for approval redaction", () => {
     id: "AH-CTK-001",
     title: "redaction path",
     spec_clause: "§9",
+    introduced_in: "draft",
     scenario: { input: { content: "hello", role: "user" } },
     interceptor_script: [{ at: "input", return: { verdict: { decision: "allow" } } }],
     expect: { interceptions: [], run_outcome: "completed" },
@@ -134,5 +135,40 @@ test("draft vectors use dotted request paths for approval redaction", () => {
   }
   for (const redaction of ["$target.args.amount", "tool_call..amount", "tool_call.args[-1]"]) {
     expectValidity(validate, { ...vector, redact_for_approval: [redaction] }, false, redaction);
+  }
+});
+
+test("every vector names a known introduced_in version", () => {
+  const validate = validator();
+  const vector = {
+    id: "AH-CTK-001",
+    title: "introduced_in",
+    spec_clause: "§13.2",
+    scenario: { input: { content: "hello", role: "user" } },
+    interceptor_script: [{ at: "input", return: { verdict: { decision: "allow" } } }],
+    expect: { interceptions: [], run_outcome: "completed" },
+  };
+  expectValidity(validate, vector, false, "missing introduced_in");
+  // The enum grows at each release, so accept whatever it lists today.
+  const versions = vectorSchema.$defs.IntroducedIn.enum;
+  assert.ok(versions.includes("draft"), "IntroducedIn must list draft");
+  for (const version of versions) {
+    assert.match(version, /^(draft|(0|[1-9]\d*)\.(0|[1-9]\d*))$/);
+    expectValidity(validate, { ...vector, introduced_in: version }, true, version);
+  }
+  for (const version of ["", "Draft", "v0.1", "0.1.0", 0.1, null]) {
+    expectValidity(validate, { ...vector, introduced_in: version }, false, String(version));
+  }
+});
+
+// The cutter stamps the release version into each numbered copy, so every
+// vector in the draft working set stays marked draft.
+test("every draft vector is marked introduced_in draft", async () => {
+  const dir = path.join(root, "conformance", "draft", "vectors");
+  const names = (await readdir(dir)).filter((n) => /^AH-CTK-.*\.json$/.test(n));
+  assert.ok(names.length > 0, "no draft vectors found");
+  for (const name of names) {
+    const { introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    assert.equal(since, "draft", `${name}: introduced_in must be draft`);
   }
 });

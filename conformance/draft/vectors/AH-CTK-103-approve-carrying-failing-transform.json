@@ -2,9 +2,9 @@
   "id": "AH-CTK-103",
   "title": "approval resolution carrying a transform does not lift the deny: the tool is not invoked (§5.2, §7.6, §9)",
   "spec_clause": "5.2, 7.6, 9",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
