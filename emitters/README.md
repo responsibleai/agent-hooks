@@ -21,3 +21,11 @@ options:
 
 Run `pnpm generate` and commit the output with the source change. CI fails if
 they differ.
+
+The C# emitter also generates `Validators.g.cs` directly from the TypeSpec type
+graph and constraint decorators. It is compiled into `AgentHooks`, not the
+contracts assembly. `Schemas.Primitives.cs` supplies JSON number, string, array
+equality and RFC 3339 operations; it does not interpret JSON Schema. Validation
+extensions (`propertyNames.pattern` and `allOf` with `if`/`then`) are lowered to
+C# at generation time. Unsupported type shapes, formats and extension keywords
+fail generation rather than being silently ignored.

@@ -20,6 +20,7 @@ import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
 } from "./point-metadata.js";
+import { GeneratedValidation } from "./validation.js";
 
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
@@ -446,6 +447,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
   await writeOutput(context.program,
     <Output program={context.program} namePolicy={cs.createCSharpNamePolicy()} tabWidth={4}>
       <GeneratedContracts />
+      <GeneratedValidation />
     </Output>,
     context.emitterOutputDir,
   );

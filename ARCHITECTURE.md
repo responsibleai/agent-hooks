@@ -30,7 +30,9 @@ TypeSpec using emitter-framework and Alloy. Requests and verdicts flow through
 the engine as wire JSON (`JsonObject`); the generated records, interfaces and
 request types are the typed edge (`HookEmitterBuilder.OnPreToolCall(...)`,
 `HookEmitter.EmitAsync<TRequest>`). Request, response, approval and declaration
-validation use the embedded generated JSON Schemas with JsonSchema.Net;
+validation use C# validators generated directly from TypeSpec by the C# emitter.
+The embedded JSON Schemas remain available only for structural walks (such as
+trusted diagnostic paths); there is no runtime JSON Schema evaluator or dependency.
 RFC 8785/identity (`JsonCanonicalizer`), composition (`HookEmitter.Dispatch`), verdict
 checks (`Verdicts`) and declaration staging (`Declarations`) are handwritten.
 No Rust bridge remains.
