@@ -12,7 +12,7 @@ import {
 import * as ef from "@typespec/emitter-framework/csharp";
 import { $ as typekit } from "@typespec/compiler/typekit";
 import { getJsonSchema } from "@typespec/json-schema";
-import { EnumContract, enumExtensionsName } from "./enum-contract.js";
+import { EnumContract, enumExtensionsName, ExtensibleStringContract } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 import {
   ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
@@ -52,9 +52,10 @@ function literal(type: Type): string | number | boolean | undefined {
 }
 
 /**
- * An extensible value set (§4.5) maps to a closed C# enum of its known values,
- * so unknown values fail to decode, which is the fail-safe direction. Two
- * shapes are recognised: a named union of string literals plus `string`
+ * An extensible value set (§4.5) normally maps to a closed C# enum of its known
+ * values, so unknown values fail to decode, which is the fail-safe direction
+ * for values that control enforcement. Two shapes are recognised: a named
+ * union of string literals plus `string`
  * (`union Mode { Enforce: "enforce", string }`), and a union of a closed enum
  * plus `string` (`union OpenInterceptionPoint { InterceptionPoint, string }`).
  */
@@ -82,6 +83,15 @@ function openEnumMember(program: Program, type: Type): { enum: Enum; name: strin
   const known = openEnum(program, type.union);
   return known?.members.has(type.name) ? { enum: known, name: type.name } : undefined;
 }
+
+/**
+ * Descriptive request values that typed hooks must receive even when a newer
+ * host sends a value this version does not define. A closed enum would fail
+ * typed deserialization and turn the hook into an interceptor error, which
+ * `on_error: continue` would replace with an allow. These generate
+ * string-backed types that keep the exact wire string instead.
+ */
+const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set(["InputRole", "SummaryReason"]);
 
 function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
@@ -407,7 +417,9 @@ function GeneratedContracts(): Children {
         <List doubleHardline>
           <>#nullable enable</>
           <For each={enumContracts} doubleHardline>
-            {([type, name]) => <EnumContract type={type} name={name} />}
+            {([type, name]) => EXTENSIBLE_STRING_VALUE_SETS.has(type.name)
+              ? <ExtensibleStringContract type={type} name={name} doc={xmlDocComments(type)} />
+              : <EnumContract type={type} name={name} />}
           </For>
         </List>
       </cs.SourceFile>

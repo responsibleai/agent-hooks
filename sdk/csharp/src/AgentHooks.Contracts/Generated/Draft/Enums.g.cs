@@ -456,11 +456,48 @@ internal sealed class DeclarationErrorCodeJsonConverter : StringEnumJsonConverte
 /// Who produced an input (§4.2).
 /// </summary>
 [JsonConverter(typeof(InputRoleJsonConverter))]
-public enum InputRole
+public readonly struct InputRole : IEquatable<InputRole>
 {
-    User,
-    System,
-    External
+    private readonly string? _value;
+
+    /// <summary>The <c>user</c> wire value.</summary>
+    public static InputRole User { get; } = new("user");
+
+    /// <summary>The <c>system</c> wire value.</summary>
+    public static InputRole System { get; } = new("system");
+
+    /// <summary>The <c>external</c> wire value.</summary>
+    public static InputRole External { get; } = new("external");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public InputRole(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized InputRole.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "user" or "system" or "external";
+
+    /// <inheritdoc />
+    public bool Equals(InputRole other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is InputRole other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(InputRole left, InputRole right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(InputRole left, InputRole right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -468,65 +505,69 @@ public enum InputRole
 /// </summary>
 public static class InputRoleExtensions
 {
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="InputRole" /> value.</exception>
-    public static string ToWire(this InputRole value) =>
-        value switch
-        {
-            InputRole.User => "user",
-            InputRole.System => "system",
-            InputRole.External => "external",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="InputRole" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="InputRole" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out InputRole value)
-    {
-        InputRole? parsed = wire switch
-        {
-            "user" => InputRole.User,
-            "system" => InputRole.System,
-            "external" => InputRole.External,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this InputRole value) => value.Value;
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="InputRole" /> values using their specification wire strings.
+/// JSON converter that reads any JSON string as <see cref="InputRole" /> and writes its exact wire string.
 /// </summary>
-internal sealed class InputRoleJsonConverter : StringEnumJsonConverter<InputRole>
+internal sealed class InputRoleJsonConverter : ExtensibleStringJsonConverter<InputRole>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="InputRoleJsonConverter" /> class.
     /// </summary>
-    public InputRoleJsonConverter() : base(InputRoleExtensions.ToWire, InputRoleExtensions.TryParseWire) {}
+    public InputRoleJsonConverter() : base(static wire => new InputRole(wire), static value => value.Value) {}
 }
 
 /// <summary>
 /// Why the agent stopped (§4.2).
 /// </summary>
 [JsonConverter(typeof(SummaryReasonJsonConverter))]
-public enum SummaryReason
+public readonly struct SummaryReason : IEquatable<SummaryReason>
 {
-    Completed,
-    Error,
-    Cancelled
+    private readonly string? _value;
+
+    /// <summary>The <c>completed</c> wire value.</summary>
+    public static SummaryReason Completed { get; } = new("completed");
+
+    /// <summary>The <c>error</c> wire value.</summary>
+    public static SummaryReason Error { get; } = new("error");
+
+    /// <summary>The <c>cancelled</c> wire value.</summary>
+    public static SummaryReason Cancelled { get; } = new("cancelled");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public SummaryReason(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized SummaryReason.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "completed" or "error" or "cancelled";
+
+    /// <inheritdoc />
+    public bool Equals(SummaryReason other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SummaryReason other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(SummaryReason left, SummaryReason right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(SummaryReason left, SummaryReason right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -534,54 +575,21 @@ public enum SummaryReason
 /// </summary>
 public static class SummaryReasonExtensions
 {
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="SummaryReason" /> value.</exception>
-    public static string ToWire(this SummaryReason value) =>
-        value switch
-        {
-            SummaryReason.Completed => "completed",
-            SummaryReason.Error => "error",
-            SummaryReason.Cancelled => "cancelled",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="SummaryReason" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="SummaryReason" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out SummaryReason value)
-    {
-        SummaryReason? parsed = wire switch
-        {
-            "completed" => SummaryReason.Completed,
-            "error" => SummaryReason.Error,
-            "cancelled" => SummaryReason.Cancelled,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this SummaryReason value) => value.Value;
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="SummaryReason" /> values using their specification wire strings.
+/// JSON converter that reads any JSON string as <see cref="SummaryReason" /> and writes its exact wire string.
 /// </summary>
-internal sealed class SummaryReasonJsonConverter : StringEnumJsonConverter<SummaryReason>
+internal sealed class SummaryReasonJsonConverter : ExtensibleStringJsonConverter<SummaryReason>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="SummaryReasonJsonConverter" /> class.
     /// </summary>
-    public SummaryReasonJsonConverter() : base(SummaryReasonExtensions.ToWire, SummaryReasonExtensions.TryParseWire) {}
+    public SummaryReasonJsonConverter() : base(static wire => new SummaryReason(wire), static value => value.Value) {}
 }
 
 /// <summary>
