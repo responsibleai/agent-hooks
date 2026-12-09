@@ -2,9 +2,9 @@
   "id": "AH-CTK-086",
   "title": "conflict with on_transform_conflict=approval: the arbitrating resolution substitutes AND carries the emission's §7.3 unions",
   "spec_clause": "7.3, 7.5, 7.6",
+  "introduced_in": "draft",
   "part": "composition/parallel_strictest",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
