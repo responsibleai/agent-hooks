@@ -27,6 +27,7 @@ Each declaration is shown as a TypeSpec source excerpt, followed by its member d
 - [`JsonObject`](#agenthooks-jsonobject)
 - [`Mode`](#agenthooks-mode)
 - [`OnApproval`](#agenthooks-onapproval)
+- [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)
 
 <a id="agenthooks-compositionprofile"></a>
 
@@ -35,29 +36,20 @@ Each declaration is shown as a TypeSpec source excerpt, followed by its member d
 Composition profiles (§7.1), in §7.2 table order.
 
 ```typespec
-enum CompositionProfile {
+union CompositionProfile {
   SequentialFirstDeny: "sequential/first_deny",
   SequentialRunAll: "sequential/run_all",
   ParallelStrictest: "parallel/strictest",
   ParallelUnanimous: "parallel/unanimous",
+  string,
 }
 ```
 
-#### `SequentialFirstDeny`
-
-Value: `"sequential/first_deny"`.
-
-#### `SequentialRunAll`
-
-Value: `"sequential/run_all"`.
-
-#### `ParallelStrictest`
-
-Value: `"parallel/strictest"`.
-
-#### `ParallelUnanimous`
-
-Value: `"parallel/unanimous"`.
+- `"sequential/first_deny"`
+- `"sequential/run_all"`
+- `"parallel/strictest"`
+- `"parallel/unanimous"`
+- `string`
 
 <a id="agenthooks-conflictresolution"></a>
 
@@ -66,19 +58,16 @@ Value: `"parallel/unanimous"`.
 Values of the on_disagreement and on_transform_conflict knobs (§7.2).
 
 ```typespec
-enum ConflictResolution {
+union ConflictResolution {
   Deny: "deny",
   Approval: "approval",
+  string,
 }
 ```
 
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Approval`
-
-Value: `"approval"`.
+- `"deny"`
+- `"approval"`
+- `string`
 
 <a id="agenthooks-extensions"></a>
 
@@ -245,7 +234,7 @@ Value: `"host_warning:control_failed"`.
 
 Agent Hooks — interception point
 
-The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
+The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).
 
 ```typespec
 enum InterceptionPoint {
@@ -311,19 +300,16 @@ Additional entries: `unknown`.
 Enforcement modes (§8).
 
 ```typespec
-enum Mode {
+union Mode {
   Enforce: "enforce",
   EvaluateOnly: "evaluate_only",
+  string,
 }
 ```
 
-#### `Enforce`
-
-Value: `"enforce"`.
-
-#### `EvaluateOnly`
-
-Value: `"evaluate_only"`.
+- `"enforce"`
+- `"evaluate_only"`
+- `string`
 
 <a id="agenthooks-onapproval"></a>
 
@@ -332,19 +318,33 @@ Value: `"evaluate_only"`.
 Values of the on_approval knob (§7.2).
 
 ```typespec
-enum OnApproval {
+union OnApproval {
   Stop: "stop",
   Resume: "resume",
+  string,
 }
 ```
 
-#### `Stop`
+- `"stop"`
+- `"resume"`
+- `string`
 
-Value: `"stop"`.
+<a id="agenthooks-openinterceptionpoint"></a>
 
-#### `Resume`
+### `OpenInterceptionPoint`
 
-Value: `"resume"`.
+An interception point in a value position (§4.5): any string validates.
+Request and record discriminators use the closed InterceptionPoint.
+
+```typespec
+union OpenInterceptionPoint {
+  InterceptionPoint,
+  string,
+}
+```
+
+- [`InterceptionPoint`](#agenthooks-interceptionpoint)
+- `string`
 
 <a id="reference-hook-requests"></a>
 
@@ -489,15 +489,11 @@ Type: [`Summary`](#agenthooks-summary).
 
 Agent Hooks agent_shutdown request
 
-Candidate request at agent_shutdown, with a closed required payload.
+Candidate request at agent_shutdown; unknown members are ignored (§4.5).
 
 ```typespec
 model AgentShutdownRequest {
-  ...OmitProperties<AgentShutdownContext, "summary">;
-  summary: {
-    ...Summary;
-    ...Record<never>;
-  };
+  ...AgentShutdownContext;
 }
 ```
 
@@ -536,29 +532,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `summary`
 
-Type: { `reason`: [`SummaryReason`](#agenthooks-summaryreason); `tool_calls?`: `safeint`; `errors?`: `safeint`; `duration_seconds?`: `float64`; [key: string]: `never` }.
-
-#### `summary.reason`
-
-Type: [`SummaryReason`](#agenthooks-summaryreason).
-
-#### `summary.tool_calls?`
-
-Type: `safeint`.
-
-minimum: `0`
-
-#### `summary.errors?`
-
-Type: `safeint`.
-
-minimum: `0`
-
-#### `summary.duration_seconds?`
-
-Type: `float64`.
-
-minimum: `0`
+Type: [`Summary`](#agenthooks-summary).
 
 <a id="agenthooks-agentstartupcontext"></a>
 
@@ -616,15 +590,11 @@ Type: [`AgentInit`](#agenthooks-agentinit).
 
 Agent Hooks agent_startup request
 
-Candidate request at agent_startup, with a closed required payload.
+Candidate request at agent_startup; unknown members are ignored (§4.5).
 
 ```typespec
 model AgentStartupRequest {
-  ...OmitProperties<AgentStartupContext, "agent_init">;
-  agent_init: {
-    ...AgentInit;
-    ...Record<never>;
-  };
+  ...AgentStartupContext;
 }
 ```
 
@@ -663,11 +633,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `agent_init`
 
-Type: { `tools_registered`: `string`[]; [key: string]: `never` }.
-
-#### `agent_init.tools_registered`
-
-Type: `string`[].
+Type: [`AgentInit`](#agenthooks-agentinit).
 
 <a id="agenthooks-contextmetadata"></a>
 
@@ -837,15 +803,11 @@ Type: [`Input`](#agenthooks-input).
 
 Agent Hooks input request
 
-Candidate request at input, with a closed required payload.
+Candidate request at input; unknown members are ignored (§4.5).
 
 ```typespec
 model InputRequest {
-  ...OmitProperties<InputContext, "input">;
-  input: {
-    ...Input;
-    ...Record<never>;
-  };
+  ...InputContext;
 }
 ```
 
@@ -884,15 +846,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `input`
 
-Type: { `content`: `unknown`; `role`: [`InputRole`](#agenthooks-inputrole); [key: string]: `never` }.
-
-#### `input.content`
-
-Type: `unknown`.
-
-#### `input.role`
-
-Type: [`InputRole`](#agenthooks-inputrole).
+Type: [`Input`](#agenthooks-input).
 
 <a id="agenthooks-inputrole"></a>
 
@@ -901,24 +855,18 @@ Type: [`InputRole`](#agenthooks-inputrole).
 Who produced an input (§4.2).
 
 ```typespec
-enum InputRole {
+union InputRole {
   User: "user",
   System: "system",
   External: "external",
+  string,
 }
 ```
 
-#### `User`
-
-Value: `"user"`.
-
-#### `System`
-
-Value: `"system"`.
-
-#### `External`
-
-Value: `"external"`.
+- `"user"`
+- `"system"`
+- `"external"`
+- `string`
 
 <a id="agenthooks-message"></a>
 
@@ -1039,15 +987,11 @@ Type: [`Output`](#agenthooks-output).
 
 Agent Hooks output request
 
-Candidate request at output, with a closed required payload.
+Candidate request at output; unknown members are ignored (§4.5).
 
 ```typespec
 model OutputRequest {
-  ...OmitProperties<OutputContext, "output">;
-  output: {
-    ...Output;
-    ...Record<never>;
-  };
+  ...OutputContext;
 }
 ```
 
@@ -1086,11 +1030,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `output`
 
-Type: { `content`: `unknown`; [key: string]: `never` }.
-
-#### `output.content`
-
-Type: `unknown`.
+Type: [`Output`](#agenthooks-output).
 
 <a id="agenthooks-payloadtimestamp"></a>
 
@@ -1175,19 +1115,11 @@ Type: [`Usage`](#agenthooks-usage).
 
 Agent Hooks post_model_call request
 
-Candidate request at post_model_call, with closed required object payloads.
+Candidate request at post_model_call; unknown members are ignored (§4.5).
 
 ```typespec
 model PostModelCallRequest {
-  ...OmitProperties<PostModelCallContext, "model" | "response">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
-  response: {
-    ...Response;
-    ...Record<never>;
-  };
+  ...PostModelCallContext;
 }
 ```
 
@@ -1224,6 +1156,14 @@ Type: [`InterceptionPoint.PostModelCall`](#agenthooks-interceptionpoint).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
+#### `model`
+
+Type: [`Model`](#agenthooks-model).
+
+#### `response`
+
+Type: [`Response`](#agenthooks-response).
+
 #### `request_id?`
 
 Type: `string`.
@@ -1231,38 +1171,6 @@ Type: `string`.
 #### `usage?`
 
 Type: [`Usage`](#agenthooks-usage).
-
-#### `model`
-
-Type: { `id`: `string`; `vendor?`: `string`; `params?`: [`JsonObject`](#agenthooks-jsonobject); [key: string]: `never` }.
-
-#### `model.id`
-
-Type: `string`.
-
-#### `model.vendor?`
-
-Type: `string`.
-
-#### `model.params?`
-
-Type: [`JsonObject`](#agenthooks-jsonobject).
-
-#### `response`
-
-Type: { `content`: `unknown`; `tool_calls`: [`ToolCallRequest`](#agenthooks-toolcallrequest)[]; `finish_reason`: `string`; [key: string]: `never` }.
-
-#### `response.content`
-
-Type: `unknown`.
-
-#### `response.tool_calls`
-
-Type: [`ToolCallRequest`](#agenthooks-toolcallrequest)[].
-
-#### `response.finish_reason`
-
-Type: `string`.
 
 <a id="agenthooks-posttoolcallcontext"></a>
 
@@ -1325,19 +1233,11 @@ Type: [`ToolResult`](#agenthooks-toolresult).
 
 Agent Hooks post_tool_call request
 
-Candidate request at post_tool_call, with closed required object payloads.
+Candidate request at post_tool_call; unknown members are ignored (§4.5).
 
 ```typespec
 model PostToolCallRequest {
-  ...OmitProperties<PostToolCallContext, "tool_call" | "tool_result">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
-  tool_result: {
-    ...ToolResult;
-    ...Record<never>;
-  };
+  ...PostToolCallContext;
 }
 ```
 
@@ -1376,47 +1276,11 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `tool_call`
 
-Type: { `id`: `string`; `name`: `string`; `args`: [`JsonObject`](#agenthooks-jsonobject); `content_hash?`: `string`; [key: string]: `never` }.
-
-#### `tool_call.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `tool_call.name`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `tool_call.args`
-
-Type: [`JsonObject`](#agenthooks-jsonobject).
-
-#### `tool_call.content_hash?`
-
-Type: `string`.
-
-pattern: `^sha256:[0-9a-f]{64}$`
+Type: [`ToolCall`](#agenthooks-toolcall).
 
 #### `tool_result`
 
-Type: { `value`: `unknown`; `is_error`: `boolean`; `duration_ms?`: `float64`; [key: string]: `never` }.
-
-#### `tool_result.value`
-
-Type: `unknown`.
-
-#### `tool_result.is_error`
-
-Type: `boolean`.
-
-#### `tool_result.duration_ms?`
-
-Type: `float64`.
-
-minimum: `0`
+Type: [`ToolResult`](#agenthooks-toolresult).
 
 <a id="agenthooks-premodelcallcontext"></a>
 
@@ -1489,15 +1353,11 @@ Type: `string`.
 
 Agent Hooks pre_model_call request
 
-Candidate request at pre_model_call, with a closed required model payload.
+Candidate request at pre_model_call; unknown members are ignored (§4.5).
 
 ```typespec
 model PreModelCallRequest {
-  ...OmitProperties<PreModelCallContext, "model">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
+  ...PreModelCallContext;
 }
 ```
 
@@ -1534,6 +1394,10 @@ Type: [`InterceptionPoint.PreModelCall`](#agenthooks-interceptionpoint).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
+#### `model`
+
+Type: [`Model`](#agenthooks-model).
+
 #### `messages`
 
 Type: [`Message`](#agenthooks-message)[].
@@ -1545,22 +1409,6 @@ Type: [`ToolDecl`](#agenthooks-tooldecl)[].
 #### `request_id?`
 
 Type: `string`.
-
-#### `model`
-
-Type: { `id`: `string`; `vendor?`: `string`; `params?`: [`JsonObject`](#agenthooks-jsonobject); [key: string]: `never` }.
-
-#### `model.id`
-
-Type: `string`.
-
-#### `model.vendor?`
-
-Type: `string`.
-
-#### `model.params?`
-
-Type: [`JsonObject`](#agenthooks-jsonobject).
 
 <a id="agenthooks-pretoolcallcontext"></a>
 
@@ -1618,15 +1466,11 @@ Type: [`ToolCall`](#agenthooks-toolcall).
 
 Agent Hooks pre_tool_call request
 
-Candidate request at pre_tool_call, with a closed required payload.
+Candidate request at pre_tool_call; unknown members are ignored (§4.5).
 
 ```typespec
 model PreToolCallRequest {
-  ...OmitProperties<PreToolCallContext, "tool_call">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
+  ...PreToolCallContext;
 }
 ```
 
@@ -1665,29 +1509,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 #### `tool_call`
 
-Type: { `id`: `string`; `name`: `string`; `args`: [`JsonObject`](#agenthooks-jsonobject); `content_hash?`: `string`; [key: string]: `never` }.
-
-#### `tool_call.id`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `tool_call.name`
-
-Type: `string`.
-
-minLength: `1`
-
-#### `tool_call.args`
-
-Type: [`JsonObject`](#agenthooks-jsonobject).
-
-#### `tool_call.content_hash?`
-
-Type: `string`.
-
-pattern: `^sha256:[0-9a-f]{64}$`
+Type: [`ToolCall`](#agenthooks-toolcall).
 
 <a id="agenthooks-response"></a>
 
@@ -1765,24 +1587,18 @@ minimum: `0`
 Why the agent stopped (§4.2).
 
 ```typespec
-enum SummaryReason {
+union SummaryReason {
   Completed: "completed",
   Error: "error",
   Cancelled: "cancelled",
+  string,
 }
 ```
 
-#### `Completed`
-
-Value: `"completed"`.
-
-#### `Error`
-
-Value: `"error"`.
-
-#### `Cancelled`
-
-Value: `"cancelled"`.
+- `"completed"`
+- `"error"`
+- `"cancelled"`
+- `string`
 
 <a id="agenthooks-toolcall"></a>
 
@@ -1969,8 +1785,6 @@ agent_shutdown response: transforms are forbidden.
 model AgentShutdownHookResponse is HookResponse<NonTransformVerdict>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`NonTransformVerdict`](#agenthooks-nontransformverdict).
@@ -1991,8 +1805,6 @@ agent_startup response: transforms are forbidden.
 model AgentStartupHookResponse is HookResponse<NonTransformVerdict>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`NonTransformVerdict`](#agenthooks-nontransformverdict).
@@ -2009,13 +1821,10 @@ Hook response envelope with a hook-specific verdict.
 
 ```typespec
 model HookResponse<TVerdict> {
-  ...Record<never>;
   verdict: TVerdict;
   extensions?: Extensions;
 }
 ```
-
-Additional entries: `never`.
 
 #### `verdict`
 
@@ -2037,8 +1846,6 @@ input response.
 model InputHookResponse is HookResponse<Verdict<InputHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`InputHookTransform`](#agenthooks-inputhooktransform)&gt;.
@@ -2055,12 +1862,9 @@ Replaces the complete input payload.
 
 ```typespec
 model InputHookTransform {
-  ...Record<never>;
   input: Input;
 }
 ```
-
-Additional entries: `never`.
 
 #### `input`
 
@@ -2078,8 +1882,6 @@ output response.
 model OutputHookResponse is HookResponse<Verdict<OutputHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`OutputHookTransform`](#agenthooks-outputhooktransform)&gt;.
@@ -2096,12 +1898,9 @@ Replaces the complete output payload.
 
 ```typespec
 model OutputHookTransform {
-  ...Record<never>;
   output: Output;
 }
 ```
-
-Additional entries: `never`.
 
 #### `output`
 
@@ -2119,8 +1918,6 @@ post_model_call response.
 model PostModelHookResponse is HookResponse<Verdict<PostModelHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PostModelHookTransform`](#agenthooks-postmodelhooktransform)&gt;.
@@ -2137,12 +1934,9 @@ Replaces the complete model response payload.
 
 ```typespec
 model PostModelHookTransform {
-  ...Record<never>;
   response: Response;
 }
 ```
-
-Additional entries: `never`.
 
 #### `response`
 
@@ -2160,8 +1954,6 @@ post_tool_call response.
 model PostToolHookResponse is HookResponse<Verdict<PostToolHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PostToolHookTransform`](#agenthooks-posttoolhooktransform)&gt;.
@@ -2178,12 +1970,9 @@ Replaces only the value of the tool result.
 
 ```typespec
 model PostToolHookTransform {
-  ...Record<never>;
   value: ToolResult.value;
 }
 ```
-
-Additional entries: `never`.
 
 #### `value`
 
@@ -2201,8 +1990,6 @@ pre_model_call response.
 model PreModelHookResponse is HookResponse<Verdict<PreModelHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PreModelHookTransform`](#agenthooks-premodelhooktransform)&gt;.
@@ -2219,12 +2006,9 @@ Replaces the complete model-message array.
 
 ```typespec
 model PreModelHookTransform {
-  ...Record<never>;
   messages: PreModelCallRequest.messages;
 }
 ```
-
-Additional entries: `never`.
 
 #### `messages`
 
@@ -2242,8 +2026,6 @@ pre_tool_call response.
 model PreToolHookResponse is HookResponse<Verdict<PreToolHookTransform>>;
 ```
 
-Additional entries: `never`.
-
 #### `verdict`
 
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PreToolHookTransform`](#agenthooks-pretoolhooktransform)&gt;.
@@ -2260,12 +2042,9 @@ Replaces the complete tool args for the pre-tool hook.
 
 ```typespec
 model PreToolHookTransform {
-  ...Record<never>;
   args: ToolCall.args;
 }
 ```
-
-Additional entries: `never`.
 
 #### `args`
 
@@ -2293,13 +2072,10 @@ allow: proceed. Absorbs warn through warnings[] (§5.1).
 
 ```typespec
 model AllowVerdict {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Allow;
 }
 ```
-
-Additional entries: `never`.
 
 #### `reason?`
 
@@ -2337,7 +2113,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Allow`](#agenthooks-decision).
+Type: `"allow"`.
 
 <a id="agenthooks-decision"></a>
 
@@ -2346,24 +2122,18 @@ Type: [`Decision.Allow`](#agenthooks-decision).
 The three decisions (§5).
 
 ```typespec
-enum Decision {
+union Decision {
   Allow: "allow",
   Deny: "deny",
   Transform: "transform",
+  string,
 }
 ```
 
-#### `Allow`
-
-Value: `"allow"`.
-
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Transform`
-
-Value: `"transform"`.
+- `"allow"`
+- `"deny"`
+- `"transform"`
+- `string`
 
 <a id="agenthooks-denyverdict"></a>
 
@@ -2373,15 +2143,12 @@ deny: stop the action. Absorbs escalate through the approval block (§5.1).
 
 ```typespec
 model DenyVerdict {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Deny;
 
   approval?: JsonObject;
 }
 ```
-
-Additional entries: `never`.
 
 #### `reason?`
 
@@ -2419,7 +2186,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Deny`](#agenthooks-decision).
+Type: `"deny"`.
 
 #### `approval?`
 
@@ -2436,15 +2203,12 @@ Offline-verifiable evidence attached to a verdict (§14).
 
 ```typespec
 model Evidence {
-  ...Record<never>;
 
   artefact?: string;
 
   verification_pointers?: VerificationPointers;
 }
 ```
-
-Additional entries: `never`.
 
 #### `artefact?`
 
@@ -2480,14 +2244,11 @@ transform: proceed with the hook-specific replacement payload.
 
 ```typespec
 model TransformVerdict<TTransform> {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Transform;
   transform: TTransform;
 }
 ```
-
-Additional entries: `never`.
 
 #### `reason?`
 
@@ -2525,7 +2286,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Transform`](#agenthooks-decision).
+Type: `"transform"`.
 
 #### `transform`
 
@@ -2606,7 +2367,6 @@ A recorded concern that does not affect control flow (§5.1).
 
 ```typespec
 model Warning {
-  ...Record<never>;
 
   @pattern("^(?!host_error:|host_warning:).*")
   reason?: string;
@@ -2614,8 +2374,6 @@ model Warning {
   message?: string;
 }
 ```
-
-Additional entries: `never`.
 
 #### `reason?`
 
@@ -2655,16 +2413,13 @@ What the host hands the resolver (§9).
 
 ```typespec
 model ApprovalRequest {
-  ...Record<never>;
   context_identity: string | null;
-  interception_point: InterceptionPoint;
+  interception_point: OpenInterceptionPoint;
   verdict: LiftableDeny;
 
   context?: AgentContext;
 }
 ```
-
-Additional entries: `never`.
 
 #### `context_identity`
 
@@ -2672,7 +2427,7 @@ Type: `string` | `null`.
 
 #### `interception_point`
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint).
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint).
 
 #### `verdict`
 
@@ -2712,14 +2467,11 @@ approve: the resolver lifts the deny with an allow verdict.
 
 ```typespec
 model ApproveResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Approve;
   verdict: AllowVerdict;
 }
 ```
-
-Additional entries: `never`.
 
 #### `context_identity`
 
@@ -2757,7 +2509,7 @@ Additional entries: `unknown`.
 
 #### `decision`
 
-Type: [`Decision.Deny`](#agenthooks-decision).
+Type: `"deny"`.
 
 <a id="agenthooks-outcome"></a>
 
@@ -2793,14 +2545,11 @@ reject: the resolver keeps a deny.
 
 ```typespec
 model RejectResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Reject;
   verdict: DenyVerdict;
 }
 ```
-
-Additional entries: `never`.
 
 #### `context_identity`
 
@@ -2839,16 +2588,17 @@ Type: `string` | `null`.
 ### `UnresolvedResolution`
 
 unresolved: no decision; the deny stands and no verdict is carried.
+A `verdict` member, even null, is invalid here despite openness (§4.5).
 
 ```typespec
+@extension("not", #{ required: #["verdict"] })
 model UnresolvedResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Unresolved;
 }
 ```
 
-Additional entries: `never`.
+not: `{"required":["verdict"]}`
 
 #### `context_identity`
 
@@ -2882,11 +2632,10 @@ Presence only; members are stripped by the projection.
 
 ```typespec
 model ApprovalPresence {
-  ...Record<never>;
 }
 ```
 
-Additional entries: `never`.
+An object with no declared properties.
 
 <a id="agenthooks-interceptionrecord"></a>
 
@@ -2940,8 +2689,7 @@ null when identity_provider is null (§10.3).
   ]
 )
 model InterceptionRecord {
-  ...Record<never>;
-  interception_point: InterceptionPoint;
+  interception_point: OpenInterceptionPoint;
   mode: Mode;
   verdict: VerdictProjection;
 
@@ -2960,7 +2708,6 @@ model InterceptionRecord {
   decided_by?: safeint | null;
 
   composition: {
-    ...Record<never>;
     profile: CompositionProfile;
     on_approval?: OnApproval;
     on_disagreement?: ConflictResolution;
@@ -2980,11 +2727,9 @@ model InterceptionRecord {
 
 allOf: `[{"if":{"properties":{"composition":{"type":"object","properties":{"profile":{"enum":["sequential/run_all","parallel/strictest","parallel/unanimous"]}}}}},"then":{"required":["verdicts"]}},{"description":"§10.3: identities are null when identity_provider is null.","if":{"properties":{"identity_provider":{"const":null}}},"then":{"properties":{"input_identity":{"const":null},"enforced_identity":{"const":null}}}}]`
 
-Additional entries: `never`.
-
 #### `interception_point`
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint).
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint).
 
 #### `mode`
 
@@ -3044,7 +2789,7 @@ minimum: `0`
 
 The composition profile and knobs in effect for this emission (§7.1).
 
-Type: { `profile`: [`CompositionProfile`](#agenthooks-compositionprofile); `on_approval?`: [`OnApproval`](#agenthooks-onapproval); `on_disagreement?`: [`ConflictResolution`](#agenthooks-conflictresolution); `on_transform_conflict?`: [`ConflictResolution`](#agenthooks-conflictresolution); [key: string]: `never` }.
+Type: { `profile`: [`CompositionProfile`](#agenthooks-compositionprofile); `on_approval?`: [`OnApproval`](#agenthooks-onapproval); `on_disagreement?`: [`ConflictResolution`](#agenthooks-conflictresolution); `on_transform_conflict?`: [`ConflictResolution`](#agenthooks-conflictresolution) }.
 
 #### `composition.profile`
 
@@ -3101,19 +2846,16 @@ minimum: `0`
 Consultation outcomes a record names (§7.6).
 
 ```typespec
-enum ResolvedBy {
+union ResolvedBy {
   Approval: "approval",
   Rejection: "rejection",
+  string,
 }
 ```
 
-#### `Approval`
-
-Value: `"approval"`.
-
-#### `Rejection`
-
-Value: `"rejection"`.
+- `"approval"`
+- `"rejection"`
+- `string`
 
 <a id="agenthooks-substitutedfor"></a>
 
@@ -3122,24 +2864,18 @@ Value: `"rejection"`.
 The host_error reasons a continue posture may substitute for (§6.3.1).
 
 ```typespec
-enum SubstitutedFor {
+union SubstitutedFor {
   InterceptorFailed: "host_error:interceptor_failed",
   InterceptorTimeout: "host_error:interceptor_timeout",
   VerdictInvalid: "host_error:verdict_invalid",
+  string,
 }
 ```
 
-#### `InterceptorFailed`
-
-Value: `"host_error:interceptor_failed"`.
-
-#### `InterceptorTimeout`
-
-Value: `"host_error:interceptor_timeout"`.
-
-#### `VerdictInvalid`
-
-Value: `"host_error:verdict_invalid"`.
+- `"host_error:interceptor_failed"`
+- `"host_error:interceptor_timeout"`
+- `"host_error:verdict_invalid"`
+- `string`
 
 <a id="agenthooks-trace"></a>
 
@@ -3150,13 +2886,10 @@ W3C Trace Context identifiers echoed from the context's optional trace block
 
 ```typespec
 model Trace {
-  ...Record<never>;
   trace_id?: string;
   span_id?: string;
 }
 ```
-
-Additional entries: `never`.
 
 #### `trace_id?`
 
@@ -3177,7 +2910,6 @@ warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
 
 ```typespec
 model VerdictProjection {
-  ...Record<never>;
   decision: Decision;
   reason?: string;
   message?: string;
@@ -3187,8 +2919,6 @@ model VerdictProjection {
   approval?: ApprovalPresence;
 }
 ```
-
-Additional entries: `never`.
 
 #### `decision`
 
@@ -3229,7 +2959,6 @@ Payload-free summary of one interceptor's verdict (§10.3).
 
 ```typespec
 model VerdictSlot {
-  ...Record<never>;
 
   @minValue(0)
   index: safeint;
@@ -3242,8 +2971,6 @@ model VerdictSlot {
   substituted_for?: SubstitutedFor;
 }
 ```
-
-Additional entries: `never`.
 
 #### `index`
 
@@ -3281,13 +3008,10 @@ Warning metadata retained in a payload-free record projection.
 
 ```typespec
 model WarningProjection {
-  ...Record<never>;
   reason?: string;
   message?: string;
 }
 ```
-
-Additional entries: `never`.
 
 #### `reason?`
 
@@ -3334,7 +3058,6 @@ Type: `string`.
 
 ```typespec
 model ApprovalConfig {
-  ...Record<never>;
 
   @pattern("^[a-z][a-z0-9_-]{0,63}$")
   resolver?: string | null;
@@ -3343,8 +3066,6 @@ model ApprovalConfig {
   redactor?: string | null;
 }
 ```
-
-Additional entries: `never`.
 
 #### `resolver?`
 
@@ -3371,7 +3092,6 @@ One interceptor binding (§7.7.4).
 
 ```typespec
 model Binding {
-  ...Record<never>;
 
   id: Reference;
 
@@ -3383,15 +3103,13 @@ model Binding {
 
   @uniqueItems
   @minItems(1)
-  at?: InterceptionPoint[];
+  at?: OpenInterceptionPoint[];
 
   timeout_ms?: TimeoutMs;
 
   on_error?: OnError;
 }
 ```
-
-Additional entries: `never`.
 
 #### `id`
 
@@ -3424,7 +3142,7 @@ Type: `unknown`.
 Points this binding runs at, each in the surface. Default: every surface
 point.
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `1`; uniqueItems
 
@@ -3461,25 +3179,26 @@ Base type: `safeint`.
 ### `BufferedSurface`
 
 The surface of a host that buffers output (§12.1a), the default:
-exposure_bound is absent.
+exposure_bound is absent. An exposure_bound member is invalid here despite
+openness (§4.5, §7.7.4).
 
 ```typespec
+@extension("not", #{ required: #["exposure_bound"] })
 model BufferedSurface {
-  ...Record<never>;
   ...SurfaceBase;
 
   buffered_output?: true = true;
 }
 ```
 
-Additional entries: `never`.
+not: `{"required":["exposure_bound"]}`
 
 #### `interception_points?`
 
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 
@@ -3508,7 +3227,7 @@ less buffered_output, which is the boolean surface member, plus
 host_declaration.
 
 ```typespec
-enum Capability {
+union Capability {
   ModelCalls: "model_calls",
   ToolCalls: "tool_calls",
   ParallelToolCalls: "parallel_tool_calls",
@@ -3518,44 +3237,20 @@ enum Capability {
   BigintJson: "bigint_json",
   IncrementalOutput: "incremental_output",
   HostDeclaration: "host_declaration",
+  string,
 }
 ```
 
-#### `ModelCalls`
-
-Value: `"model_calls"`.
-
-#### `ToolCalls`
-
-Value: `"tool_calls"`.
-
-#### `ParallelToolCalls`
-
-Value: `"parallel_tool_calls"`.
-
-#### `Streaming`
-
-Value: `"streaming"`.
-
-#### `MultiTurn`
-
-Value: `"multi_turn"`.
-
-#### `Int64Json`
-
-Value: `"int64_json"`.
-
-#### `BigintJson`
-
-Value: `"bigint_json"`.
-
-#### `IncrementalOutput`
-
-Value: `"incremental_output"`.
-
-#### `HostDeclaration`
-
-Value: `"host_declaration"`.
+- `"model_calls"`
+- `"tool_calls"`
+- `"parallel_tool_calls"`
+- `"streaming"`
+- `"multi_turn"`
+- `"int64_json"`
+- `"bigint_json"`
+- `"incremental_output"`
+- `"host_declaration"`
+- `string`
 
 <a id="agenthooks-compositionconfig"></a>
 
@@ -3566,7 +3261,6 @@ a consulted knob left unset takes the §7.2 default.
 
 ```typespec
 model CompositionConfig {
-  ...Record<never>;
 
   profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
 
@@ -3577,8 +3271,6 @@ model CompositionConfig {
   on_transform_conflict?: ConflictResolution;
 }
 ```
-
-Additional entries: `never`.
 
 #### `profile?`
 
@@ -3611,7 +3303,6 @@ the specification already names and fail closed.
 
 ```typespec
 model Configuration {
-  ...Record<never>;
 
   mode?: Mode = Mode.Enforce;
 
@@ -3627,8 +3318,6 @@ model Configuration {
   failure?: FailureConfig;
 }
 ```
-
-Additional entries: `never`.
 
 #### `mode?`
 
@@ -3673,8 +3362,9 @@ Type: [`FailureConfig`](#agenthooks-failureconfig).
 
 ### `DeclarationErrorCode`
 
-The closed set of declaration_error classes a loader reports when it refuses
-a host declaration document (§7.7.6). A refusal is a construction error,
+The declaration_error classes a loader reports when it refuses a host
+declaration document (§7.7.6). Unknown members are ignored, never refused
+(§4.5), so no class names them. A refusal is a construction error,
 never a verdict: no emitter exists yet, so there is no record or §11 reason
 to carry it. Members are listed in pipeline order; a loader reports exactly
 one class per document, the first step that fails.
@@ -3727,14 +3417,14 @@ Value: `"declaration_error:spec_unsupported"`.
 
 #### `UnknownField`
 
-Step 4. An unknown member at any closed level of the document.
+Retained in the code set. The draft loading pipeline (§7.7.6) does not
+produce it: an unknown member is ignored (§4.5), not refused.
 
 Value: `"declaration_error:unknown_field"`.
 
 #### `InvalidField`
 
-Step 5. A member has the wrong type, a value outside its closed set, a
-pattern or range violation, or breaks a required-iff rule; or an integer
+Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
 token anywhere in the document, config values included, lies outside the
 I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
 not canonicalise.
@@ -3743,7 +3433,7 @@ Value: `"declaration_error:invalid_field"`.
 
 #### `Inconsistent`
 
-Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+Step 5. An internal consistency rule failed: the §3.2 floor, the omission
 pairs, a knob the profile does not consult, a composition outside the
 declared surface, incremental_output without buffered_output: false or
 model_calls, a binding at a point outside the surface, or a duplicate
@@ -3753,28 +3443,29 @@ Value: `"declaration_error:inconsistent"`.
 
 #### `SurfaceUnsupported`
 
-Step 7. The surface or configuration names a point, capability, profile,
+Step 6. The surface or configuration names a point, capability, profile,
 knob value, posture, unbuffered output or numeric timeout the host's code
-cannot honour.
+cannot honour, including a value this version does not define where §4.5
+gives it no fail-safe fallback.
 
 Value: `"declaration_error:surface_unsupported"`.
 
 #### `ReferenceUnresolved`
 
-Step 8. The identity provider, approval resolver or approval redactor the
+Step 7. The identity provider, approval resolver or approval redactor the
 document names is not registered.
 
 Value: `"declaration_error:reference_unresolved"`.
 
 #### `KindUnknown`
 
-Step 9. A binding names a kind with no registered resolver.
+Step 8. A binding names a kind with no registered resolver.
 
 Value: `"declaration_error:kind_unknown"`.
 
 #### `BindingRejected`
 
-Step 10. A kind resolver returned an error, raised, panicked, or returned
+Step 9. A kind resolver returned an error, raised, panicked, or returned
 something that is not an interceptor.
 
 Value: `"declaration_error:binding_rejected"`.
@@ -3785,13 +3476,10 @@ Value: `"declaration_error:binding_rejected"`.
 
 ```typespec
 model FailureConfig {
-  ...Record<never>;
 
   on_error?: OnError = OnError.Deny;
 }
 ```
-
-Additional entries: `never`.
 
 #### `on_error?`
 
@@ -3807,15 +3495,12 @@ Type: [`OnError`](#agenthooks-onerror).
 
 ```typespec
 model FirstDenySupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
   on_approval?: OnApproval[];
 }
 ```
-
-Additional entries: `never`.
 
 #### `on_approval?`
 
@@ -3831,7 +3516,6 @@ OPTIONAL and informative; never checked against code.
 
 ```typespec
 model Host {
-  ...Record<never>;
 
   @pattern("^[a-z0-9_-]{1,64}$")
   name: string;
@@ -3841,8 +3525,6 @@ model Host {
   version?: string;
 }
 ```
-
-Additional entries: `never`.
 
 #### `name`
 
@@ -3868,14 +3550,15 @@ A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that
 fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
 (§13.1) and its interceptor bindings. The document's spec member selects
 its format and behavior; this file describes agent-hooks/draft. Every object is
-closed except bindings[].config and the values under extensions. This schema
+open: a loader ignores members this version does not define (§4.5), and they
+never enter the resolved form. Value sets are open too; §4.5 gives each
+unknown value its fail-safe meaning. This schema
 is self-contained so a settings validator can use it alone. Rules it cannot
 express (knob consistency, the §3.2 floor, surface against the host's code,
 registered names) live in the loader (§7.7.6).
 
 ```typespec
 model HostDeclaration {
-  ...Record<never>;
 
   configuration?: Configuration;
 
@@ -3896,8 +3579,6 @@ model HostDeclaration {
   extensions?: Extensions;
 }
 ```
-
-Additional entries: `never`.
 
 #### `configuration?`
 
@@ -3963,19 +3644,16 @@ Type: [`Extensions`](#agenthooks-extensions).
 The failure posture (§6.3.1).
 
 ```typespec
-enum OnError {
+union OnError {
   Deny: "deny",
   Continue: "continue",
+  string,
 }
 ```
 
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Continue`
-
-Value: `"continue"`.
+- `"deny"`
+- `"continue"`
+- `string`
 
 <a id="agenthooks-postureconfig"></a>
 
@@ -3983,13 +3661,10 @@ Value: `"continue"`.
 
 ```typespec
 model PostureConfig {
-  ...Record<never>;
 
   tool_seam_host_error?: ToolSeamHostError = ToolSeamHostError.Continue;
 }
 ```
-
-Additional entries: `never`.
 
 #### `tool_seam_host_error?`
 
@@ -4007,7 +3682,6 @@ value only.
 
 ```typespec
 model ProfileSupport {
-  ...Record<never>;
 
   `sequential/first_deny`?: FirstDenySupport;
   `sequential/run_all`?: RunAllSupport;
@@ -4015,8 +3689,6 @@ model ProfileSupport {
   `parallel/unanimous`?: UnanimousSupport;
 }
 ```
-
-Additional entries: `never`.
 
 #### `sequential/first_deny?`
 
@@ -4040,15 +3712,12 @@ Type: [`UnanimousSupport`](#agenthooks-unanimoussupport).
 
 ```typespec
 model RecordsConfig {
-  ...Record<never>;
 
   @minValue(1)
   @maxValue(9007199254740991)
   max_buffered?: safeint | null;
 }
 ```
-
-Additional entries: `never`.
 
 #### `max_buffered?`
 
@@ -4080,11 +3749,10 @@ Base type: `string`.
 
 ```typespec
 model RunAllSupport {
-  ...Record<never>;
 }
 ```
 
-Additional entries: `never`.
+An object with no declared properties.
 
 <a id="agenthooks-strictestsupport"></a>
 
@@ -4092,15 +3760,12 @@ Additional entries: `never`.
 
 ```typespec
 model StrictestSupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
   on_transform_conflict?: ConflictResolution[];
 }
 ```
-
-Additional entries: `never`.
 
 #### `on_transform_conflict?`
 
@@ -4133,7 +3798,7 @@ model SurfaceBase {
   @uniqueItems
   @minItems(4)
   @maxItems(8)
-  interception_points?: InterceptionPoint[];
+  interception_points?: OpenInterceptionPoint[];
 
   @uniqueItems
   capabilities?: Capability[];
@@ -4147,7 +3812,7 @@ model SurfaceBase {
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 
@@ -4183,15 +3848,12 @@ union TimeoutMs {
 
 ```typespec
 model TimeoutsConfig {
-  ...Record<never>;
 
   interceptor_ms?: TimeoutMs;
 
   approval_resolver_ms?: TimeoutMs;
 }
 ```
-
-Additional entries: `never`.
 
 #### `interceptor_ms?`
 
@@ -4212,19 +3874,16 @@ Type: [`TimeoutMs`](#agenthooks-timeoutms).
 The tool-seam posture a host implements (§13.1).
 
 ```typespec
-enum ToolSeamHostError {
+union ToolSeamHostError {
   Continue: "continue",
   Terminate: "terminate",
+  string,
 }
 ```
 
-#### `Continue`
-
-Value: `"continue"`.
-
-#### `Terminate`
-
-Value: `"terminate"`.
+- `"continue"`
+- `"terminate"`
+- `string`
 
 <a id="agenthooks-unanimoussupport"></a>
 
@@ -4232,15 +3891,12 @@ Value: `"terminate"`.
 
 ```typespec
 model UnanimousSupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
   on_disagreement?: ConflictResolution[];
 }
 ```
-
-Additional entries: `never`.
 
 #### `on_disagreement?`
 
@@ -4257,7 +3913,6 @@ written as false and exposure_bound is present.
 
 ```typespec
 model UnbufferedSurface {
-  ...Record<never>;
   ...SurfaceBase;
 
   buffered_output: false;
@@ -4268,14 +3923,12 @@ model UnbufferedSurface {
 }
 ```
 
-Additional entries: `never`.
-
 #### `interception_points?`
 
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 

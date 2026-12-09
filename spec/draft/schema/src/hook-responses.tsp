@@ -5,43 +5,36 @@ namespace AgentHooks;
 
 /** Replaces the complete input payload. */
 model InputHookTransform {
-  ...Record<never>;
   input: Input;
 }
 
 /** Replaces the complete model-message array. */
 model PreModelHookTransform {
-  ...Record<never>;
   messages: PreModelCallRequest.messages;
 }
 
 /** Replaces the complete model response payload. */
 model PostModelHookTransform {
-  ...Record<never>;
   response: Response;
 }
 
 /** Replaces the complete tool args for the pre-tool hook. */
 model PreToolHookTransform {
-  ...Record<never>;
   args: ToolCall.args;
 }
 
 /** Replaces only the value of the tool result. */
 model PostToolHookTransform {
-  ...Record<never>;
   value: ToolResult.value;
 }
 
 /** Replaces the complete output payload. */
 model OutputHookTransform {
-  ...Record<never>;
   output: Output;
 }
 
 /** Hook response envelope with a hook-specific verdict. */
 model HookResponse<TVerdict> {
-  ...Record<never>;
   verdict: TVerdict;
   extensions?: Extensions;
 }

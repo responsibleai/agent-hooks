@@ -30,6 +30,9 @@
         "extensions": {
             "$ref": "#/$defs/Extensions"
         },
+        "model": {
+            "$ref": "#/$defs/Model"
+        },
         "messages": {
             "type": "array",
             "items": {
@@ -44,36 +47,16 @@
         },
         "request_id": {
             "type": "string"
-        },
-        "model": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "vendor": {
-                    "type": "string"
-                },
-                "params": {
-                    "$ref": "#/$defs/JsonObject"
-                }
-            },
-            "required": [
-                "id"
-            ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
         }
     },
     "required": [
         "spec",
         "timestamp",
         "interception_point",
-        "messages",
-        "model"
+        "model",
+        "messages"
     ],
-    "description": "Candidate request at pre_model_call, with a closed required model payload.",
+    "description": "Candidate request at pre_model_call; unknown members are ignored (§4.5).",
     "title": "Agent Hooks pre_model_call request",
     "$defs": {
         "payloadTimestamp": {
@@ -89,6 +72,24 @@
             "propertyNames": {
                 "pattern": "^[a-z][a-z0-9_]*$"
             }
+        },
+        "Model": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "params": {
+                    "$ref": "#/$defs/JsonObject"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "description": "Conditional payload of pre_model_call and post_model_call (§4.2)."
         },
         "Message": {
             "type": "object",

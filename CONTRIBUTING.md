@@ -134,9 +134,11 @@ differs from the generated text.
   `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems` for other
   constraints; reserve `@format` for formats without a native scalar.
   Optional properties use `?`; nullable values
-  explicitly include `| null`. Close individual models with
-  `...Record<never>`, not global object sealing. Use `Record<unknown>` for
-  explicitly open objects.
+  explicitly include `| null`. Draft objects are open (§4.5): never seal a
+  model with `...Record<never>`, and declare extensible value sets as named
+  unions of known literals plus `string` (`union Mode { Enforce: "enforce",
+  ..., string, }`). Discriminators reference a named variant and stay closed.
+  Use `Record<unknown>` for arbitrary-member maps.
 - A rule one member decides is a discriminated union: verdicts by
   `decision`, agent contexts by `interception_point`, approval
   resolutions by `outcome`, the declared surface by `buffered_output`.
@@ -154,10 +156,8 @@ differs from the generated text.
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
-  Per-hook `*Request.json` models explicitly close required object payloads;
-  the `AgentContext` union, request metadata, array elements and response
-  replacements retain their open shapes. Identity hashing still uses its
-  separate required-field projection, not schema-driven object sealing.
+  Every object and value set is open (§4.5). Identity hashing uses its
+  separate required-field projection, so unknown members never enter it.
   There is no legacy TypeScript generator; 0.1 schemas remain committed and immutable.
 
 ```bash

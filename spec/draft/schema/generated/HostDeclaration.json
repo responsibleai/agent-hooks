@@ -44,10 +44,7 @@
         "bindings",
         "spec"
     ],
-    "unevaluatedProperties": {
-        "not": {}
-    },
-    "description": "A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nclosed except bindings[].config and the values under extensions. This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
+    "description": "A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nopen: a loader ignores members this version does not define (§4.5), and they\nnever enter the resolved form. Value sets are open too; §4.5 gives each\nunknown value its fail-safe meaning. This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
     "title": "Agent Hooks — host declaration document (agent-hooks/draft)",
     "$defs": {
         "Configuration": {
@@ -89,9 +86,6 @@
                     "$ref": "#/$defs/FailureConfig"
                 }
             },
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "Host configuration (§7.1). Every member is OPTIONAL; defaults are the values\nthe specification already names and fail closed."
         },
         "Binding": {
@@ -113,7 +107,7 @@
                 "at": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                        "$ref": "#/$defs/OpenInterceptionPoint"
                     },
                     "minItems": 1,
                     "uniqueItems": true,
@@ -132,9 +126,6 @@
                 "id",
                 "kind"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "One interceptor binding (§7.7.4)."
         },
         "Host": {
@@ -154,9 +145,6 @@
             "required": [
                 "name"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "OPTIONAL and informative; never checked against code."
         },
         "Surface": {
@@ -180,10 +168,18 @@
             }
         },
         "Mode": {
-            "type": "string",
-            "enum": [
-                "enforce",
-                "evaluate_only"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "enforce"
+                },
+                {
+                    "type": "string",
+                    "const": "evaluate_only"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Enforcement modes (§8)."
         },
@@ -206,9 +202,6 @@
                     "$ref": "#/$defs/ConflictResolution",
                     "description": "Consulted by parallel/strictest only."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             },
             "description": "§7.2. A knob the declared profile does not consult is refused, never cleared;\na consulted knob left unset takes the §7.2 default."
         },
@@ -239,9 +232,6 @@
                     "pattern": "^[a-z][a-z0-9_-]{0,63}$",
                     "description": "§9 redaction seam. A registered approval redactor by reference, or null."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "PostureConfig": {
@@ -252,9 +242,6 @@
                     "default": "continue",
                     "description": "§13.1. Must equal the posture the host's code implements."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "TimeoutsConfig": {
@@ -268,9 +255,6 @@
                     "$ref": "#/$defs/TimeoutMs",
                     "description": "§9 resolver bound; defaults to the value of interceptor_ms."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "RecordsConfig": {
@@ -289,9 +273,6 @@
                     "maximum": 9007199254740991,
                     "description": "In-memory record buffer bound; null (the default) is unbounded. The maximum\nis 2^53 - 1 so the resolved document always canonicalises (§4.4)."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "FailureConfig": {
@@ -302,15 +283,23 @@
                     "default": "deny",
                     "description": "§6.3.1. The document default every binding's on_error inherits. deny keeps\nthe §6.3 substituted deny; continue substitutes an allow carrying\nhost_warning:control_failed and records the cause in substituted_for."
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "Reference": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_-]{0,63}$",
             "description": "Grammar of a registered name: provider, resolver, redactor or binding id."
+        },
+        "OpenInterceptionPoint": {
+            "anyOf": [
+                {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                },
+                {
+                    "type": "string"
+                }
+            ],
+            "description": "An interception point in a value position (§4.5): any string validates.\nRequest and record discriminators use the closed InterceptionPoint."
         },
         "TimeoutMs": {
             "anyOf": [
@@ -324,10 +313,18 @@
             "description": "A bound in milliseconds; null is unbounded."
         },
         "OnError": {
-            "type": "string",
-            "enum": [
-                "deny",
-                "continue"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "deny"
+                },
+                {
+                    "type": "string",
+                    "const": "continue"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "The failure posture (§6.3.1)."
         },
@@ -337,7 +334,7 @@
                 "interception_points": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                        "$ref": "#/$defs/OpenInterceptionPoint"
                     },
                     "minItems": 4,
                     "maxItems": 8,
@@ -361,10 +358,12 @@
                     "description": "§12.1a. false must be declared explicitly and requires exposure_bound."
                 }
             },
-            "unevaluatedProperties": {
-                "not": {}
-            },
-            "description": "The surface of a host that buffers output (§12.1a), the default:\nexposure_bound is absent."
+            "description": "The surface of a host that buffers output (§12.1a), the default:\nexposure_bound is absent. An exposure_bound member is invalid here despite\nopenness (§4.5, §7.7.4).",
+            "not": {
+                "required": [
+                    "exposure_bound"
+                ]
+            }
         },
         "UnbufferedSurface": {
             "type": "object",
@@ -372,7 +371,7 @@
                 "interception_points": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                        "$ref": "#/$defs/OpenInterceptionPoint"
                     },
                     "minItems": 4,
                     "maxItems": 8,
@@ -405,42 +404,77 @@
                 "buffered_output",
                 "exposure_bound"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "The surface of a host that streams output (§12.1a): buffered_output is\nwritten as false and exposure_bound is present."
         },
         "CompositionProfile": {
-            "type": "string",
-            "enum": [
-                "sequential/first_deny",
-                "sequential/run_all",
-                "parallel/strictest",
-                "parallel/unanimous"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "sequential/first_deny"
+                },
+                {
+                    "type": "string",
+                    "const": "sequential/run_all"
+                },
+                {
+                    "type": "string",
+                    "const": "parallel/strictest"
+                },
+                {
+                    "type": "string",
+                    "const": "parallel/unanimous"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Composition profiles (§7.1), in §7.2 table order."
         },
         "OnApproval": {
-            "type": "string",
-            "enum": [
-                "stop",
-                "resume"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "stop"
+                },
+                {
+                    "type": "string",
+                    "const": "resume"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Values of the on_approval knob (§7.2)."
         },
         "ConflictResolution": {
-            "type": "string",
-            "enum": [
-                "deny",
-                "approval"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "deny"
+                },
+                {
+                    "type": "string",
+                    "const": "approval"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Values of the on_disagreement and on_transform_conflict knobs (§7.2)."
         },
         "ToolSeamHostError": {
-            "type": "string",
-            "enum": [
-                "continue",
-                "terminate"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "continue"
+                },
+                {
+                    "type": "string",
+                    "const": "terminate"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "The tool-seam posture a host implements (§13.1)."
         },
@@ -450,17 +484,46 @@
             "maximum": 3600000
         },
         "Capability": {
-            "type": "string",
-            "enum": [
-                "model_calls",
-                "tool_calls",
-                "parallel_tool_calls",
-                "streaming",
-                "multi_turn",
-                "int64_json",
-                "bigint_json",
-                "incremental_output",
-                "host_declaration"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "model_calls"
+                },
+                {
+                    "type": "string",
+                    "const": "tool_calls"
+                },
+                {
+                    "type": "string",
+                    "const": "parallel_tool_calls"
+                },
+                {
+                    "type": "string",
+                    "const": "streaming"
+                },
+                {
+                    "type": "string",
+                    "const": "multi_turn"
+                },
+                {
+                    "type": "string",
+                    "const": "int64_json"
+                },
+                {
+                    "type": "string",
+                    "const": "bigint_json"
+                },
+                {
+                    "type": "string",
+                    "const": "incremental_output"
+                },
+                {
+                    "type": "string",
+                    "const": "host_declaration"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
         },
@@ -480,9 +543,6 @@
                     "$ref": "#/$defs/UnanimousSupport"
                 }
             },
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "Profiles and the knob values supported under each (§13.1). Only the knobs a\nprofile consults may appear; an absent knob member means the §7.2 default\nvalue only."
         },
         "FirstDenySupport": {
@@ -496,17 +556,11 @@
                     "minItems": 1,
                     "uniqueItems": true
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "RunAllSupport": {
             "type": "object",
-            "properties": {},
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "properties": {}
         },
         "StrictestSupport": {
             "type": "object",
@@ -519,9 +573,6 @@
                     "minItems": 1,
                     "uniqueItems": true
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         },
         "UnanimousSupport": {
@@ -535,9 +586,6 @@
                     "minItems": 1,
                     "uniqueItems": true
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             }
         }
     }

@@ -1,13 +1,13 @@
 {
   "id": "AH-CTK-135",
-  "title": "§7.7.4: even a supported legacy surface declaration version is unknown in draft",
-  "spec_clause": "7.7.4, 7.7.6",
+  "title": "§4.5, §7.7.4: an unknown surface member (legacy declaration_versions) is ignored and the document loads",
+  "spec_clause": "4.5, 7.7.4, 7.7.6",
   "introduced_in": "draft",
-  "part": "declaration/refusal",
+  "part": "declaration/load",
   "capabilities": [
-    "host_declaration"
+    "host_declaration",
+    "model_calls"
   ],
-  "host_declaration_invalid": true,
   "host_declaration": {
     "spec": "agent-hooks/draft",
     "surface": {
@@ -33,7 +33,7 @@
     "model_script": [
       {
         "respond": {
-          "content": "UNREACHED",
+          "content": "done",
           "tool_calls": [],
           "finish_reason": "stop"
         }
@@ -54,8 +54,23 @@
   ],
   "expect": {
     "load": {
-      "outcome": "refused",
-      "class": "declaration_error:unknown_field"
-    }
+      "outcome": "accepted"
+    },
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "agent_startup"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "agent_startup",
+        "assert": {
+          "mode": "enforce"
+        }
+      }
+    ],
+    "run_outcome": "completed",
+    "final_output": "done"
   }
 }

@@ -6,14 +6,15 @@ import { code, createNamePolicy, For, List, type Children } from "@alloy-js/core
 import * as cs from "@alloy-js/csharp";
 import {
   type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
-  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, isNeverType, isTemplateDeclaration,
+  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
 } from "@typespec/emitter-framework";
 import * as ef from "@typespec/emitter-framework/csharp";
+import { $ as typekit } from "@typespec/compiler/typekit";
 import { getJsonSchema } from "@typespec/json-schema";
-import { EnumContract, enumExtensionsName } from "./enum-contract.js";
+import { EnumContract, enumExtensionsName, ExtensibleStringContract } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 import {
   ApprovalRequestHelpers, hookInterfaceName, PointHookInterfaces, ResponseFactories,
@@ -56,20 +57,47 @@ function literal(type: Type): string | number | boolean | undefined {
   return undefined;
 }
 
-function closed(type: Model): boolean {
-  return type.indexer !== undefined && isNeverType(type.indexer.value);
+/**
+ * An extensible value set (§4.5) normally maps to a closed C# enum of its known
+ * values, so unknown values fail to decode, which is the fail-safe direction
+ * for values that control enforcement. Two shapes are recognised: a named
+ * union of string literals plus `string`
+ * (`union Mode { Enforce: "enforce", string }`), and a union of a closed enum
+ * plus `string` (`union OpenInterceptionPoint { InterceptionPoint, string }`).
+ */
+const syntheticEnums = new WeakMap<Union, Enum>();
+function openEnum(program: Program, type: Type): Enum | undefined {
+  if (type.kind !== "Union") return undefined;
+  const variants = [...type.variants.values()].map((variant) => unwrap(variant.type));
+  const strings = variants.filter((variant) => variant.kind === "Scalar" && variant.name === "string");
+  if (strings.length !== 1) return undefined;
+  const known = variants.filter((variant) => !strings.includes(variant));
+  if (known.length === 1 && known[0].kind === "Enum") return known[0];
+  if (!type.name || known.length === 0 || !known.every((variant) => variant.kind === "String")) return undefined;
+  let synthetic = syntheticEnums.get(type);
+  if (!synthetic) {
+    synthetic = typekit(program).enum.createFromUnion(type);
+    syntheticEnums.set(type, synthetic);
+  }
+  return synthetic;
+}
+
+/** A reference to one variant of an extensible value set, e.g. `Decision.Allow`. */
+function openEnumMember(program: Program, type: Type): { enum: Enum; name: string } | undefined {
+  while (type.kind === "ModelProperty") type = type.type;
+  if (type.kind !== "UnionVariant" || typeof type.name !== "string") return undefined;
+  const known = openEnum(program, type.union);
+  return known?.members.has(type.name) ? { enum: known, name: type.name } : undefined;
 }
 
 /**
- * An anonymous `{ ...Named; ...Record<never> }` closes a named model for
- * validation only; C# reuses the named contract.
+ * Descriptive request values that typed hooks must receive even when a newer
+ * host sends a value this version does not define. A closed enum would fail
+ * typed deserialization and turn the hook into an interceptor error, which
+ * `on_error: continue` would replace with an allow. These generate
+ * string-backed types that keep the exact wire string instead.
  */
-function closedProjection(type: Type): Model | undefined {
-  if (type.kind !== "Model" || type.name || !closed(type)) return undefined;
-  const sources = new Set([...type.properties.values()].map((property) => property.sourceProperty?.model));
-  const [source] = sources;
-  return sources.size === 1 && source?.name && source.properties.size === type.properties.size ? source : undefined;
-}
+const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set(["InputRole", "SummaryReason"]);
 
 function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
@@ -83,12 +111,12 @@ function contracts(program: Program) {
   const namespace = program.getGlobalNamespaceType().namespaces.get("AgentHooks");
   if (!namespace) throw new Error("Missing AgentHooks namespace.");
   const baseNames = new Map<Declaration, string>();
-  const aliases = new Map<Model, Model>();
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
   const csharpNames = getAutoDecoratorTargets(program, CSHARP_NAME_DECORATOR);
   const renamed = new Set<Type>();
+  const enumNameOverrides = new Map<Type, string>();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
     const inner = nullableInner(type);
@@ -102,16 +130,21 @@ function contracts(program: Program) {
       builtIns.set(type, BUILT_IN_MODELS[type.name]);
       return;
     }
-    const projected = closedProjection(type);
-    if (projected) {
-      aliases.set(type as Model, projected);
-      return visit(projected, hint);
+    const known = openEnum(program, type);
+    if (known) {
+      // A C# name override on the open union names the enum generated for it.
+      const override = type.namespace === namespace ? getCsharpName(program, type) : undefined;
+      if (override) {
+        renamed.add(type);
+        enumNameOverrides.set(known, override);
+      }
+      return visit(known, known.name);
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.namespace === namespace
+    const sourceName = enumNameOverrides.get(type) ?? (type.namespace === namespace
       ? getCsharpName(program, type) ?? type.name
-      : type.name;
+      : type.name);
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
       templateArguments
@@ -184,7 +217,7 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { baseNames, aliases, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
+  return { baseNames, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
 }
 
 function unionInfo(type: Union) {
@@ -254,13 +287,15 @@ function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type |
       attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
-  const expression = <ef.TypeExpression type={type} />;
+  const variantOf = openEnumMember($.program, property.type);
+  const expression = <ef.TypeExpression type={variantOf ? variantOf.enum : type} />;
   const propertyType = preservePresence ? code`Optional<${expression}>`
     : property.optional ? code`${expression}?` : expression;
   const csharpName = cs.createCSharpNamePolicy().getName(property.name, "class");
   const backingField = `_${csharpName[0].toLowerCase()}${csharpName.slice(1)}`;
-  const initializer = type.kind === "EnumMember"
-    ? code`${<ef.TypeExpression type={type.enum} />}.${cs.createCSharpNamePolicy().getName(type.name, "enum-member")}`
+  const member = type.kind === "EnumMember" ? { enum: type.enum, name: type.name } : openEnumMember($.program, property.type);
+  const initializer = member
+    ? code`${<ef.TypeExpression type={member.enum} />}.${cs.createCSharpNamePolicy().getName(member.name, "enum-member")}`
     : JSON.stringify(value);
   const setter = constant
     ? property.optional
@@ -337,15 +372,12 @@ function UnionContract(props: { type: Union; baseName: string; info: UnionContra
 function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
   const interfaces = props.unions.filter((union) => union.models.includes(props.type))
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
-  // The framework owns ordinary model declarations. Alloy supplies dictionaries
-  // and extension-data members, which the C# framework does not yet expose.
-  if (closed(props.type)) {
-    return <ef.ClassDeclaration public sealed partial={props.partial} type={props.type} name={props.name}
-      jsonAttributes interfaceTypes={interfaces}
-      attributes={[<cs.Attribute name="JsonUnmappedMemberHandling" args={["JsonUnmappedMemberHandling.Disallow"]} />]} />;
-  }
+  // Every object is open (§4.5): unknown members are captured in an
+  // extension-data bag so they are ignored on read and re-emitted on write.
+  // Alloy supplies dictionaries and extension data, which the C# framework
+  // does not yet expose.
   const dictionary = props.type.properties.size === 0;
-  return <cs.ClassDeclaration public sealed name={props.name} refkey={ef.efRefkey(props.type)}
+  return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
     doc={xmlDocComments(props.type)}>
@@ -465,7 +497,7 @@ function GeneratedContracts(): Children {
   const { program } = useTsp();
   const bundle = resolveSpecBundle(program);
   const header = `// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-generated />\n// Generated from spec/${bundle}/schema/src/. Do not edit by hand.\n\n// Spec members without TypeSpec doc comments have no XML docs.\n#pragma warning disable CS1591`;
-  const { baseNames, aliases, builtIns, handlers, payloadTimestamp } = contracts(program);
+  const { baseNames, builtIns, handlers, payloadTimestamp } = contracts(program);
   const points = resolvePointMetadata(program);
   const unions = [...baseNames.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
   const unionByType = new Map(unions.map((info) => [info.type, info]));
@@ -477,6 +509,12 @@ function GeneratedContracts(): Children {
   if (approvalRequest?.kind === "Model") partialModels.add(approvalRequest);
   const overrides = new Experimental_ComponentOverridesConfig()
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} payloadTimestamp={payloadTimestamp} /> })
+    .forTypeKind("Union", {
+      reference: ({ type, default: fallback }) => {
+        const known = openEnum(program, type);
+        return known ? <cs.Reference refkey={ef.efRefkey(known)} /> : fallback;
+      },
+    })
     .forTypeKind("Intrinsic", {
       reference: ({ type, default: fallback }) => type.name === "unknown" ? "JsonElement" : fallback,
     })
@@ -489,9 +527,6 @@ function GeneratedContracts(): Children {
     });
   for (const [type] of baseNames) {
     overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(type)} /> });
-  }
-  for (const [type, source] of aliases) {
-    overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(source)} /> });
   }
   for (const [type, name] of builtIns) {
     overrides.forType(type, { reference: () => name });
@@ -507,7 +542,9 @@ function GeneratedContracts(): Children {
         <List doubleHardline>
           <>#nullable enable</>
           <For each={enumContracts} doubleHardline>
-            {([type, name]) => <EnumContract type={type} name={name} />}
+            {([type, name]) => EXTENSIBLE_STRING_VALUE_SETS.has(type.name)
+              ? <ExtensibleStringContract type={type} name={name} doc={xmlDocComments(type)} />
+              : <EnumContract type={type} name={name} />}
           </For>
         </List>
       </cs.SourceFile>

@@ -5,29 +5,33 @@ using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
 /** Enforcement modes (§8). */
-enum Mode {
+union Mode {
   Enforce: "enforce",
   EvaluateOnly: "evaluate_only",
+  string,
 }
 
 /** Composition profiles (§7.1), in §7.2 table order. */
-enum CompositionProfile {
+union CompositionProfile {
   SequentialFirstDeny: "sequential/first_deny",
   SequentialRunAll: "sequential/run_all",
   ParallelStrictest: "parallel/strictest",
   ParallelUnanimous: "parallel/unanimous",
+  string,
 }
 
 /** Values of the on_approval knob (§7.2). */
-enum OnApproval {
+union OnApproval {
   Stop: "stop",
   Resume: "resume",
+  string,
 }
 
 /** Values of the on_disagreement and on_transform_conflict knobs (§7.2). */
-enum ConflictResolution {
+union ConflictResolution {
   Deny: "deny",
   Approval: "approval",
+  string,
 }
 
 /**

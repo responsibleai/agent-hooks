@@ -65,8 +65,11 @@ public sealed class ConformanceTests
     [InlineData("""{"spec":"{SPEC}","bindings":[],"extra":null}""")]
     [InlineData("""{"spec":"{SPEC}","bindings":[],"configuration":{"mode":"invalid"}}""")]
     [InlineData("""{"spec":"{SPEC}","bindings":{}}""")]
-    [InlineData("""{"spec":"{SPEC}","bindings":[],"surface":{"capabilities":["unknown"]}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[{"id":"a","kind":"x.k","at":["future_point"]}]}""")]
     [InlineData("""{"spec":"{SPEC}","bindings":[],"configuration":{"timeouts":{"interceptor_ms":"invalid"}}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"surface":{"interception_points":["agent_startup","input","output","agent_shutdown"],"capabilities":["future_capability"],"profiles":{"sequential/first_deny":{}},"buffered_output":true}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"surface":{"interception_points":["agent_startup","input","output","agent_shutdown"],"capabilities":[],"profiles":{"sequential/first_deny":{"on_approval":["stop","future_value"]}},"buffered_output":true}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"surface":{"interception_points":["agent_startup","input","output","agent_shutdown"],"capabilities":[],"profiles":{"future/profile":{}},"buffered_output":true}}""")]
     public void MatchingRawRefusalsCanProveUnrepresentableShapes(string text)
     {
         var document = ParseDeclaration(text);
@@ -106,7 +109,7 @@ public sealed class ConformanceTests
     [Fact]
     public void SerializerFaultIsNotAStructuralRefusal()
     {
-        var document = ParseDeclaration("""{"spec":"{SPEC}","bindings":[],"extra":true}""");
+        var document = ParseDeclaration("""{"bindings":[]}""");
         var reads = 0;
         IEnumerable<int> Values()
         {
@@ -119,8 +122,8 @@ public sealed class ConformanceTests
         var (equivalent, detail) = Runner.ProvePaths(document, new HostRegistry());
 
         Assert.False(equivalent);
-        Assert.Contains("json: err:declaration_error:unknown_field", detail);
-        Assert.Contains("file: err:declaration_error:unknown_field", detail);
+        Assert.Contains("json: err:declaration_error:spec_unsupported", detail);
+        Assert.Contains("file: err:declaration_error:spec_unsupported", detail);
         Assert.Contains("typed: deserialization failed (NotSupportedException)", detail);
     }
 

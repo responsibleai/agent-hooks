@@ -140,6 +140,56 @@ public sealed class HookAuthorTests
     }
 
     [Fact]
+    public async Task UnknownInputRoleReachesTypedHookWhoseDenyIsHonoredUnderContinue()
+    {
+        AgentInputRole? seen = null;
+        var notices = new List<ControlFailureNotice>();
+        var emitter = HookEmitter.CreateBuilder()
+            .OnInput((request, _) =>
+            {
+                seen = request.Input.Role;
+                return Task.FromResult(InputHookResponse.Deny("policy_blocked"));
+            }, new BindingOptions { Name = "guard", OnError = OnError.Continue })
+            .OnControlFailure(notices.Add)
+            .Build();
+        var request = Request("input");
+        request["input"]!["role"] = "tool_relay";
+
+        var result = await emitter.EmitAsync(request);
+
+        Assert.Equal("tool_relay", seen?.Value);
+        Assert.False(seen?.IsKnown);
+        Assert.False(result.Proceeds);
+        Assert.Equal("policy_blocked", result.Verdict.Reason);
+        Assert.Empty(notices);
+        Assert.Null(Assert.Single(result.Record.Verdicts!).SubstitutedFor);
+    }
+
+    [Fact]
+    public async Task UnknownSummaryReasonReachesTypedShutdownHookAndRoundTrips()
+    {
+        JsonObject? reserialized = null;
+        var emitter = HookEmitter.CreateBuilder()
+            .OnAgentShutdown((request, _) =>
+            {
+                reserialized = HookSerializer.Serialize(request);
+                return Task.FromResult(AgentShutdownHookResponse.Allow());
+            })
+            .Build();
+        var request = Request("agent-shutdown");
+        request["summary"]!["reason"] = "budget_exhausted";
+
+        var result = await emitter.EmitAsync(request);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("budget_exhausted", reserialized?["summary"]?["reason"]?.GetValue<string>());
+        var summary = HookSerializer.Deserialize<AgentShutdownSummary>(reserialized!["summary"]);
+        Assert.Equal(new SummaryReason("budget_exhausted"), summary.Reason);
+        Assert.NotEqual(SummaryReason.Completed, summary.Reason);
+        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<AgentShutdownSummary>(JsonNode.Parse("""{"reason":7}""")));
+    }
+
+    [Fact]
     public async Task DelegateReceivesACancellableToken()
     {
         CancellationToken seen = default;

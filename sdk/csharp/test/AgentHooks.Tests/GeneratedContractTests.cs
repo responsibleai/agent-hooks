@@ -141,8 +141,9 @@ public sealed class GeneratedContractTests
             """{"verdict":{"decision":"transform","transform":{}}}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputHookResponse>(
             """{"verdict":{"decision":"warn"}}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputHookResponse>(
-            """{"verdict":{"decision":"allow","transform":{}}}"""));
+        // A member the decision does not define is an unknown member (§4.5): ignored, never applied.
+        Assert.IsType<AllowVerdict>(JsonSerializer.Deserialize<InputHookResponse>(
+            """{"verdict":{"decision":"allow","transform":{}}}""")!.Verdict);
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputHookResponse>("{}"));
     }
 
@@ -168,6 +169,20 @@ public sealed class GeneratedContractTests
         Assert.Equal(request, parameters[0].ParameterType);
         Assert.Equal(typeof(CancellationToken), parameters[1].ParameterType);
         Assert.True(parameters[1].HasDefaultValue);
+    }
+
+    [Fact]
+    public void TypedTransformReplacementPreservesUnknownMembers()
+    {
+        // §4.5/§5.1.2.4: an interceptor SDK MUST preserve unknown members when it re-serializes a replacement.
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/input.json")))!;
+        json["input"]!["future_member"] = new JsonObject { ["nested"] = new JsonObject { ["flag"] = true }, ["n"] = 3 };
+        var request = JsonSerializer.Deserialize<AgentInputRequest>(json.ToJsonString())!;
+        request.Input.Content = JsonSerializer.SerializeToElement("rewritten");
+
+        var replacement = JsonNode.Parse(JsonSerializer.Serialize(new InputHookTransform { Input = request.Input }))!;
+        Assert.Equal("rewritten", (string?)replacement["input"]!["content"]);
+        Assert.True(JsonNode.DeepEquals(json["input"]!["future_member"], replacement["input"]!["future_member"]));
     }
 
     [Fact]

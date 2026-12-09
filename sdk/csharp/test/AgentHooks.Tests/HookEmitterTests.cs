@@ -176,6 +176,109 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task RecordsCarryOnlyDefinedVerdictMembers()
+    {
+        var records = new List<InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "deny",
+                    ["reason"] = "r",
+                    ["private_payload"] = "secret",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["private_payload"] = "secret" }),
+                    ["evidence"] = new JsonObject { ["artefact"] = "sha256:00", ["private_payload"] = "secret" },
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        var recorded = HookSerializer.Serialize(Assert.Single(records))["verdict"]!.ToJsonString();
+        Assert.DoesNotContain("secret", recorded, StringComparison.Ordinal);
+        Assert.Contains("sha256:00", recorded, StringComparison.Ordinal);
+        Assert.Equal("w", Assert.Single(result.Record.Verdict.Warnings!).Reason);
+    }
+
+    [Fact]
+    public async Task UnknownResponseMembersOutsideTheIJsonDomainInvalidateTheVerdict()
+    {
+        var records = new List<InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "allow",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["future"] = 9007199254740992L }),
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.Equal(HostErrors.VerdictInvalid, Assert.Single(records).Verdict.Reason);
+    }
+
+    [Theory]
+    [InlineData("""{ "decision": "allow", "transform": { "args": { "n": 9007199254740992 } } }""")]
+    [InlineData("""{ "decision": "transform", "transform": { "args": {}, "future": 9007199254740992 } }""")]
+    public async Task OnlyTheTransformReplacementIsDeferredFromTheEarlyIJsonCheck(string verdict)
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject { ["verdict"] = JsonNode.Parse(verdict) }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task AnOutOfDomainTransformReplacementIsAContextFailureAtFinalize()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = JsonNode.Parse("""{ "decision": "transform", "transform": { "args": { "n": 9007199254740992 } } }"""),
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task WarningsDeduplicateOnReasonAndMessageOnly()
+    {
+        static HookOutcome Allow(string extra) => new JsonObject
+        {
+            ["verdict"] = new JsonObject
+            {
+                ["decision"] = "allow",
+                ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["future"] = extra }),
+            },
+        };
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(Allow("a")))
+            .Use((_, _) => Task.FromResult(Allow("b")))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("w", Assert.Single(result.Verdict.Warnings).Reason);
+    }
+
+    [Fact]
     public void HostFailuresAreRecordedWithoutIdentities()
     {
         var record = HookEmitter.CreateBuilder().Build()
@@ -259,6 +362,27 @@ public sealed class HookEmitterTests
 
         Assert.False(result.Proceeds);
         Assert.Equal(reason, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task AResolutionOutsideTheIJsonDomainDoesNotLiftTheDenyUnderContinue()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(LiftableDeny()), Continue)
+            .OnControlFailure(_ => { })
+            .WithApprovalResolver(new Resolver(request => new JsonObject
+            {
+                ["context_identity"] = request["context_identity"]!.DeepClone(),
+                ["outcome"] = "approve",
+                ["verdict"] = new JsonObject { ["decision"] = "allow", ["future"] = 9007199254740992L },
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.All(result.Record.Verdicts!, v => Assert.Null(v.SubstitutedFor));
     }
 
     [Fact]
@@ -543,12 +667,16 @@ public sealed class HookEmitterTests
         Assert.Contains("$.tool_result.duration_ms:", badDuration.Verdict.Message);
         Assert.DoesNotContain("-42", badDuration.Verdict.Message);
 
+        var wrongType = HookSerializer.Serialize(PreToolCall());
+        wrongType["tool_call"]!.AsObject()["id"] = new JsonArray("secret-token");
+        var badId = await emitter.EmitAsync(wrongType);
+        Assert.False(badId.Proceeds);
+        Assert.Contains("$.tool_call", badId.Verdict.Message);
+        Assert.DoesNotContain("secret-token", badId.Verdict.Message);
+
         var extraKey = HookSerializer.Serialize(PreToolCall());
-        extraKey["tool_call"]!.AsObject()["secret-token"] = "x";
-        var unexpectedProp = await emitter.EmitAsync(extraKey);
-        Assert.False(unexpectedProp.Proceeds);
-        Assert.Contains("$.tool_call:", unexpectedProp.Verdict.Message);
-        Assert.DoesNotContain("secret-token", unexpectedProp.Verdict.Message);
+        extraKey["tool_call"]!.AsObject()["ctk_unknown"] = "x";
+        Assert.True((await emitter.EmitAsync(extraKey)).Proceeds);
     }
 
     [Theory]
