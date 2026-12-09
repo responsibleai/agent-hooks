@@ -67,7 +67,7 @@ public sealed partial class HookEmitterBuilder
             Draft.InterceptionPoint.AgentStartup when hook is Draft.IAgentStartupHook h =>
                 HookSerializer.Serialize(await h.OnAgentStartupAsync(HookSerializer.Deserialize<Draft.AgentStartupRequest>(call.Request), cancellationToken)),
             Draft.InterceptionPoint.Input when hook is Draft.IInputHook h =>
-                HookSerializer.Serialize(await h.OnInputAsync(HookSerializer.Deserialize<Draft.InputRequest>(call.Request), cancellationToken)),
+                HookSerializer.Serialize(await h.OnInputAsync(HookSerializer.Deserialize<Draft.AgentInputRequest>(call.Request), cancellationToken)),
             Draft.InterceptionPoint.PreModelCall when hook is Draft.IPreModelCallHook h =>
                 HookSerializer.Serialize(await h.OnPreModelCallAsync(HookSerializer.Deserialize<Draft.PreModelCallRequest>(call.Request), cancellationToken)),
             Draft.InterceptionPoint.PostModelCall when hook is Draft.IPostModelCallHook h =>

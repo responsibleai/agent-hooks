@@ -191,7 +191,7 @@ public sealed class HookEmitterTests
     public async Task TypedEmissionsTolerateIntegersOutsideTheCanonicalDomain()
     {
         var request = PreToolCall();
-        request.Extensions = new Draft.Extensions { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
+        request.Extensions = new Draft.ExtensionData { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
 
         var result = await HookEmitter.CreateBuilder().Build().EmitAsync(request);
 

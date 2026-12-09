@@ -86,7 +86,7 @@ public sealed partial class HookEmitterBuilder
     /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
-    public HookEmitterBuilder OnInput(Func<Draft.InputRequest, CancellationToken, Task<Draft.InputHookResponse>> handler, BindingOptions? options = null) =>
+    public HookEmitterBuilder OnInput(Func<Draft.AgentInputRequest, CancellationToken, Task<Draft.InputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(Draft.InterceptionPoint.Input, handler, options);
 
     /// <summary>Binds a typed handler at <see cref="Draft.InterceptionPoint.PreModelCall" />.</summary>

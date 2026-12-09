@@ -201,7 +201,7 @@ public sealed class HookAuthorTests
     public async Task FactoryDenyStillUsesTheRuntimeVerdictGate()
     {
         var response = Draft.PreToolHookResponse.Deny("policy_blocked");
-        response.Extensions = new Draft.Extensions { ["acme"] = JsonSerializer.SerializeToElement(new string('x', 65536)) };
+        response.Extensions = new Draft.ExtensionData { ["acme"] = JsonSerializer.SerializeToElement(new string('x', 65536)) };
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((_, _) => Task.FromResult(response))
             .Build();
@@ -296,7 +296,7 @@ public sealed class HookAuthorTests
 
         public Task<Draft.AgentStartupHookResponse> OnAgentStartupAsync(Draft.AgentStartupRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.AgentStartup, Draft.AgentStartupHookResponse.Deny("policy_blocked"));
-        public Task<Draft.InputHookResponse> OnInputAsync(Draft.InputRequest request, CancellationToken cancellationToken) =>
+        public Task<Draft.InputHookResponse> OnInputAsync(Draft.AgentInputRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.Input, Draft.InputHookResponse.Deny("policy_blocked"));
         public Task<Draft.PreModelHookResponse> OnPreModelCallAsync(Draft.PreModelCallRequest request, CancellationToken cancellationToken) =>
             Denied(Draft.InterceptionPoint.PreModelCall, Draft.PreModelHookResponse.Deny("policy_blocked"));

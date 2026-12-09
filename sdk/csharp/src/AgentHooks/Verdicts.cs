@@ -104,7 +104,7 @@ internal static class Verdicts
         IReadOnlyList<string> labels = verdict["result_labels"] is JsonArray labelArray && labelArray.Count > 0
             ? Array.AsReadOnly(labelArray.OfType<JsonValue>().Select(v => v.TryGetValue(out string? s) ? s : null).OfType<string>().ToArray())
             : [];
-        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.Evidence>(ev) : null;
+        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.VerdictEvidence>(ev) : null;
         return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 

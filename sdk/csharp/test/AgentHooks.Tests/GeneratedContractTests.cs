@@ -153,7 +153,7 @@ public sealed class GeneratedContractTests
 
     [Theory]
     [InlineData(typeof(Draft.IAgentStartupHook), nameof(Draft.IAgentStartupHook.OnAgentStartupAsync), typeof(Draft.AgentStartupRequest), typeof(Draft.AgentStartupHookResponse))]
-    [InlineData(typeof(Draft.IInputHook), nameof(Draft.IInputHook.OnInputAsync), typeof(Draft.InputRequest), typeof(Draft.InputHookResponse))]
+    [InlineData(typeof(Draft.IInputHook), nameof(Draft.IInputHook.OnInputAsync), typeof(Draft.AgentInputRequest), typeof(Draft.InputHookResponse))]
     [InlineData(typeof(Draft.IPreModelCallHook), nameof(Draft.IPreModelCallHook.OnPreModelCallAsync), typeof(Draft.PreModelCallRequest), typeof(Draft.PreModelHookResponse))]
     [InlineData(typeof(Draft.IPostModelCallHook), nameof(Draft.IPostModelCallHook.OnPostModelCallAsync), typeof(Draft.PostModelCallRequest), typeof(Draft.PostModelHookResponse))]
     [InlineData(typeof(Draft.IPreToolCallHook), nameof(Draft.IPreToolCallHook.OnPreToolCallAsync), typeof(Draft.PreToolCallRequest), typeof(Draft.PreToolHookResponse))]
@@ -218,7 +218,7 @@ public sealed class GeneratedContractTests
 
     [Theory]
     [InlineData(Draft.InterceptionPoint.AgentStartup, "agent_startup", "AgentStartupRequest", "AgentStartupHookResponse", typeof(Draft.AgentStartupRequest), typeof(Draft.AgentStartupHookResponse), null, null)]
-    [InlineData(Draft.InterceptionPoint.Input, "input", "InputRequest", "InputHookResponse", typeof(Draft.InputRequest), typeof(Draft.InputHookResponse), "input", new[] { "input" })]
+    [InlineData(Draft.InterceptionPoint.Input, "input", "InputRequest", "InputHookResponse", typeof(Draft.AgentInputRequest), typeof(Draft.InputHookResponse), "input", new[] { "input" })]
     [InlineData(Draft.InterceptionPoint.PreModelCall, "pre_model_call", "PreModelCallRequest", "PreModelHookResponse", typeof(Draft.PreModelCallRequest), typeof(Draft.PreModelHookResponse), "messages", new[] { "messages" })]
     [InlineData(Draft.InterceptionPoint.PostModelCall, "post_model_call", "PostModelCallRequest", "PostModelHookResponse", typeof(Draft.PostModelCallRequest), typeof(Draft.PostModelHookResponse), "response", new[] { "response" })]
     [InlineData(Draft.InterceptionPoint.PreToolCall, "pre_tool_call", "PreToolCallRequest", "PreToolHookResponse", typeof(Draft.PreToolCallRequest), typeof(Draft.PreToolHookResponse), "args", new[] { "tool_call", "args" })]

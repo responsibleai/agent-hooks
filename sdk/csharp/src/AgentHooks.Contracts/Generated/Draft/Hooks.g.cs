@@ -42,7 +42,7 @@ public interface IInputHook
     /// <returns>
     /// A task that resolves to the <see cref="InputHookResponse" />.
     /// </returns>
-    Task<InputHookResponse> OnInputAsync(InputRequest request, CancellationToken cancellationToken = default);
+    Task<InputHookResponse> OnInputAsync(AgentInputRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

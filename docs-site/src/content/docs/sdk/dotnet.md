@@ -192,7 +192,7 @@ configured sink.
 closed [interception points](../concepts/interception-points.md):
 
 - `OnAgentStartup` (`Draft.AgentStartupRequest` → `Draft.AgentStartupHookResponse`)
-- `OnInput` (`Draft.InputRequest` → `Draft.InputHookResponse`)
+- `OnInput` (`Draft.AgentInputRequest` → `Draft.InputHookResponse`)
 - `OnPreModelCall` (`Draft.PreModelCallRequest` → `Draft.PreModelHookResponse`)
 - `OnPostModelCall` (`Draft.PostModelCallRequest` → `Draft.PostModelHookResponse`)
 - `OnPreToolCall` (`Draft.PreToolCallRequest` → `Draft.PreToolHookResponse`)
@@ -308,7 +308,7 @@ var escalate = new Draft.PreToolHookResponse
         {
             ["scope"] = "wire_transfer",
         },
-        Evidence = new Draft.Evidence
+        Evidence = new Draft.VerdictEvidence
         {
             Artefact = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             VerificationPointers = new Draft.VerificationPointers

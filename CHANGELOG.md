@@ -6,6 +6,11 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): rename generated types whose names collided with common .NET
+  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `TraceContext`, `Evidence` →
+  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
+  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
+  references and recompile; JSON names and schema names are unchanged.
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
   Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
