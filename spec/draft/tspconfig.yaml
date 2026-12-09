@@ -10,4 +10,4 @@ options:
     emitter-output-dir: "{project-root}/schema/generated"
     file-type: json
   "@agent-hooks/emitter-csharp":
-    emitter-output-dir: "{project-root}/../../sdk/csharp/src/AgentHooks.Contracts/Generated/Draft"
+    emitter-output-dir: "{project-root}/../../sdk/csharp/src/AgentHooks/Generated/Draft"

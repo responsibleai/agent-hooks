@@ -25,19 +25,18 @@ payloads. See [§1.4 of the draft specification](../../spec/draft/#14-trust-mode
 
 ## Package layout
 
-The `ResponsibleAI.AgentHooks` NuGet package bundles two managed assemblies:
+The `ResponsibleAI.AgentHooks` NuGet package ships a single managed assembly,
+`AgentHooks.dll`, containing:
 
-| Assembly | Contents |
-| --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
-| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookException`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
+- Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`..
+- The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookException`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`..
 
 `AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
 harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
 
-All public types, from both assemblies, live in the single `ResponsibleAI.AgentHooks` namespace:
+All public types live in the single `ResponsibleAI.AgentHooks` namespace:
 
 ```csharp
 using System.Text.Json;

@@ -6,6 +6,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AgentHooks/AgentHooks.csproj" />
-    <ProjectReference Include="../AgentHooks.Contracts/AgentHooks.Contracts.csproj" />
   </ItemGroup>
 </Project>

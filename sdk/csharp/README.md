@@ -19,15 +19,12 @@ platform-specific assets.
 
 ## Package contents
 
-The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, carrying two
-managed assemblies:
+The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, carrying a
+single managed assembly, `AgentHooks.dll`. All public types live in the
+`ResponsibleAI.AgentHooks` namespace:
 
-| Assembly | Contents |
-| --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
-| `AgentHooks` | The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
-
-All public types live in the `ResponsibleAI.AgentHooks` namespace.
+- Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`..
+- The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`..
 
 `AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
 the repository and is not packaged.
@@ -194,6 +191,6 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
-`src/AgentHooks.Contracts/Generated/` and the embedded JSON Schemas are produced
+`src/AgentHooks/Generated/` and the embedded JSON Schemas are produced
 by `pnpm generate` from `spec/draft` (emitter in `emitters/csharp/`); never edit
 them by hand. CI checks drift with `git diff --exit-code` after generating.

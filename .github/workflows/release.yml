@@ -481,7 +481,7 @@ jobs:
             echo "::error::unexpected native runtime in $pkg"
             exit 1
           fi
-          for required in README.md lib/net8.0/AgentHooks.xml lib/net8.0/AgentHooks.Contracts.dll lib/net8.0/AgentHooks.Contracts.xml; do
+          for required in README.md lib/net8.0/AgentHooks.xml; do
             unzip -Z1 "$pkg" | grep -qx "$required" ||
               { echo "::error::$pkg is missing $required"; exit 1; }
           done
