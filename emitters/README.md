@@ -35,7 +35,7 @@ Other unsupported constraints and extensions fail generation.
 
 ## Standalone Rust Alloy preview
 
-[`rust-alloy`](./rust-alloy) compiles [`spec/draft`](../spec/draft) and uses
+[`rust`](./rust) compiles [`spec/draft`](../spec/draft) and uses
 `@alloy-js/rust` to generate the [typed Rust draft contract](../sdk/rust/core/src/contracts/draft/mod.rs).
 Alloy renders its structs, enums, and hook traits; the generator supplies the
 Serde wire codecs. The preview does not change `pnpm generate`, the stable
@@ -58,8 +58,8 @@ git -C "$alloy" checkout --detach ced7b241a45595284fbade70f1e969adee9e1fff
   pnpm "--config.registry=$registry" --filter '@alloy-js/rust...' install --frozen-lockfile --ignore-scripts &&
   pnpm --filter '@alloy-js/rust...' run build
 )
-node emitters/rust-alloy/generate-local.mjs "$alloy"
-node emitters/rust-alloy/generate-local.mjs "$alloy" --check
+node emitters/rust/generate-local.mjs "$alloy"
+node emitters/rust/generate-local.mjs "$alloy" --check
 cargo test --locked --manifest-path sdk/rust/Cargo.toml -p agent-hooks-sdk \
   --features unstable-draft-contracts --test draft_contracts
 ```

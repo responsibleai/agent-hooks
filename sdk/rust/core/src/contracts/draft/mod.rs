@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-// @generated from spec/draft by emitters/rust-alloy with Alloy Rust. Do not edit.
+// @generated from spec/draft by emitters/rust with Alloy Rust. Do not edit.
 
 //! Standalone draft envelopes and callbacks for JSON wire interoperation.
 //! Enable `unstable-draft-contracts` to use this module. The draft can
@@ -37,21 +37,30 @@ impl std::error::Error for WireError {}
 
 type WireResult<T> = Result<T, WireError>;
 
-trait Wire: Sized {
-    fn decode(raw: &RawValue) -> WireResult<Self>;
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+const MAX_JSON_DEPTH: usize = 127;
+const JSON_DEPTH_ERROR: &str = "draft contract JSON recursion limit exceeded";
+
+fn enter_container<E: serde::ser::Error>(budget: usize) -> Result<usize, E> {
+    budget
+        .checked_sub(1)
+        .ok_or_else(|| E::custom(JSON_DEPTH_ERROR))
 }
 
-struct Checked<'a, T>(&'a T);
+trait Wire: Sized {
+    fn decode(raw: &RawValue) -> WireResult<Self>;
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error>;
+}
+
+struct Checked<'a, T>(&'a T, usize);
 
 impl<T: Wire> Serialize for Checked<'_, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+        self.0.encode(serializer, self.1)
     }
 }
 
 fn from_json<T: Wire>(raw: &RawValue) -> WireResult<T> {
-    check_json(raw.get())?;
+    check_json(raw.get(), MAX_JSON_DEPTH)?;
     T::decode(raw)
 }
 
@@ -59,7 +68,7 @@ macro_rules! json_serde {
     ($name:ident) => {
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                self.encode(serializer)
+                self.encode(serializer, MAX_JSON_DEPTH)
             }
         }
 
@@ -74,8 +83,8 @@ macro_rules! json_serde {
 }
 
 // RawValue checks syntax but doesn't decode strings or check key uniqueness.
-// Check both once at the entry point without parsing or copying number tokens.
-fn check_json(text: &str) -> WireResult<()> {
+// Check both without parsing or copying number tokens.
+fn check_json(text: &str, budget: usize) -> WireResult<()> {
     let bytes = text.as_bytes();
     let mut string_start = None;
     let mut containers = Vec::<Option<HashSet<String>>>::new();
@@ -124,8 +133,8 @@ fn check_json(text: &str) -> WireResult<()> {
                 }
             }
             b'{' | b'[' if string_start.is_none() => {
-                if containers.len() >= 127 {
-                    return Err(WireError("draft contract JSON recursion limit exceeded"));
+                if containers.len() >= budget {
+                    return Err(WireError(JSON_DEPTH_ERROR));
                 }
                 containers.push((byte == b'{').then(HashSet::new));
             }
@@ -171,7 +180,7 @@ impl FromStr for Json {
     fn from_str(text: &str) -> WireResult<Self> {
         let raw: Box<RawValue> =
             serde_json::from_str(text).map_err(|_| WireError("expected one JSON value"))?;
-        check_json(raw.get())?;
+        check_json(raw.get(), MAX_JSON_DEPTH)?;
         Ok(Self(raw))
     }
 }
@@ -181,7 +190,10 @@ impl Wire for Json {
         Ok(Self(raw.to_owned()))
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        if budget < MAX_JSON_DEPTH {
+            check_json(self.as_str(), budget).map_err(S::Error::custom)?;
+        }
         self.0.serialize(serializer)
     }
 }
@@ -216,7 +228,7 @@ impl Wire for Integer {
         Ok(Self(raw.to_owned()))
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         self.0.serialize(serializer)
     }
 }
@@ -289,7 +301,11 @@ macro_rules! json_primitive {
                     .map_err(|_| WireError(concat!("expected JSON ", stringify!($type))))
             }
 
-            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(
+                &self,
+                serializer: S,
+                _budget: usize,
+            ) -> Result<S::Ok, S::Error> {
                 self.serialize(serializer)
             }
         }
@@ -318,7 +334,7 @@ impl Wire for f64 {
         Ok(result)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         if !self.is_finite() {
             return Err(S::Error::custom("nonfinite draft contract float"));
         }
@@ -335,9 +351,9 @@ impl<T: Wire> Wire for Option<T> {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Some(value) => serializer.serialize_some(&Checked(value)),
+            Some(value) => serializer.serialize_some(&Checked(value, budget)),
             None => serializer.serialize_none(),
         }
     }
@@ -350,8 +366,9 @@ impl<T: Wire> Wire for Vec<T> {
         items.iter().map(|value| T::decode(value)).collect()
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(self.iter().map(Checked))
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
+        serializer.collect_seq(self.iter().map(|value| Checked(value, budget)))
     }
 }
 
@@ -360,8 +377,12 @@ impl<T: Wire> Wire for BTreeMap<String, T> {
         Object::parse(raw)?.additional()
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(self.iter().map(|(key, value)| (key, Checked(value))))
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
+        serializer.collect_map(
+            self.iter()
+                .map(|(key, value)| (key, Checked(value, budget))),
+        )
     }
 }
 
@@ -379,7 +400,11 @@ macro_rules! wire_literal {
                 Ok(Self)
             }
 
-            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(
+                &self,
+                serializer: S,
+                _budget: usize,
+            ) -> Result<S::Ok, S::Error> {
                 $value.serialize(serializer)
             }
         }
@@ -632,16 +657,16 @@ impl Wire for AgentContext {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AgentShutdownContext(value) => value.encode(serializer),
-            Self::AgentStartupContext(value) => value.encode(serializer),
-            Self::InputContext(value) => value.encode(serializer),
-            Self::OutputContext(value) => value.encode(serializer),
-            Self::PostModelCallContext(value) => value.encode(serializer),
-            Self::PostToolCallContext(value) => value.encode(serializer),
-            Self::PreModelCallContext(value) => value.encode(serializer),
-            Self::PreToolCallContext(value) => value.encode(serializer),
+            Self::AgentShutdownContext(value) => value.encode(serializer, budget),
+            Self::AgentStartupContext(value) => value.encode(serializer, budget),
+            Self::InputContext(value) => value.encode(serializer, budget),
+            Self::OutputContext(value) => value.encode(serializer, budget),
+            Self::PostModelCallContext(value) => value.encode(serializer, budget),
+            Self::PostToolCallContext(value) => value.encode(serializer, budget),
+            Self::PreModelCallContext(value) => value.encode(serializer, budget),
+            Self::PreToolCallContext(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -670,12 +695,13 @@ impl Wire for AgentInit {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["tools_registered"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("tools_registered", &Checked(&self.tools_registered))?;
+        map.serialize_entry("tools_registered", &Checked(&self.tools_registered, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -718,7 +744,7 @@ impl Wire for AgentShutdownContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -730,19 +756,23 @@ impl Wire for AgentShutdownContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("summary", &Checked(&self.summary))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("summary", &Checked(&self.summary, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -773,12 +803,13 @@ impl Wire for AgentShutdownHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -820,7 +851,7 @@ impl Wire for AgentShutdownRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -832,19 +863,23 @@ impl Wire for AgentShutdownRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("summary", &Checked(&self.summary))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("summary", &Checked(&self.summary, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -878,17 +913,18 @@ impl Wire for AgentShutdownRequestSummary {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.duration_seconds {
-            map.serialize_entry("duration_seconds", &Checked(value))?;
+            map.serialize_entry("duration_seconds", &Checked(value, budget))?;
         }
         if let Some(value) = &self.errors {
-            map.serialize_entry("errors", &Checked(value))?;
+            map.serialize_entry("errors", &Checked(value, budget))?;
         }
-        map.serialize_entry("reason", &Checked(&self.reason))?;
+        map.serialize_entry("reason", &Checked(&self.reason, budget))?;
         if let Some(value) = &self.tool_calls {
-            map.serialize_entry("tool_calls", &Checked(value))?;
+            map.serialize_entry("tool_calls", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -931,7 +967,7 @@ impl Wire for AgentStartupContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -943,19 +979,23 @@ impl Wire for AgentStartupContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("agent_init", &Checked(&self.agent_init))?;
+        map.serialize_entry("agent_init", &Checked(&self.agent_init, budget))?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -986,17 +1026,18 @@ impl Wire for AgentStartupContextTrace {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["span_id", "trace_id"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.span_id {
-            map.serialize_entry("span_id", &Checked(value))?;
+            map.serialize_entry("span_id", &Checked(value, budget))?;
         }
         if let Some(value) = &self.trace_id {
-            map.serialize_entry("trace_id", &Checked(value))?;
+            map.serialize_entry("trace_id", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1027,12 +1068,13 @@ impl Wire for AgentStartupHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -1074,7 +1116,7 @@ impl Wire for AgentStartupRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -1086,19 +1128,23 @@ impl Wire for AgentStartupRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("agent_init", &Checked(&self.agent_init))?;
+        map.serialize_entry("agent_init", &Checked(&self.agent_init, budget))?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1126,9 +1172,10 @@ impl Wire for AgentStartupRequestAgentInit {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("tools_registered", &Checked(&self.tools_registered))?;
+        map.serialize_entry("tools_registered", &Checked(&self.tools_registered, budget))?;
         map.end()
     }
 }
@@ -1174,23 +1221,24 @@ impl Wire for AllowVerdict {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1223,13 +1271,14 @@ impl Wire for ApprovalConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.redactor {
-            map.serialize_entry("redactor", &Checked(value))?;
+            map.serialize_entry("redactor", &Checked(value, budget))?;
         }
         if let Some(value) = &self.resolver {
-            map.serialize_entry("resolver", &Checked(value))?;
+            map.serialize_entry("resolver", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1253,7 +1302,8 @@ impl Wire for ApprovalPresence {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        enter_container::<S::Error>(budget)?;
         let map = serializer.serialize_map(None)?;
         map.end()
     }
@@ -1289,14 +1339,18 @@ impl Wire for ApprovalRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.context {
-            map.serialize_entry("context", &Checked(value))?;
+            map.serialize_entry("context", &Checked(value, budget))?;
         }
-        map.serialize_entry("context_identity", &Checked(&self.context_identity))?;
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -1346,11 +1400,11 @@ impl Wire for ApprovalResolution {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::ApproveResolution(value) => value.encode(serializer),
-            Self::RejectResolution(value) => value.encode(serializer),
-            Self::UnresolvedResolution(value) => value.encode(serializer),
+            Self::ApproveResolution(value) => value.encode(serializer, budget),
+            Self::RejectResolution(value) => value.encode(serializer, budget),
+            Self::UnresolvedResolution(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -1384,11 +1438,12 @@ impl Wire for ApproveResolution {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("context_identity", &Checked(&self.context_identity))?;
-        map.serialize_entry("outcome", &Checked(&self.outcome))?;
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
+        map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -1441,21 +1496,22 @@ impl Wire for Binding {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.at {
-            map.serialize_entry("at", &Checked(value))?;
+            map.serialize_entry("at", &Checked(value, budget))?;
         }
         if let Some(value) = &self.config {
-            map.serialize_entry("config", &Checked(value))?;
+            map.serialize_entry("config", &Checked(value, budget))?;
         }
-        map.serialize_entry("id", &Checked(&self.id))?;
-        map.serialize_entry("kind", &Checked(&self.kind))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
+        map.serialize_entry("kind", &Checked(&self.kind, budget))?;
         if let Some(value) = &self.on_error {
-            map.serialize_entry("on_error", &Checked(value))?;
+            map.serialize_entry("on_error", &Checked(value, budget))?;
         }
         if let Some(value) = &self.timeout_ms {
-            map.serialize_entry("timeout_ms", &Checked(value))?;
+            map.serialize_entry("timeout_ms", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1471,8 +1527,8 @@ impl Wire for BoundedTimeoutMs {
         <Integer>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -1509,19 +1565,20 @@ impl Wire for BufferedSurface {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.buffered_output {
-            map.serialize_entry("buffered_output", &Checked(value))?;
+            map.serialize_entry("buffered_output", &Checked(value, budget))?;
         }
         if let Some(value) = &self.capabilities {
-            map.serialize_entry("capabilities", &Checked(value))?;
+            map.serialize_entry("capabilities", &Checked(value, budget))?;
         }
         if let Some(value) = &self.interception_points {
-            map.serialize_entry("interception_points", &Checked(value))?;
+            map.serialize_entry("interception_points", &Checked(value, budget))?;
         }
         if let Some(value) = &self.profiles {
-            map.serialize_entry("profiles", &Checked(value))?;
+            map.serialize_entry("profiles", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1561,7 +1618,7 @@ impl Wire for Capability {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::BigintJson => "bigint_json",
             Self::HostDeclaration => "host_declaration",
@@ -1609,19 +1666,20 @@ impl Wire for CompositionConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
-            map.serialize_entry("on_approval", &Checked(value))?;
+            map.serialize_entry("on_approval", &Checked(value, budget))?;
         }
         if let Some(value) = &self.on_disagreement {
-            map.serialize_entry("on_disagreement", &Checked(value))?;
+            map.serialize_entry("on_disagreement", &Checked(value, budget))?;
         }
         if let Some(value) = &self.on_transform_conflict {
-            map.serialize_entry("on_transform_conflict", &Checked(value))?;
+            map.serialize_entry("on_transform_conflict", &Checked(value, budget))?;
         }
         if let Some(value) = &self.profile {
-            map.serialize_entry("profile", &Checked(value))?;
+            map.serialize_entry("profile", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1649,7 +1707,7 @@ impl Wire for CompositionProfile {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::ParallelStrictest => "parallel/strictest",
             Self::ParallelUnanimous => "parallel/unanimous",
@@ -1700,31 +1758,32 @@ impl Wire for Configuration {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
-            map.serialize_entry("approval", &Checked(value))?;
+            map.serialize_entry("approval", &Checked(value, budget))?;
         }
         if let Some(value) = &self.composition {
-            map.serialize_entry("composition", &Checked(value))?;
+            map.serialize_entry("composition", &Checked(value, budget))?;
         }
         if let Some(value) = &self.failure {
-            map.serialize_entry("failure", &Checked(value))?;
+            map.serialize_entry("failure", &Checked(value, budget))?;
         }
         if let Some(value) = &self.identity_provider {
-            map.serialize_entry("identity_provider", &Checked(value))?;
+            map.serialize_entry("identity_provider", &Checked(value, budget))?;
         }
         if let Some(value) = &self.mode {
-            map.serialize_entry("mode", &Checked(value))?;
+            map.serialize_entry("mode", &Checked(value, budget))?;
         }
         if let Some(value) = &self.posture {
-            map.serialize_entry("posture", &Checked(value))?;
+            map.serialize_entry("posture", &Checked(value, budget))?;
         }
         if let Some(value) = &self.records {
-            map.serialize_entry("records", &Checked(value))?;
+            map.serialize_entry("records", &Checked(value, budget))?;
         }
         if let Some(value) = &self.timeouts {
-            map.serialize_entry("timeouts", &Checked(value))?;
+            map.serialize_entry("timeouts", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1748,7 +1807,7 @@ impl Wire for ConflictResolution {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Approval => "approval",
             Self::Deny => "deny",
@@ -1776,7 +1835,7 @@ impl Wire for Decision {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Allow => "allow",
             Self::Deny => "deny",
@@ -1849,7 +1908,7 @@ impl Wire for DeclarationErrorCode {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::BindingRejected => "declaration_error:binding_rejected",
             Self::Inconsistent => "declaration_error:inconsistent",
@@ -1910,26 +1969,27 @@ impl Wire for DenyVerdict {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
-            map.serialize_entry("approval", &Checked(value))?;
+            map.serialize_entry("approval", &Checked(value, budget))?;
         }
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1961,13 +2021,14 @@ impl Wire for Evidence {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.artefact {
-            map.serialize_entry("artefact", &Checked(value))?;
+            map.serialize_entry("artefact", &Checked(value, budget))?;
         }
         if let Some(value) = &self.verification_pointers {
-            map.serialize_entry("verification_pointers", &Checked(value))?;
+            map.serialize_entry("verification_pointers", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1985,8 +2046,8 @@ impl Wire for Extensions {
         <BTreeMap<String, Json>>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -2015,10 +2076,11 @@ impl Wire for FailureConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_error {
-            map.serialize_entry("on_error", &Checked(value))?;
+            map.serialize_entry("on_error", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2046,10 +2108,11 @@ impl Wire for FirstDenySupport {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
-            map.serialize_entry("on_approval", &Checked(value))?;
+            map.serialize_entry("on_approval", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2081,11 +2144,12 @@ impl Wire for Host {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         if let Some(value) = &self.version {
-            map.serialize_entry("version", &Checked(value))?;
+            map.serialize_entry("version", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2150,27 +2214,28 @@ impl Wire for HostDeclaration {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.schema {
-            map.serialize_entry("$schema", &Checked(value))?;
+            map.serialize_entry("$schema", &Checked(value, budget))?;
         }
-        map.serialize_entry("bindings", &Checked(&self.bindings))?;
+        map.serialize_entry("bindings", &Checked(&self.bindings, budget))?;
         if let Some(value) = &self.configuration {
-            map.serialize_entry("configuration", &Checked(value))?;
+            map.serialize_entry("configuration", &Checked(value, budget))?;
         }
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         if let Some(value) = &self.host {
-            map.serialize_entry("host", &Checked(value))?;
+            map.serialize_entry("host", &Checked(value, budget))?;
         }
         if let Some(value) = &self.id {
-            map.serialize_entry("id", &Checked(value))?;
+            map.serialize_entry("id", &Checked(value, budget))?;
         }
-        map.serialize_entry("spec", &Checked(&self.spec))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
         if let Some(value) = &self.surface {
-            map.serialize_entry("surface", &Checked(value))?;
+            map.serialize_entry("surface", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2234,7 +2299,7 @@ impl Wire for HostErrorReason {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::AdapterUnsupported => "host_error:adapter_unsupported",
             Self::ApprovalIdentityMismatch => "host_error:approval_identity_mismatch",
@@ -2276,7 +2341,7 @@ impl Wire for HostWarningReason {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::ControlFailed => "host_warning:control_failed",
         })
@@ -2309,13 +2374,14 @@ impl Wire for Input {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["content", "role"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
-        map.serialize_entry("role", &Checked(&self.role))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
+        map.serialize_entry("role", &Checked(&self.role, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2358,7 +2424,7 @@ impl Wire for InputContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -2370,19 +2436,23 @@ impl Wire for InputContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("input", &Checked(&self.input))?;
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("input", &Checked(&self.input, budget))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2413,12 +2483,13 @@ impl Wire for InputHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -2465,11 +2536,11 @@ impl Wire for InputHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictInputHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictInputHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -2497,9 +2568,10 @@ impl Wire for InputHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("input", &Checked(&self.input))?;
+        map.serialize_entry("input", &Checked(&self.input, budget))?;
         map.end()
     }
 }
@@ -2541,7 +2613,7 @@ impl Wire for InputRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -2553,19 +2625,23 @@ impl Wire for InputRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("input", &Checked(&self.input))?;
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("input", &Checked(&self.input, budget))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2595,10 +2671,11 @@ impl Wire for InputRequestInput {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
-        map.serialize_entry("role", &Checked(&self.role))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
+        map.serialize_entry("role", &Checked(&self.role, budget))?;
         map.end()
     }
 }
@@ -2623,7 +2700,7 @@ impl Wire for InputRole {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::External => "external",
             Self::System => "system",
@@ -2662,7 +2739,7 @@ impl Wire for InterceptionPoint {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::AgentShutdown => "agent_shutdown",
             Self::AgentStartup => "agent_startup",
@@ -2756,36 +2833,46 @@ impl Wire for InterceptionRecord {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("composition", &Checked(&self.composition))?;
+        map.serialize_entry("composition", &Checked(&self.composition, budget))?;
         if let Some(value) = &self.decided_by {
-            map.serialize_entry("decided_by", &Checked(value))?;
+            map.serialize_entry("decided_by", &Checked(value, budget))?;
         }
-        map.serialize_entry("enforced_identity", &Checked(&self.enforced_identity))?;
+        map.serialize_entry(
+            "enforced_identity",
+            &Checked(&self.enforced_identity, budget),
+        )?;
         if let Some(value) = &self.fold_truncated {
-            map.serialize_entry("fold_truncated", &Checked(value))?;
+            map.serialize_entry("fold_truncated", &Checked(value, budget))?;
         }
-        map.serialize_entry("identity_provider", &Checked(&self.identity_provider))?;
-        map.serialize_entry("input_identity", &Checked(&self.input_identity))?;
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
+        map.serialize_entry(
+            "identity_provider",
+            &Checked(&self.identity_provider, budget),
+        )?;
+        map.serialize_entry("input_identity", &Checked(&self.input_identity, budget))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
         map.serialize_entry(
             "interceptors_registered",
-            &Checked(&self.interceptors_registered),
+            &Checked(&self.interceptors_registered, budget),
         )?;
-        map.serialize_entry("mode", &Checked(&self.mode))?;
+        map.serialize_entry("mode", &Checked(&self.mode, budget))?;
         if let Some(value) = &self.resolved_by {
-            map.serialize_entry("resolved_by", &Checked(value))?;
+            map.serialize_entry("resolved_by", &Checked(value, budget))?;
         }
         if let Some(value) = &self.timestamp {
-            map.serialize_entry("timestamp", &Checked(value))?;
+            map.serialize_entry("timestamp", &Checked(value, budget))?;
         }
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         if let Some(value) = &self.verdicts {
-            map.serialize_entry("verdicts", &Checked(value))?;
+            map.serialize_entry("verdicts", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2819,18 +2906,19 @@ impl Wire for InterceptionRecordComposition {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
-            map.serialize_entry("on_approval", &Checked(value))?;
+            map.serialize_entry("on_approval", &Checked(value, budget))?;
         }
         if let Some(value) = &self.on_disagreement {
-            map.serialize_entry("on_disagreement", &Checked(value))?;
+            map.serialize_entry("on_disagreement", &Checked(value, budget))?;
         }
         if let Some(value) = &self.on_transform_conflict {
-            map.serialize_entry("on_transform_conflict", &Checked(value))?;
+            map.serialize_entry("on_transform_conflict", &Checked(value, budget))?;
         }
-        map.serialize_entry("profile", &Checked(&self.profile))?;
+        map.serialize_entry("profile", &Checked(&self.profile, budget))?;
         map.end()
     }
 }
@@ -2846,8 +2934,8 @@ impl Wire for JsonObject {
         <BTreeMap<String, Json>>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -2879,12 +2967,13 @@ impl Wire for LiftableDeny {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["decision"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2916,13 +3005,14 @@ impl Wire for Message {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["content", "role"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
-        map.serialize_entry("role", &Checked(&self.role))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
+        map.serialize_entry("role", &Checked(&self.role, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -2946,7 +3036,7 @@ impl Wire for Mode {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Enforce => "enforce",
             Self::EvaluateOnly => "evaluate_only",
@@ -2982,18 +3072,19 @@ impl Wire for Model {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["id", "params", "vendor"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &Checked(&self.id))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
         if let Some(value) = &self.params {
-            map.serialize_entry("params", &Checked(value))?;
+            map.serialize_entry("params", &Checked(value, budget))?;
         }
         if let Some(value) = &self.vendor {
-            map.serialize_entry("vendor", &Checked(value))?;
+            map.serialize_entry("vendor", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3032,10 +3123,10 @@ impl Wire for NonTransformVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -3058,7 +3149,7 @@ impl Wire for OnApproval {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Resume => "resume",
             Self::Stop => "stop",
@@ -3084,7 +3175,7 @@ impl Wire for OnError {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Continue => "continue",
             Self::Deny => "deny",
@@ -3116,12 +3207,13 @@ impl Wire for Output {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["content"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3164,7 +3256,7 @@ impl Wire for OutputContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3176,19 +3268,23 @@ impl Wire for OutputContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("output", &Checked(&self.output))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("output", &Checked(&self.output, budget))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3219,12 +3315,13 @@ impl Wire for OutputHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -3271,11 +3368,11 @@ impl Wire for OutputHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictOutputHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictOutputHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -3303,9 +3400,10 @@ impl Wire for OutputHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("output", &Checked(&self.output))?;
+        map.serialize_entry("output", &Checked(&self.output, budget))?;
         map.end()
     }
 }
@@ -3347,7 +3445,7 @@ impl Wire for OutputRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3359,19 +3457,23 @@ impl Wire for OutputRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("output", &Checked(&self.output))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("output", &Checked(&self.output, budget))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3399,9 +3501,10 @@ impl Wire for OutputRequestOutput {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
         map.end()
     }
 }
@@ -3449,7 +3552,7 @@ impl Wire for PostModelCallContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3464,26 +3567,30 @@ impl Wire for PostModelCallContext {
                 "usage",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("model", &Checked(&self.model))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("model", &Checked(&self.model, budget))?;
         if let Some(value) = &self.request_id {
-            map.serialize_entry("request_id", &Checked(value))?;
+            map.serialize_entry("request_id", &Checked(value, budget))?;
         }
-        map.serialize_entry("response", &Checked(&self.response))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("response", &Checked(&self.response, budget))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         if let Some(value) = &self.usage {
-            map.serialize_entry("usage", &Checked(value))?;
+            map.serialize_entry("usage", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3532,7 +3639,7 @@ impl Wire for PostModelCallRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3547,26 +3654,30 @@ impl Wire for PostModelCallRequest {
                 "usage",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("model", &Checked(&self.model))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("model", &Checked(&self.model, budget))?;
         if let Some(value) = &self.request_id {
-            map.serialize_entry("request_id", &Checked(value))?;
+            map.serialize_entry("request_id", &Checked(value, budget))?;
         }
-        map.serialize_entry("response", &Checked(&self.response))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("response", &Checked(&self.response, budget))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         if let Some(value) = &self.usage {
-            map.serialize_entry("usage", &Checked(value))?;
+            map.serialize_entry("usage", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3598,14 +3709,15 @@ impl Wire for PostModelCallRequestModel {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &Checked(&self.id))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
         if let Some(value) = &self.params {
-            map.serialize_entry("params", &Checked(value))?;
+            map.serialize_entry("params", &Checked(value, budget))?;
         }
         if let Some(value) = &self.vendor {
-            map.serialize_entry("vendor", &Checked(value))?;
+            map.serialize_entry("vendor", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3637,11 +3749,12 @@ impl Wire for PostModelCallRequestResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
-        map.serialize_entry("finish_reason", &Checked(&self.finish_reason))?;
-        map.serialize_entry("tool_calls", &Checked(&self.tool_calls))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
+        map.serialize_entry("finish_reason", &Checked(&self.finish_reason, budget))?;
+        map.serialize_entry("tool_calls", &Checked(&self.tool_calls, budget))?;
         map.end()
     }
 }
@@ -3671,12 +3784,13 @@ impl Wire for PostModelHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -3723,11 +3837,11 @@ impl Wire for PostModelHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictPostModelHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictPostModelHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -3755,9 +3869,10 @@ impl Wire for PostModelHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("response", &Checked(&self.response))?;
+        map.serialize_entry("response", &Checked(&self.response, budget))?;
         map.end()
     }
 }
@@ -3801,7 +3916,7 @@ impl Wire for PostToolCallContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3814,20 +3929,24 @@ impl Wire for PostToolCallContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
-        map.serialize_entry("tool_call", &Checked(&self.tool_call))?;
-        map.serialize_entry("tool_result", &Checked(&self.tool_result))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
+        map.serialize_entry("tool_call", &Checked(&self.tool_call, budget))?;
+        map.serialize_entry("tool_result", &Checked(&self.tool_result, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3872,7 +3991,7 @@ impl Wire for PostToolCallRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -3885,20 +4004,24 @@ impl Wire for PostToolCallRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
-        map.serialize_entry("tool_call", &Checked(&self.tool_call))?;
-        map.serialize_entry("tool_result", &Checked(&self.tool_result))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
+        map.serialize_entry("tool_call", &Checked(&self.tool_call, budget))?;
+        map.serialize_entry("tool_result", &Checked(&self.tool_result, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3932,14 +4055,15 @@ impl Wire for PostToolCallRequestToolCall {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args))?;
+        map.serialize_entry("args", &Checked(&self.args, budget))?;
         if let Some(value) = &self.content_hash {
-            map.serialize_entry("content_hash", &Checked(value))?;
+            map.serialize_entry("content_hash", &Checked(value, budget))?;
         }
-        map.serialize_entry("id", &Checked(&self.id))?;
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         map.end()
     }
 }
@@ -3970,13 +4094,14 @@ impl Wire for PostToolCallRequestToolResult {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.duration_ms {
-            map.serialize_entry("duration_ms", &Checked(value))?;
+            map.serialize_entry("duration_ms", &Checked(value, budget))?;
         }
-        map.serialize_entry("is_error", &Checked(&self.is_error))?;
-        map.serialize_entry("value", &Checked(&self.value))?;
+        map.serialize_entry("is_error", &Checked(&self.is_error, budget))?;
+        map.serialize_entry("value", &Checked(&self.value, budget))?;
         map.end()
     }
 }
@@ -4006,12 +4131,13 @@ impl Wire for PostToolHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -4058,11 +4184,11 @@ impl Wire for PostToolHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictPostToolHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictPostToolHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -4090,9 +4216,10 @@ impl Wire for PostToolHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("value", &Checked(&self.value))?;
+        map.serialize_entry("value", &Checked(&self.value, budget))?;
         map.end()
     }
 }
@@ -4120,10 +4247,11 @@ impl Wire for PostureConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.tool_seam_host_error {
-            map.serialize_entry("tool_seam_host_error", &Checked(value))?;
+            map.serialize_entry("tool_seam_host_error", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4172,7 +4300,7 @@ impl Wire for PreModelCallContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -4187,26 +4315,30 @@ impl Wire for PreModelCallContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("messages", &Checked(&self.messages))?;
-        map.serialize_entry("model", &Checked(&self.model))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("messages", &Checked(&self.messages, budget))?;
+        map.serialize_entry("model", &Checked(&self.model, budget))?;
         if let Some(value) = &self.request_id {
-            map.serialize_entry("request_id", &Checked(value))?;
+            map.serialize_entry("request_id", &Checked(value, budget))?;
         }
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.tools {
-            map.serialize_entry("tools", &Checked(value))?;
+            map.serialize_entry("tools", &Checked(value, budget))?;
         }
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4255,7 +4387,7 @@ impl Wire for PreModelCallRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -4270,26 +4402,30 @@ impl Wire for PreModelCallRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("messages", &Checked(&self.messages))?;
-        map.serialize_entry("model", &Checked(&self.model))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("messages", &Checked(&self.messages, budget))?;
+        map.serialize_entry("model", &Checked(&self.model, budget))?;
         if let Some(value) = &self.request_id {
-            map.serialize_entry("request_id", &Checked(value))?;
+            map.serialize_entry("request_id", &Checked(value, budget))?;
         }
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
         if let Some(value) = &self.tools {
-            map.serialize_entry("tools", &Checked(value))?;
+            map.serialize_entry("tools", &Checked(value, budget))?;
         }
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4321,14 +4457,15 @@ impl Wire for PreModelCallRequestModel {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &Checked(&self.id))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
         if let Some(value) = &self.params {
-            map.serialize_entry("params", &Checked(value))?;
+            map.serialize_entry("params", &Checked(value, budget))?;
         }
         if let Some(value) = &self.vendor {
-            map.serialize_entry("vendor", &Checked(value))?;
+            map.serialize_entry("vendor", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4359,12 +4496,13 @@ impl Wire for PreModelHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -4411,11 +4549,11 @@ impl Wire for PreModelHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictPreModelHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictPreModelHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -4443,9 +4581,10 @@ impl Wire for PreModelHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("messages", &Checked(&self.messages))?;
+        map.serialize_entry("messages", &Checked(&self.messages, budget))?;
         map.end()
     }
 }
@@ -4487,7 +4626,7 @@ impl Wire for PreToolCallContext {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -4499,19 +4638,23 @@ impl Wire for PreToolCallContext {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
-        map.serialize_entry("tool_call", &Checked(&self.tool_call))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
+        map.serialize_entry("tool_call", &Checked(&self.tool_call, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4554,7 +4697,7 @@ impl Wire for PreToolCallRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &[
@@ -4566,19 +4709,23 @@ impl Wire for PreToolCallRequest {
                 "trace",
             ],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("interception_point", &Checked(&self.interception_point))?;
-        map.serialize_entry("spec", &Checked(&self.spec))?;
-        map.serialize_entry("timestamp", &Checked(&self.timestamp))?;
-        map.serialize_entry("tool_call", &Checked(&self.tool_call))?;
+        map.serialize_entry(
+            "interception_point",
+            &Checked(&self.interception_point, budget),
+        )?;
+        map.serialize_entry("spec", &Checked(&self.spec, budget))?;
+        map.serialize_entry("timestamp", &Checked(&self.timestamp, budget))?;
+        map.serialize_entry("tool_call", &Checked(&self.tool_call, budget))?;
         if let Some(value) = &self.trace {
-            map.serialize_entry("trace", &Checked(value))?;
+            map.serialize_entry("trace", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4612,14 +4759,15 @@ impl Wire for PreToolCallRequestToolCall {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args))?;
+        map.serialize_entry("args", &Checked(&self.args, budget))?;
         if let Some(value) = &self.content_hash {
-            map.serialize_entry("content_hash", &Checked(value))?;
+            map.serialize_entry("content_hash", &Checked(value, budget))?;
         }
-        map.serialize_entry("id", &Checked(&self.id))?;
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         map.end()
     }
 }
@@ -4649,12 +4797,13 @@ impl Wire for PreToolHookResponse {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
-            map.serialize_entry("extensions", &Checked(value))?;
+            map.serialize_entry("extensions", &Checked(value, budget))?;
         }
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -4701,11 +4850,11 @@ impl Wire for PreToolHookResponseVerdict {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::AllowVerdict(value) => value.encode(serializer),
-            Self::DenyVerdict(value) => value.encode(serializer),
-            Self::TransformVerdictPreToolHookTransform(value) => value.encode(serializer),
+            Self::AllowVerdict(value) => value.encode(serializer, budget),
+            Self::DenyVerdict(value) => value.encode(serializer, budget),
+            Self::TransformVerdictPreToolHookTransform(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -4733,9 +4882,10 @@ impl Wire for PreToolHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args))?;
+        map.serialize_entry("args", &Checked(&self.args, budget))?;
         map.end()
     }
 }
@@ -4771,19 +4921,20 @@ impl Wire for ProfileSupport {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.parallel_strictest {
-            map.serialize_entry("parallel/strictest", &Checked(value))?;
+            map.serialize_entry("parallel/strictest", &Checked(value, budget))?;
         }
         if let Some(value) = &self.parallel_unanimous {
-            map.serialize_entry("parallel/unanimous", &Checked(value))?;
+            map.serialize_entry("parallel/unanimous", &Checked(value, budget))?;
         }
         if let Some(value) = &self.sequential_first_deny {
-            map.serialize_entry("sequential/first_deny", &Checked(value))?;
+            map.serialize_entry("sequential/first_deny", &Checked(value, budget))?;
         }
         if let Some(value) = &self.sequential_run_all {
-            map.serialize_entry("sequential/run_all", &Checked(value))?;
+            map.serialize_entry("sequential/run_all", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4813,10 +4964,11 @@ impl Wire for RecordsConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.max_buffered {
-            map.serialize_entry("max_buffered", &Checked(value))?;
+            map.serialize_entry("max_buffered", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4833,8 +4985,8 @@ impl Wire for Reference {
         <String>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -4867,11 +5019,12 @@ impl Wire for RejectResolution {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("context_identity", &Checked(&self.context_identity))?;
-        map.serialize_entry("outcome", &Checked(&self.outcome))?;
-        map.serialize_entry("verdict", &Checked(&self.verdict))?;
+        map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
+        map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
+        map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
         map.end()
     }
 }
@@ -4894,7 +5047,7 @@ impl Wire for ResolvedBy {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Approval => "approval",
             Self::Rejection => "rejection",
@@ -4930,17 +5083,18 @@ impl Wire for Response {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &["content", "finish_reason", "tool_calls"],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content))?;
-        map.serialize_entry("finish_reason", &Checked(&self.finish_reason))?;
-        map.serialize_entry("tool_calls", &Checked(&self.tool_calls))?;
+        map.serialize_entry("content", &Checked(&self.content, budget))?;
+        map.serialize_entry("finish_reason", &Checked(&self.finish_reason, budget))?;
+        map.serialize_entry("tool_calls", &Checked(&self.tool_calls, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4963,7 +5117,8 @@ impl Wire for RunAllSupport {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        enter_container::<S::Error>(budget)?;
         let map = serializer.serialize_map(None)?;
         map.end()
     }
@@ -4991,10 +5146,11 @@ impl Wire for StrictestSupport {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_transform_conflict {
-            map.serialize_entry("on_transform_conflict", &Checked(value))?;
+            map.serialize_entry("on_transform_conflict", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5020,7 +5176,7 @@ impl Wire for SubstitutedFor {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::InterceptorFailed => "host_error:interceptor_failed",
             Self::InterceptorTimeout => "host_error:interceptor_timeout",
@@ -5059,24 +5215,25 @@ impl Wire for Summary {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(
             &self.additional,
             &["duration_seconds", "errors", "reason", "tool_calls"],
         )?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.duration_seconds {
-            map.serialize_entry("duration_seconds", &Checked(value))?;
+            map.serialize_entry("duration_seconds", &Checked(value, budget))?;
         }
         if let Some(value) = &self.errors {
-            map.serialize_entry("errors", &Checked(value))?;
+            map.serialize_entry("errors", &Checked(value, budget))?;
         }
-        map.serialize_entry("reason", &Checked(&self.reason))?;
+        map.serialize_entry("reason", &Checked(&self.reason, budget))?;
         if let Some(value) = &self.tool_calls {
-            map.serialize_entry("tool_calls", &Checked(value))?;
+            map.serialize_entry("tool_calls", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5102,7 +5259,7 @@ impl Wire for SummaryReason {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Cancelled => "cancelled",
             Self::Completed => "completed",
@@ -5143,10 +5300,10 @@ impl Wire for Surface {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Self::BufferedSurface(value) => value.encode(serializer),
-            Self::UnbufferedSurface(value) => value.encode(serializer),
+            Self::BufferedSurface(value) => value.encode(serializer, budget),
+            Self::UnbufferedSurface(value) => value.encode(serializer, budget),
         }
     }
 }
@@ -5162,8 +5319,8 @@ impl Wire for TimeoutMs {
         <Option<BoundedTimeoutMs>>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -5193,13 +5350,14 @@ impl Wire for TimeoutsConfig {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval_resolver_ms {
-            map.serialize_entry("approval_resolver_ms", &Checked(value))?;
+            map.serialize_entry("approval_resolver_ms", &Checked(value, budget))?;
         }
         if let Some(value) = &self.interceptor_ms {
-            map.serialize_entry("interceptor_ms", &Checked(value))?;
+            map.serialize_entry("interceptor_ms", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5235,17 +5393,18 @@ impl Wire for ToolCall {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["args", "content_hash", "id", "name"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args))?;
+        map.serialize_entry("args", &Checked(&self.args, budget))?;
         if let Some(value) = &self.content_hash {
-            map.serialize_entry("content_hash", &Checked(value))?;
+            map.serialize_entry("content_hash", &Checked(value, budget))?;
         }
-        map.serialize_entry("id", &Checked(&self.id))?;
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("id", &Checked(&self.id, budget))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5279,16 +5438,17 @@ impl Wire for ToolCallRequest {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["args", "id", "name"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args))?;
+        map.serialize_entry("args", &Checked(&self.args, budget))?;
         if let Some(value) = &self.id {
-            map.serialize_entry("id", &Checked(value))?;
+            map.serialize_entry("id", &Checked(value, budget))?;
         }
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5322,18 +5482,19 @@ impl Wire for ToolDecl {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["description", "name", "schema"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.description {
-            map.serialize_entry("description", &Checked(value))?;
+            map.serialize_entry("description", &Checked(value, budget))?;
         }
-        map.serialize_entry("name", &Checked(&self.name))?;
+        map.serialize_entry("name", &Checked(&self.name, budget))?;
         if let Some(value) = &self.schema {
-            map.serialize_entry("schema", &Checked(value))?;
+            map.serialize_entry("schema", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5367,16 +5528,17 @@ impl Wire for ToolResult {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["duration_ms", "is_error", "value"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.duration_ms {
-            map.serialize_entry("duration_ms", &Checked(value))?;
+            map.serialize_entry("duration_ms", &Checked(value, budget))?;
         }
-        map.serialize_entry("is_error", &Checked(&self.is_error))?;
-        map.serialize_entry("value", &Checked(&self.value))?;
+        map.serialize_entry("is_error", &Checked(&self.is_error, budget))?;
+        map.serialize_entry("value", &Checked(&self.value, budget))?;
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5400,7 +5562,7 @@ impl Wire for ToolSeamHostError {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(match self {
             Self::Continue => "continue",
             Self::Terminate => "terminate",
@@ -5434,13 +5596,14 @@ impl Wire for Trace {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.span_id {
-            map.serialize_entry("span_id", &Checked(value))?;
+            map.serialize_entry("span_id", &Checked(value, budget))?;
         }
         if let Some(value) = &self.trace_id {
-            map.serialize_entry("trace_id", &Checked(value))?;
+            map.serialize_entry("trace_id", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5489,24 +5652,25 @@ impl Wire for TransformVerdictInputHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5555,24 +5719,25 @@ impl Wire for TransformVerdictOutputHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5621,24 +5786,25 @@ impl Wire for TransformVerdictPostModelHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5687,24 +5853,25 @@ impl Wire for TransformVerdictPostToolHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5753,24 +5920,25 @@ impl Wire for TransformVerdictPreModelHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5819,24 +5987,25 @@ impl Wire for TransformVerdictPreToolHookTransform {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
-        map.serialize_entry("transform", &Checked(&self.transform))?;
+        map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5864,10 +6033,11 @@ impl Wire for UnanimousSupport {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_disagreement {
-            map.serialize_entry("on_disagreement", &Checked(value))?;
+            map.serialize_entry("on_disagreement", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5909,18 +6079,19 @@ impl Wire for UnbufferedSurface {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("buffered_output", &Checked(&self.buffered_output))?;
+        map.serialize_entry("buffered_output", &Checked(&self.buffered_output, budget))?;
         if let Some(value) = &self.capabilities {
-            map.serialize_entry("capabilities", &Checked(value))?;
+            map.serialize_entry("capabilities", &Checked(value, budget))?;
         }
-        map.serialize_entry("exposure_bound", &Checked(&self.exposure_bound))?;
+        map.serialize_entry("exposure_bound", &Checked(&self.exposure_bound, budget))?;
         if let Some(value) = &self.interception_points {
-            map.serialize_entry("interception_points", &Checked(value))?;
+            map.serialize_entry("interception_points", &Checked(value, budget))?;
         }
         if let Some(value) = &self.profiles {
-            map.serialize_entry("profiles", &Checked(value))?;
+            map.serialize_entry("profiles", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5953,10 +6124,11 @@ impl Wire for UnresolvedResolution {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("context_identity", &Checked(&self.context_identity))?;
-        map.serialize_entry("outcome", &Checked(&self.outcome))?;
+        map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
+        map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
         map.end()
     }
 }
@@ -5987,17 +6159,18 @@ impl Wire for Usage {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         reject_collisions(&self.additional, &["completion_tokens", "prompt_tokens"])?;
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.completion_tokens {
-            map.serialize_entry("completion_tokens", &Checked(value))?;
+            map.serialize_entry("completion_tokens", &Checked(value, budget))?;
         }
         if let Some(value) = &self.prompt_tokens {
-            map.serialize_entry("prompt_tokens", &Checked(value))?;
+            map.serialize_entry("prompt_tokens", &Checked(value, budget))?;
         }
         for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value))?;
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -6043,26 +6216,27 @@ impl Wire for VerdictProjection {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
-            map.serialize_entry("approval", &Checked(value))?;
+            map.serialize_entry("approval", &Checked(value, budget))?;
         }
-        map.serialize_entry("decision", &Checked(&self.decision))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
         if let Some(value) = &self.evidence {
-            map.serialize_entry("evidence", &Checked(value))?;
+            map.serialize_entry("evidence", &Checked(value, budget))?;
         }
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.result_labels {
-            map.serialize_entry("result_labels", &Checked(value))?;
+            map.serialize_entry("result_labels", &Checked(value, budget))?;
         }
         if let Some(value) = &self.warnings {
-            map.serialize_entry("warnings", &Checked(value))?;
+            map.serialize_entry("warnings", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -6103,18 +6277,19 @@ impl Wire for VerdictSlot {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("decision", &Checked(&self.decision))?;
-        map.serialize_entry("index", &Checked(&self.index))?;
+        map.serialize_entry("decision", &Checked(&self.decision, budget))?;
+        map.serialize_entry("index", &Checked(&self.index, budget))?;
         if let Some(value) = &self.name {
-            map.serialize_entry("name", &Checked(value))?;
+            map.serialize_entry("name", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         if let Some(value) = &self.substituted_for {
-            map.serialize_entry("substituted_for", &Checked(value))?;
+            map.serialize_entry("substituted_for", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -6131,8 +6306,8 @@ impl Wire for VerificationPointers {
         <BTreeMap<String, String>>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 
@@ -6165,13 +6340,14 @@ impl Wire for Warning {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -6202,13 +6378,14 @@ impl Wire for WarningProjection {
         Self::from_object(Object::parse(raw)?)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.message {
-            map.serialize_entry("message", &Checked(value))?;
+            map.serialize_entry("message", &Checked(value, budget))?;
         }
         if let Some(value) = &self.reason {
-            map.serialize_entry("reason", &Checked(value))?;
+            map.serialize_entry("reason", &Checked(value, budget))?;
         }
         map.end()
     }
@@ -6225,8 +6402,8 @@ impl Wire for PayloadTimestamp {
         <String>::decode(raw).map(Self)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        self.0.encode(serializer, budget)
     }
 }
 

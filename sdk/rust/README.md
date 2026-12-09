@@ -26,8 +26,10 @@ The `unstable-draft-contracts` feature exposes the
 [Alloy-generated `agent_hooks::contracts::draft` module](core/src/contracts/draft/mod.rs)
 from a checkout. It contains draft wire types and hook traits, not a host
 runtime. The draft is outside SDK SemVer; the default SDK API and behavior
-are unchanged. The codecs preserve wire shape and do not replace normative
-schema validation. See the [local generation and verification instructions](../../emitters/README.md#standalone-rust-alloy-preview).
+are unchanged. Both encoding and decoding reject draft JSON nested deeper than
+127 objects or arrays. The codecs preserve wire shape and do not replace
+normative schema validation. See the
+[local generation and verification instructions](../../emitters/README.md#standalone-rust-alloy-preview).
 
 ## Host usage
 

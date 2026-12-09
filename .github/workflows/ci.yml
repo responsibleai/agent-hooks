@@ -348,9 +348,9 @@ jobs:
   # under the draft, including IDs also present in the released suite,
   # and does not block the required 0.1 SDK checks. It also runs SDK
   # tests that read draft-only files (the draft's inventories, examples
-  # and schemas). Draft vector schema validation and the .NET draft suite
-  # are enforced: if either fails, the Summary step fails the job. The other
-  # SDK steps stay advisory.
+  # and schemas). The Summary step enforces draft vector schema validation,
+  # the Rust draft contract codecs, and the .NET draft suite. The other SDK
+  # steps stay advisory.
   # Every step continues on error so all outcomes reach the step summary.
   # Binding tests to a draft revision is #188.
   draft-tests:
@@ -382,6 +382,11 @@ jobs:
         id: rust
         continue-on-error: true
         run: cargo test --locked --workspace --all-features -- draft_
+        working-directory: sdk/rust
+      - name: Test the complete Rust draft contract
+        id: rust_contracts
+        continue-on-error: true
+        run: cargo test --locked -p agent-hooks-sdk --all-features --test draft_contracts
         working-directory: sdk/rust
       - name: Build ffi cdylib
         id: ffi
@@ -424,6 +429,7 @@ jobs:
         env:
           VECTORS: ${{ steps.vectors.outcome }}
           RUST: ${{ steps.rust.outcome }}
+          RUST_CONTRACTS: ${{ steps.rust_contracts.outcome }}
           FFI: ${{ steps.ffi.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           TYPESCRIPT: ${{ steps.typescript.outcome }}
@@ -439,6 +445,7 @@ jobs:
             echo "| Step | Outcome |"
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
+            echo "| Full Rust draft contract | $RUST_CONTRACTS |"
             echo "| .NET Category=draft tests | $DOTNET |"
             echo
             echo "### Advisory (non-blocking)"
@@ -459,6 +466,10 @@ jobs:
           done
           if [ "$VECTORS" != "success" ]; then
             echo "::error::draft vector schema validation did not succeed (enforced); see the vectors step"
+            exit 1
+          fi
+          if [ "$RUST_CONTRACTS" != "success" ]; then
+            echo "::error::the Rust draft contract suite did not succeed (enforced); see the contract step"
             exit 1
           fi
           if [ "$DOTNET" != "success" ]; then

@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const revision = "ced7b241a45595284fbade70f1e969adee9e1fff";
 const [checkout, flag, ...extra] = process.argv.slice(2);
 if (!checkout || checkout.startsWith("--") || (flag !== undefined && flag !== "--check") || extra.length) {
-  throw new Error("Usage: node emitters/rust-alloy/generate-local.mjs <built Alloy checkout> [--check]");
+  throw new Error("Usage: node emitters/rust/generate-local.mjs <built Alloy checkout> [--check]");
 }
 
 const alloy = resolve(checkout);

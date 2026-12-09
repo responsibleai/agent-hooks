@@ -404,8 +404,68 @@ fn contracts_codec_raw_json_strings_depth_and_finite_floats() {
     }
     let invalid_utf8 = b"{\"is_error\":false,\"value\":[\"\xff\"]}";
     assert!(serde_json::from_slice::<ToolResult>(invalid_utf8).is_err());
-    let deep = format!("{}null{}", "[".repeat(128), "]".repeat(128));
+    let deep = nested_json_array(128);
     assert!(deep.parse::<Json>().is_err());
+}
+
+fn nested_json_array(depth: usize) -> String {
+    format!("{}null{}", "[".repeat(depth), "]".repeat(depth))
+}
+
+#[test]
+fn contracts_codec_counts_opaque_json_depth_in_the_whole_response() {
+    let mut response: PreToolHookResponse =
+        from_str(r#"{"verdict":{"decision":"allow"}}"#).unwrap();
+    let at_limit = nested_json_array(125);
+    response.extensions = Some(Extensions(
+        [("sample_depth".into(), at_limit.parse().unwrap())].into(),
+    ));
+    let encoded = to_string(&response).unwrap();
+    let decoded: PreToolHookResponse = from_str(&encoded).unwrap();
+    assert_eq!(
+        decoded.extensions.unwrap().0["sample_depth"].as_str(),
+        at_limit
+    );
+
+    let over_limit = nested_json_array(126);
+    response
+        .extensions
+        .as_mut()
+        .unwrap()
+        .0
+        .insert("sample_depth".into(), over_limit.parse().unwrap());
+    let wire = format!(
+        r#"{{"verdict":{{"decision":"allow"}},"extensions":{{"sample_depth":{over_limit}}}}}"#
+    );
+    let message = "draft contract JSON recursion limit exceeded";
+    assert!(from_str::<PreToolHookResponse>(&wire)
+        .unwrap_err()
+        .to_string()
+        .contains(message));
+    assert_eq!(to_string(&response).unwrap_err().to_string(), message);
+}
+
+#[test]
+fn contracts_codec_counts_array_depth_but_not_the_flattened_map() {
+    let mut request: PreModelCallRequest = from_str(concat!(
+        r#"{"spec":"agent-hooks/draft","interception_point":"pre_model_call","#,
+        r#""timestamp":"2026-10-30T16:00:04Z","model":{"id":"sample"},"messages":[{"role":"user","content":null}]}"#
+    ))
+    .unwrap();
+    let at_limit = nested_json_array(124);
+    request.messages[0]
+        .additional
+        .insert("sample".into(), at_limit.parse().unwrap());
+    let decoded: PreModelCallRequest = from_str(&to_string(&request).unwrap()).unwrap();
+    assert_eq!(decoded.messages[0].additional["sample"].as_str(), at_limit);
+
+    request.messages[0]
+        .additional
+        .insert("sample".into(), nested_json_array(125).parse().unwrap());
+    assert_eq!(
+        to_string(&request).unwrap_err().to_string(),
+        "draft contract JSON recursion limit exceeded"
+    );
 }
 
 #[test]

@@ -243,7 +243,7 @@ class Renderer {
       "    fn decode(raw: &RawValue) -> WireResult<Self> {",
       "        Self::from_object(Object::parse(raw)?)",
       "    }", "",
-      "    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {",
+      "    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {",
     );
     if (additional !== null && fields.length !== 0) {
       const args = ["&self.additional", `&[${fields.map((field) => field.key).join(", ")}]`];
@@ -258,26 +258,28 @@ class Renderer {
         );
       }
     }
+    const hasEntries = fields.length !== 0 || additional !== null;
     result.push(
-      `        let ${fields.length === 0 && additional === null ? "" : "mut "}map = serializer.serialize_map(None)?;`,
+      `        ${hasEntries ? "let budget = " : ""}enter_container::<S::Error>(budget)?;`,
+      `        let ${hasEntries ? "mut " : ""}map = serializer.serialize_map(None)?;`,
     );
     for (const field of fields) {
       if (field.optional) {
         result.push(
           `        if let Some(value) = &self.${field.id} {`,
-          list("            map.serialize_entry(", [field.key, "&Checked(value)"], ")?;"),
+          list("            map.serialize_entry(", [field.key, "&Checked(value, budget)"], ")?;"),
           "        }",
         );
       } else {
         result.push(
-          list("        map.serialize_entry(", [field.key, `&Checked(&self.${field.id})`], ")?;"),
+          list("        map.serialize_entry(", [field.key, `&Checked(&self.${field.id}, budget)`], ")?;"),
         );
       }
     }
     if (additional !== null) {
       result.push(
         "        for (key, value) in &self.additional {",
-        "            map.serialize_entry(key, &Checked(value))?;",
+        "            map.serialize_entry(key, &Checked(value, budget))?;",
         "        }",
       );
     }
@@ -307,7 +309,7 @@ class Renderer {
       '            _ => Err(WireError("unknown draft contract enum value")),',
       "        }",
       "    }", "",
-      "    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {",
+      "    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {",
       "        serializer.serialize_str(match self {",
       ...members.map((member) => `            Self::${member.id} => ${member.text},`),
       "        })",
@@ -326,8 +328,8 @@ class Renderer {
       "    fn decode(raw: &RawValue) -> WireResult<Self> {",
       `        <${base}>::decode(raw).map(Self)`,
       "    }", "",
-      "    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {",
-      "        self.0.encode(serializer)",
+      "    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {",
+      "        self.0.encode(serializer, budget)",
       "    }", "}", "",
       `json_serde!(${name});`,
     ].join("\n"));
@@ -404,9 +406,9 @@ class Renderer {
       '            _ => Err(WireError("unknown draft contract tag")),',
       "        }",
       "    }", "",
-      "    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {",
+      "    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {",
       "        match self {",
-      ...branches.map(({ id }) => `            Self::${id}(value) => value.encode(serializer),`),
+      ...branches.map(({ id }) => `            Self::${id}(value) => value.encode(serializer, budget),`),
       "        }",
       "    }", "}", "",
       `json_serde!(${name});`,
@@ -493,7 +495,7 @@ class Renderer {
     const header = [
       "// Copyright (c) Microsoft. All rights reserved.",
       "",
-      "// @generated from spec/draft by emitters/rust-alloy with Alloy Rust. Do not edit.",
+      "// @generated from spec/draft by emitters/rust with Alloy Rust. Do not edit.",
       "",
       "//! Standalone draft envelopes and callbacks for JSON wire interoperation.",
       "//! Enable `unstable-draft-contracts` to use this module. The draft can",

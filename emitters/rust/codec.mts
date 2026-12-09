@@ -24,21 +24,28 @@ impl std::error::Error for WireError {}
 
 type WireResult<T> = Result<T, WireError>;
 
-trait Wire: Sized {
-    fn decode(raw: &RawValue) -> WireResult<Self>;
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+const MAX_JSON_DEPTH: usize = 127;
+const JSON_DEPTH_ERROR: &str = "draft contract JSON recursion limit exceeded";
+
+fn enter_container<E: serde::ser::Error>(budget: usize) -> Result<usize, E> {
+    budget.checked_sub(1).ok_or_else(|| E::custom(JSON_DEPTH_ERROR))
 }
 
-struct Checked<'a, T>(&'a T);
+trait Wire: Sized {
+    fn decode(raw: &RawValue) -> WireResult<Self>;
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error>;
+}
+
+struct Checked<'a, T>(&'a T, usize);
 
 impl<T: Wire> Serialize for Checked<'_, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.encode(serializer)
+        self.0.encode(serializer, self.1)
     }
 }
 
 fn from_json<T: Wire>(raw: &RawValue) -> WireResult<T> {
-    check_json(raw.get())?;
+    check_json(raw.get(), MAX_JSON_DEPTH)?;
     T::decode(raw)
 }
 
@@ -46,7 +53,7 @@ macro_rules! json_serde {
     ($name:ident) => {
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                self.encode(serializer)
+                self.encode(serializer, MAX_JSON_DEPTH)
             }
         }
 
@@ -61,8 +68,8 @@ macro_rules! json_serde {
 }
 
 // RawValue checks syntax but doesn't decode strings or check key uniqueness.
-// Check both once at the entry point without parsing or copying number tokens.
-fn check_json(text: &str) -> WireResult<()> {
+// Check both without parsing or copying number tokens.
+fn check_json(text: &str, budget: usize) -> WireResult<()> {
     let bytes = text.as_bytes();
     let mut string_start = None;
     let mut containers = Vec::<Option<HashSet<String>>>::new();
@@ -111,8 +118,8 @@ fn check_json(text: &str) -> WireResult<()> {
                 }
             }
             b'{' | b'[' if string_start.is_none() => {
-                if containers.len() >= 127 {
-                    return Err(WireError("draft contract JSON recursion limit exceeded"));
+                if containers.len() >= budget {
+                    return Err(WireError(JSON_DEPTH_ERROR));
                 }
                 containers.push((byte == b'{').then(HashSet::new));
             }
@@ -158,7 +165,7 @@ impl FromStr for Json {
     fn from_str(text: &str) -> WireResult<Self> {
         let raw: Box<RawValue> =
             serde_json::from_str(text).map_err(|_| WireError("expected one JSON value"))?;
-        check_json(raw.get())?;
+        check_json(raw.get(), MAX_JSON_DEPTH)?;
         Ok(Self(raw))
     }
 }
@@ -168,7 +175,10 @@ impl Wire for Json {
         Ok(Self(raw.to_owned()))
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        if budget < MAX_JSON_DEPTH {
+            check_json(self.as_str(), budget).map_err(S::Error::custom)?;
+        }
         self.0.serialize(serializer)
     }
 }
@@ -203,7 +213,7 @@ impl Wire for Integer {
         Ok(Self(raw.to_owned()))
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         self.0.serialize(serializer)
     }
 }
@@ -276,7 +286,7 @@ macro_rules! json_primitive {
                     .map_err(|_| WireError(concat!("expected JSON ", stringify!($type))))
             }
 
-            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
                 self.serialize(serializer)
             }
         }
@@ -305,7 +315,7 @@ impl Wire for f64 {
         Ok(result)
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
         if !self.is_finite() {
             return Err(S::Error::custom("nonfinite draft contract float"));
         }
@@ -322,9 +332,9 @@ impl<T: Wire> Wire for Option<T> {
         }
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
         match self {
-            Some(value) => serializer.serialize_some(&Checked(value)),
+            Some(value) => serializer.serialize_some(&Checked(value, budget)),
             None => serializer.serialize_none(),
         }
     }
@@ -337,8 +347,9 @@ impl<T: Wire> Wire for Vec<T> {
         items.iter().map(|value| T::decode(value)).collect()
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(self.iter().map(Checked))
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
+        serializer.collect_seq(self.iter().map(|value| Checked(value, budget)))
     }
 }
 
@@ -347,8 +358,9 @@ impl<T: Wire> Wire for BTreeMap<String, T> {
         Object::parse(raw)?.additional()
     }
 
-    fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(self.iter().map(|(key, value)| (key, Checked(value))))
+    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        let budget = enter_container::<S::Error>(budget)?;
+        serializer.collect_map(self.iter().map(|(key, value)| (key, Checked(value, budget))))
     }
 }
 
@@ -366,7 +378,7 @@ macro_rules! wire_literal {
                 Ok(Self)
             }
 
-            fn encode<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
                 $value.serialize(serializer)
             }
         }
