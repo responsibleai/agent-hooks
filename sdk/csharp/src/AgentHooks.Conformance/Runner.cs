@@ -197,13 +197,19 @@ public static class Runner
             return false;
         }
 
-        // A JSON string at a System.Text.Json path such as $.surface.capabilities[0].
-        static bool IsUndefinedString(JsonObject root, string path)
+        // A JSON string at a System.Text.Json path such as $.surface.capabilities[0] or
+        // $.profiles['sequential/first_deny'].on_approval[1]. Surface is read by a nested converter, so its
+        // errors are relative to the surface object rather than the document root.
+        static bool IsUndefinedString(JsonObject root, string path) =>
+            IsStringAt(root, path) || (root["surface"] is JsonObject surface && IsStringAt(surface, path));
+
+        static bool IsStringAt(JsonNode root, string path)
         {
             JsonNode? node = root;
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(path, @"\.([^.\[]+)|\[(\d+)\]"))
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(path, @"\.([^.\[]+)|\['([^']*)'\]|\[(\d+)\]"))
                 node = m.Groups[1].Success ? (node as JsonObject)?[m.Groups[1].Value]
-                    : (node as JsonArray) is { } a && int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) is var i && i < a.Count ? a[i] : null;
+                    : m.Groups[2].Success ? (node as JsonObject)?[m.Groups[2].Value]
+                    : (node as JsonArray) is { } a && int.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture) is var i && i < a.Count ? a[i] : null;
             return node is JsonValue v && v.TryGetValue(out string? _);
         }
 
