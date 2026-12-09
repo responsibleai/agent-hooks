@@ -14,14 +14,7 @@
             ]
         },
         "interception_point": {
-            "anyOf": [
-                {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                },
-                {
-                    "type": "string"
-                }
-            ]
+            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
         },
         "verdict": {
             "$ref": "#/$defs/LiftableDeny"

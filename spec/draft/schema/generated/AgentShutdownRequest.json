@@ -61,14 +61,7 @@
             "type": "object",
             "properties": {
                 "reason": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/SummaryReason"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/SummaryReason"
                 },
                 "tool_calls": {
                     "type": "integer",

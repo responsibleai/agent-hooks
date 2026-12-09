@@ -15,7 +15,7 @@ including the native `@typespec/json-schema` emitter that writes
 - `AgentContext.json` describes the context union.
 - Eight `*Request.json` roots validate candidate requests at their hooks.
   Every object is open (§4.5): unknown members validate and receivers ignore
-  them. Known members keep their types and required members.
+  them. Known members keep their types, enumerations and required members.
 - Eight `*HookResponse.json` roots validate open response envelopes with
   required hook-specific `verdict` and optional namespaced `extensions`.
   Startup and shutdown forbid transforms.
@@ -76,10 +76,8 @@ Use `safeint` for integer-valued fields (matching the §4.3 I-JSON `±(2^53 − 
 domain), `float64` for fractional fields,
 `JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
 JSON. Do not seal models with `...Record<never>`: every draft object is open
-(§4.5). Wrap an enum-typed member in `Open<E>` (`E | string`) so unknown values
-validate; a union discriminated by an open value set carries an `Unknown*` arm
-whose discriminator is `not` one of the known values. The spec gives each
-unknown value its fail-safe meaning.
+(§4.5) and receivers ignore unknown members. Enum value sets stay closed: keep
+enum-typed members as the enum, so a value outside the set fails validation.
 Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
 validators do not insert defaults unless configured to do so. `@extension`
 expresses conditional `allOf` and extension-key `propertyNames` rules that

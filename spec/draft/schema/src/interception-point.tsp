@@ -3,7 +3,7 @@
 using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
-/** The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3). */
+/** The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3). */
 @summary("Agent Hooks — interception point")
 @jsonSchema
 enum InterceptionPoint {

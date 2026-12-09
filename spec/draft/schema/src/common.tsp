@@ -4,13 +4,6 @@ using TypeSpec.JsonSchema;
 @baseUri("https://responsibleai.github.io/agent-hooks/schema/draft/")
 namespace AgentHooks;
 
-/**
- * An open value set (§4.5): the known values of T, or any other string a
- * later version may define. Unknown values take the fail-safe handling §4.5
- * assigns to their member.
- */
-alias Open<T> = T | string;
-
 /** Enforcement modes (§8). */
 enum Mode {
   Enforce: "enforce",

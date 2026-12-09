@@ -4,24 +4,10 @@
     "type": "object",
     "properties": {
         "interception_point": {
-            "anyOf": [
-                {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                },
-                {
-                    "type": "string"
-                }
-            ]
+            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
         },
         "mode": {
-            "anyOf": [
-                {
-                    "$ref": "#/$defs/Mode"
-                },
-                {
-                    "type": "string"
-                }
-            ]
+            "$ref": "#/$defs/Mode"
         },
         "verdict": {
             "$ref": "#/$defs/VerdictProjection"
@@ -85,44 +71,16 @@
             "type": "object",
             "properties": {
                 "profile": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/CompositionProfile"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/CompositionProfile"
                 },
                 "on_approval": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/OnApproval"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/OnApproval"
                 },
                 "on_disagreement": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/ConflictResolution"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/ConflictResolution"
                 },
                 "on_transform_conflict": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/ConflictResolution"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/ConflictResolution"
                 }
             },
             "required": [
@@ -142,14 +100,7 @@
             "description": "true iff one or more registered interceptors were never invoked in this\nemission (short-circuit, approval-stop, or a failed fold-transform). Defined\nfor the sequential profiles (§7.4)."
         },
         "resolved_by": {
-            "anyOf": [
-                {
-                    "$ref": "#/$defs/ResolvedBy"
-                },
-                {
-                    "type": "string"
-                }
-            ],
+            "$ref": "#/$defs/ResolvedBy",
             "description": "Consultation outcome (§7.6, §10.3): \"approval\" iff a permit resolution\nsubstituted for a verdict; \"rejection\" iff the seam was consulted and did not\nlift the deny; absent iff never consulted."
         },
         "interceptors_registered": {
@@ -228,14 +179,7 @@
             "type": "object",
             "properties": {
                 "decision": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/Decision"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/Decision"
                 },
                 "reason": {
                     "type": "string",
@@ -314,14 +258,7 @@
                     "minimum": 0
                 },
                 "decision": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/Decision"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/Decision"
                 },
                 "reason": {
                     "type": "string"
@@ -331,14 +268,7 @@
                     "description": "Host-chosen payload-free registration identifier for the interceptor at index (§10.3)."
                 },
                 "substituted_for": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/SubstitutedFor"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/SubstitutedFor",
                     "description": "Present iff this slot's verdict is the allow the host substituted under\non_error: continue (§6.3.1): the host_error reason the §6.3 deny would have\ncarried. The entry's decision is allow and reason is absent."
                 }
             },

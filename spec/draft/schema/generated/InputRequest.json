@@ -62,14 +62,7 @@
             "properties": {
                 "content": {},
                 "role": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/InputRole"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/InputRole"
                 }
             },
             "required": [

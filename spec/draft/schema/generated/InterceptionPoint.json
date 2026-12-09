@@ -12,6 +12,6 @@
         "output",
         "agent_shutdown"
     ],
-    "description": "The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).",
+    "description": "The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).",
     "title": "Agent Hooks — interception point"
 }

@@ -135,8 +135,9 @@ differs from the generated text.
   constraints; reserve `@format` for formats without a native scalar.
   Optional properties use `?`; nullable values
   explicitly include `| null`. Draft objects are open (§4.5): never seal a
-  model with `...Record<never>`, and wrap enum-typed members in `Open<E>`.
-  Use `Record<unknown>` for arbitrary-member maps.
+  model with `...Record<never>`. Enum value sets stay closed; do not widen
+  an enum-typed member to `string`. Use `Record<unknown>` for
+  arbitrary-member maps.
 - A rule one member decides is a discriminated union: verdicts by
   `decision`, agent contexts by `interception_point`, approval
   resolutions by `outcome`, the declared surface by `buffered_output`.
@@ -154,8 +155,9 @@ differs from the generated text.
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
-  Every object and value set is open (§4.5). Identity hashing uses its
-  separate required-field projection, so unknown members never enter it.
+  Every object is open (§4.5); enum value sets stay closed. Identity
+  hashing uses its separate required-field projection, so unknown members
+  never enter it.
   There is no legacy TypeScript generator; 0.1 schemas remain committed and immutable.
 
 ```bash

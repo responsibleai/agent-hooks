@@ -2714,8 +2714,8 @@ public sealed class VerdictSlot
 /// (§13.1) and its interceptor bindings. The document's spec member selects
 /// its format and behavior; this file describes agent-hooks/draft. Every object is
 /// open: a loader ignores members this version does not define (§4.5), and they
-/// never enter the resolved form. Value sets are open too; §4.5 gives each
-/// unknown value its fail-safe meaning. This schema
+/// never enter the resolved form. Value sets stay closed: a value outside a
+/// member's enumeration is refused as invalid_field (§7.7.6). This schema
 /// is self-contained so a settings validator can use it alone. Rules it cannot
 /// express (knob consistency, the §3.2 floor, surface against the host's code,
 /// registered names) live in the loader (§7.7.6).

@@ -117,7 +117,7 @@
         "host_declaration_invalid": {
             "type": "boolean",
             "default": false,
-            "description": "True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, a wrong-typed member, a pattern violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load."
+            "description": "True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, an enum violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load."
         }
     },
     "required": [
@@ -632,14 +632,7 @@
             "properties": {
                 "content": {},
                 "role": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/InputRole"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/InputRole"
                 }
             },
             "required": [
@@ -1268,9 +1261,6 @@
                 },
                 {
                     "$ref": "#/$defs/DenyVerdict"
-                },
-                {
-                    "$ref": "#/$defs/UnknownVerdict"
                 }
             ],
             "description": "Verdict choices for hooks that do not support transforms."
@@ -1357,18 +1347,6 @@
             ],
             "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
         },
-        "UnknownVerdict": {
-            "type": "object",
-            "properties": {
-                "decision": {
-                    "$ref": "#/$defs/UnknownDecision"
-                }
-            },
-            "required": [
-                "decision"
-            ],
-            "description": "A verdict whose decision a later version defines. Schema-valid so it can be\ndecoded and recorded; a host treats it as host_error:verdict_invalid (§4.5)."
-        },
         "Warning": {
             "type": "object",
             "properties": {
@@ -1395,17 +1373,6 @@
                 }
             },
             "description": "Offline-verifiable evidence attached to a verdict (§14)."
-        },
-        "UnknownDecision": {
-            "type": "string",
-            "description": "A decision this version does not define (§4.5).",
-            "not": {
-                "enum": [
-                    "allow",
-                    "deny",
-                    "transform"
-                ]
-            }
         },
         "VerificationPointers": {
             "type": "object",

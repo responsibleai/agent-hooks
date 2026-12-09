@@ -44,21 +44,14 @@
         "bindings",
         "spec"
     ],
-    "description": "A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nopen: a loader ignores members this version does not define (§4.5), and they\nnever enter the resolved form. Value sets are open too; §4.5 gives each\nunknown value its fail-safe meaning. This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
+    "description": "A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nopen: a loader ignores members this version does not define (§4.5), and they\nnever enter the resolved form. Value sets stay closed: a value outside a\nmember's enumeration is refused as invalid_field (§7.7.6). This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
     "title": "Agent Hooks — host declaration document (agent-hooks/draft)",
     "$defs": {
         "Configuration": {
             "type": "object",
             "properties": {
                 "mode": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/Mode"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/Mode",
                     "default": "enforce",
                     "description": "§8."
                 },
@@ -114,14 +107,7 @@
                 "at": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
                     },
                     "minItems": 1,
                     "uniqueItems": true,
@@ -132,14 +118,7 @@
                     "description": "Per-binding bound. Default: configuration.timeouts.interceptor_ms; null is unbounded."
                 },
                 "on_error": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/OnError"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/OnError",
                     "description": "§6.3.1 failure posture for this binding: what the host does when the\ninterceptor raises, times out or returns an invalid verdict. Default:\nconfiguration.failure.on_error."
                 }
             },
@@ -200,47 +179,19 @@
             "type": "object",
             "properties": {
                 "profile": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/CompositionProfile"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/CompositionProfile",
                     "default": "sequential/first_deny"
                 },
                 "on_approval": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/OnApproval"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/OnApproval",
                     "description": "Consulted by sequential/first_deny only; refused under any other profile (§7.7.3)."
                 },
                 "on_disagreement": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/ConflictResolution"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/ConflictResolution",
                     "description": "Consulted by parallel/unanimous only."
                 },
                 "on_transform_conflict": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/ConflictResolution"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/ConflictResolution",
                     "description": "Consulted by parallel/strictest only."
                 }
             },
@@ -279,14 +230,7 @@
             "type": "object",
             "properties": {
                 "tool_seam_host_error": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/ToolSeamHostError"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/ToolSeamHostError",
                     "default": "continue",
                     "description": "§13.1. Must equal the posture the host's code implements."
                 }
@@ -327,14 +271,7 @@
             "type": "object",
             "properties": {
                 "on_error": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/OnError"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
+                    "$ref": "#/$defs/OnError",
                     "default": "deny",
                     "description": "§6.3.1. The document default every binding's on_error inherits. deny keeps\nthe §6.3 substituted deny; continue substitutes an allow carrying\nhost_warning:control_failed and records the cause in substituted_for."
                 }
@@ -370,14 +307,7 @@
                 "interception_points": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
                     },
                     "minItems": 4,
                     "maxItems": 8,
@@ -387,14 +317,7 @@
                 "capabilities": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/$defs/Capability"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "#/$defs/Capability"
                     },
                     "uniqueItems": true
                 },
@@ -416,14 +339,7 @@
                 "interception_points": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
                     },
                     "minItems": 4,
                     "maxItems": 8,
@@ -433,14 +349,7 @@
                 "capabilities": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/$defs/Capability"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "#/$defs/Capability"
                     },
                     "uniqueItems": true
                 },
@@ -543,14 +452,7 @@
                 "on_approval": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/$defs/OnApproval"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "#/$defs/OnApproval"
                     },
                     "minItems": 1,
                     "uniqueItems": true
@@ -567,14 +469,7 @@
                 "on_transform_conflict": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/$defs/ConflictResolution"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "#/$defs/ConflictResolution"
                     },
                     "minItems": 1,
                     "uniqueItems": true
@@ -587,14 +482,7 @@
                 "on_disagreement": {
                     "type": "array",
                     "items": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/$defs/ConflictResolution"
-                            },
-                            {
-                                "type": "string"
-                            }
-                        ]
+                        "$ref": "#/$defs/ConflictResolution"
                     },
                     "minItems": 1,
                     "uniqueItems": true
