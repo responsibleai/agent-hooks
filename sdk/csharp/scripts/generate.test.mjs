@@ -63,6 +63,13 @@ test("readPinnedSpecVersion reads the checked-in pin and rejects invalid values"
     "utf8",
   );
   assert.throws(() => readPinnedSpecVersion(props), /must not carry attributes/);
+
+  writeFileSync(
+    props,
+    "<Project><PropertyGroup><!-- unterminated <AgentHooksSpecVersion>draft</AgentHooksSpecVersion></PropertyGroup></Project>",
+    "utf8",
+  );
+  assert.throws(() => readPinnedSpecVersion(props), /unterminated XML comment/);
 });
 
 test("resolveCliEntry returns JS CLI entrypoints outside node_modules/.bin and runs via process.execPath with shell:false", () => {

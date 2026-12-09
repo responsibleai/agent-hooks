@@ -6,7 +6,6 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const EDITION_PATTERN = /^(draft|(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
-const XML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;
 const PIN_TAG_PATTERN = /<AgentHooksSpecVersion(\b[^>]*)>([^<]*)<\/AgentHooksSpecVersion>/g;
 
 function fail(message, exitCode = 1) {
@@ -15,11 +14,30 @@ function fail(message, exitCode = 1) {
   throw error;
 }
 
+function stripXmlComments(xml, propsPath) {
+  let out = "";
+  let pos = 0;
+  while (pos < xml.length) {
+    const start = xml.indexOf("<!--", pos);
+    if (start === -1) {
+      out += xml.slice(pos);
+      break;
+    }
+    out += xml.slice(pos, start);
+    const end = xml.indexOf("-->", start + 4);
+    if (end === -1) {
+      fail(`unterminated XML comment in '${propsPath}'`);
+    }
+    pos = end + 3;
+  }
+  return out;
+}
+
 export function readPinnedSpecVersion(propsPath) {
   if (!existsSync(propsPath)) {
     fail(`missing '${propsPath}'`);
   }
-  const uncommented = readFileSync(propsPath, "utf8").replace(XML_COMMENT_PATTERN, "");
+  const uncommented = stripXmlComments(readFileSync(propsPath, "utf8"), propsPath);
   const matches = [...uncommented.matchAll(PIN_TAG_PATTERN)];
   if (matches.length === 0) {
     fail(`missing <AgentHooksSpecVersion> in '${propsPath}'`);
