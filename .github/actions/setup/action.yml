@@ -3,6 +3,10 @@
 name: Set up Node.js workspace
 description: Install the pinned pnpm version, configure Node.js and caching, and install workspace dependencies.
 inputs:
+  install:
+    description: Install workspace dependencies (not needed for native-only packages).
+    required: false
+    default: "true"
   registry-url:
     description: Optional npm registry URL for publishing.
     required: false
@@ -17,5 +21,11 @@ runs:
         cache: pnpm
         registry-url: ${{ inputs.registry-url }}
     - run: pnpm install --frozen-lockfile
+      if: inputs.install == 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
+    - name: Run native-only scripts without installing JavaScript dependencies
+      if: inputs.install == 'false'
+      shell: bash
+      # pnpm otherwise installs automatically before run/exec.
+      run: echo "PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false" >> "$GITHUB_ENV"
