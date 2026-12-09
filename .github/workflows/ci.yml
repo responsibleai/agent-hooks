@@ -57,6 +57,8 @@ jobs:
           echo "schemas validated for $validated bundle(s)"
       - name: Test draft conformance vector schema
         run: node --test conformance/scripts/vector-schema.test.mjs
+      - name: Test C# spec-bundle generator
+        run: pnpm --dir sdk/csharp run test:scripts
       - name: Validate each released conformance suite
         run: |
           set -e

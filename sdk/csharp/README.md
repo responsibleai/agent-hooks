@@ -199,8 +199,10 @@ dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract exa
 ```
 
 `src/AgentHooks.Contracts/Generated/Draft/` is produced by `pnpm generate`
-from the specification bundle selected by `<AgentHooksSpecVersion>` in
-`sdk/csharp/Directory.Build.props` (`draft` by default, or a cut
-`spec/<MAJOR.MINOR>` bundle); never edit generated files by hand. After
-changing `<AgentHooksSpecVersion>` or `emitters/csharp/`, run `pnpm generate`
-and commit the regenerated output. CI checks drift with `git diff --exit-code`.
+(and `pnpm build`) from the specification bundle selected by
+`<AgentHooksSpecVersion>` in `sdk/csharp/Directory.Build.props` (`draft` by
+default, or a cut `spec/<MAJOR.MINOR>` bundle); never edit generated files by
+hand. After changing `<AgentHooksSpecVersion>` or `emitters/csharp/`, run
+`pnpm generate` and commit the regenerated output. CI checks drift with
+`git diff --exit-code`, and standard release packaging rebuilds cleanly via
+`dotnet pack src/AgentHooks -c Release` (without `--no-build`).

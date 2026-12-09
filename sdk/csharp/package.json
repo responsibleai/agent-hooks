@@ -2,7 +2,7 @@
   "name": "@agent-hooks/sdk-csharp",
   "private": true,
   "scripts": {
-    "build": "dotnet build",
+    "build": "node scripts/generate.mjs && dotnet build",
     "generate": "node scripts/generate.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"
   },

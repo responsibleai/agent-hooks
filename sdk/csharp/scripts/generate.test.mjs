@@ -24,10 +24,16 @@ function makeWorkspace(t, prefix) {
 }
 
 test("readPinnedSpecVersion reads the checked-in pin and rejects invalid values", (t) => {
-  assert.equal(readPinnedSpecVersion(join(REPO_ROOT, "sdk/csharp/Directory.Build.props")), "draft");
+  assert.match(
+    readPinnedSpecVersion(join(REPO_ROOT, "sdk/csharp/Directory.Build.props")),
+    /^(draft|(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/,
+  );
 
   const dir = makeWorkspace(t, "agent-hooks-pin-");
   const props = join(dir, "Directory.Build.props");
+  writeFileSync(props, "<Project><PropertyGroup><AgentHooksSpecVersion>draft</AgentHooksSpecVersion></PropertyGroup></Project>", "utf8");
+  assert.equal(readPinnedSpecVersion(props), "draft");
+
   writeFileSync(props, "<Project><PropertyGroup><AgentHooksSpecVersion>0.8</AgentHooksSpecVersion></PropertyGroup></Project>", "utf8");
   assert.equal(readPinnedSpecVersion(props), "0.8");
 
@@ -35,6 +41,28 @@ test("readPinnedSpecVersion reads the checked-in pin and rejects invalid values"
     writeFileSync(props, `<Project><PropertyGroup><AgentHooksSpecVersion>${invalid}</AgentHooksSpecVersion></PropertyGroup></Project>`, "utf8");
     assert.throws(() => readPinnedSpecVersion(props));
   }
+
+  // Commented-out tags must be ignored while duplicate or conditional tags are rejected.
+  writeFileSync(
+    props,
+    "<Project><PropertyGroup><!-- <AgentHooksSpecVersion>0.8</AgentHooksSpecVersion> --><AgentHooksSpecVersion>draft</AgentHooksSpecVersion></PropertyGroup></Project>",
+    "utf8",
+  );
+  assert.equal(readPinnedSpecVersion(props), "draft");
+
+  writeFileSync(
+    props,
+    "<Project><PropertyGroup><AgentHooksSpecVersion>0.8</AgentHooksSpecVersion><AgentHooksSpecVersion>draft</AgentHooksSpecVersion></PropertyGroup></Project>",
+    "utf8",
+  );
+  assert.throws(() => readPinnedSpecVersion(props), /multiple <AgentHooksSpecVersion>/);
+
+  writeFileSync(
+    props,
+    '<Project><PropertyGroup><AgentHooksSpecVersion Condition="true">0.8</AgentHooksSpecVersion></PropertyGroup></Project>',
+    "utf8",
+  );
+  assert.throws(() => readPinnedSpecVersion(props), /must not carry attributes/);
 });
 
 test("resolveCliEntry returns JS CLI entrypoints outside node_modules/.bin and runs via process.execPath with shell:false", () => {

@@ -6,7 +6,8 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const EDITION_PATTERN = /^(draft|(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
-const PIN_TAG_PATTERN = /<AgentHooksSpecVersion>([^<]+)<\/AgentHooksSpecVersion>/;
+const XML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;
+const PIN_TAG_PATTERN = /<AgentHooksSpecVersion(\b[^>]*)>([^<]*)<\/AgentHooksSpecVersion>/g;
 
 function fail(message, exitCode = 1) {
   const error = new Error(message);
@@ -18,12 +19,18 @@ export function readPinnedSpecVersion(propsPath) {
   if (!existsSync(propsPath)) {
     fail(`missing '${propsPath}'`);
   }
-  const text = readFileSync(propsPath, "utf8");
-  const match = text.match(PIN_TAG_PATTERN);
-  if (!match) {
+  const uncommented = readFileSync(propsPath, "utf8").replace(XML_COMMENT_PATTERN, "");
+  const matches = [...uncommented.matchAll(PIN_TAG_PATTERN)];
+  if (matches.length === 0) {
     fail(`missing <AgentHooksSpecVersion> in '${propsPath}'`);
   }
-  const edition = match[1].trim();
+  if (matches.length > 1) {
+    fail(`multiple <AgentHooksSpecVersion> elements found in '${propsPath}'; expected exactly one`);
+  }
+  if (matches[0][1].trim().length > 0) {
+    fail(`<AgentHooksSpecVersion> in '${propsPath}' must not carry attributes (found '${matches[0][1].trim()}')`);
+  }
+  const edition = matches[0][2].trim();
   if (!EDITION_PATTERN.test(edition)) {
     fail(`invalid <AgentHooksSpecVersion> '${edition}' in '${propsPath}'; expected 'draft' or MAJOR.MINOR`);
   }
