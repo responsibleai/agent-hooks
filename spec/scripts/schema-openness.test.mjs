@@ -67,11 +67,7 @@ test("unknown members validate everywhere: requests, responses, verdicts, approv
   expectValidity("InterceptionRecord", { ...record, telemetry: { sampled: true } }, true);
 });
 
-test("unknown values validate; the spec, not the schema, gives them their fail-safe meaning", async () => {
-  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, true);
-  const resolution = await example("ApprovalResolution", "approve-allow");
-  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, true);
-
+test("unknown values in open value sets validate; the spec gives them their fail-safe meaning", async () => {
   const declaration = await example("HostDeclaration", "document-policy");
   declaration.configuration.mode = "audit";
   declaration.configuration.failure = { on_error: "retry" };
@@ -83,7 +79,14 @@ test("unknown values validate; the spec, not the schema, gives them their fail-s
   const input = await example("AgentContext", "input");
   input.input.role = "administrator";
   expectValidity("InputRequest", input, true);
-  expectValidity("AgentContext", { ...input, interception_point: "custom_hook" }, true);
+});
+
+test("variant-selecting discriminators stay closed; unknown values fail validation (§4.5)", async () => {
+  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, false);
+  const resolution = await example("ApprovalResolution", "approve-allow");
+  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, false);
+  const input = await example("AgentContext", "input");
+  expectValidity("AgentContext", { ...input, interception_point: "custom_hook" }, false);
 });
 
 test("openness never relaxes known members, discriminators or namespace syntax", async () => {

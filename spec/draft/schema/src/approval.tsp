@@ -66,16 +66,6 @@ model UnresolvedResolution {
   outcome: Outcome.Unresolved;
 }
 
-/** An outcome this version does not define (§4.5). */
-@extension("not", #{ `enum`: #["approve", "reject", "unresolved"] })
-scalar UnknownOutcome extends string;
-
-/** A resolution with an outcome a later version defines; the deny stands (§4.5). */
-model UnknownResolution {
-  ...ResolutionBase;
-  outcome: UnknownOutcome;
-}
-
 /** What the resolver returns (§9). */
 @jsonSchema
 @summary("Agent Hooks approval resolution")
@@ -83,5 +73,4 @@ union ApprovalResolution {
   ApproveResolution,
   RejectResolution,
   UnresolvedResolution,
-  UnknownResolution,
 }

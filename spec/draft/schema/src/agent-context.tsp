@@ -212,17 +212,6 @@ model AgentShutdownContext {
   summary: Summary;
 }
 
-/** An interception point this version does not define (§4.5). */
-@extension("not", #{ `enum`: #["agent_startup", "input", "pre_model_call", "post_model_call", "pre_tool_call", "post_tool_call", "output", "agent_shutdown"] })
-scalar UnknownInterceptionPoint extends string;
-
-/** A request at an interception point a later version defines (§4.5). */
-model UnknownPointContext {
-  ...ContextMetadata;
-  interception_point: UnknownInterceptionPoint;
-  extensions?: Extensions;
-}
-
 /**
  * Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).
  * Each variant requires its discriminator and own hook payload, with shared
@@ -239,7 +228,6 @@ union AgentContext {
   PostToolCallContext,
   OutputContext,
   AgentShutdownContext,
-  UnknownPointContext,
 }
 
 /** Candidate request at agent_startup; unknown members are ignored (§4.5). */

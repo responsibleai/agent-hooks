@@ -298,8 +298,7 @@ public sealed partial class HookEmitter
         if (outcome is not ("approve" or "reject" or "unresolved") || (outcome == "unresolved") == resolution.ContainsKey("verdict"))
             return Fail(HostErrors.ApprovalResolverFailed, "the resolution outcome and verdict disagree (see spec §9)");
         if (outcome == "unresolved") return Fail(HostErrors.ApprovalUnresolved);
-        if (!Schemas.IsValid(resolution, "ApprovalResolution") || resolution["verdict"] is not JsonObject resolved
-            || !Verdicts.HasKnownDecision(resolved))
+        if (!Schemas.IsValid(resolution, "ApprovalResolution") || resolution["verdict"] is not JsonObject resolved)
             return Fail(HostErrors.VerdictInvalid, "the resolution does not satisfy the approval resolution schema (see spec §9)");
         try
         {

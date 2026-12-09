@@ -460,7 +460,7 @@ does not enforce them.
 [Pure Specification]
 
 Every object this specification defines is **open**, and every value set it
-defines is **open**. A sender that implements a later revision may add members
+defines is **open** except the three members that select a variant (below). A sender that implements a later revision may add members
 and values; a receiver that implements an earlier one keeps working. This is the
 same forward-compatibility model as MCP and most JSON wire protocols. It is a
 deliberate choice over closed shapes; see P-333 for the alternatives considered.
@@ -475,8 +475,7 @@ ignored exactly like an unknown `trace` member. Ignoring is the whole receiving
 requirement; an SDK need not round-trip unknown members losslessly.
 
 **Unknown values.** Where a member's value set is listed by this specification
-(a decision, an interception point, a mode, a profile, a capability, a reason
-code, a role), a receiver MUST accept a string outside the list without
+(a mode, a profile, a capability, a reason code, a role), a receiver MUST accept a string outside the list without
 rejecting the document, and MUST give it the fail-safe meaning in the table
 below. A value that controls what the host does never falls back to a more
 permissive behaviour. Senders MUST still emit only the values defined by the
@@ -485,15 +484,30 @@ version they speak: a host MUST NOT emit an undefined `interception_point`
 
 | Location of the unknown value | Fail-safe meaning |
 | --- | --- |
-| `verdict.decision` in a response (§5.1) or an approval resolution (§9) | Treated as `deny` with `host_error:verdict_invalid` (§6.3); `on_error` (§6.3.1) applies as to any invalid verdict. |
-| Approval resolution `outcome` (§9) | Treated as a failed consultation, `host_error:approval_resolver_failed`; the deny stands. |
 | `failure.on_error` or a binding's `on_error` (§6.3.1, §7.7.5) | `deny`. |
 | `mode` (§8) | `enforce`. |
 | `on_approval` (§7.2) | `stop`. |
 | `on_disagreement`, `on_transform_conflict` (§7.2) | `deny`. |
 | `composition.profile`, `posture.tool_seam_host_error`, a `surface` interception point or capability, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
-| `interception_point` of a request an interceptor receives | The interceptor MUST NOT return `allow` or `transform` for a point it does not implement; it returns `deny` or fails, which the host handles per §6.3. |
 | Descriptive values: message `role`, `input.role`, `summary.reason`, `response.finish_reason`, record members such as `resolved_by`, `substituted_for` or a §11 reason the reader does not know | Ignored or displayed verbatim; no control effect. |
+
+**Variant-selecting members.** `verdict.decision` (§5.1), approval resolution
+`outcome` (§9) and request `interception_point` (§3) each select which shape the
+rest of the object takes. Their value sets are closed: the schemas define no
+catch-all variant, and a document carrying an undefined value fails validation.
+The members of each variant are still open. A closed selector is not a
+compatibility break, because every path that can meet an undefined value
+already has a fail-safe outcome:
+
+| Undefined selector value | Result |
+| --- | --- |
+| `verdict.decision` in a response (§5.1) or in an approval resolution's verdict (§9) | The verdict is invalid: `deny` with `host_error:verdict_invalid` (§6.3); `on_error` (§6.3.1) applies as to any invalid verdict. |
+| Approval resolution `outcome` (§9) | The resolution is invalid: a failed consultation, `host_error:approval_resolver_failed`; the deny stands. |
+| Request `interception_point` | Never received by an older interceptor: a host sends a request only for a point the interceptor is bound to (§7.7.5), and a binding to an undefined point is refused at load (§7.7.6). |
+
+A later revision adds a decision, outcome or point as a new variant; that is
+purely additive, and the version boundary below keeps it from reaching a peer
+that does not define it.
 
 **Transforms.** A `transform` replaces a whole member (§5.1.2.4). Interceptor
 SDKs SHOULD preserve unknown members when they re-serialize a transform's

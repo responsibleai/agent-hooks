@@ -13,7 +13,9 @@ The draft contract closes every object (`additionalProperties`/
 `unevaluatedProperties: false`) and every value set (closed `enum`s). As a
 result, a sender one revision ahead of its receiver produces documents the
 receiver rejects outright. This proposal opens **every** draft object and
-**every** draft value set. It adopts the MCP-style rule that receivers MUST
+every draft value set except the three variant selectors (`decision`,
+`outcome`, `interception_point`), which stay closed without breaking
+additive change. It adopts the MCP-style rule that receivers MUST
 ignore unknown members. Wherever a value set controls host behaviour, the spec
 gives an explicit fail-safe meaning for unknown values, so no unknown value
 falls back to a more permissive behaviour.
@@ -93,23 +95,35 @@ semantics, however it is named or nested. An unknown `scope` or `conditions`
 inside an `allow` is ignored. Ignoring is the whole receiving requirement:
 SDKs need not round-trip unknown members losslessly.
 
-**Unknown values.** Every listed value set is open. A receiver MUST accept an
-unlisted string without rejecting the document, and MUST apply this fail-safe
-meaning:
+**Unknown values.** Every listed value set other than a variant selector is
+open. A receiver MUST accept an unlisted string without rejecting the
+document, and MUST apply this fail-safe meaning:
 
 | Location of the unknown value | Fail-safe meaning |
 | --- | --- |
-| `verdict.decision` (response or approval resolution) | `deny` with `host_error:verdict_invalid`; `on_error` applies |
-| Approval `outcome` | `host_error:approval_resolver_failed`; the deny stands |
 | `on_error` (failure block or binding) | `deny` |
 | `mode` | `enforce` |
 | `on_approval` | `stop` |
 | `on_disagreement`, `on_transform_conflict` | `deny` |
 | `composition.profile`, `posture.tool_seam_host_error`, surface point or capability, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
-| `interception_point` received by an interceptor | MUST NOT return `allow`/`transform`; deny or fail |
 | Descriptive values (`role`, `summary.reason`, `finish_reason`, record reasons, `resolved_by`, …) | Ignored or displayed verbatim |
 
 Senders MUST still emit only values defined by the version they speak.
+
+**Variant selectors stay closed.** `verdict.decision`, approval `outcome` and
+request `interception_point` choose which shape the rest of the object takes.
+The schemas keep them closed and define no catch-all variant; the members of
+each variant are still open. An undefined selector value fails validation,
+and that is already the fail-safe result:
+
+| Undefined selector value | Result |
+| --- | --- |
+| `verdict.decision` (response or approval resolution's verdict) | Invalid verdict: `deny` with `host_error:verdict_invalid`; `on_error` applies |
+| Approval `outcome` | Invalid resolution: `host_error:approval_resolver_failed`; the deny stands |
+| Request `interception_point` | Never reaches an older interceptor: hosts send only points an interceptor is bound to, and binding an undefined point is refused at load |
+
+A later revision adds a decision, outcome or point as a new variant. That is
+purely additive and needs no catch-all arm in today's schema.
 
 **Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
 SDKs SHOULD preserve unknown members when they re-serialize a replacement. A
@@ -151,10 +165,11 @@ form (§7.7.3) contains only known members.
   `HostDeclaration` tree, `InterceptionRecord`).
 - A new `alias Open<T> = T | string;` in `common.tsp`. Enum-typed members
   are declared as `Open<E>`, so the generated schemas use `anyOf: [enum, string]`.
-- Discriminated unions gain explicit `Unknown*` arms (`UnknownVerdict`,
-  `UnknownResolution`, `UnknownPointContext`). These validate an unknown
-  discriminator value while known values still select, and are validated
-  against, their typed arm.
+- Discriminated unions (`AgentContext`, verdicts, `ApprovalResolution`) are
+  unchanged apart from opening each variant's members. Their discriminators
+  are not wrapped in `Open<E>` and there are no catch-all `Unknown*` arms, so
+  an undefined `decision`, `outcome` or `interception_point` fails
+  validation.
 - `DeclarationErrorCode.UnknownField` is removed.
 - Generated JSON Schemas and C# contracts are regenerated with
   `pnpm generate`. `spec/draft/schema/README.md` and `CONTRIBUTING.md` now
@@ -208,6 +223,30 @@ profile values. There are two variants:
 | B2 lets senders choose: advisory additions interoperate and restricting ones fail closed. | B2 adds a protocol mechanism (and conformance surface) with no demonstrated current need; senders must remember to mark fields critical, and a forgotten entry has Option A's failure mode. |
 | | Fail-closed on an old host still means denials in production during rollouts; it is safe, but it is an outage. |
 
+#### Variant selectors: closed, or open via catch-all or if/then
+
+Option A opens value sets, but leaves the three variant selectors closed. Two
+ways to open them were considered and not adopted:
+
+- **Named catch-all arms** (`UnknownVerdict`, `UnknownResolution`,
+  `UnknownPointContext`, each with a `not: {enum: [...]}` discriminator).
+  These make unknown selectors schema-valid, but they add types to the
+  contract that exist only to describe values the spec does not define, and
+  every SDK and emitter must model them.
+- **if/then per known value.** Encode each union as a set of
+  `if: {properties: {decision: {const: "allow"}}} then: {$ref: AllowVerdict}`
+  clauses instead of `anyOf`. An unknown discriminator matches no `if` and
+  validates with no named Unknown type. It needs an emitter change, gives
+  weaker validation errors, and is harder for code generators to map to
+  typed unions.
+
+Neither is needed for compatibility. Every path that can meet an undefined
+selector already fails safe: an unknown decision or outcome is an invalid
+verdict or resolution (deny, or the deny stands) whether the schema rejects
+it or a §4.5 table handles it, and a host never sends an interceptor a point
+it did not bind. Adding a variant later is additive. Closed selectors also
+keep generated unions simple.
+
 ### Recommendation
 
 Option A. The draft's dominant failure mode is hard interop breakage
@@ -251,7 +290,8 @@ negotiation.
 ## Security and privacy
 
 - **Unknown control values never broaden permissions.** An unknown decision
-  is denied, and so is an unknown `on_error`. An unknown mode is enforced. An
+  fails validation and is denied as `verdict_invalid`, and an unknown
+  `on_error` denies. An unknown mode is enforced. An
   unknown surface point or profile refuses the declaration.
 - **Unknown members never acquire control semantics.** The residual risk is
   the one stated under Option A: a newer restricting member is ignored by an
@@ -273,7 +313,8 @@ The change applies to the draft only. Classified under
 
 - **Wire:** every document valid before remains valid, with the same
   meaning. Some previously invalid documents (unknown members or values)
-  are now valid and either ignored or fail-safe. This changes observable
+  are now valid and either ignored or fail-safe. Undefined variant
+  selectors remain invalid, as before. This changes observable
   behaviour for those inputs: for example, a response with an unknown
   envelope member now applies its verdict instead of `verdict_invalid`.
 - **Declaration contract:** `declaration_error:unknown_field` is removed.
@@ -286,9 +327,9 @@ The change applies to the draft only. Classified under
 - **C# (in this PR, minimal):**
   - The emitter generates open models with an extension-data bag and maps
     `Open<E>` to the closed C# enum.
-  - Union discriminators exclude the `Unknown*` arms.
-  - `Verdicts.Gate` and approval resolution reject unknown decisions as
-    `verdict_invalid`/`approval_resolver_failed`.
+  - Union discriminators are unchanged; an undefined `decision` or
+    `outcome` fails schema validation and is handled as `verdict_invalid`/
+    `approval_resolver_failed` by the existing paths.
   - The declaration loader drops the `unknown_field` step and applies the
     §4.5 fallbacks.
   - **Gap:** typed C# enums stay closed, so typed decoding of an unknown
@@ -316,7 +357,7 @@ Rewritten and added draft vectors (`conformance/draft/vectors/`):
 | AH-CTK-135 `-declaration-legacy-surface-member-ignored` | Loads |
 | AH-CTK-157 `-declaration-unknown-on-error-denies` | Binding `on_error: "ignore"` → deny on failure |
 | AH-CTK-172 `-response-unknown-member-ignored` | `allow` stands; run completes |
-| AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` → deny, `verdict_invalid`, tool not invoked |
+| AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` (`return_invalid`: fails schema validation) → deny, `verdict_invalid`, tool not invoked |
 
 AH-CTK-171 (cross-hook transform) and AH-CTK-184 (invalid `extensions`
 namespace) are unchanged: they still fail for structural reasons that
@@ -325,8 +366,9 @@ openness does not affect.
 Other evidence:
 
 - `spec/scripts/schema-openness.test.mjs`: unknown members validate on every
-  object; unknown values validate in every value set; known member types,
-  discriminators and the `extensions` namespace are still enforced.
+  object; unknown values validate in every open value set; undefined
+  `decision`, `outcome` and `interception_point` values are rejected; known
+  member types and the `extensions` namespace are still enforced.
 - `conformance/scripts/vector-schema.test.mjs`: unmarked unknown members are
   now valid responses.
 

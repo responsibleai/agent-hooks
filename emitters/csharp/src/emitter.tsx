@@ -127,8 +127,8 @@ function contracts(program: Program) {
       }
       if (type.indexer) visit(type.indexer.value, `${name}Value`);
     } else if (type.kind === "Union") {
-      for (const [index, variant] of unionInfo(type).models.entries()) {
-        visit(variant, `${baseName}Variant${index + 1}`);
+      for (const [index, variant] of [...type.variants.values()].entries()) {
+        visit(variant.type, `${baseName}Variant${index + 1}`);
       }
     }
   }
@@ -167,23 +167,17 @@ function contracts(program: Program) {
 }
 
 function unionInfo(type: Union) {
-  const arms = [...type.variants.values()].map((variant) => unwrap(variant.type));
-  if (!arms.every((variant): variant is Model => variant.kind === "Model")) {
+  const models = [...type.variants.values()].map((variant) => unwrap(variant.type));
+  if (!models.every((variant): variant is Model => variant.kind === "Model")) {
     throw new Error(`Unsupported non-model union: ${type.name}`);
   }
-  // An `Unknown*` arm (§4.5) carries the discriminator as an open string, not
-  // a literal. C# has no contract for it, so its converter rejects the value.
-  for (const name of arms[0].properties.keys()) {
-    const properties = arms.map((model) => model.properties.get(name));
-    if (properties.some((property) => !property)) continue;
-    const models = arms.filter((_, index) => literal(properties[index]!.type) !== undefined);
-    const values = models.map((model) => literal(model.properties.get(name)!.type));
-    const unknownArms = arms.length - models.length;
-    if (new Set(values).size === models.length && (unknownArms === 0 || models.length > 1)) {
-      return { type, models, discriminator: name };
-    }
-  }
-  throw new Error(`No unique literal discriminator for union ${type.name}`);
+  const discriminator = [...models[0].properties.keys()].find((name) => {
+    const properties = models.map((model) => model.properties.get(name));
+    const values = properties.map((property) => property && literal(property.type));
+    return values.every((value) => value !== undefined) && new Set(values).size === models.length;
+  });
+  if (!discriminator) throw new Error(`No unique literal discriminator for union ${type.name}`);
+  return { type, models, discriminator };
 }
 
 function escapeXmlDoc(text: string): string {

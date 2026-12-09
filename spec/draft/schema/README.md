@@ -77,9 +77,9 @@ domain), `float64` for fractional fields,
 `JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
 JSON. Do not seal models with `...Record<never>`: every draft object is open
 (§4.5). Wrap an enum-typed member in `Open<E>` (`E | string`) so unknown values
-validate; a union discriminated by an open value set carries an `Unknown*` arm
-whose discriminator is `not` one of the known values. The spec gives each
-unknown value its fail-safe meaning.
+validate; the spec gives each unknown value its fail-safe meaning. Do not wrap
+a union's discriminator (`decision`, `outcome`, `interception_point`) and do not
+add catch-all union arms: variant selectors stay closed (§4.5).
 Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
 validators do not insert defaults unless configured to do so. `@extension`
 expresses conditional `allOf` and extension-key `propertyNames` rules that

@@ -10,9 +10,6 @@
         },
         {
             "$ref": "#/$defs/UnresolvedResolution"
-        },
-        {
-            "$ref": "#/$defs/UnknownResolution"
         }
     ],
     "description": "What the resolver returns (§9).",
@@ -101,30 +98,6 @@
             ],
             "description": "unresolved: no decision; the deny stands and no verdict is carried."
         },
-        "UnknownResolution": {
-            "type": "object",
-            "properties": {
-                "context_identity": {
-                    "anyOf": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "null"
-                        }
-                    ],
-                    "description": "MUST equal the request's context_identity byte for byte (echo rule, §9);\nnull echoes as null."
-                },
-                "outcome": {
-                    "$ref": "#/$defs/UnknownOutcome"
-                }
-            },
-            "required": [
-                "context_identity",
-                "outcome"
-            ],
-            "description": "A resolution with an outcome a later version defines; the deny stands (§4.5)."
-        },
         "AllowVerdict": {
             "type": "object",
             "properties": {
@@ -206,17 +179,6 @@
                 "decision"
             ],
             "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
-        },
-        "UnknownOutcome": {
-            "type": "string",
-            "description": "An outcome this version does not define (§4.5).",
-            "not": {
-                "enum": [
-                    "approve",
-                    "reject",
-                    "unresolved"
-                ]
-            }
         },
         "Warning": {
             "type": "object",
