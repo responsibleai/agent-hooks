@@ -57,7 +57,13 @@
     "sequence_strict": false,
     "interceptions": [
       {
+        "interception_point": "agent_startup"
+      },
+      {
         "interception_point": "input"
+      },
+      {
+        "interception_point": "agent_shutdown"
       }
     ],
     "interceptions_absent": [
@@ -69,11 +75,23 @@
     ],
     "records": [
       {
+        "interception_point": "agent_startup",
+        "assert": {
+          "mode": "enforce"
+        }
+      },
+      {
         "interception_point": "input",
         "assert": {
           "mode": "enforce",
           "verdict.decision": "deny",
           "verdict.reason": "ctk:input_blocked"
+        }
+      },
+      {
+        "interception_point": "agent_shutdown",
+        "assert": {
+          "mode": "enforce"
         }
       }
     ],
