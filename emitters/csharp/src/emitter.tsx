@@ -89,13 +89,19 @@ function openEnumMember(program: Program, type: Type): { enum: Enum; name: strin
 }
 
 /**
- * Descriptive request values that typed hooks must receive even when a newer
- * host sends a value this version does not define. A closed enum would fail
- * typed deserialization and turn the hook into an interceptor error, which
- * `on_error: continue` would replace with an allow. These generate
- * string-backed types that keep the exact wire string instead.
+ * Descriptive value sets (§4.5) that typed hooks and record readers must accept
+ * even when a newer host emits a value this version does not define. A closed
+ * enum would fail typed deserialization, turning a hook into an interceptor
+ * error (which `on_error: continue` would replace with an allow) or breaking
+ * typed interception-record consumers. These generate string-backed types that
+ * keep the exact wire string instead.
  */
-const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set(["InputRole", "SummaryReason"]);
+const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set([
+  "InputRole",
+  "SummaryReason",
+  "SubstitutedFor",
+  "ResolvedBy",
+]);
 
 function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
@@ -372,9 +378,10 @@ function ModelContract(props: { type: Model; name: string; unions: UnionContract
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
   // Every object is open (§4.5): unknown members are captured in an
   // extension-data bag so they are ignored on read and re-emitted on write.
-  // Alloy supplies dictionaries and extension data, which the C# framework
-  // does not yet expose.
-  const dictionary = props.type.properties.size === 0;
+  // Only map models with an explicit indexer (`Record<T>`) inherit Dictionary;
+  // empty open models (such as ApprovalPresence and RunAllSupport) stay plain
+  // classes so adding a property later is non-breaking.
+  const dictionary = props.type.properties.size === 0 && Boolean(props.type.indexer);
   return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
@@ -383,7 +390,7 @@ function ModelContract(props: { type: Model; name: string; unions: UnionContract
       {(property) => <ef.Property type={property} jsonAttributes />}
     </For>
     {!dictionary && <>
-      <hbr /><hbr />
+      {props.type.properties.size > 0 && <><hbr /><hbr /></>}
       <cs.Property public name="AdditionalProperties" type="Dictionary<string, JsonElement>"
         get set initializer="new()" attributes={[<cs.Attribute name="JsonExtensionData" />]}
         doc={<cs.DocSummary>Unmapped JSON extension members captured during deserialization and re-emitted on serialization.</cs.DocSummary>} />

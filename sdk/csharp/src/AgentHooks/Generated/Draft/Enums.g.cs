@@ -934,11 +934,48 @@ internal sealed class ConflictResolutionJsonConverter : StringEnumJsonConverter<
 /// The host_error reasons a continue posture may substitute for (§6.3.1).
 /// </summary>
 [JsonConverter(typeof(SubstitutedForJsonConverter))]
-public enum SubstitutedFor
+public readonly struct SubstitutedFor : IEquatable<SubstitutedFor>
 {
-    InterceptorFailed,
-    InterceptorTimeout,
-    VerdictInvalid
+    private readonly string? _value;
+
+    /// <summary>The <c>host_error:interceptor_failed</c> wire value.</summary>
+    public static SubstitutedFor InterceptorFailed { get; } = new("host_error:interceptor_failed");
+
+    /// <summary>The <c>host_error:interceptor_timeout</c> wire value.</summary>
+    public static SubstitutedFor InterceptorTimeout { get; } = new("host_error:interceptor_timeout");
+
+    /// <summary>The <c>host_error:verdict_invalid</c> wire value.</summary>
+    public static SubstitutedFor VerdictInvalid { get; } = new("host_error:verdict_invalid");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public SubstitutedFor(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized SubstitutedFor.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "host_error:interceptor_failed" or "host_error:interceptor_timeout" or "host_error:verdict_invalid";
+
+    /// <inheritdoc />
+    public bool Equals(SubstitutedFor other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SubstitutedFor other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(SubstitutedFor left, SubstitutedFor right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(SubstitutedFor left, SubstitutedFor right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -946,67 +983,66 @@ public enum SubstitutedFor
 /// </summary>
 public static class SubstitutedForExtensions
 {
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="SubstitutedFor" /> value.</exception>
-    public static string ToWire(this SubstitutedFor value) =>
-        value switch
-        {
-            SubstitutedFor.InterceptorFailed => "host_error:interceptor_failed",
-            SubstitutedFor.InterceptorTimeout => "host_error:interceptor_timeout",
-            SubstitutedFor.VerdictInvalid => "host_error:verdict_invalid",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="SubstitutedFor" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="SubstitutedFor" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out SubstitutedFor value)
-    {
-        SubstitutedFor? parsed = wire switch
-        {
-            "host_error:interceptor_failed" => SubstitutedFor.InterceptorFailed,
-            "host_error:interceptor_timeout" => SubstitutedFor.InterceptorTimeout,
-            "host_error:verdict_invalid" => SubstitutedFor.VerdictInvalid,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this SubstitutedFor value) => value.Value;
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="SubstitutedFor" /> values using their specification wire strings.
+/// JSON converter that reads any JSON string as <see cref="SubstitutedFor" /> and writes its exact wire string.
 /// </summary>
-internal sealed class SubstitutedForJsonConverter : StringEnumJsonConverter<SubstitutedFor>
+internal sealed class SubstitutedForJsonConverter : ExtensibleStringJsonConverter<SubstitutedFor>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="SubstitutedForJsonConverter" /> class.
     /// </summary>
-    public SubstitutedForJsonConverter() : base(
-        SubstitutedForExtensions.ToWire,
-        SubstitutedForExtensions.TryParseWire
-    ) {}
+    public SubstitutedForJsonConverter() : base(static wire => new SubstitutedFor(wire), static value => value.Value) {}
 }
 
 /// <summary>
 /// Consultation outcomes a record names (§7.6).
 /// </summary>
 [JsonConverter(typeof(ResolvedByJsonConverter))]
-public enum ResolvedBy
+public readonly struct ResolvedBy : IEquatable<ResolvedBy>
 {
-    Approval,
-    Rejection
+    private readonly string? _value;
+
+    /// <summary>The <c>approval</c> wire value.</summary>
+    public static ResolvedBy Approval { get; } = new("approval");
+
+    /// <summary>The <c>rejection</c> wire value.</summary>
+    public static ResolvedBy Rejection { get; } = new("rejection");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public ResolvedBy(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized ResolvedBy.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "approval" or "rejection";
+
+    /// <inheritdoc />
+    public bool Equals(ResolvedBy other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is ResolvedBy other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(ResolvedBy left, ResolvedBy right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(ResolvedBy left, ResolvedBy right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -1014,52 +1050,21 @@ public enum ResolvedBy
 /// </summary>
 public static class ResolvedByExtensions
 {
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="ResolvedBy" /> value.</exception>
-    public static string ToWire(this ResolvedBy value) =>
-        value switch
-        {
-            ResolvedBy.Approval => "approval",
-            ResolvedBy.Rejection => "rejection",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="ResolvedBy" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="ResolvedBy" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out ResolvedBy value)
-    {
-        ResolvedBy? parsed = wire switch
-        {
-            "approval" => ResolvedBy.Approval,
-            "rejection" => ResolvedBy.Rejection,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this ResolvedBy value) => value.Value;
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="ResolvedBy" /> values using their specification wire strings.
+/// JSON converter that reads any JSON string as <see cref="ResolvedBy" /> and writes its exact wire string.
 /// </summary>
-internal sealed class ResolvedByJsonConverter : StringEnumJsonConverter<ResolvedBy>
+internal sealed class ResolvedByJsonConverter : ExtensibleStringJsonConverter<ResolvedBy>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ResolvedByJsonConverter" /> class.
     /// </summary>
-    public ResolvedByJsonConverter() : base(ResolvedByExtensions.ToWire, ResolvedByExtensions.TryParseWire) {}
+    public ResolvedByJsonConverter() : base(static wire => new ResolvedBy(wire), static value => value.Value) {}
 }
 
 /// <summary>
