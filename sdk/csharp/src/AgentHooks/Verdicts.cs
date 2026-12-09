@@ -108,22 +108,46 @@ internal static class Verdicts
         return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 
-    /// <summary>The §10.3 record projection: messages truncated, approval presence only, transform body dropped.</summary>
+    /// <summary>
+    /// The §10.3 record projection, built from defined members only: messages truncated, approval presence only,
+    /// transform body and every unknown member (§4.5) dropped, so nothing undefined reaches the payload-free record.
+    /// </summary>
     internal static JsonObject Project(JsonObject verdict)
     {
-        var projected = (JsonObject)verdict.DeepClone();
-        projected.Remove("transform");
-        if (projected["approval"] is not null) projected["approval"] = new JsonObject();
-        Truncate(projected);
-        foreach (var warning in projected["warnings"] as JsonArray ?? [])
-            if (warning is JsonObject w) Truncate(w);
+        var projected = new JsonObject();
+        foreach (var (key, value) in verdict)
+        {
+            switch (key)
+            {
+                case "decision" or "reason" or "result_labels":
+                    projected[key] = value?.DeepClone();
+                    break;
+                case "message":
+                    projected[key] = Truncated(value);
+                    break;
+                case "approval" when value is not null:
+                    projected[key] = new JsonObject();
+                    break;
+                case "warnings" when value is JsonArray warnings:
+                    projected[key] = new JsonArray(warnings.Select(w => w is JsonObject warning ? Pick(warning, "reason", "message") : w?.DeepClone()).ToArray());
+                    break;
+                case "evidence" when value is JsonObject evidence:
+                    projected[key] = Pick(evidence, "artefact", "verification_pointers");
+                    break;
+            }
+        }
         return projected;
 
-        static void Truncate(JsonObject target)
+        static JsonNode Pick(JsonObject source, params string[] members)
         {
-            if (target["message"] is JsonValue m && m.TryGetValue(out string? message))
-                target["message"] = JsonCanonicalizer.Truncate(message);
+            var picked = new JsonObject();
+            foreach (var (key, value) in source)
+                if (members.Contains(key)) picked[key] = key == "message" ? Truncated(value) : value?.DeepClone();
+            return picked;
         }
+
+        static JsonNode? Truncated(JsonNode? value) =>
+            value is JsonValue m && m.TryGetValue(out string? message) ? JsonCanonicalizer.Truncate(message) : value?.DeepClone();
     }
 
     /// <summary>The verdict slot recorded for interceptor <paramref name="index"/> (§10.3).</summary>

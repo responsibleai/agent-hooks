@@ -177,6 +177,33 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task RecordsCarryOnlyDefinedVerdictMembers()
+    {
+        var records = new List<Draft.InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "deny",
+                    ["reason"] = "r",
+                    ["private_payload"] = "secret",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["private_payload"] = "secret" }),
+                    ["evidence"] = new JsonObject { ["artefact"] = "sha256:00", ["private_payload"] = "secret" },
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        var recorded = HookSerializer.Serialize(Assert.Single(records))["verdict"]!.ToJsonString();
+        Assert.DoesNotContain("secret", recorded, StringComparison.Ordinal);
+        Assert.Contains("sha256:00", recorded, StringComparison.Ordinal);
+        Assert.Equal("w", Assert.Single(result.Record.Verdict.Warnings!).Reason);
+    }
+
+    [Fact]
     public void HostFailuresAreRecordedWithoutIdentities()
     {
         var record = HookEmitter.CreateBuilder().Build()
