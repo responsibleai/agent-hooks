@@ -18,7 +18,7 @@ enum InputRole {
 /** Conditional payload of input (§4.2). */
 model Input {
   content: unknown;
-  role: InputRole;
+  role: Open<InputRole>;
 }
 
 /** Conditional payload of pre_model_call and post_model_call (§4.2). */
@@ -99,10 +99,9 @@ enum SummaryReason {
   Cancelled: "cancelled",
 }
 
-/** Descriptive shutdown telemetry; unknown members have no control semantics (§4.5). */
+/** Conditional payload of agent_shutdown (§4.2). */
 model Summary {
-  ...Record<unknown>;
-  reason: SummaryReason;
+  reason: Open<SummaryReason>;
 
   @minValue(0)
   tool_calls?: safeint;
@@ -213,6 +212,17 @@ model AgentShutdownContext {
   summary: Summary;
 }
 
+/** An interception point this version does not define (§4.5). */
+@extension("not", #{ `enum`: #["agent_startup", "input", "pre_model_call", "post_model_call", "pre_tool_call", "post_tool_call", "output", "agent_shutdown"] })
+scalar UnknownInterceptionPoint extends string;
+
+/** A request at an interception point a later version defines (§4.5). */
+model UnknownPointContext {
+  ...ContextMetadata;
+  interception_point: UnknownInterceptionPoint;
+  extensions?: Extensions;
+}
+
 /**
  * Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).
  * Each variant requires its discriminator and own hook payload, with shared
@@ -229,94 +239,59 @@ union AgentContext {
   PostToolCallContext,
   OutputContext,
   AgentShutdownContext,
+  UnknownPointContext,
 }
 
-/** Candidate request at agent_startup, with a closed required payload. */
+/** Candidate request at agent_startup; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks agent_startup request")
 model AgentStartupRequest {
-  ...OmitProperties<AgentStartupContext, "agent_init">;
-  agent_init: {
-    ...AgentInit;
-    ...Record<never>;
-  };
+  ...AgentStartupContext;
 }
 
-/** Candidate request at input, with a closed required payload. */
+/** Candidate request at input; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks input request")
 model InputRequest {
-  ...OmitProperties<InputContext, "input">;
-  input: {
-    ...Input;
-    ...Record<never>;
-  };
+  ...InputContext;
 }
 
-/** Candidate request at pre_model_call, with a closed required model payload. */
+/** Candidate request at pre_model_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks pre_model_call request")
 model PreModelCallRequest {
-  ...OmitProperties<PreModelCallContext, "model">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
+  ...PreModelCallContext;
 }
 
-/** Candidate request at post_model_call, with closed required object payloads. */
+/** Candidate request at post_model_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks post_model_call request")
 model PostModelCallRequest {
-  ...OmitProperties<PostModelCallContext, "model" | "response">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
-  response: {
-    ...Response;
-    ...Record<never>;
-  };
+  ...PostModelCallContext;
 }
 
-/** Candidate request at pre_tool_call, with a closed required payload. */
+/** Candidate request at pre_tool_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks pre_tool_call request")
 model PreToolCallRequest {
-  ...OmitProperties<PreToolCallContext, "tool_call">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
+  ...PreToolCallContext;
 }
 
-/** Candidate request at post_tool_call, with closed required object payloads. */
+/** Candidate request at post_tool_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks post_tool_call request")
 model PostToolCallRequest {
-  ...OmitProperties<PostToolCallContext, "tool_call" | "tool_result">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
-  tool_result: {
-    ...ToolResult;
-    ...Record<never>;
-  };
+  ...PostToolCallContext;
 }
 
-/** Candidate request at output, with a closed required payload. */
+/** Candidate request at output; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks output request")
 model OutputRequest {
-  ...OmitProperties<OutputContext, "output">;
-  output: {
-    ...Output;
-    ...Record<never>;
-  };
+  ...OutputContext;
 }
 
-/** Candidate request at agent_shutdown, with open descriptive summary metadata. */
+/** Candidate request at agent_shutdown; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks agent_shutdown request")
 model AgentShutdownRequest {

@@ -618,7 +618,6 @@ enforce BOM-less UTF-8 and a 1 MiB maximum document size
 
 Declarations are validated in strict §7.7.6 stage order; a refused document
 throws `DeclarationException` with `Code` set to `declaration_error:<class>`
-(`unreadable`, `malformed`, `spec_unsupported`, `unknown_field`,
-`invalid_field`, `inconsistent`, `surface_unsupported`,
-`reference_unresolved`, `kind_unknown`, or `binding_rejected`) and
-payload-free `Findings` carrying RFC 6901 JSON pointers.
+(`unreadable`, `malformed`, `spec_unsupported`, `invalid_field`,
+`inconsistent`, `surface_unsupported`, `reference_unresolved`,
+`kind_unknown`, or `binding_rejected`) and payload-free `Findings` carrying RFC 6901 JSON pointers.

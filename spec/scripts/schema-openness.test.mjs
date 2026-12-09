@@ -30,85 +30,82 @@ function expectValidity(type, value, expected) {
   assert.equal(validate(value), expected, `${type}: ${JSON.stringify(validate.errors)}`);
 }
 
-test("descriptive additions pass both the context union and candidate gate", async () => {
+test("unknown members validate everywhere: requests, responses, verdicts, approvals, declarations, records", async () => {
   const shutdown = await example("AgentContext", "agent-shutdown");
   shutdown.summary.elapsed_cpu_ms = 25;
-  shutdown.summary.telemetry = { provider: "example", counters: { retries: 2 } };
-  shutdown.trace = {
-    trace_id: "0123456789abcdef0123456789abcdef",
-    sampling_hint: { sampled: true },
-  };
+  shutdown.trace = { trace_id: "0123456789abcdef0123456789abcdef", sampling_hint: { sampled: true } };
   shutdown.transport_receipt = { sequence: 3 };
   expectValidity("AgentContext", shutdown, true);
   expectValidity("AgentShutdownRequest", shutdown, true);
-
-  const postModel = await example("AgentContext", "post-model-call");
-  postModel.usage = { prompt_tokens: 10, cached_tokens: 4 };
-  postModel.response.finish_reason = "provider_specific_stop";
-  expectValidity("PostModelCallRequest", postModel, true);
-});
-
-test("metadata openness neither widens known values nor opens action payloads", async () => {
-  const shutdown = await example("AgentContext", "agent-shutdown");
-  shutdown.summary.reason = "paused";
-  expectValidity("AgentShutdownRequest", shutdown, false);
-  shutdown.summary.reason = "completed";
-  shutdown.summary.errors = -1;
-  expectValidity("AgentShutdownRequest", shutdown, false);
 
   const cases = [
     ["agent-startup", "AgentStartupRequest", "agent_init"],
     ["input", "InputRequest", "input"],
     ["pre-model-call", "PreModelCallRequest", "model"],
-    ["post-model-call", "PostModelCallRequest", "model"],
     ["post-model-call", "PostModelCallRequest", "response"],
     ["pre-tool-call", "PreToolCallRequest", "tool_call"],
-    ["post-tool-call", "PostToolCallRequest", "tool_call"],
     ["post-tool-call", "PostToolCallRequest", "tool_result"],
     ["output", "OutputRequest", "output"],
   ];
   for (const [name, type, member] of cases) {
     const request = await example("AgentContext", name);
+    request[member].future_member = { nested: true };
     expectValidity(type, request, true);
-    request[member].unsupported_control = { mode: "evaluate_only" };
-    expectValidity(type, request, false);
   }
-});
 
-test("unknown decisions, controls and namespace syntax remain rejected", async () => {
-  const response = { verdict: { decision: "allow" } };
-  expectValidity("InputHookResponse", response, true);
-  expectValidity("InputHookResponse", { ...response, mode: "evaluate_only" }, false);
-  expectValidity("InputHookResponse", { verdict: { decision: "allow", bypass: true } }, false);
-  expectValidity("InputHookResponse", { verdict: { decision: "defer" } }, false);
-  expectValidity("InputHookResponse", { ...response, extensions: { "bad-key": {} } }, false);
+  expectValidity("InputHookResponse", { verdict: { decision: "allow", scope: "session" }, future: 1 }, true);
 
   const declaration = await example("HostDeclaration", "document-policy");
+  declaration.configuration.future_control = true;
+  declaration.future_root = {};
   expectValidity("HostDeclaration", declaration, true);
-  declaration.configuration.unsupported_control = true;
-  expectValidity("HostDeclaration", declaration, false);
 
   const resolution = await example("ApprovalResolution", "approve-allow");
-  expectValidity("ApprovalResolution", resolution, true);
-  expectValidity("ApprovalResolution", { ...resolution, bypass: true }, false);
-  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, false);
+  expectValidity("ApprovalResolution", { ...resolution, future: true }, true);
+
+  const record = await example("InterceptionRecord", "allow");
+  expectValidity("InterceptionRecord", { ...record, telemetry: { sampled: true } }, true);
+});
+
+test("unknown values validate; the spec, not the schema, gives them their fail-safe meaning", async () => {
+  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, true);
+  const resolution = await example("ApprovalResolution", "approve-allow");
+  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, true);
+
+  const declaration = await example("HostDeclaration", "document-policy");
+  declaration.configuration.mode = "audit";
+  declaration.configuration.failure = { on_error: "retry" };
+  expectValidity("HostDeclaration", declaration, true);
+
+  const shutdown = await example("AgentContext", "agent-shutdown");
+  shutdown.summary.reason = "paused";
+  expectValidity("AgentShutdownRequest", shutdown, true);
+  const input = await example("AgentContext", "input");
+  input.input.role = "administrator";
+  expectValidity("InputRequest", input, true);
+  expectValidity("AgentContext", { ...input, interception_point: "custom_hook" }, true);
+});
+
+test("openness never relaxes known members, discriminators or namespace syntax", async () => {
+  const response = { verdict: { decision: "allow" } };
+  expectValidity("InputHookResponse", { ...response, extensions: { "bad-key": {} } }, false);
+  expectValidity("InputHookResponse", {}, false);
+  expectValidity("InputHookResponse", { verdict: { decision: 7 } }, false);
+  // A known decision keeps its own shape: an unknown member cannot stand in for transform.
+  expectValidity("InputHookResponse", { verdict: { decision: "transform", input: {} } }, false);
+  expectValidity("AgentStartupHookResponse", { verdict: { decision: "transform", transform: {} } }, false);
+
+  const shutdown = await example("AgentContext", "agent-shutdown");
+  shutdown.summary.errors = -1;
+  expectValidity("AgentShutdownRequest", shutdown, false);
 
   const input = await example("AgentContext", "input");
   expectValidity("InputRequest", { ...input, interception_point: "custom_hook" }, false);
-  input.input.role = "administrator";
+  delete input.input.content;
+  input.input.contents = "typo";
   expectValidity("InputRequest", input, false);
 
-  const record = await example("InterceptionRecord", "allow");
-  expectValidity("InterceptionRecord", record, true);
-  expectValidity("InterceptionRecord", { ...record, telemetry: { payload: "secret" } }, false);
-});
-
-test("open replacements still meet the strict candidate gate before application", async () => {
-  const replacement = { content: "redacted", role: "user", bypass: true };
-  expectValidity("InputHookResponse", {
-    verdict: { decision: "transform", transform: { input: replacement } },
-  }, true);
-  const request = await example("AgentContext", "input");
-  request.input = replacement;
-  expectValidity("InputRequest", request, false);
+  const declaration = await example("HostDeclaration", "document-policy");
+  declaration.configuration.mode = 3;
+  expectValidity("HostDeclaration", declaration, false);
 });

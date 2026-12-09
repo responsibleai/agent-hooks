@@ -544,12 +544,16 @@ public sealed class HookEmitterTests
         Assert.Contains("$.tool_result.duration_ms:", badDuration.Verdict.Message);
         Assert.DoesNotContain("-42", badDuration.Verdict.Message);
 
+        var wrongType = HookSerializer.Serialize(PreToolCall());
+        wrongType["tool_call"]!.AsObject()["id"] = new JsonArray("secret-token");
+        var badId = await emitter.EmitAsync(wrongType);
+        Assert.False(badId.Proceeds);
+        Assert.Contains("$.tool_call", badId.Verdict.Message);
+        Assert.DoesNotContain("secret-token", badId.Verdict.Message);
+
         var extraKey = HookSerializer.Serialize(PreToolCall());
-        extraKey["tool_call"]!.AsObject()["secret-token"] = "x";
-        var unexpectedProp = await emitter.EmitAsync(extraKey);
-        Assert.False(unexpectedProp.Proceeds);
-        Assert.Contains("$.tool_call:", unexpectedProp.Verdict.Message);
-        Assert.DoesNotContain("secret-token", unexpectedProp.Verdict.Message);
+        extraKey["tool_call"]!.AsObject()["ctk_unknown"] = "x";
+        Assert.True((await emitter.EmitAsync(extraKey)).Proceeds);
     }
 
     [Theory]

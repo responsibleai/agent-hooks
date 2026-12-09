@@ -1,0 +1,336 @@
+# P-37: Open draft schema objects and value sets
+
+- **Status:** Draft
+- **Created:** 2026-12-08
+- **Author(s):** Caitie McCaffrey (@CaitieM20)
+- **PR:** https://github.com/CaitieM20/agent-hooks/pull/37
+
+See the [proposal process](README.md) for decision authority and lifecycle.
+
+## Abstract
+
+The draft contract closes every object (`additionalProperties`/
+`unevaluatedProperties: false`) and every value set (closed `enum`s). As a
+result, a sender one revision ahead of its receiver produces documents the
+receiver rejects outright. This proposal opens **every** draft object and
+**every** draft value set. It adopts the MCP-style rule that receivers MUST
+ignore unknown members. Wherever a value set controls host behaviour, the spec
+gives an explicit fail-safe meaning for unknown values, so no unknown value
+falls back to a more permissive behaviour.
+
+It adds four further rules:
+
+- A SHOULD-preserve rule for unknown members in transform replacements.
+- An interim rule that interceptors MUST NOT rely on anything the advertised
+  `spec` version does not define.
+- Removal of `declaration_error:unknown_field`.
+- An explicit statement that unknown members are outside the §10.1 identity.
+
+Config-time version and capability negotiation, which replaces the interim
+rule, is future work.
+
+The change applies to the mutable draft only. It updates TypeSpec, normative
+prose, generated schemas, CTK vectors and the C# SDK as far as the enforced CI
+gates require. Go, Rust, Python and TypeScript SDK migration is follow-up
+work.
+
+## The gap (Motivation)
+
+The draft takes a strictly closed stance. The response envelope, verdicts,
+transforms, approvals, the host declaration tree, audit records and request
+payloads all reject unknown members, and every enumerated string rejects
+unknown values. The host declaration also has a dedicated
+`declaration_error:unknown_field` refusal.
+
+Closure turns every additive revision into a hard interoperability break:
+
+- A host on draft N cannot accept a response from an interceptor built
+  against draft N+1 that adds an optional `trace` member to a verdict. The
+  host turns that response into `host_error:verdict_invalid`, and with
+  `on_error: deny` that means a denied tool call.
+- An interceptor on draft N cannot parse a request from a draft N+1 host
+  that adds an optional request member or a new `summary.reason`.
+- A host declaration written for a newer host fails to load on an older one,
+  even when every new member is advisory.
+- Adding a value to any enum (a new `role`, `finish_reason` or record
+  reason) is a breaking change for every reader.
+
+Hosts and interceptors are released independently by different parties. In
+practice, closure means they must upgrade in lockstep, or every addition fails
+closed into denials or load failures. The `extensions` namespace (§4.4) does
+not solve this, because it is reserved for vendor metadata and cannot carry
+additions to the standard contract.
+
+## Goals and non-goals
+
+Goals:
+
+- Additive revisions (new optional members, new values) never cause a hard
+  parse or validation failure in an older peer.
+- An unknown value that controls enforcement never results in more permissive
+  behaviour.
+- A minimal receiving burden for SDKs: ignore what you don't know.
+
+Non-goals:
+
+- Version or capability negotiation. This is deferred; see Future work.
+- Changing the meaning, type or constraints of any known member.
+- Changing `extensions` namespace rules, I-JSON/duplicate-member rules,
+  §10.1 identity/canonicalization, record projections, or emitter
+  sealing (§7.7.7).
+- Released contracts (`spec/0.1`, `conformance/0.1`) are untouched.
+
+## Specification
+
+### Recommended normative semantics (adopted in draft §4.5)
+
+**Unknown members.** Every object the specification defines is open. A
+receiver (host, interceptor, approval resolver, declaration loader, record
+consumer or SDK) MUST ignore an object member its specification version does
+not define. An ignored member has no effect. It is not an error, it does not
+change the meaning of any known member, and it never acquires control
+semantics, however it is named or nested. An unknown `scope` or `conditions`
+inside an `allow` is ignored. Ignoring is the whole receiving requirement:
+SDKs need not round-trip unknown members losslessly.
+
+**Unknown values.** Every listed value set is open. A receiver MUST accept an
+unlisted string without rejecting the document, and MUST apply this fail-safe
+meaning:
+
+| Location of the unknown value | Fail-safe meaning |
+| --- | --- |
+| `verdict.decision` (response or approval resolution) | `deny` with `host_error:verdict_invalid`; `on_error` applies |
+| Approval `outcome` | `host_error:approval_resolver_failed`; the deny stands |
+| `on_error` (failure block or binding) | `deny` |
+| `mode` | `enforce` |
+| `on_approval` | `stop` |
+| `on_disagreement`, `on_transform_conflict` | `deny` |
+| `composition.profile`, `posture.tool_seam_host_error`, surface point or capability, binding `at` | No safe fallback; refuse the declaration as `declaration_error:surface_unsupported` |
+| `interception_point` received by an interceptor | MUST NOT return `allow`/`transform`; deny or fail |
+| Descriptive values (`role`, `summary.reason`, `finish_reason`, record reasons, `resolved_by`, …) | Ignored or displayed verbatim |
+
+Senders MUST still emit only values defined by the version they speak.
+
+**Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
+SDKs SHOULD preserve unknown members when they re-serialize a replacement. A
+member absent from the replacement is **removed**: the host MUST NOT restore
+it from the original, whether or not it knows the member. An interceptor on an
+older SDK that drops a newer member therefore removes it. This is the
+documented cost of not requiring lossless round-trip.
+
+**Version boundary (interim).** Interceptors MUST NOT rely on members or
+values that are not defined in the specification version the host advertises
+in the request's `spec`. This rule exists because an older host silently
+ignores a newer restricting field; see the Rationale section. Config-time
+negotiation (Future work) replaces this rule.
+
+**Host declaration.** `declaration_error:unknown_field` is removed, and the
+loader pipeline has one fewer step (§7.7.6 renumbered; nine error classes).
+**Trade-off:** a misspelt optional key (`on_eror`) is now silently ignored and
+its default applies, where previously the declaration failed to load. Defaults
+are chosen fail-safe (`on_error` defaults to deny, `mode` to enforce), so a
+typo costs configuration intent, not enforcement. The resolved declaration
+form (§7.7.3) contains only known members.
+
+**What does not change.**
+
+- Known members keep every type, pattern, range and required-member
+  constraint. An unknown member never substitutes for a missing required one.
+- §4.3 I-JSON value domain and duplicate-member prohibition, at every depth.
+- §10.1 context identity: unknown request members are outside the §10.2
+  projection and so outside the identity hash.
+- Payload-free records and the resolved declaration exclude unknown members.
+- `extensions` grammar, reservations and ownership.
+- Emitter sealing (§7.7.7): no mutation after construction.
+
+### Schema and wire impact
+
+- `spec/draft/schema/src/*.tsp`: every `...Record<never>` seal is removed
+  (about 62 shapes: request payloads, response envelopes, transform wrappers,
+  verdicts, `Warning`/`Evidence`, approvals and resolutions, the
+  `HostDeclaration` tree, `InterceptionRecord`).
+- A new `alias Open<T> = T | string;` in `common.tsp`. Enum-typed members
+  are declared as `Open<E>`, so the generated schemas use `anyOf: [enum, string]`.
+- Discriminated unions gain explicit `Unknown*` arms (`UnknownVerdict`,
+  `UnknownResolution`, `UnknownPointContext`). These validate an unknown
+  discriminator value while known values still select, and are validated
+  against, their typed arm.
+- `DeclarationErrorCode.UnknownField` is removed.
+- Generated JSON Schemas and C# contracts are regenerated with
+  `pnpm generate`. `spec/draft/schema/README.md` and `CONTRIBUTING.md` now
+  describe open objects and `Open<E>`, not sealing.
+
+## Rationale
+
+### Options considered
+
+#### A. Open everything (chosen)
+
+All objects and all value sets are open. Unknown members are ignored, and
+unknown control values take explicit fail-safe meanings. This is the MCP
+model (and broadly that of JSON:API, OpenAPI extensions and most HTTP JSON
+APIs).
+
+| Advantages | Costs and risks |
+| --- | --- |
+| No additive revision causes a hard cross-version failure; hosts and interceptors upgrade independently. | **An older host silently ignores a newer restricting field.** If draft N+1 adds `allow.scope` or `allow.conditions`, an N host treats `{decision: allow, scope: …}` as an unconditional allow, rather than failing closed. |
+| Minimal SDK burden: ignore unknown members; no lossless round-trip. | Declaration typos are silently ignored (mitigated by fail-safe defaults). |
+| Unknown control values are still safe: they take fail-safe meanings, never a more permissive one. | Misplaced known members (e.g. `transform` on an `allow`) are ignored rather than rejected. |
+| One uniform rule; no per-object classification to maintain. | Schema validation alone no longer catches many authoring mistakes; `host_error:transform_invalid` becomes largely unreachable structurally (see Conformance). |
+
+The first cost is real and is why the interim version-boundary rule exists.
+Future revisions must not express a *restriction* as an optional new member
+on an existing control object unless negotiation (Future work) is in place.
+Otherwise, a restriction must be expressed as a new decision value, which an
+older host fails safe on as `verdict_invalid`.
+
+#### B. Keep control-bearing shapes closed, or protect them with a must-understand list
+
+Open descriptive and transport metadata (request payloads, warnings,
+evidence, records, summaries, descriptive value sets). Keep control-bearing
+objects and value sets closed: verdicts, transforms, approvals and
+resolutions, the host declaration, and the decision, mode, on_error and
+profile values. There are two variants:
+
+- **B1, closed:** control objects keep `additionalProperties: false`, and
+  control enums stay closed. An unknown member or value is invalid, so the
+  receiver fails closed (`verdict_invalid`, declaration refusal).
+- **B2, must-understand:** control objects are open but may carry a
+  `critical: ["scope", …]` list, in the manner of JOSE `crit`
+  (RFC 7515 §4.1.11). A receiver that does not understand every listed
+  member MUST treat the object as invalid. Unlisted unknown members are
+  ignored.
+
+| Advantages | Costs and risks |
+| --- | --- |
+| A new restricting field can never be silently ignored: B1 always fails closed, and B2 fails closed when the sender marks the field critical. | B1: any addition to a verdict or declaration is a hard break between versions, the interop failure Option A removes. |
+| Enforcement semantics stay exactly what the receiver understands. | Requires a per-object open/closed classification that must be maintained and justified for each new shape. |
+| B2 lets senders choose: advisory additions interoperate and restricting ones fail closed. | B2 adds a protocol mechanism (and conformance surface) with no demonstrated current need; senders must remember to mark fields critical, and a forgotten entry has Option A's failure mode. |
+| | Fail-closed on an old host still means denials in production during rollouts; it is safe, but it is an outage. |
+
+### Recommendation
+
+Option A. The draft's dominant failure mode is hard interop breakage
+between independently released hosts and interceptors, and every additive
+change triggers it. Option A removes that failure mode. It keeps every
+unknown *value* in a control position fail-safe, and it confines the
+remaining risk (silently ignored new restricting *members*) to a clearly
+stated interim rule and a future negotiation mechanism. Option B remains a
+reasonable alternative and is recorded for discussion. In particular,
+B2 could be added later without reverting A, because `critical` is itself
+an additive member, provided hosts that predate it are excluded by
+negotiation.
+
+### Related decisions
+
+- P-193 (host declaration spec versioning) introduced the `spec` member
+  that the interim rule relies on, and `declaration_error:unknown_field`,
+  which this proposal removes. P-193 and P-008 are historical and not edited.
+- P-213 (optional metadata without null) is unchanged: unknown members are
+  ignored, and known optional members are still omitted rather than null.
+
+## Future work
+
+1. **Config-time version and capability negotiation via the Host
+   Declaration.** Interceptors (bindings) declare the spec version and the
+   capabilities or features they require. The host compares these with what it
+   implements when it loads the declaration, and refuses to load (a new
+   `declaration_error` class, or `surface_unsupported`) any interceptor whose
+   requirements it does not meet. This moves the interim version-boundary rule
+   from operator discipline to a startup failure, which is the right place to
+   fail closed. It also lets a future revision add restricting members to
+   control objects safely.
+2. **Must-understand mechanism.** If a runtime (not config-time) guard
+   proves necessary, add an Option B2 style `critical` list to control
+   objects. It should be added only with a demonstrated need and only once
+   negotiation can exclude hosts that predate `critical`.
+3. **Typed SDK value sets.** Generated SDK enums should gain an "unknown"
+   representation so typed decoding follows the §4.5 fallbacks instead of
+   failing (which is fail-safe but not interoperable). See the next section.
+
+## Security and privacy
+
+- **Unknown control values never broaden permissions.** An unknown decision
+  is denied, and so is an unknown `on_error`. An unknown mode is enforced. An
+  unknown surface point or profile refuses the declaration.
+- **Unknown members never acquire control semantics.** The residual risk is
+  the one stated under Option A: a newer restricting member is ignored by an
+  older host. This is mitigated by the interim rule and the restriction on how
+  future revisions express restrictions, and resolved by negotiation.
+- **Payload-free auditing is preserved.** Unknown members are not copied
+  into records or the resolved declaration, so openness opens no new
+  disclosure path.
+- **Identity and canonicalization are unchanged.** Unknown members are
+  outside the §10.1 hash, so a sender cannot perturb context identity by
+  adding members.
+- **Resource bounds are unchanged.** I-JSON limits and duplicate-member
+  rejection still apply at every depth.
+
+## Backward compatibility
+
+The change applies to the draft only. Classified under
+[VERSIONING.md](../../VERSIONING.md):
+
+- **Wire:** every document valid before remains valid, with the same
+  meaning. Some previously invalid documents (unknown members or values)
+  are now valid and either ignored or fail-safe. This changes observable
+  behaviour for those inputs: for example, a response with an unknown
+  envelope member now applies its verdict instead of `verdict_invalid`.
+- **Declaration contract:** `declaration_error:unknown_field` is removed.
+  Declarations that previously failed to load because of unknown keys now
+  load.
+- **Released 0.1** contracts and vectors are unchanged.
+
+## SDK surface and implementation impact
+
+- **C# (in this PR, minimal):**
+  - The emitter generates open models with an extension-data bag and maps
+    `Open<E>` to the closed C# enum.
+  - Union discriminators exclude the `Unknown*` arms.
+  - `Verdicts.Gate` and approval resolution reject unknown decisions as
+    `verdict_invalid`/`approval_resolver_failed`.
+  - The declaration loader drops the `unknown_field` step and applies the
+    §4.5 fallbacks.
+  - **Gap:** typed C# enums stay closed, so typed decoding of an unknown
+    value fails rather than mapping to a fallback. The failure is fail-safe,
+    but raw-JSON paths are needed for full fidelity.
+  - Unknown members are not preserved through typed transform
+    re-serialization; the SHOULD is not met yet.
+- **Go, Rust, Python, TypeScript:** not migrated in this PR. They still
+  reject unknown members, still emit or expect `unknown_field`, and do not
+  implement the fallbacks. Their draft CTK jobs are advisory in CI and are
+  expected to fail the rewritten vectors until migrated. This is follow-up
+  work per SDK.
+
+## Conformance and tests
+
+Rewritten and added draft vectors (`conformance/draft/vectors/`):
+
+| Vector | Expected result |
+| --- | --- |
+| AH-CTK-102 `…` (transform output missing required `content`) | `host_error:verdict_invalid`, short-circuit; previously an unknown member |
+| AH-CTK-127 `-declaration-legacy-member-ignored` | Declaration loads, run completes |
+| AH-CTK-130 `-declaration-unknown-top-level-ignored` | Loads |
+| AH-CTK-131 `-declaration-unknown-nested-ignored` | Loads |
+| AH-CTK-132 `-declaration-unknown-mode-enforces` | Loads; mode `audit` treated as `enforce` |
+| AH-CTK-135 `-declaration-legacy-surface-member-ignored` | Loads |
+| AH-CTK-157 `-declaration-unknown-on-error-denies` | Binding `on_error: "ignore"` → deny on failure |
+| AH-CTK-172 `-response-unknown-member-ignored` | `allow` stands; run completes |
+| AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` → deny, `verdict_invalid`, tool not invoked |
+
+AH-CTK-171 (cross-hook transform) and AH-CTK-184 (invalid `extensions`
+namespace) are unchanged: they still fail for structural reasons that
+openness does not affect.
+
+Other evidence:
+
+- `spec/scripts/schema-openness.test.mjs`: unknown members validate on every
+  object; unknown values validate in every value set; known member types,
+  discriminators and the `extensions` namespace are still enforced.
+- `conformance/scripts/vector-schema.test.mjs`: unmarked unknown members are
+  now valid responses.
+
+**Coverage caveat:** the response schema's transform payload reuses the
+request models. A structurally invalid replacement therefore fails response
+validation first (`verdict_invalid`), and `host_error:transform_invalid` no
+longer has a structural vector. It remains reachable through semantic checks.

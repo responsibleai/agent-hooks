@@ -14,12 +14,9 @@ including the native `@typespec/json-schema` emitter that writes
 
 - `AgentContext.json` describes the context union.
 - Eight `*Request.json` roots validate candidate requests at their hooks.
-  Their action-bearing required object payloads are explicitly closed in TypeSpec with
-  `...Record<never>`; the descriptive shutdown `summary` is open.
-  Request envelopes, metadata, optional payloads and
-  array elements remain open. The context union and response replacement
-  payloads remain open as before; candidate validation is a separate step.
-- Eight `*HookResponse.json` roots validate closed response envelopes with
+  Every object is open (§4.5): unknown members validate and receivers ignore
+  them. Known members keep their types and required members.
+- Eight `*HookResponse.json` roots validate open response envelopes with
   required hook-specific `verdict` and optional namespaced `extensions`.
   Startup and shutdown forbid transforms.
 - `ApprovalRequest.json` and `ApprovalResolution.json` are ordinary public
@@ -78,7 +75,11 @@ the draft's actual examples among their mutation seeds.
 Use `safeint` for integer-valued fields (matching the §4.3 I-JSON `±(2^53 − 1)`
 domain), `float64` for fractional fields,
 `JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
-JSON. Close only the objects the contract closes with `...Record<never>`.
+JSON. Do not seal models with `...Record<never>`: every draft object is open
+(§4.5). Wrap an enum-typed member in `Open<E>` (`E | string`) so unknown values
+validate; a union discriminated by an open value set carries an `Unknown*` arm
+whose discriminator is `not` one of the known values. The spec gives each
+unknown value its fail-safe meaning.
 Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
 validators do not insert defaults unless configured to do so. `@extension`
 expresses conditional `allOf` and extension-key `propertyNames` rules that

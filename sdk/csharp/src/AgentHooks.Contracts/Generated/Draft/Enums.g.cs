@@ -227,7 +227,7 @@ internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<H
 }
 
 /// <summary>
-/// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
+/// The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).
 /// </summary>
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
 public enum InterceptionPoint
@@ -311,8 +311,9 @@ internal sealed class InterceptionPointJsonConverter : StringEnumJsonConverter<I
 }
 
 /// <summary>
-/// The closed set of declaration_error classes a loader reports when it refuses
-/// a host declaration document (§7.7.6). A refusal is a construction error,
+/// The declaration_error classes a loader reports when it refuses a host
+/// declaration document (§7.7.6). Unknown members are ignored, never refused
+/// (§4.5), so no class names them. A refusal is a construction error,
 /// never a verdict: no emitter exists yet, so there is no record or §11 reason
 /// to carry it. Members are listed in pipeline order; a loader reports exactly
 /// one class per document, the first step that fails.
@@ -337,19 +338,14 @@ public enum DeclarationErrorCode
     /// </summary>
     SpecUnsupported,
     /// <summary>
-    /// Step 4. An unknown member at any closed level of the document.
-    /// </summary>
-    UnknownField,
-    /// <summary>
-    /// Step 5. A member has the wrong type, a value outside its closed set, a
-    /// pattern or range violation, or breaks a required-iff rule; or an integer
+    /// Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
     /// token anywhere in the document, config values included, lies outside the
     /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
     /// not canonicalise.
     /// </summary>
     InvalidField,
     /// <summary>
-    /// Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+    /// Step 5. An internal consistency rule failed: the §3.2 floor, the omission
     /// pairs, a knob the profile does not consult, a composition outside the
     /// declared surface, incremental_output without buffered_output: false or
     /// model_calls, a binding at a point outside the surface, or a duplicate
@@ -357,22 +353,23 @@ public enum DeclarationErrorCode
     /// </summary>
     Inconsistent,
     /// <summary>
-    /// Step 7. The surface or configuration names a point, capability, profile,
+    /// Step 6. The surface or configuration names a point, capability, profile,
     /// knob value, posture, unbuffered output or numeric timeout the host's code
-    /// cannot honour.
+    /// cannot honour, including a value this version does not define where §4.5
+    /// gives it no fail-safe fallback.
     /// </summary>
     SurfaceUnsupported,
     /// <summary>
-    /// Step 8. The identity provider, approval resolver or approval redactor the
+    /// Step 7. The identity provider, approval resolver or approval redactor the
     /// document names is not registered.
     /// </summary>
     ReferenceUnresolved,
     /// <summary>
-    /// Step 9. A binding names a kind with no registered resolver.
+    /// Step 8. A binding names a kind with no registered resolver.
     /// </summary>
     KindUnknown,
     /// <summary>
-    /// Step 10. A kind resolver returned an error, raised, panicked, or returned
+    /// Step 9. A kind resolver returned an error, raised, panicked, or returned
     /// something that is not an interceptor.
     /// </summary>
     BindingRejected
@@ -397,7 +394,6 @@ public static class DeclarationErrorCodeExtensions
             DeclarationErrorCode.Unreadable => "declaration_error:unreadable",
             DeclarationErrorCode.Malformed => "declaration_error:malformed",
             DeclarationErrorCode.SpecUnsupported => "declaration_error:spec_unsupported",
-            DeclarationErrorCode.UnknownField => "declaration_error:unknown_field",
             DeclarationErrorCode.InvalidField => "declaration_error:invalid_field",
             DeclarationErrorCode.Inconsistent => "declaration_error:inconsistent",
             DeclarationErrorCode.SurfaceUnsupported => "declaration_error:surface_unsupported",
@@ -422,7 +418,6 @@ public static class DeclarationErrorCodeExtensions
             "declaration_error:unreadable" => DeclarationErrorCode.Unreadable,
             "declaration_error:malformed" => DeclarationErrorCode.Malformed,
             "declaration_error:spec_unsupported" => DeclarationErrorCode.SpecUnsupported,
-            "declaration_error:unknown_field" => DeclarationErrorCode.UnknownField,
             "declaration_error:invalid_field" => DeclarationErrorCode.InvalidField,
             "declaration_error:inconsistent" => DeclarationErrorCode.Inconsistent,
             "declaration_error:surface_unsupported" => DeclarationErrorCode.SurfaceUnsupported,

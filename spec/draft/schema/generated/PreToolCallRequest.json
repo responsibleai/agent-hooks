@@ -31,6 +31,33 @@
             "$ref": "#/$defs/Extensions"
         },
         "tool_call": {
+            "$ref": "#/$defs/ToolCall"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "tool_call"
+    ],
+    "description": "Candidate request at pre_tool_call; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks pre_tool_call request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "ToolCall": {
             "type": "object",
             "properties": {
                 "id": {
@@ -54,33 +81,7 @@
                 "name",
                 "args"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
-        }
-    },
-    "required": [
-        "spec",
-        "timestamp",
-        "interception_point",
-        "tool_call"
-    ],
-    "description": "Candidate request at pre_tool_call, with a closed required payload.",
-    "title": "Agent Hooks pre_tool_call request",
-    "$defs": {
-        "payloadTimestamp": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Context timestamp whose original wire spelling contributes to payload identity."
-        },
-        "Extensions": {
-            "type": "object",
-            "properties": {},
-            "unevaluatedProperties": {},
-            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
-            "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*$"
-            }
+            "description": "Conditional payload of pre_tool_call and post_tool_call (§4.2)."
         },
         "JsonObject": {
             "type": "object",

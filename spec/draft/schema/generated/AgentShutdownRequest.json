@@ -40,7 +40,7 @@
         "interception_point",
         "summary"
     ],
-    "description": "Candidate request at agent_shutdown, with open descriptive summary metadata.",
+    "description": "Candidate request at agent_shutdown; unknown members are ignored (§4.5).",
     "title": "Agent Hooks agent_shutdown request",
     "$defs": {
         "payloadTimestamp": {
@@ -61,7 +61,14 @@
             "type": "object",
             "properties": {
                 "reason": {
-                    "$ref": "#/$defs/SummaryReason"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/SummaryReason"
+                        },
+                        {
+                            "type": "string"
+                        }
+                    ]
                 },
                 "tool_calls": {
                     "type": "integer",
@@ -79,8 +86,7 @@
             "required": [
                 "reason"
             ],
-            "unevaluatedProperties": {},
-            "description": "Descriptive shutdown telemetry; unknown members have no control semantics (§4.5)."
+            "description": "Conditional payload of agent_shutdown (§4.2)."
         },
         "SummaryReason": {
             "type": "string",

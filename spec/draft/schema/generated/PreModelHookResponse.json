@@ -13,6 +13,9 @@
                 },
                 {
                     "$ref": "#/$defs/TransformVerdictPreModelHookTransform"
+                },
+                {
+                    "$ref": "#/$defs/UnknownVerdict"
                 }
             ]
         },
@@ -23,9 +26,6 @@
     "required": [
         "verdict"
     ],
-    "unevaluatedProperties": {
-        "not": {}
-    },
     "description": "pre_model_call response.",
     "title": "Agent Hooks pre_model_call response",
     "$defs": {
@@ -66,9 +66,6 @@
             "required": [
                 "decision"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "allow: proceed. Absorbs warn through warnings[] (§5.1)."
         },
         "DenyVerdict": {
@@ -112,9 +109,6 @@
             "required": [
                 "decision"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
         },
         "TransformVerdictPreModelHookTransform": {
@@ -158,10 +152,19 @@
                 "decision",
                 "transform"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "transform: proceed with the hook-specific replacement payload."
+        },
+        "UnknownVerdict": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "$ref": "#/$defs/UnknownDecision"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "description": "A verdict whose decision a later version defines. Schema-valid so it can be\ndecoded and recorded; a host treats it as host_error:verdict_invalid (§4.5)."
         },
         "Extensions": {
             "type": "object",
@@ -184,9 +187,6 @@
                     "type": "string"
                 }
             },
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "A recorded concern that does not affect control flow (§5.1)."
         },
         "Evidence": {
@@ -199,9 +199,6 @@
                 "verification_pointers": {
                     "$ref": "#/$defs/VerificationPointers"
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             },
             "description": "Offline-verifiable evidence attached to a verdict (§14)."
         },
@@ -224,10 +221,18 @@
             "required": [
                 "messages"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "Replaces the complete model-message array."
+        },
+        "UnknownDecision": {
+            "type": "string",
+            "description": "A decision this version does not define (§4.5).",
+            "not": {
+                "enum": [
+                    "allow",
+                    "deny",
+                    "transform"
+                ]
+            }
         },
         "VerificationPointers": {
             "type": "object",

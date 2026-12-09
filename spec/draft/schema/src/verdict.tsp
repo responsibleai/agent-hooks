@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
 /** The three decisions (§5). */
@@ -11,7 +12,6 @@ enum Decision {
 
 /** A recorded concern that does not affect control flow (§5.1). */
 model Warning {
-  ...Record<never>;
 
   /**
    * Interceptor-supplied warning identifier. The host_error: prefix is reserved
@@ -30,12 +30,23 @@ model VerificationPointers is Record<string>;
 
 /** Offline-verifiable evidence attached to a verdict (§14). */
 model Evidence {
-  ...Record<never>;
 
   /** Content address (sha256:<hex>) or URI of an offline-verifiable proof. */
   artefact?: string;
 
   verification_pointers?: VerificationPointers;
+}
+
+/** A decision this version does not define (§4.5). */
+@extension("not", #{ `enum`: #["allow", "deny", "transform"] })
+scalar UnknownDecision extends string;
+
+/**
+ * A verdict whose decision a later version defines. Schema-valid so it can be
+ * decoded and recorded; a host treats it as host_error:verdict_invalid (§4.5).
+ */
+model UnknownVerdict {
+  decision: UnknownDecision;
 }
 
 /** Members every decision may carry. */
@@ -71,7 +82,6 @@ model VerdictBase {
 // Example: [with evidence](../examples/Verdict/allow-with-evidence.json)
 /** allow: proceed. Absorbs warn through warnings[] (§5.1). */
 model AllowVerdict {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Allow;
 }
@@ -80,7 +90,6 @@ model AllowVerdict {
 // Example: [with approval](../examples/Verdict/deny-with-approval.json)
 /** deny: stop the action. Absorbs escalate through the approval block (§5.1). */
 model DenyVerdict {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Deny;
 
@@ -99,7 +108,6 @@ model DenyVerdict {
 // Example: [value](../examples/Verdict/transform-tool-result.json)
 /** transform: proceed with the hook-specific replacement payload. */
 model TransformVerdict<TTransform> {
-  ...Record<never>;
   ...VerdictBase;
   decision: Decision.Transform;
   transform: TTransform;
@@ -109,6 +117,7 @@ model TransformVerdict<TTransform> {
 union NonTransformVerdict {
   AllowVerdict,
   DenyVerdict,
+  UnknownVerdict,
 }
 /**
  * Interceptor return value (AGENT-HOOKS-0.1 §5). Three decisions: allow (absorbs
@@ -119,4 +128,5 @@ union NonTransformVerdict {
 alias Verdict<TTransform> =
   | AllowVerdict
   | DenyVerdict
-  | TransformVerdict<TTransform>;
+  | TransformVerdict<TTransform>
+  | UnknownVerdict;

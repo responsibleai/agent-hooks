@@ -20,9 +20,8 @@ model LiftableDeny {
 @jsonSchema
 @summary("Agent Hooks approval request")
 model ApprovalRequest {
-  ...Record<never>;
   context_identity: string | null;
-  interception_point: InterceptionPoint;
+  interception_point: Open<InterceptionPoint>;
   verdict: LiftableDeny;
 
   /** The AgentContext as presented to the resolver. MAY be redacted per host policy. */
@@ -47,7 +46,6 @@ model ResolutionBase {
 // Example: [approve](../examples/ApprovalResolution/approve-allow.json)
 /** approve: the resolver lifts the deny with an allow verdict. */
 model ApproveResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Approve;
   verdict: AllowVerdict;
@@ -56,7 +54,6 @@ model ApproveResolution {
 // Example: [reject](../examples/ApprovalResolution/reject.json)
 /** reject: the resolver keeps a deny. */
 model RejectResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Reject;
   verdict: DenyVerdict;
@@ -65,9 +62,18 @@ model RejectResolution {
 // Example: [unresolved](../examples/ApprovalResolution/unresolved.json)
 /** unresolved: no decision; the deny stands and no verdict is carried. */
 model UnresolvedResolution {
-  ...Record<never>;
   ...ResolutionBase;
   outcome: Outcome.Unresolved;
+}
+
+/** An outcome this version does not define (§4.5). */
+@extension("not", #{ `enum`: #["approve", "reject", "unresolved"] })
+scalar UnknownOutcome extends string;
+
+/** A resolution with an outcome a later version defines; the deny stands (§4.5). */
+model UnknownResolution {
+  ...ResolutionBase;
+  outcome: UnknownOutcome;
 }
 
 /** What the resolver returns (§9). */
@@ -77,4 +83,5 @@ union ApprovalResolution {
   ApproveResolution,
   RejectResolution,
   UnresolvedResolution,
+  UnknownResolution,
 }

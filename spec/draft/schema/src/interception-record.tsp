@@ -5,12 +5,10 @@ namespace AgentHooks;
 
 /** Presence only; members are stripped by the projection. */
 model ApprovalPresence {
-  ...Record<never>;
 }
 
 /** Warning metadata retained in a payload-free record projection. */
 model WarningProjection {
-  ...Record<never>;
   reason?: string;
   message?: string;
 }
@@ -22,8 +20,7 @@ model WarningProjection {
  * warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
  */
 model VerdictProjection {
-  ...Record<never>;
-  decision: Decision;
+  decision: Open<Decision>;
   /**
    * Known host-synthesized values are listed by HostErrorReason (§11);
    * interceptor-defined reasons remain open strings.
@@ -41,7 +38,6 @@ model VerdictProjection {
  * (§4.5, §10.3).
  */
 model Trace {
-  ...Record<never>;
   trace_id?: string;
   span_id?: string;
 }
@@ -55,12 +51,11 @@ enum SubstitutedFor {
 
 /** Payload-free summary of one interceptor's verdict (§10.3). */
 model VerdictSlot {
-  ...Record<never>;
 
   @minValue(0)
   index: safeint;
 
-  decision: Decision;
+  decision: Open<Decision>;
   reason?: string;
 
   /** Host-chosen payload-free registration identifier for the interceptor at index (§10.3). */
@@ -71,7 +66,7 @@ model VerdictSlot {
    * on_error: continue (§6.3.1): the host_error reason the §6.3 deny would have
    * carried. The entry's decision is allow and reason is absent.
    */
-  substituted_for?: SubstitutedFor;
+  substituted_for?: Open<SubstitutedFor>;
 }
 
 /** Consultation outcomes a record names (§7.6). */
@@ -131,9 +126,8 @@ enum ResolvedBy {
 )
 @jsonSchema
 model InterceptionRecord {
-  ...Record<never>;
-  interception_point: InterceptionPoint;
-  mode: Mode;
+  interception_point: Open<InterceptionPoint>;
+  mode: Open<Mode>;
   verdict: VerdictProjection;
 
   /** Identity provider output on the context before dispatch; null iff identity_provider is null. */
@@ -172,11 +166,10 @@ model InterceptionRecord {
 
   /** The composition profile and knobs in effect for this emission (§7.1). */
   composition: {
-    ...Record<never>;
-    profile: CompositionProfile;
-    on_approval?: OnApproval;
-    on_disagreement?: ConflictResolution;
-    on_transform_conflict?: ConflictResolution;
+    profile: Open<CompositionProfile>;
+    on_approval?: Open<OnApproval>;
+    on_disagreement?: Open<ConflictResolution>;
+    on_transform_conflict?: Open<ConflictResolution>;
   };
 
   /**
@@ -198,7 +191,7 @@ model InterceptionRecord {
    * substituted for a verdict; "rejection" iff the seam was consulted and did not
    * lift the deny; absent iff never consulted.
    */
-  resolved_by?: ResolvedBy;
+  resolved_by?: Open<ResolvedBy>;
 
   /** Number of interceptors registered at emission time (§10.3). */
   @minValue(0)

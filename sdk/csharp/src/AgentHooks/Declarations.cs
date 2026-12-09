@@ -329,7 +329,7 @@ public sealed partial class HookEmitter
     /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(string, HostRegistry, CancellationToken)" /> instead.</exception>
     /// <remarks>
     /// Validation runs strictly in §7.7.6 stage order, refusing at the first failing stage:
-    /// <c>declaration_error:malformed</c>, <c>spec_unsupported</c>, <c>unknown_field</c>, <c>invalid_field</c>,
+    /// <c>declaration_error:malformed</c>, <c>spec_unsupported</c>, <c>invalid_field</c>,
     /// <c>inconsistent</c>, <c>surface_unsupported</c>, <c>reference_unresolved</c>, <c>kind_unknown</c>, and
     /// <c>binding_rejected</c>.
     /// </remarks>
@@ -455,7 +455,6 @@ internal static class Declarations
     private static readonly Draft.InterceptionPoint[] Floor =
         [Draft.InterceptionPoint.AgentStartup, Draft.InterceptionPoint.Input, Draft.InterceptionPoint.Output, Draft.InterceptionPoint.AgentShutdown];
     private static readonly string[] Knobs = ["on_approval", "on_transform_conflict", "on_disagreement"];
-    private static readonly JsonObject Schema = Schemas.Document(nameof(Draft.HostDeclaration));
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private sealed record Prepared(
@@ -667,7 +666,7 @@ internal static class Declarations
     private static BindingOptions CreateBindingOptions(JsonObject binding, BindingDefinition definition, TimeSpan interceptorTimeout) => new()
     {
         Name = definition.Id,
-        OnError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire),
+        OnError = BindingOnError(binding),
         Timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : null,
     };
 
@@ -704,9 +703,6 @@ internal static class Declarations
         if (Str(doc["spec"]) != HookEmitter.SpecVersion) f.Bad("/spec", $"must be \"{HookEmitter.SpecVersion}\"");
         f.Refuse("spec_unsupported");
 
-        Unknown(doc, Schema, "", f);
-        f.Refuse("unknown_field");
-
         foreach (var (pointer, message) in Schemas.Errors(doc, nameof(Draft.HostDeclaration))) f.Bad(pointer, message);
         CheckIntegerTokens(text, f);
         if (!JsonCanonicalizer.InIntegerDomain(text)) f.Bad("", "an integer lies outside ±(2^53−1) (see spec §7.7.6)");
@@ -720,11 +716,26 @@ internal static class Declarations
         var profiles = surface?["profiles"] as JsonObject;
         var cfg = doc["configuration"] as JsonObject;
         var composition = cfg?["composition"] as JsonObject;
-        var profile = WireEnum.Parse<Draft.CompositionProfile>(Str(composition?["profile"]), Draft.CompositionProfileExtensions.TryParseWire) ?? Draft.CompositionProfile.SequentialFirstDeny;
-        var profileWire = profile.ToWire();
-        var knob = Knob(profile);
-        CheckConsistency(doc, points, caps, buffered, profiles, composition, profileWire, knob, f);
+        var profileRaw = Str(composition?["profile"]);
+        var profile = WireEnum.Parse<Draft.CompositionProfile>(profileRaw, Draft.CompositionProfileExtensions.TryParseWire);
+        var profileWire = (profile ?? Draft.CompositionProfile.SequentialFirstDeny).ToWire();
+        var knob = Knob(profile ?? Draft.CompositionProfile.SequentialFirstDeny);
+        // §4.5: an unknown profile is refused at step 7; step 6 cannot judge its knobs.
+        if (profileRaw is null || profile is not null)
+            CheckConsistency(doc, points, caps, buffered, profiles, composition, profileWire, knob, f);
         f.Refuse("inconsistent");
+
+        // §4.5: a value this version does not define, where the host cannot honour it.
+        if (profile is null && profileRaw is not null)
+            f.Bad("/configuration/composition/profile", $"unknown composition profile {profileRaw}");
+        UnknownValues<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
+        UnknownValues<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire, "/surface/capabilities", f);
+        var postureRaw = Str(cfg?["posture"]?["tool_seam_host_error"]);
+        if (postureRaw is not null && WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire) is null)
+            f.Bad("/configuration/posture/tool_seam_host_error", $"unknown posture {postureRaw}");
+        var declared = (JsonArray)doc["bindings"]!;
+        for (var i = 0; i < declared.Count; i++)
+            UnknownValues<Draft.InterceptionPoint>(declared[i]!["at"], Draft.InterceptionPointExtensions.TryParseWire, $"/bindings/{i}/at", f);
 
         foreach (var point in points.Where(p => !host.InterceptionPoints.Contains(p)).Select(Points.Wire))
             f.Bad("/surface/interception_points", $"the host does not emit {point}");
@@ -732,9 +743,11 @@ internal static class Declarations
             f.Bad("/surface/capabilities", $"the host does not have capability {cap}");
         if (!buffered && !host.Capabilities.Contains(Draft.Capability.Streaming))
             f.Bad("/surface/buffered_output", "the host buffers caller-bound output and cannot declare false");
-        var posture = WireEnum.Parse<Draft.ToolSeamHostError>(Str(cfg?["posture"]?["tool_seam_host_error"]), Draft.ToolSeamHostErrorExtensions.TryParseWire) ?? Draft.ToolSeamHostError.Continue;
-        if (posture != host.ToolSeamPosture)
+        var postureKnown = WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire);
+        var posture = postureKnown ?? Draft.ToolSeamHostError.Continue;
+        if ((postureRaw is null || postureKnown is not null) && posture != host.ToolSeamPosture)
             f.Bad("/configuration/posture/tool_seam_host_error", $"the host implements {host.ToolSeamPosture.ToWire()}");
+        // §4.5: an absent or unknown on_error is deny.
         var defaultOnError = WireEnum.Parse<Draft.OnError>(Str(cfg?["failure"]?["on_error"]), Draft.OnErrorExtensions.TryParseWire) ?? Draft.OnError.Deny;
         if (registry.Notifier is null)
         {
@@ -743,7 +756,7 @@ internal static class Declarations
             for (var i = 0; i < declaredBindings.Count; i++)
             {
                 var binding = (JsonObject)declaredBindings[i]!;
-                var explicitOnError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire);
+                var explicitOnError = BindingOnError(binding);
                 if ((explicitOnError ?? defaultOnError) != Draft.OnError.Continue) continue;
                 if (explicitOnError is not null)
                     f.Bad($"/bindings/{i}/on_error", "on_error: continue requires a control failure notifier (see spec §6.3.1)");
@@ -762,7 +775,7 @@ internal static class Declarations
             .WithDefaultOnError(defaultOnError);
         var knobValue = knob is null ? null : Str(composition?[knob]);
         builder.WithComposition(
-            profile,
+            profile ?? Draft.CompositionProfile.SequentialFirstDeny,
             WireEnum.Parse<Draft.OnApproval>(knob == "on_approval" ? knobValue : null, Draft.OnApprovalExtensions.TryParseWire) ?? Draft.OnApproval.Stop,
             WireEnum.Parse<Draft.ConflictResolution>(knob == "on_transform_conflict" ? knobValue : null, Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny,
             WireEnum.Parse<Draft.ConflictResolution>(knob == "on_disagreement" ? knobValue : null, Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny);
@@ -812,39 +825,6 @@ internal static class Declarations
             ?? throw new DeclarationException("declaration_error:malformed", [new("", "the document root is not a JSON object")]);
     }
 
-    /// <summary>Flags members a closed schema object does not declare; open objects (config, extensions) are not walked.</summary>
-    private static void Unknown(JsonNode? node, JsonObject schema, string pointer, Findings f)
-    {
-        var branches = Branches(schema).ToList();
-        if (node is JsonArray array)
-        {
-            if (branches.Select(s => s["items"]).OfType<JsonObject>().FirstOrDefault() is { } items)
-                for (var i = 0; i < array.Count; i++) Unknown(array[i], items, $"{pointer}/{i}", f);
-            return;
-        }
-        if (node is not JsonObject obj) return;
-        var properties = branches.Select(s => s["properties"]).OfType<JsonObject>().SelectMany(p => p).ToList();
-        var closed = branches.Count > 0 && branches.All(s =>
-            s["unevaluatedProperties"] is JsonObject { Count: 1 } u && u.ContainsKey("not") ||
-            s["additionalProperties"] is JsonValue a && a.GetValueKind() == System.Text.Json.JsonValueKind.False);
-        foreach (var (key, value) in obj)
-        {
-            var member = $"{pointer}/{key.Replace("~", "~0").Replace("/", "~1")}";
-            var declared = properties.FirstOrDefault(p => p.Key == key).Value as JsonObject;
-            if (declared is not null) Unknown(value, declared, member, f);
-            else if (closed) f.Bad(member, "unknown member");
-        }
-
-        static IEnumerable<JsonObject> Branches(JsonObject schema)
-        {
-            if (schema["$ref"] is JsonValue r && r.GetValue<string>() is var reference && reference.StartsWith("#/$defs/", StringComparison.Ordinal))
-                schema = (JsonObject)Schema["$defs"]![reference["#/$defs/".Length..]]!;
-            if (schema["anyOf"] is JsonArray any)
-                return any.OfType<JsonObject>().SelectMany(Branches);
-            return schema.ContainsKey("properties") || schema.ContainsKey("items") ? [schema] : [];
-        }
-    }
-
     private static void CheckConsistency(
         JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered, JsonObject? profiles,
         JsonObject? composition, string profile, string? knob, Findings f)
@@ -872,7 +852,12 @@ internal static class Declarations
             {
                 // §7.2: an omitted knob takes its default, and an omitted support list admits only that default.
                 var fallback = knob == "on_approval" ? Draft.OnApproval.Stop.ToWire() : Draft.ConflictResolution.Deny.ToWire();
-                var value = Str(composition?[knob]) ?? fallback;
+                // §4.5: an unknown knob value takes the fail-safe default.
+                var raw = Str(composition?[knob]);
+                var known = knob == "on_approval"
+                    ? WireEnum.Parse<Draft.OnApproval>(raw, Draft.OnApprovalExtensions.TryParseWire)?.ToWire()
+                    : WireEnum.Parse<Draft.ConflictResolution>(raw, Draft.ConflictResolutionExtensions.TryParseWire)?.ToWire();
+                var value = known ?? fallback;
                 var allowed = support[knob] is JsonArray list ? list.Select(Str) : [fallback];
                 if (!allowed.Contains(value, StringComparer.Ordinal))
                     f.Bad("/configuration/composition/" + knob, $"{value} is not in surface.profiles for {profile}");
@@ -1010,7 +995,7 @@ internal static class Declarations
         {
             var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? points;
             var timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : interceptorTimeout;
-            var onError = WireEnum.Parse<Draft.OnError>(Str(binding["on_error"]), Draft.OnErrorExtensions.TryParseWire) ?? b.DefaultOnError;
+            var onError = BindingOnError(binding) ?? b.DefaultOnError;
             return (JsonNode)new JsonObject
             {
                 ["id"] = Str(binding["id"]),
@@ -1023,6 +1008,20 @@ internal static class Declarations
         }).ToArray());
         resolved["extensions"] = doc["extensions"]?.DeepClone() ?? new JsonObject();
         return resolved;
+    }
+
+    /// <summary>A binding's on_error: null when absent, deny when the value is unknown (§4.5).</summary>
+    private static Draft.OnError? BindingOnError(JsonObject binding) =>
+        Str(binding["on_error"]) is not { } raw ? null
+        : WireEnum.Parse<Draft.OnError>(raw, Draft.OnErrorExtensions.TryParseWire) ?? Draft.OnError.Deny;
+
+    /// <summary>Flags array entries this version does not define (§4.5, refused at step 7).</summary>
+    private static void UnknownValues<T>(JsonNode? node, WireParser<T> parse, string pointer, Findings f) where T : struct, Enum
+    {
+        if (node is not JsonArray array) return;
+        for (var i = 0; i < array.Count; i++)
+            if (Str(array[i]) is { } raw && WireEnum.Parse(raw, parse) is null)
+                f.Bad($"{pointer}/{i}", $"unknown value {raw}");
     }
 
     private static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue(out string? s) ? s : null;

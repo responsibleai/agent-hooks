@@ -13,9 +13,6 @@
     "required": [
         "verdict"
     ],
-    "unevaluatedProperties": {
-        "not": {}
-    },
     "description": "agent_shutdown response: transforms are forbidden.",
     "title": "Agent Hooks agent_shutdown response",
     "$defs": {
@@ -26,6 +23,9 @@
                 },
                 {
                     "$ref": "#/$defs/DenyVerdict"
+                },
+                {
+                    "$ref": "#/$defs/UnknownVerdict"
                 }
             ],
             "description": "Verdict choices for hooks that do not support transforms."
@@ -76,9 +76,6 @@
             "required": [
                 "decision"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "allow: proceed. Absorbs warn through warnings[] (§5.1)."
         },
         "DenyVerdict": {
@@ -122,10 +119,19 @@
             "required": [
                 "decision"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
+        },
+        "UnknownVerdict": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "$ref": "#/$defs/UnknownDecision"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "description": "A verdict whose decision a later version defines. Schema-valid so it can be\ndecoded and recorded; a host treats it as host_error:verdict_invalid (§4.5)."
         },
         "Warning": {
             "type": "object",
@@ -138,9 +144,6 @@
                 "message": {
                     "type": "string"
                 }
-            },
-            "unevaluatedProperties": {
-                "not": {}
             },
             "description": "A recorded concern that does not affect control flow (§5.1)."
         },
@@ -155,9 +158,6 @@
                     "$ref": "#/$defs/VerificationPointers"
                 }
             },
-            "unevaluatedProperties": {
-                "not": {}
-            },
             "description": "Offline-verifiable evidence attached to a verdict (§14)."
         },
         "JsonObject": {
@@ -165,6 +165,17 @@
             "properties": {},
             "unevaluatedProperties": {},
             "description": "An open JSON object, not an arbitrary JSON value."
+        },
+        "UnknownDecision": {
+            "type": "string",
+            "description": "A decision this version does not define (§4.5).",
+            "not": {
+                "enum": [
+                    "allow",
+                    "deny",
+                    "transform"
+                ]
+            }
         },
         "VerificationPointers": {
             "type": "object",

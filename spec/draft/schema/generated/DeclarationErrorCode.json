@@ -6,7 +6,6 @@
         "declaration_error:unreadable",
         "declaration_error:malformed",
         "declaration_error:spec_unsupported",
-        "declaration_error:unknown_field",
         "declaration_error:invalid_field",
         "declaration_error:inconsistent",
         "declaration_error:surface_unsupported",
@@ -14,5 +13,5 @@
         "declaration_error:kind_unknown",
         "declaration_error:binding_rejected"
     ],
-    "description": "The closed set of declaration_error classes a loader reports when it refuses\na host declaration document (§7.7.6). A refusal is a construction error,\nnever a verdict: no emitter exists yet, so there is no record or §11 reason\nto carry it. Members are listed in pipeline order; a loader reports exactly\none class per document, the first step that fails."
+    "description": "The declaration_error classes a loader reports when it refuses a host\ndeclaration document (§7.7.6). Unknown members are ignored, never refused\n(§4.5), so no class names them. A refusal is a construction error,\nnever a verdict: no emitter exists yet, so there is no record or §11 reason\nto carry it. Members are listed in pipeline order; a loader reports exactly\none class per document, the first step that fails."
 }

@@ -14,7 +14,14 @@
             ]
         },
         "interception_point": {
-            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+            "anyOf": [
+                {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                },
+                {
+                    "type": "string"
+                }
+            ]
         },
         "verdict": {
             "$ref": "#/$defs/LiftableDeny"
@@ -29,9 +36,6 @@
         "interception_point",
         "verdict"
     ],
-    "unevaluatedProperties": {
-        "not": {}
-    },
     "description": "What the host hands the resolver (§9).",
     "title": "Agent Hooks approval request",
     "$defs": {

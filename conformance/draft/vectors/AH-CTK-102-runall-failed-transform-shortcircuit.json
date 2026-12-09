@@ -1,7 +1,7 @@
 {
   "id": "AH-CTK-102",
-  "title": "run_all: an output transform whose candidate request fails OutputRequest denies with host_error:transform_invalid and short-circuits the fold (§5.1.2.4, §7.4)",
-  "spec_clause": "5.1.2.4, 7.4",
+  "title": "run_all: an output transform missing its required content (an unknown member does not stand in for it) fails OutputHookResponse, denies with host_error:verdict_invalid and short-circuits the fold (§4.5, §5, §7.4)",
+  "spec_clause": "4.5, 5, 7.4",
   "introduced_in": "draft",
   "part": "composition/sequential_run_all",
   "capabilities": [],
@@ -32,12 +32,12 @@
             "decision": "transform",
             "transform": {
               "output": {
-                "content": "x",
                 "ctk_unknown_member": true
               }
             }
           }
-        }
+        },
+        "return_invalid": true
       }
     ],
     [
@@ -64,7 +64,7 @@
         "interception_point": "output",
         "assert": {
           "verdict.decision": "deny",
-          "verdict.reason": "host_error:transform_invalid",
+          "verdict.reason": "host_error:verdict_invalid",
           "composition.profile": "sequential/run_all"
         }
       }

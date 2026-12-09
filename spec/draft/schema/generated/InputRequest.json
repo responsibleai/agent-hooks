@@ -31,20 +31,7 @@
             "$ref": "#/$defs/Extensions"
         },
         "input": {
-            "type": "object",
-            "properties": {
-                "content": {},
-                "role": {
-                    "$ref": "#/$defs/InputRole"
-                }
-            },
-            "required": [
-                "content",
-                "role"
-            ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "$ref": "#/$defs/Input"
         }
     },
     "required": [
@@ -53,7 +40,7 @@
         "interception_point",
         "input"
     ],
-    "description": "Candidate request at input, with a closed required payload.",
+    "description": "Candidate request at input; unknown members are ignored (§4.5).",
     "title": "Agent Hooks input request",
     "$defs": {
         "payloadTimestamp": {
@@ -69,6 +56,27 @@
             "propertyNames": {
                 "pattern": "^[a-z][a-z0-9_]*$"
             }
+        },
+        "Input": {
+            "type": "object",
+            "properties": {
+                "content": {},
+                "role": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/InputRole"
+                        },
+                        {
+                            "type": "string"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "content",
+                "role"
+            ],
+            "description": "Conditional payload of input (§4.2)."
         },
         "InputRole": {
             "type": "string",

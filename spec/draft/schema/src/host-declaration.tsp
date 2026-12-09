@@ -47,8 +47,9 @@ enum OnError {
 }
 
 /**
- * The closed set of declaration_error classes a loader reports when it refuses
- * a host declaration document (§7.7.6). A refusal is a construction error,
+ * The declaration_error classes a loader reports when it refuses a host
+ * declaration document (§7.7.6). Unknown members are ignored, never refused
+ * (§4.5), so no class names them. A refusal is a construction error,
  * never a verdict: no emitter exists yet, so there is no record or §11 reason
  * to carry it. Members are listed in pipeline order; a loader reports exactly
  * one class per document, the first step that fails.
@@ -74,12 +75,8 @@ enum DeclarationErrorCode {
    */
   SpecUnsupported: "declaration_error:spec_unsupported",
 
-  /** Step 4. An unknown member at any closed level of the document. */
-  UnknownField: "declaration_error:unknown_field",
-
   /**
-   * Step 5. A member has the wrong type, a value outside its closed set, a
-   * pattern or range violation, or breaks a required-iff rule; or an integer
+   * Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
    * token anywhere in the document, config values included, lies outside the
    * I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
    * not canonicalise.
@@ -87,7 +84,7 @@ enum DeclarationErrorCode {
   InvalidField: "declaration_error:invalid_field",
 
   /**
-   * Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+   * Step 5. An internal consistency rule failed: the §3.2 floor, the omission
    * pairs, a knob the profile does not consult, a composition outside the
    * declared surface, incremental_output without buffered_output: false or
    * model_calls, a binding at a point outside the surface, or a duplicate
@@ -96,23 +93,24 @@ enum DeclarationErrorCode {
   Inconsistent: "declaration_error:inconsistent",
 
   /**
-   * Step 7. The surface or configuration names a point, capability, profile,
+   * Step 6. The surface or configuration names a point, capability, profile,
    * knob value, posture, unbuffered output or numeric timeout the host's code
-   * cannot honour.
+   * cannot honour, including a value this version does not define where §4.5
+   * gives it no fail-safe fallback.
    */
   SurfaceUnsupported: "declaration_error:surface_unsupported",
 
   /**
-   * Step 8. The identity provider, approval resolver or approval redactor the
+   * Step 7. The identity provider, approval resolver or approval redactor the
    * document names is not registered.
    */
   ReferenceUnresolved: "declaration_error:reference_unresolved",
 
-  /** Step 9. A binding names a kind with no registered resolver. */
+  /** Step 8. A binding names a kind with no registered resolver. */
   KindUnknown: "declaration_error:kind_unknown",
 
   /**
-   * Step 10. A kind resolver returned an error, raised, panicked, or returned
+   * Step 9. A kind resolver returned an error, raised, panicked, or returned
    * something that is not an interceptor.
    */
   BindingRejected: "declaration_error:binding_rejected",
@@ -120,7 +118,6 @@ enum DeclarationErrorCode {
 
 /** OPTIONAL and informative; never checked against code. */
 model Host {
-  ...Record<never>;
 
   /** Lowercase host identifier, 1 to 64 characters. */
   @pattern("^[a-z0-9_-]{1,64}$")
@@ -136,22 +133,20 @@ model Host {
  * a consulted knob left unset takes the §7.2 default.
  */
 model CompositionConfig {
-  ...Record<never>;
 
-  profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
+  profile?: Open<CompositionProfile> = CompositionProfile.SequentialFirstDeny;
 
   /** Consulted by sequential/first_deny only; refused under any other profile (§7.7.3). */
-  on_approval?: OnApproval;
+  on_approval?: Open<OnApproval>;
 
   /** Consulted by parallel/unanimous only. */
-  on_disagreement?: ConflictResolution;
+  on_disagreement?: Open<ConflictResolution>;
 
   /** Consulted by parallel/strictest only. */
-  on_transform_conflict?: ConflictResolution;
+  on_transform_conflict?: Open<ConflictResolution>;
 }
 
 model ApprovalConfig {
-  ...Record<never>;
 
   /**
    * §9. A registered approval resolver by reference, or null: liftable denies
@@ -166,14 +161,12 @@ model ApprovalConfig {
 }
 
 model PostureConfig {
-  ...Record<never>;
 
   /** §13.1. Must equal the posture the host's code implements. */
-  tool_seam_host_error?: ToolSeamHostError = ToolSeamHostError.Continue;
+  tool_seam_host_error?: Open<ToolSeamHostError> = ToolSeamHostError.Continue;
 }
 
 model TimeoutsConfig {
-  ...Record<never>;
 
   /** §7 interceptor bound; default 5000. null means unbounded and must be written out. */
   interceptor_ms?: TimeoutMs;
@@ -183,7 +176,6 @@ model TimeoutsConfig {
 }
 
 model RecordsConfig {
-  ...Record<never>;
 
   /**
    * In-memory record buffer bound; null (the default) is unbounded. The maximum
@@ -195,14 +187,13 @@ model RecordsConfig {
 }
 
 model FailureConfig {
-  ...Record<never>;
 
   /**
    * §6.3.1. The document default every binding's on_error inherits. deny keeps
    * the §6.3 substituted deny; continue substitutes an allow carrying
    * host_warning:control_failed and records the cause in substituted_for.
    */
-  on_error?: OnError = OnError.Deny;
+  on_error?: Open<OnError> = OnError.Deny;
 }
 
 /**
@@ -210,10 +201,9 @@ model FailureConfig {
  * the specification already names and fail closed.
  */
 model Configuration {
-  ...Record<never>;
 
   /** §8. */
-  mode?: Mode = Mode.Enforce;
+  mode?: Open<Mode> = Mode.Enforce;
 
   composition?: CompositionConfig;
 
@@ -232,31 +222,27 @@ model Configuration {
 }
 
 model FirstDenySupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
-  on_approval?: OnApproval[];
+  on_approval?: Open<OnApproval>[];
 }
 
 model RunAllSupport {
-  ...Record<never>;
 }
 
 model StrictestSupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
-  on_transform_conflict?: ConflictResolution[];
+  on_transform_conflict?: Open<ConflictResolution>[];
 }
 
 model UnanimousSupport {
-  ...Record<never>;
 
   @uniqueItems
   @minItems(1)
-  on_disagreement?: ConflictResolution[];
+  on_disagreement?: Open<ConflictResolution>[];
 }
 
 /**
@@ -265,7 +251,6 @@ model UnanimousSupport {
  * value only.
  */
 model ProfileSupport {
-  ...Record<never>;
 
   `sequential/first_deny`?: FirstDenySupport;
   `sequential/run_all`?: RunAllSupport;
@@ -281,10 +266,10 @@ model SurfaceBase {
   @uniqueItems
   @minItems(4)
   @maxItems(8)
-  interception_points?: InterceptionPoint[];
+  interception_points?: Open<InterceptionPoint>[];
 
   @uniqueItems
-  capabilities?: Capability[];
+  capabilities?: Open<Capability>[];
 
   profiles?: ProfileSupport;
 }
@@ -294,7 +279,6 @@ model SurfaceBase {
  * exposure_bound is absent.
  */
 model BufferedSurface {
-  ...Record<never>;
   ...SurfaceBase;
 
   /** §12.1a. false must be declared explicitly and requires exposure_bound. */
@@ -306,7 +290,6 @@ model BufferedSurface {
  * written as false and exposure_bound is present.
  */
 model UnbufferedSurface {
-  ...Record<never>;
   ...SurfaceBase;
 
   /** §12.1a. false must be declared explicitly and requires exposure_bound. */
@@ -326,7 +309,6 @@ union Surface {
 
 /** One interceptor binding (§7.7.4). */
 model Binding {
-  ...Record<never>;
 
   /** Unique in the array; stamped on verdicts[].name (§10.3). */
   id: Reference;
@@ -355,7 +337,7 @@ model Binding {
    */
   @uniqueItems
   @minItems(1)
-  at?: InterceptionPoint[];
+  at?: Open<InterceptionPoint>[];
 
   /** Per-binding bound. Default: configuration.timeouts.interceptor_ms; null is unbounded. */
   timeout_ms?: TimeoutMs;
@@ -365,7 +347,7 @@ model Binding {
    * interceptor raises, times out or returns an invalid verdict. Default:
    * configuration.failure.on_error.
    */
-  on_error?: OnError;
+  on_error?: Open<OnError>;
 }
 
 // Example: [document policy](../examples/HostDeclaration/document-policy.json)
@@ -377,7 +359,9 @@ model Binding {
  * fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
  * (§13.1) and its interceptor bindings. The document's spec member selects
  * its format and behavior; this file describes agent-hooks/draft. Every object is
- * closed except bindings[].config and the values under extensions. This schema
+ * open: a loader ignores members this version does not define (§4.5), and they
+ * never enter the resolved form. Value sets are open too; §4.5 gives each
+ * unknown value its fail-safe meaning. This schema
  * is self-contained so a settings validator can use it alone. Rules it cannot
  * express (knob consistency, the §3.2 floor, surface against the host's code,
  * registered names) live in the loader (§7.7.6).
@@ -385,7 +369,6 @@ model Binding {
 @summary("Agent Hooks — host declaration document (agent-hooks/draft)")
 @jsonSchema
 model HostDeclaration {
-  ...Record<never>;
 
   configuration?: Configuration;
 

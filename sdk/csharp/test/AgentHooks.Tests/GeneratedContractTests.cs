@@ -146,8 +146,9 @@ public sealed class GeneratedContractTests
             """{"verdict":{"decision":"transform","transform":{}}}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.InputHookResponse>(
             """{"verdict":{"decision":"warn"}}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.InputHookResponse>(
-            """{"verdict":{"decision":"allow","transform":{}}}"""));
+        // A member the decision does not define is an unknown member (§4.5): ignored, never applied.
+        Assert.IsType<Draft.AllowVerdict>(JsonSerializer.Deserialize<Draft.InputHookResponse>(
+            """{"verdict":{"decision":"allow","transform":{}}}""")!.Verdict);
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.InputHookResponse>("{}"));
     }
 

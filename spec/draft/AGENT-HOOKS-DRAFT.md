@@ -407,7 +407,7 @@ applied at `pre_tool_call`.
 
 | Field | Type | Constraint |
 | --- | --- | --- |
-| `summary.reason` | string | MUST be one of `completed`, `error`, or `cancelled`. |
+| `summary.reason` | string | A host MUST emit one of `completed`, `error`, or `cancelled`; receivers treat any other value as unknown (§4.5). |
 | `summary.tool_calls` | integer ≥ 0 | OPTIONAL number of tool calls made during the session. |
 | `summary.errors` | integer ≥ 0 | OPTIONAL number of errors encountered. |
 | `summary.duration_seconds` | number ≥ 0 | OPTIONAL session duration in seconds. |
@@ -455,56 +455,74 @@ fields. The schema encodes the namespace grammar; namespace ownership and
 reservations remain semantic requirements even where schema validation alone
 does not enforce them.
 
-### 4.5 Unknown members and selective openness
+### 4.5 Unknown members and unknown values
 
 [Pure Specification]
 
-Object openness and value vocabularies are independent. The per-hook
-`*Request.json` schemas are the candidate-validation gate; the more permissive
-`AgentContext.json` union and response replacement schemas do not override it.
+Every object this specification defines is **open**, and every value set it
+defines is **open**. A sender that implements a later revision may add members
+and values; a receiver that implements an earlier one keeps working. This is the
+same forward-compatibility model as MCP and most JSON wire protocols. It is a
+deliberate choice over closed shapes; see P-37 for the alternatives considered.
 
-| Object location | Unknown-member handling |
+**Unknown members.** A receiver — host, interceptor, approval resolver,
+declaration loader, record consumer or SDK — MUST ignore an object member this
+specification version does not define. Ignoring a member means it has no
+effect: it is not an error, it does not change the meaning of any known member,
+and it never acquires control semantics, however it is named or nested. An
+unknown `scope`, `conditions`, `policy` or `mode` member inside a verdict is
+ignored exactly like an unknown `trace` member. Ignoring is the whole receiving
+requirement; an SDK need not round-trip unknown members losslessly.
+
+**Unknown values.** Where a member's value set is listed by this specification
+(a decision, an interception point, a mode, a profile, a capability, a reason
+code, a role), a receiver MUST accept a string outside the list without
+rejecting the document, and MUST give it the fail-safe meaning in the table
+below. A value that controls what the host does never falls back to a more
+permissive behaviour. Senders MUST still emit only the values defined by the
+version they speak: a host MUST NOT emit an undefined `interception_point`
+(§3), decision, reason or record value.
+
+| Location of the unknown value | Fail-safe meaning |
 | --- | --- |
-| Request root; `trace`; `usage`; `summary` | Accept additive descriptive metadata; unknown members have no Agent Hooks control semantics. |
-| Required candidate payload objects `agent_init`, `input`, `model`, `response`, `tool_call`, `tool_result`, `output` | Reject unknown direct members as `host_error:context_invalid` before dispatch, or `host_error:transform_invalid` when introduced by a schema-valid replacement (§5.1.2.4). |
-| Message, model-requested tool-call and tool-declaration array elements; optional `model.params`; JSON content, arguments and result values | Retain their existing open application-data shapes. These are not metadata-only containers: known payload semantics and candidate validation still apply. |
-| Request and response `extensions` | Retain the namespace, ownership and metadata restrictions in §4.4 and §5.5. |
+| `verdict.decision` in a response (§5.1) or an approval resolution (§9) | Treated as `deny` with `host_error:verdict_invalid` (§6.3); `on_error` (§6.3.1) applies as to any invalid verdict. |
+| Approval resolution `outcome` (§9) | Treated as a failed consultation, `host_error:approval_resolver_failed`; the deny stands. |
+| `failure.on_error` or a binding's `on_error` (§6.3.1, §7.7.5) | `deny`. |
+| `mode` (§8) | `enforce`. |
+| `on_approval` (§7.2) | `stop`. |
+| `on_disagreement`, `on_transform_conflict` (§7.2) | `deny`. |
+| `composition.profile`, `posture.tool_seam_host_error`, a `surface` interception point or capability, a binding's `at` (§7.7) | No fallback exists; the loader refuses the document as `declaration_error:surface_unsupported` (§7.7.6). |
+| `interception_point` of a request an interceptor receives | The interceptor MUST NOT return `allow` or `transform` for a point it does not implement; it returns `deny` or fails, which the host handles per §6.3. |
+| Descriptive values: message `role`, `input.role`, `summary.reason`, `response.finish_reason`, record members such as `resolved_by`, `substituted_for` or a §11 reason the reader does not know | Ignored or displayed verbatim; no control effect. |
 
-Hosts MUST accept unknown members in the descriptive metadata locations above,
-but MUST NOT interpret those unknown members as instructions to change
-enforcement, composition, approval, capabilities, identity selection, or
-execution. This restriction applies recursively to unknown metadata values:
-an embedded `mode`, `approval`, `policy`, or `decision` member cannot acquire
-control semantics by nesting. Known members retain all their existing
-constraints. `summary.reason` remains a closed enumeration; accepting another
-summary member does not permit an unknown reason.
+**Transforms.** A `transform` replaces a whole member (§5.1.2.4). Interceptor
+SDKs SHOULD preserve unknown members when they re-serialize a transform's
+replacement value, so that an interceptor built on an older SDK does not strip
+members added by a newer host. A member absent from the replacement is
+**removed**: the host MUST NOT restore it from the original, whether or not the
+host knows it. Members outside the replaced target are unchanged.
 
-Request forwarding and lossless SDK decode/re-encode paths MUST preserve
-accepted unknown members as JSON values, except for explicit redaction (§9)
-or whole-member replacement (§5.1.2.4). Preservation does not require retaining
-transport whitespace, member order, or numeric spelling. The §10.2 identity
-projection remains unchanged: unknown descriptive metadata is excluded.
-Unknown members MUST NOT be copied into the payload-free interception record
-outside its §10.3 projection.
+**Version boundary (interim).** Interceptors MUST NOT rely on members or values
+that are not defined in the specification version the host advertises in the
+request's `spec`. A newer field an older host ignores — for example a narrowing
+condition on an `allow` — has no effect, so an interceptor that needs it must
+not run against that host. Until config-time version and capability negotiation
+exists (P-37, Future work), this is the operator's responsibility.
 
-Openness does not relax §4.3's interoperable JSON value domain or permit
-duplicate object member names at any depth; hosts MUST reject duplicate
-members before a parser can discard them. It does not negotiate a feature.
-A sender needing enforcement semantics MUST use a specification version and
-declared capabilities the receiver implements, never rely on ignored metadata.
-Unknown interception points, decisions, approval outcomes, modes, profiles,
-capabilities and control knob values remain invalid. Existing descriptive
-strings such as `response.finish_reason` and message `role` remain open;
-`input.role` and `summary.reason` remain closed. No enumeration is widened here.
+**What openness does not change.**
 
-Response envelopes and verdict/control objects (§5), approval request and
-resolution envelopes (§9), host declarations (§7.7) and interception records
-(§10.3) retain their existing closed shapes and existing explicitly open
-subvalues. In particular, resolver-facing `approval` parameters, binding
-`config`, and application payloads are not made metadata-only by this section.
-Their owners MUST NOT silently ignore an unsupported required control.
-Declaration sealing (§7.7) still prohibits mutation after emitter construction;
-it is independent of JSON object openness.
+- Known members keep every type, pattern, range and required-member
+  constraint; an unknown member never stands in for a missing required one.
+- §4.3's interoperable value domain and the prohibition on duplicate member
+  names apply at every depth, unknown members included.
+- Unknown request members are outside the §10.1 context identity: the §10.2
+  projection covers only defined required and conditional members.
+- Unknown members never enter the payload-free interception record beyond its
+  §10.3 projection, nor the resolved host declaration (§7.7.3).
+- `extensions` (§4.4, §5.5) keeps its namespace grammar, reservations and
+  ownership rules; it remains the place for metadata a sender wants carried.
+- Declaration sealing (§7.7.7) — no mutation after emitter construction — is
+  unrelated to JSON openness and is unchanged.
 
 ---
 
@@ -514,8 +532,8 @@ it is independent of JSON object openness.
 
 An interceptor MUST return a `HooksResponse` conforming to the response schema
 for the request's `interception_point`. The response MUST be a JSON object
-containing a required `verdict` and OPTIONAL `extensions` (§5.5), with no
-other root members. The nested `verdict` MUST satisfy §5.1 and the
+containing a required `verdict` and OPTIONAL `extensions` (§5.5); a receiver
+ignores any other root member (§4.5). The nested `verdict` MUST satisfy §5.1 and the
 hook-specific constraints in §5.2.
 
 ```json
@@ -546,8 +564,11 @@ hook-specific constraints in §5.2.
 ### 5.1 Verdict
 Every `HooksResponse` contains a `verdict` object whose `decision` defines
 whether the action is allowed to proceed. The `decision` MUST be one of
-`allow`, `deny`, or `transform`, subject to §5.2. The verdict object is closed:
-only members defined in §5.1–§5.4 for its decision are permitted.
+`allow`, `deny`, or `transform`, subject to §5.2; any other decision is
+treated as `deny` with `host_error:verdict_invalid` (§4.5). Only members defined
+in §5.1–§5.4 for its decision have meaning; a host ignores any other member,
+including a member another decision defines (a `transform` on an `allow` is
+ignored, never applied).
 
 #### 5.1.1 Decision semantics
 
@@ -668,9 +689,10 @@ example, this is a complete `pre_tool_call` response:
   objects, append messages, interpret paths, or treat omitted nested properties
   as instructions to preserve existing values.
   An interceptor returning a complete replacement is responsible for carrying
-  forward unknown application members it intends to retain within that member.
-  The host MUST NOT restore omitted unknown members from the original; members
-  outside the replaced target, including accepted metadata, remain unchanged.
+  forward members it intends to retain within that member; interceptor SDKs
+  SHOULD preserve unknown members when re-serializing it (§4.5). A member the
+  replacement omits is removed: the host MUST NOT restore it from the original,
+  known or unknown. Members outside the replaced target remain unchanged.
 - Before applying a transform, the host MUST construct a candidate request
   using the complete replacement and validate that candidate against the strict
   request shape for its `interception_point` defined in §4.1–§4.2. The host MUST commit the
@@ -1337,8 +1359,9 @@ do not distinguish declaration-built and code-configured hosts (§7.7.8).
 
 #### 7.7.3 Members and defaults
 
-One JSON object, UTF-8. Every object is closed except
-`bindings[].config` and the values under `extensions`. Members whose
+One JSON object, UTF-8. Every object is open (§4.5): the loader ignores
+members this version does not define, so a misspelled member name is
+silently ignored rather than refused. Members whose
 order carries no meaning are sets; `bindings` is an ordered list.
 
 | Member | Type | Required | Default |
@@ -1398,7 +1421,8 @@ default filled, composition knobs resolved exactly as §7.2 resolves
 them, `surface` filled from the host when absent, each binding's `at`,
 `timeout_ms` and `on_error` filled, `$schema` dropped, sets sorted (interception
 points in §3 lifecycle order, everything else lexically), bindings in
-document order, `host`, `id` and `extensions` verbatim. Its RFC 8785
+document order, `host`, `id` and `extensions` verbatim, and every unknown
+member dropped (§4.5). Its RFC 8785
 canonical JSON is the equivalence oracle of §7.7.7. The resolved form
 is the selected specification's shape. Under this draft,
 `failure.on_error` and each binding's `on_error` are filled (`deny`
@@ -1419,7 +1443,7 @@ the bound itself never blocks canonicalisation.
 | Member | Type | Default |
 | --- | --- | --- |
 | `interception_points` | set of §3 point names, 4 to 8 | the host's points |
-| `capabilities` | set from the closed capability list | the host's capabilities |
+| `capabilities` | set from the §13.1 capability list | the host's capabilities |
 | `profiles` | map from profile to the knob values supported | the host's profiles |
 | `buffered_output` | boolean | `true` |
 | `exposure_bound` | string, 1 to 512 characters; present iff `buffered_output` is `false` | absent |
@@ -1474,8 +1498,8 @@ A binding is the open envelope
 | `on_error` | `deny`, `continue` | no | `configuration.failure.on_error` |
 
 `on_error` is the binding's failure posture (§6.3.1). It is optional
-under this draft, and a value outside the two is
-`declaration_error:invalid_field`.
+under this draft, and a value outside the two is treated as `deny`
+(§4.5).
 
 `kind` is a lookup key into the host's registry and nothing more. It is
 never a path, class name, URL or module the loader interprets. At least
@@ -1524,16 +1548,17 @@ so a given document yields one refusal class on every SDK:
 | 1 | Read (path only): regular file, at most 1 MiB, strict UTF-8, no byte-order mark | `unreadable` |
 | 2 | Parse: one JSON object, no duplicate keys, depth at most 32, at most 1 MiB of text | `malformed` |
 | 3 | `spec` present and naming a specification version the loader supports | `spec_unsupported` |
-| 4 | No unknown member at any closed level | `unknown_field` |
-| 5 | Types, enums, patterns, ranges, required-iff rules | `invalid_field` |
-| 6 | Internal consistency (§7.7.3, §7.7.4, §7.7.5): the floor and pairs, knobs under the consulting profile, the composition inside a stated `surface.profiles`, `incremental_output` with `buffered_output: false` and with `model_calls`, `at` within the surface, unique binding ids | `inconsistent` |
-| 7 | Everything the surface and configuration name is honoured by the host's code, including the filled defaults and the configured profile and knob values against the host's profiles; a numeric timeout on a build that cannot bound execution | `surface_unsupported` |
-| 8 | The custom identity provider, approval resolver and approval redactor named are registered | `reference_unresolved` |
-| 9 | Every binding kind has a registered resolver (all checked before any runs) | `kind_unknown` |
-| 10 | Resolvers run in array order; the first error, exception or non-interceptor return | `binding_rejected` |
-| 11 | Construct the emitter and seal it (§7.7.7) | none |
+| 4 | Types, patterns, ranges, required-iff rules of known members | `invalid_field` |
+| 5 | Internal consistency (§7.7.3, §7.7.4, §7.7.5): the floor and pairs, knobs under the consulting profile, the composition inside a stated `surface.profiles`, `incremental_output` with `buffered_output: false` and with `model_calls`, `at` within the surface, unique binding ids | `inconsistent` |
+| 6 | Everything the surface and configuration name is honoured by the host's code, including an unknown value that has no §4.5 fallback, and including the filled defaults and the configured profile and knob values against the host's profiles; a numeric timeout on a build that cannot bound execution | `surface_unsupported` |
+| 7 | The custom identity provider, approval resolver and approval redactor named are registered | `reference_unresolved` |
+| 8 | Every binding kind has a registered resolver (all checked before any runs) | `kind_unknown` |
+| 9 | Resolvers run in array order; the first error, exception or non-interceptor return | `binding_rejected` |
+| 10 | Construct the emitter and seal it (§7.7.7) | none |
 
-Step 5 also refuses an integer token outside the I-JSON safe range
+Unknown members and unknown values are not refused at any step (§4.5): an
+unknown member is dropped, and an unknown value takes its §4.5 fail-safe
+meaning or is refused at step 6 where none exists. Step 4 also refuses an integer token outside the I-JSON safe range
 ([RFC 7493]: magnitude above 2^53 - 1) anywhere in the document,
 `config` values included, as `invalid_field` at the token's pointer,
 so every accepted document has the RFC 8785 canonical form the §7.7.7
@@ -1544,17 +1569,16 @@ the vocabulary of a synthesized deny on an emission that happened; a
 refused document happens before any emitter exists, so there is no
 context, record or verdict to carry a reason, and a load failure MUST
 NOT look like an emission result in an audit log. Refusal has its own
-closed namespace, `declaration_error:<class>`, with ten classes:
+namespace, `declaration_error:<class>`, with nine classes:
 
 | Class | Covers |
 | --- | --- |
 | `declaration_error:unreadable` | not a regular file, over 1 MiB, not strict UTF-8, byte-order mark, I/O error |
 | `declaration_error:malformed` | not JSON, root not an object, duplicate key, depth over 32, text over 1 MiB, non-finite number from the value path |
 | `declaration_error:spec_unsupported` | `spec` missing, naming no specification version the loader supports, or a malformed value |
-| `declaration_error:unknown_field` | an unknown member at any closed level |
-| `declaration_error:invalid_field` | wrong type, enum, pattern, range, a required-iff rule, or an integer token outside the I-JSON safe range anywhere in the document |
-| `declaration_error:inconsistent` | a step 6 rule |
-| `declaration_error:surface_unsupported` | a step 7 mismatch |
+| `declaration_error:invalid_field` | wrong type, pattern, range, a required-iff rule, or an integer token outside the I-JSON safe range anywhere in the document |
+| `declaration_error:inconsistent` | a step 5 rule |
+| `declaration_error:surface_unsupported` | a step 6 mismatch |
 | `declaration_error:reference_unresolved` | an unregistered provider, resolver or redactor name |
 | `declaration_error:kind_unknown` | a binding kind with no resolver |
 | `declaration_error:binding_rejected` | a resolver refused |

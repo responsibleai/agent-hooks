@@ -70,20 +70,22 @@ public sealed class SchemasTests
     }
 
     [Fact]
-    public void ClosedMembersRejectUnknownPropertiesWithPointer()
+    public void UnknownMembersAreAcceptedButKnownMembersStayTyped()
     {
         var request = ValidPreToolCallRequest();
         request["tool_call"]!.AsObject()["unexpected"] = true;
-        Assert.False(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
-        Assert.Contains(Schemas.Errors(request, nameof(Draft.PreToolCallRequest)), e => e.Pointer == "/tool_call/unexpected");
+        Assert.True(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
 
         var response = new JsonObject
         {
-            ["verdict"] = new JsonObject { ["decision"] = "allow" },
+            ["verdict"] = new JsonObject { ["decision"] = "allow", ["unexpected"] = "x" },
             ["unexpected"] = 1,
         };
-        Assert.False(Schemas.IsValid(response, nameof(Draft.PreToolHookResponse)));
-        Assert.Contains(Schemas.Errors(response, nameof(Draft.PreToolHookResponse)), e => e.Pointer == "/unexpected");
+        Assert.True(Schemas.IsValid(response, nameof(Draft.PreToolHookResponse)));
+
+        request["tool_call"]!.AsObject()["name"] = 7;
+        Assert.False(Schemas.IsValid(request, nameof(Draft.PreToolCallRequest)));
+        Assert.Contains(Schemas.Errors(request, nameof(Draft.PreToolCallRequest)), e => e.Pointer == "/tool_call/name");
     }
 
     [Fact]
@@ -109,7 +111,7 @@ public sealed class SchemasTests
         Assert.Empty(Schemas.Errors(valid, nameof(Draft.ApprovalRequest)));
 
         var invalidPoint = (JsonObject)valid.DeepClone();
-        invalidPoint["interception_point"] = "not_a_point";
+        invalidPoint["interception_point"] = 7;
         Assert.False(Schemas.IsValid(invalidPoint, nameof(Draft.ApprovalRequest)));
         Assert.Contains(Schemas.Errors(invalidPoint, nameof(Draft.ApprovalRequest)), e => e.Pointer == "/interception_point");
 
