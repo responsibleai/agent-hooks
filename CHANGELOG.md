@@ -6,6 +6,32 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): all public SDK types now live in the single
+  `ResponsibleAI.AgentHooks` namespace, and generated contracts are compiled
+  into `AgentHooks.dll` instead of a separate `AgentHooks.Contracts.dll`.
+  Replace prior `using AgentHooks;` and contracts imports with
+  `using ResponsibleAI.AgentHooks;`, remove `Draft.` prefixes, and recompile.
+  If a host type still conflicts with an application import, use a `using`
+  alias or qualify it (for example,
+  `using AgentHost = global::ResponsibleAI.AgentHooks.HostInfo;`).
+- Breaking (C#): give generic generated types domain-specific names. Agent
+  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
+  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
+  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
+  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
+  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
+  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
+  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
+  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
+  schema names are unchanged.
+- Breaking (C#): rename generated types whose names collided with common .NET
+  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
+  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
+  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
+  references and recompile; JSON names and schema names are unchanged. These
+  names avoid conflicts with common framework imports; for any remaining name
+  conflict, use a `using` alias or a `global::ResponsibleAI.AgentHooks.TypeName`
+  reference.
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
   Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
@@ -36,15 +62,15 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
   the point transforms, a whole-target `Transform<Member>` factory, e.g.
-  `Draft.PreToolHookResponse.TransformArgs(args)`. `Draft.IInterceptor` now
-  composes generated per-point interfaces (`Draft.IPreToolCallHook`, …), and
+  `PreToolHookResponse.TransformArgs(args)`. `IInterceptor` now composes
+  generated per-point interfaces (`IPreToolCallHook`, …), and
   `HookEmitterBuilder.AddHook(hook, options)` binds each one a class
   implements. Adapted from #202 with `Task<T>` handlers and constructible
   generated requests instead of public test factories.
 
-- Breaking (C#): the .NET SDK is rebuilt as a draft-only, managed SDK on the
-  generated `AgentHooks.Contracts` assembly, shipped inside the single
-  `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
+- Breaking (C#): the .NET SDK is rebuilt as a draft-only managed SDK with
+  generated contracts compiled into the `AgentHooks` assembly, shipped inside
+  the single `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
   `HookEmitter.CreateBuilder()` binds typed per-point handlers
   (`OnPreToolCall`, ...) or `IHookInterceptor`s with per-binding
   `BindingOptions` (name, `on_error`, timeout); `HookEmitter.FromDeclaration`

@@ -1,11 +1,10 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>A reserved <c>host_error:*</c> failure (spec §11) carrying a payload-free detail.</summary>
-/// <param name="reason">The reserved <c>host_error:*</c> reason identifier (see <see cref="Draft.HostErrorReason" />).</param>
+/// <param name="reason">The reserved <c>host_error:*</c> reason identifier (see <see cref="HostErrorReason" />).</param>
 /// <param name="detail">Optional payload-free detail describing the failure.</param>
 /// <remarks>
 /// When thrown by a custom <see cref="IdentityProvider" />, <see cref="HookEmitter" /> maps <see cref="Reason" />

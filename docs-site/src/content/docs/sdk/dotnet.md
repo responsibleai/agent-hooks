@@ -25,25 +25,20 @@ payloads. See [§1.4 of the draft specification](../../spec/draft/#14-trust-mode
 
 ## Package layout
 
-The `ResponsibleAI.AgentHooks` NuGet package bundles two managed assemblies:
-
-| Assembly | Contents |
-| --- | --- |
-| `AgentHooks.Contracts` | Types generated from `spec/draft` TypeSpec under `AgentHooks.Contracts.Draft`: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`. |
-| `AgentHooks` | The runtime under `AgentHooks`: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookException`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`. |
+The `ResponsibleAI.AgentHooks` NuGet package ships one managed assembly,
+`AgentHooks.dll`, containing the runtime and all contracts generated from
+`spec/draft` TypeSpec. Every public type is in the `ResponsibleAI.AgentHooks`
+namespace.
 
 `AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
 harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
 
-The examples below alias `AgentHooks.Contracts.Draft` as `Draft` for readability:
-
 ```csharp
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentHooks;
-using Draft = AgentHooks.Contracts.Draft;
+using ResponsibleAI.AgentHooks;
 ```
 
 ## Emitting interception points
@@ -59,7 +54,7 @@ mutations never leak across bindings or back to the caller.
 `EmitResult<TRequest>` with four properties:
 
 - `Proceeds`: `true` when the guarded action may run (an `allow` or `transform`
-  verdict, or any emission in `Draft.Mode.EvaluateOnly`); `false` when the host
+  verdict, or any emission in `EnforcementMode.EvaluateOnly`); `false` when the host
   must block the action.
 - `Request`: the effective typed request after any enforced whole-target
   transforms (the original instance when unchanged). **Always consume
@@ -68,21 +63,21 @@ mutations never leak across bindings or back to the caller.
   exposing `Decision`, `Reason`, untruncated `Message`, `Warnings`,
   `ResultLabels`, `Evidence`, `IsLiftable`, and the raw wire `JsonObject` via
   `Raw`.
-- `Record`: the payload-free `Draft.InterceptionRecord` delivered to any
+- `Record`: the payload-free `InterceptionRecord` delivered to any
   configured record sink.
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((call, _) => Task.FromResult(
         call.ToolCall.Name == "send_email"
-            ? Draft.PreToolHookResponse.Deny("egress_blocked", "External email is disabled.")
-            : Draft.PreToolHookResponse.Allow()),
+            ? PreToolHookResponse.Deny("egress_blocked", "External email is disabled.")
+            : PreToolHookResponse.Allow()),
         new BindingOptions { Name = "egress-guard" })
     .WithRecordSink(record =>
         Console.WriteLine($"{record.InterceptionPoint}: {record.Verdict.Decision}"))
     .Build();
 
-var result = await emitter.EmitAsync(new Draft.PreToolCallRequest
+var result = await emitter.EmitAsync(new PreToolCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow,
     ToolCall = new()
@@ -109,7 +104,7 @@ if (!result.Proceeds)
 `ToolCalls`, and `FinishReason`):
 
 ```csharp
-var preModel = await emitter.EmitAsync(new Draft.PreModelCallRequest
+var preModel = await emitter.EmitAsync(new PreModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow,
     Model = new() { Id = "gpt-5" },
@@ -125,7 +120,7 @@ var preModel = await emitter.EmitAsync(new Draft.PreModelCallRequest
 if (!preModel.Proceeds) return;
 
 // Call your model with preModel.Request.Messages, then emit post_model_call:
-var postModel = await emitter.EmitAsync(new Draft.PostModelCallRequest
+var postModel = await emitter.EmitAsync(new PostModelCallRequest
 {
     Timestamp = DateTimeOffset.UtcNow,
     Model = new() { Id = "gpt-5" },
@@ -148,8 +143,8 @@ if (!postModel.Proceeds) return;
 // Consume postModel.Request.Response (carries any enforced transform).
 ```
 
-`EmitAsync` never throws for a deny, an unbound point (`Draft.HostErrorReason.NoInterceptor`),
-a validation failure (`Draft.HostErrorReason.ContextInvalid`), or cancellation during
+`EmitAsync` never throws for a deny, an unbound point (`HostErrorReason.NoInterceptor`),
+a validation failure (`HostErrorReason.ContextInvalid`), or cancellation during
 dispatch — all of those fail closed in `EmitResult` and still emit an
 `InterceptionRecord`. `EmitAsync<TRequest>` throws `JsonException` only if the
 caller-supplied object fails strict wire serialization (for example, lone
@@ -163,7 +158,7 @@ which returns a non-generic `EmitResult` whose `Request` is the effective wire
 convert strictly between generated contract types and `JsonObject` (rejecting
 lone UTF-16 surrogates and excessive nesting depth).
 
-Register a record sink with `WithRecordSink(Action<Draft.InterceptionRecord>)`.
+Register a record sink with `WithRecordSink(Action<InterceptionRecord>)`.
 Every emission invokes the sink once; exceptions thrown by the sink are
 swallowed so audit delivery never disrupts enforcement.
 
@@ -174,14 +169,14 @@ example, an adapter fails to serialize a tool payload), record the failure with
 `RecordHostFailure` and fail the guarded action closed:
 
 ```csharp
-Draft.InterceptionRecord record = emitter.RecordHostFailure(
-    Draft.InterceptionPoint.PreToolCall,
+InterceptionRecord record = emitter.RecordHostFailure(
+    InterceptionPoint.PreToolCall,
     detail: "tool arguments could not be serialized",
     timestamp: DateTimeOffset.UtcNow.ToString("O"));
 ```
 
-`RecordHostFailure` produces a projected `Draft.InterceptionRecord` with a
-`Draft.HostErrorReason.ContextInvalid` deny and `null` identities, and delivers it to the
+`RecordHostFailure` produces a projected `InterceptionRecord` with a
+`HostErrorReason.ContextInvalid` deny and `null` identities, and delivers it to the
 configured sink.
 
 ## Authoring hooks
@@ -191,14 +186,14 @@ configured sink.
 `HookEmitterBuilder` provides a typed registration method for each of the eight
 closed [interception points](../concepts/interception-points.md):
 
-- `OnAgentStartup` (`Draft.AgentStartupRequest` → `Draft.AgentStartupHookResponse`)
-- `OnInput` (`Draft.InputRequest` → `Draft.InputHookResponse`)
-- `OnPreModelCall` (`Draft.PreModelCallRequest` → `Draft.PreModelHookResponse`)
-- `OnPostModelCall` (`Draft.PostModelCallRequest` → `Draft.PostModelHookResponse`)
-- `OnPreToolCall` (`Draft.PreToolCallRequest` → `Draft.PreToolHookResponse`)
-- `OnPostToolCall` (`Draft.PostToolCallRequest` → `Draft.PostToolHookResponse`)
-- `OnOutput` (`Draft.OutputRequest` → `Draft.OutputHookResponse`)
-- `OnAgentShutdown` (`Draft.AgentShutdownRequest` → `Draft.AgentShutdownHookResponse`)
+- `OnAgentStartup` (`AgentStartupRequest` → `AgentStartupHookResponse`)
+- `OnInput` (`AgentInputRequest` → `InputHookResponse`)
+- `OnPreModelCall` (`PreModelCallRequest` → `PreModelHookResponse`)
+- `OnPostModelCall` (`PostModelCallRequest` → `PostModelHookResponse`)
+- `OnPreToolCall` (`PreToolCallRequest` → `PreToolHookResponse`)
+- `OnPostToolCall` (`PostToolCallRequest` → `PostToolHookResponse`)
+- `OnOutput` (`AgentOutputRequest` → `OutputHookResponse`)
+- `OnAgentShutdown` (`AgentShutdownRequest` → `AgentShutdownHookResponse`)
 
 Each handler has signature `(TRequest request, CancellationToken ct) => Task<TResponse>`
 and accepts an optional `BindingOptions`.
@@ -212,14 +207,14 @@ expose whole-target transform factories:
 
 | Interception point | Response type | Factories |
 | --- | --- | --- |
-| `agent_startup` | `Draft.AgentStartupHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)` |
-| `input` | `Draft.InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(Draft.Input)` |
-| `pre_model_call` | `Draft.PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(Draft.Message[])` |
-| `post_model_call` | `Draft.PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(Draft.Response)` |
-| `pre_tool_call` | `Draft.PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(JsonObject)` |
-| `post_tool_call` | `Draft.PostToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformValue(JsonElement)` |
-| `output` | `Draft.OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(Draft.Output)` |
-| `agent_shutdown` | `Draft.AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
+| `agent_startup` | `AgentStartupHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)` |
+| `input` | `InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(AgentInput)` |
+| `pre_model_call` | `PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(ModelMessage[])` |
+| `post_model_call` | `PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(ModelResponse)` |
+| `pre_tool_call` | `PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(JsonObject)` |
+| `post_tool_call` | `PostToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformValue(JsonElement)` |
+| `output` | `OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(AgentOutput)` |
+| `agent_shutdown` | `AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
 
 Transforms in the draft specification replace the **whole target member**, not
 individual JSON paths:
@@ -227,12 +222,12 @@ individual JSON paths:
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((request, _) => Task.FromResult(
-        Draft.PreToolHookResponse.TransformArgs(new JsonObject
+        PreToolHookResponse.TransformArgs(new JsonObject
         {
             ["query"] = "redacted",
         })))
     .OnPostToolCall((request, _) => Task.FromResult(
-        Draft.PostToolHookResponse.TransformValue(
+        PostToolHookResponse.TransformValue(
             JsonSerializer.SerializeToElement("redacted"))))
     .Build();
 ```
@@ -246,15 +241,15 @@ schema and semantic validation still run on every factory-created response.
 For reusable or DI-managed policies, implement only the generated per-point
 interfaces you need:
 
-- `Draft.IAgentStartupHook` (`OnAgentStartupAsync`)
-- `Draft.IInputHook` (`OnInputAsync`)
-- `Draft.IPreModelCallHook` (`OnPreModelCallAsync`)
-- `Draft.IPostModelCallHook` (`OnPostModelCallAsync`)
-- `Draft.IPreToolCallHook` (`OnPreToolCallAsync`)
-- `Draft.IPostToolCallHook` (`OnPostToolCallAsync`)
-- `Draft.IOutputHook` (`OnOutputAsync`)
-- `Draft.IAgentShutdownHook` (`OnAgentShutdownAsync`)
-- `Draft.IInterceptor` (composes all eight interfaces)
+- `IAgentStartupHook` (`OnAgentStartupAsync`)
+- `IInputHook` (`OnInputAsync`)
+- `IPreModelCallHook` (`OnPreModelCallAsync`)
+- `IPostModelCallHook` (`OnPostModelCallAsync`)
+- `IPreToolCallHook` (`OnPreToolCallAsync`)
+- `IPostToolCallHook` (`OnPostToolCallAsync`)
+- `IOutputHook` (`OnOutputAsync`)
+- `IAgentShutdownHook` (`OnAgentShutdownAsync`)
+- `IInterceptor` (composes all eight interfaces)
 
 Register an instance with `AddHook(hook, options?)`. `AddHook` binds every
 implemented interface in specification order using the same `BindingOptions`,
@@ -262,17 +257,17 @@ and throws `ArgumentNullException` if `hook` is `null` or `ArgumentException`
 if it implements none of the eight interfaces:
 
 ```csharp
-sealed class EgressGuard : Draft.IPreToolCallHook, Draft.IPostToolCallHook
+sealed class EgressGuard : IPreToolCallHook, IPostToolCallHook
 {
-    public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(
-        Draft.PreToolCallRequest request, CancellationToken cancellationToken = default) =>
+    public Task<PreToolHookResponse> OnPreToolCallAsync(
+        PreToolCallRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(request.ToolCall.Name == "send_email"
-            ? Draft.PreToolHookResponse.Deny("egress_blocked")
-            : Draft.PreToolHookResponse.Allow());
+            ? PreToolHookResponse.Deny("egress_blocked")
+            : PreToolHookResponse.Allow());
 
-    public Task<Draft.PostToolHookResponse> OnPostToolCallAsync(
-        Draft.PostToolCallRequest request, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Draft.PostToolHookResponse.Allow());
+    public Task<PostToolHookResponse> OnPostToolCallAsync(
+        PostToolCallRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(PostToolHookResponse.Allow());
 }
 
 var emitter = HookEmitter.CreateBuilder()
@@ -288,9 +283,9 @@ directly:
 
 ```csharp
 // Allow with warnings and result labels
-var advisory = new Draft.PreToolHookResponse
+var advisory = new PreToolHookResponse
 {
-    Verdict = new Draft.AllowVerdict
+    Verdict = new AllowVerdict
     {
         Warnings = [new() { Reason = "quota_80_percent", Message = "80% of call budget used" }],
         ResultLabels = ["external_egress"],
@@ -298,9 +293,9 @@ var advisory = new Draft.PreToolHookResponse
 };
 
 // Liftable deny with approval block and evidence
-var escalate = new Draft.PreToolHookResponse
+var escalate = new PreToolHookResponse
 {
-    Verdict = new Draft.DenyVerdict
+    Verdict = new DenyVerdict
     {
         Reason = "transfer_requires_approval",
         Message = "Requires operator approval.",
@@ -308,10 +303,10 @@ var escalate = new Draft.PreToolHookResponse
         {
             ["scope"] = "wire_transfer",
         },
-        Evidence = new Draft.Evidence
+        Evidence = new VerdictEvidence
         {
             Artefact = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-            VerificationPointers = new Draft.VerificationPointers
+            VerificationPointers = new VerificationPointers
             {
                 ["policy"] = "https://example.invalid/policies/wire-transfer",
             },
@@ -359,8 +354,8 @@ var emitter = HookEmitter.CreateBuilder()
     .Use(
         new HttpPolicyInterceptor(httpClient, new Uri("https://policy.internal/evaluate")),
         new BindingOptions { Name = "remote-policy" },
-        Draft.InterceptionPoint.PreToolCall,
-        Draft.InterceptionPoint.PostToolCall)
+        InterceptionPoint.PreToolCall,
+        InterceptionPoint.PostToolCall)
     .Build();
 ```
 
@@ -379,7 +374,7 @@ dependencies, so hooks can be tested directly without spinning up a
 
 ```csharp
 var guard = new EgressGuard();
-var request = new Draft.PreToolCallRequest
+var request = new PreToolCallRequest
 {
     Timestamp = DateTimeOffset.Parse("2026-07-21T09:14:03.120Z"),
     ToolCall = new()
@@ -390,28 +385,28 @@ var request = new Draft.PreToolCallRequest
     },
 };
 
-Draft.PreToolHookResponse response = await guard.OnPreToolCallAsync(request);
-// Assert response.Verdict is Draft.DenyVerdict { Reason: "egress_blocked" }
+PreToolHookResponse response = await guard.OnPreToolCallAsync(request);
+// Assert response.Verdict is DenyVerdict { Reason: "egress_blocked" }
 ```
 
 ## Composition, mode, timeouts, and failure posture
 
 `HookEmitterBuilder` defaults to the specification baseline:
-`Draft.Mode.Enforce`, `Draft.CompositionProfile.SequentialFirstDeny` with
-`Draft.OnApproval.Stop`, `Draft.ConflictResolution.Deny`, a 5-second timeout,
-`Draft.OnError.Deny`, and `Draft.ToolSeamHostError.Continue`.
+`EnforcementMode.Enforce`, `CompositionProfile.SequentialFirstDeny` with
+`OnApproval.Stop`, `ConflictResolution.Deny`, a 5-second timeout,
+`OnError.Deny`, and `ToolSeamHostError.Continue`.
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .WithComposition(
-        Draft.CompositionProfile.SequentialFirstDeny,
-        onApproval: Draft.OnApproval.Resume)
-    .WithMode(Draft.Mode.Enforce)
+        CompositionProfile.SequentialFirstDeny,
+        onApproval: OnApproval.Resume)
+    .WithMode(EnforcementMode.Enforce)
     .WithTimeouts(
         interceptor: TimeSpan.FromSeconds(2),
         approvalResolver: TimeSpan.FromSeconds(30))
-    .WithDefaultOnError(Draft.OnError.Deny)
-    .WithToolSeamPosture(Draft.ToolSeamHostError.Continue)
+    .WithDefaultOnError(OnError.Deny)
+    .WithToolSeamPosture(ToolSeamHostError.Continue)
     .OnControlFailure(notice =>
         Console.WriteLine($"control failed [{notice.Binding} at {notice.InterceptionPoint}]: {notice.Reason}"))
     .AddHook(
@@ -420,7 +415,7 @@ var emitter = HookEmitter.CreateBuilder()
         {
             Name = "egress-guard",
             Timeout = TimeSpan.FromMilliseconds(500),
-            OnError = Draft.OnError.Continue,
+            OnError = OnError.Continue,
         })
     .Build();
 ```
@@ -432,7 +427,7 @@ Key behaviors:
   (knob: `onTransformConflict` = `Deny` | `Approval`), and `ParallelUnanimous`
   (knob: `onDisagreement` = `Deny` | `Approval`). Each profile consults only
   its own knob.
-- **Enforcement mode (`WithMode`)**: In `Draft.Mode.EvaluateOnly`, transforms
+- **Enforcement mode (`WithMode`)**: In `EnforcementMode.EvaluateOnly`, transforms
   are still validated against the point's request schema, but they are not
   applied to `result.Request`, the approval seam is not consulted, and
   `result.Proceeds` is always `true`. The emitted `InterceptionRecord` records
@@ -441,12 +436,12 @@ Key behaviors:
   interceptor timeout and per-binding overrides must be positive or
   `Timeout.InfiniteTimeSpan`. When `approvalResolver` is omitted, it defaults
   to the emitter's interceptor timeout. A timeout cancels the binding's
-  `CancellationToken` and maps to `Draft.HostErrorReason.InterceptorTimeout` (or
-  `Draft.HostErrorReason.ApprovalResolverFailed` for the resolver).
+  `CancellationToken` and maps to `HostErrorReason.InterceptorTimeout` (or
+  `HostErrorReason.ApprovalResolverFailed` for the resolver).
 - **Failure posture (`WithDefaultOnError`, `BindingOptions.OnError`, `OnControlFailure`)**:
-  Failures synthesize a reserved `Draft.HostErrorReason` deny by default. Setting
-  `OnError = Draft.OnError.Continue` substitutes an `allow` carrying a
-  `Draft.HostWarningReason.ControlFailed` (`host_warning:control_failed`) warning for
+  Failures synthesize a reserved `HostErrorReason` deny by default. Setting
+  `OnError = OnError.Continue` substitutes an `allow` carrying a
+  `HostWarningReason.ControlFailed` (`host_warning:control_failed`) warning for
   continuable failures (timeouts, unhandled exceptions, `HookOutcome.Failed`,
   invalid verdicts) **only when `OnControlFailure` is registered and succeeds**.
   Without a notifier — or if the notifier throws — the fail-closed deny stands.
@@ -454,13 +449,13 @@ Key behaviors:
   is never continuable. `ControlFailureNotice` carries `Index`, `Binding`,
   `Reason`, `Message`, and `InterceptionPoint`.
 - **Tool-seam posture (`WithToolSeamPosture`)**: Configures
-  `emitter.ToolSeamPosture` (`Draft.ToolSeamHostError.Continue` or `Terminate`)
+  `emitter.ToolSeamPosture` (`ToolSeamHostError.Continue` or `Terminate`)
   for host adapters handling tool-seam host errors.
 - **Binding names (`BindingOptions.Name`)**: Payload-free label of 1–128 UTF-8
   bytes recorded in `InterceptionRecord.Verdicts[].Name` and
   `ControlFailureNotice.Binding`.
 
-For string-valued reasons, import `AgentHooks.Contracts.Draft` and compare
+For string-valued reasons, import `ResponsibleAI.AgentHooks` and compare
 against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
 
 ## Approval seam and context identity
@@ -469,14 +464,14 @@ against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value)
 
 Return `Escalate(reason, message?, approval?)` from a hook to produce a
 liftable deny (a `DenyVerdict` with a non-null `Approval` block). Register an
-approval resolver with `WithApprovalResolver` using a `Draft.IApprovalResolver`
+approval resolver with `WithApprovalResolver` using a `IApprovalResolver`
 implementation, a typed delegate, or a wire-level `IRawApprovalResolver`:
 
 ```csharp
-sealed class OperatorResolver : Draft.IApprovalResolver
+sealed class OperatorResolver : IApprovalResolver
 {
-    public Task<Draft.IApprovalResolution> ResolveAsync(
-        Draft.ApprovalRequest request, CancellationToken cancellationToken = default)
+    public Task<IApprovalResolution> ResolveAsync(
+        ApprovalRequest request, CancellationToken cancellationToken = default)
     {
         // Approve, Reject, and Unresolved echo request.ContextIdentity automatically.
         return Task.FromResult(request.Approve("approved_by_operator", "Approved after review."));
@@ -486,8 +481,8 @@ sealed class OperatorResolver : Draft.IApprovalResolver
 var emitter = HookEmitter.CreateBuilder()
     .OnPreToolCall((call, _) => Task.FromResult(
         call.ToolCall.Name == "wire_transfer"
-            ? Draft.PreToolHookResponse.Escalate("transfer_requires_approval", "Requires operator approval.")
-            : Draft.PreToolHookResponse.Allow()))
+            ? PreToolHookResponse.Escalate("transfer_requires_approval", "Requires operator approval.")
+            : PreToolHookResponse.Allow()))
     .WithApprovalRedactor(context =>
     {
         // Mutate the isolated clone before the resolver sees it.
@@ -503,13 +498,13 @@ var emitter = HookEmitter.CreateBuilder()
   `request.Reject(reason, message?)`, or `request.Unresolved()`, each of which
   automatically echoes `request.ContextIdentity` verbatim (including `null`
   when identity-unbound). Any identity mismatch fails closed with
-  `Draft.HostErrorReason.ApprovalIdentityMismatch`; `Unresolved()` fails closed with
-  `Draft.HostErrorReason.ApprovalUnresolved`.
-- `WithApprovalResolver` accepts a `Draft.IApprovalResolver`, an inline
-  `Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>>`
+  `HostErrorReason.ApprovalIdentityMismatch`; `Unresolved()` fails closed with
+  `HostErrorReason.ApprovalUnresolved`.
+- `WithApprovalResolver` accepts a `IApprovalResolver`, an inline
+  `Func<ApprovalRequest, CancellationToken, Task<IApprovalResolution>>`
   delegate, or a raw `IRawApprovalResolver` (`ResolveAsync(JsonObject, CancellationToken)`).
-- The approval seam is consulted only in `Draft.Mode.Enforce` and never at
-  `Draft.InterceptionPoint.AgentShutdown`. With no resolver registered,
+- The approval seam is consulted only in `EnforcementMode.Enforce` and never at
+  `InterceptionPoint.AgentShutdown`. With no resolver registered,
   liftable denies are enforced as plain denies (`result.Verdict.IsLiftable == true`).
 
 ### Context identity and `JsonCanonicalizer`
@@ -533,7 +528,7 @@ builder.WithIdentityProvider(null);
 
 If a custom provider throws `HookException`, the emitter maps its `Reason` and
 `Detail` directly into a fail-closed deny; any other exception maps to
-`Draft.HostErrorReason.ContextInvalid`.
+`HostErrorReason.ContextInvalid`.
 
 `JsonCanonicalizer` also exposes the standalone helpers `JsonCanonicalizer.ProviderName` (`"jcs-sha256"`),
 `JsonCanonicalizer.Parse(string, int)` (strict I-JSON parsing rejecting duplicate keys, lone
@@ -546,12 +541,12 @@ other SDKs, `JsonCanonicalizer` enforces the I-JSON ±(2^53−1) integer domain 
 ## Host declarations
 
 Hosts can be configured declaratively from a draft `HostDeclaration` JSON
-document, a file on disk, or a typed `Draft.HostDeclaration` instance.
+document, a file on disk, or a typed `HostDeclaration` instance.
 
 1. Describe what your host supports with `HostSurface` (or use
    `HostSurface.Default`, which includes `ModelCalls`, `ToolCalls`,
    `ParallelToolCalls`, `MultiTurn`, `Int64Json`, `BigintJson`,
-   `HostDeclaration`, and `Draft.ToolSeamHostError.Continue`).
+   `HostDeclaration`, and `ToolSeamHostError.Continue`).
 2. Register named factories and runtime seams in a `HostRegistry`.
 3. Optionally validate and resolve defaults without invoking factories via
    `HookEmitter.ValidateDeclaration` / `ValidateDeclarationFile`, then build
@@ -561,13 +556,13 @@ document, a file on disk, or a typed `Draft.HostDeclaration` instance.
 
 ```csharp
 var surface = new HostSurface(
-    new HashSet<Draft.Capability>
+    new HashSet<SurfaceCapability>
     {
-        Draft.Capability.HostDeclaration,
-        Draft.Capability.ModelCalls,
-        Draft.Capability.ToolCalls,
+        SurfaceCapability.HostDeclaration,
+        SurfaceCapability.ModelCalls,
+        SurfaceCapability.ToolCalls,
     },
-    Draft.ToolSeamHostError.Continue);
+    ToolSeamHostError.Continue);
 
 var registry = new HostRegistry(surface)
     .AddHookKind(
@@ -588,11 +583,11 @@ var registry = new HostRegistry(surface)
 try
 {
     // Validate and inspect resolved defaults without instantiating factories:
-    Draft.HostDeclaration resolved = HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
+    HostDeclaration resolved = HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
 
     // Instantiate sync and async bindings:
     HookEmitter emitter = await HookEmitter.FromDeclarationFileAsync("agent-hooks.json", registry);
-    Draft.HostDeclaration? active = emitter.GetDeclaration();
+    HostDeclaration? active = emitter.GetDeclaration();
 }
 catch (DeclarationException ex)
 {
@@ -611,7 +606,7 @@ each with a sync `(binding)` and async `(binding, ct)` factory overload and an
 optional `validateConfig` callback. Each factory receives a
 `BindingDefinition(Id, Kind, Config)` where `Config` is a deep clone of the
 binding's `config` JSON value (defaulting to an empty JSON object).
-`AddApprovalResolver` accepts a `Draft.IApprovalResolver`, a typed delegate, or
+`AddApprovalResolver` accepts a `IApprovalResolver`, a typed delegate, or
 an `IRawApprovalResolver`. `FromDeclarationFile` / `ValidateDeclarationFile`
 enforce BOM-less UTF-8 and a 1 MiB maximum document size
 (`declaration_error:unreadable` on violation).

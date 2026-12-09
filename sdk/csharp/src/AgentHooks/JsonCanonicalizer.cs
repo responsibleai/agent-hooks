@@ -5,9 +5,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>RFC 8785 canonical JSON and the §10 <c>jcs-sha256</c> context identity.</summary>
 public static class JsonCanonicalizer
@@ -21,7 +20,7 @@ public static class JsonCanonicalizer
 
     // §10.2: the identity preimage is exactly the required members of the point's request schema,
     // keeping only the required subfields of object members, pre-sorted in RFC 8785 key order.
-    private static readonly Lazy<Dictionary<Draft.InterceptionPoint, (string Key, string[]? Fields)[]>> Projections = new(() =>
+    private static readonly Lazy<Dictionary<InterceptionPoint, (string Key, string[]? Fields)[]>> Projections = new(() =>
         Points.All.ToDictionary(p => p, p => Project(Schemas.Document(Points.RequestSchema(p)))));
 
     private static (string Key, string[]? Fields)[] Project(JsonObject schema)
@@ -51,7 +50,7 @@ public static class JsonCanonicalizer
     /// <param name="value">The JSON node to canonicalize.</param>
     /// <returns>The canonical JSON string with sorted object keys and ECMAScript number formatting.</returns>
     /// <exception cref="HookException">
-    /// Thrown with <see cref="Draft.HostErrorReason.ContextInvalid" /> if <paramref name="value" /> contains lone UTF-16
+    /// Thrown with <see cref="HostErrorReason.ContextInvalid" /> if <paramref name="value" /> contains lone UTF-16
     /// surrogates, duplicate object keys, non-finite numbers, nesting deeper than 128 levels, or integer tokens
     /// outside <c>±(2^53−1)</c>.
     /// </exception>
@@ -66,7 +65,7 @@ public static class JsonCanonicalizer
     /// <param name="request">The wire request object to identify.</param>
     /// <returns>The identity string formatted as <c>sha256:&lt;lowercase-hex&gt;</c>.</returns>
     /// <exception cref="HookException">
-    /// Thrown with <see cref="Draft.HostErrorReason.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
+    /// Thrown with <see cref="HostErrorReason.ContextInvalid" /> if <paramref name="request" /> does not satisfy its
     /// point's request schema, has an invalid <c>interception_point</c>, or falls outside the
     /// I-JSON / <c>±(2^53−1)</c> integer domain.
     /// </exception>
@@ -77,9 +76,9 @@ public static class JsonCanonicalizer
     public static string ContextIdentity(JsonObject request)
     {
         var context = ToElement(request);
-        Draft.InterceptionPoint? point = context.TryGetProperty("interception_point", out var ip) &&
+        InterceptionPoint? point = context.TryGetProperty("interception_point", out var ip) &&
             ip.ValueKind == JsonValueKind.String &&
-            Draft.InterceptionPointExtensions.TryParseWire(ip.GetString(), out var parsedPoint)
+            InterceptionPointExtensions.TryParseWire(ip.GetString(), out var parsedPoint)
             ? parsedPoint
             : null;
         if (point is null)

@@ -2,12 +2,11 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.CapabilityExtensions;
-using static AgentHooks.Contracts.Draft.OnErrorExtensions;
-using static AgentHooks.Contracts.Draft.ToolSeamHostErrorExtensions;
+using static ResponsibleAI.AgentHooks.SurfaceCapabilityExtensions;
+using static ResponsibleAI.AgentHooks.OnErrorExtensions;
+using static ResponsibleAI.AgentHooks.ToolSeamHostErrorExtensions;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed record VectorResult(string Id, string Title, string Part, string Status, string Detail, IReadOnlyList<string> Failures)
 {
@@ -37,13 +36,13 @@ public static class Runner
             return Result("skip", skip, []);
 
         var scripts = new Scripts(vector);
-        var records = new List<Draft.InterceptionRecord>();
+        var records = new List<InterceptionRecord>();
         var messages = new List<string>();
         void Notify(ControlFailureNotice notice)
         {
             lock (messages) messages.Add(notice.Message);
         }
-        void Sink(Draft.InterceptionRecord record)
+        void Sink(InterceptionRecord record)
         {
             lock (records) records.Add(record);
         }
@@ -93,7 +92,7 @@ public static class Runner
             ["postures"] = new JsonObject
             {
                 ["tool_seam_host_error"] = surface.ToolSeamPosture.ToWire(),
-                ["on_error"] = Draft.OnError.Deny.ToWire(),
+                ["on_error"] = OnError.Deny.ToWire(),
             },
             ["host_messages"] = new JsonArray(messages.Select(m => (JsonNode)m).ToArray()),
             ["load"] = load,
@@ -106,15 +105,15 @@ public static class Runner
     private static HookEmitterBuilder FromFields(JsonObject vector, Scripts scripts, HostSurface surface)
     {
         var builder = HookEmitter.CreateBuilder()
-            .WithMode(WireEnum.Parse<Draft.Mode>((string?)vector["mode"], Draft.ModeExtensions.TryParseWire) ?? Draft.Mode.Enforce)
+            .WithMode(WireEnum.Parse<EnforcementMode>((string?)vector["mode"], EnforcementModeExtensions.TryParseWire) ?? EnforcementMode.Enforce)
             .WithToolSeamPosture(surface.ToolSeamPosture);
         if (vector["composition"] is JsonObject c)
         {
             builder.WithComposition(
-                WireEnum.Parse<Draft.CompositionProfile>((string?)c["profile"], Draft.CompositionProfileExtensions.TryParseWire) ?? Draft.CompositionProfile.SequentialFirstDeny,
-                WireEnum.Parse<Draft.OnApproval>((string?)c["on_approval"], Draft.OnApprovalExtensions.TryParseWire) ?? Draft.OnApproval.Stop,
-                WireEnum.Parse<Draft.ConflictResolution>((string?)c["on_transform_conflict"], Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny,
-                WireEnum.Parse<Draft.ConflictResolution>((string?)c["on_disagreement"], Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny);
+                WireEnum.Parse<CompositionProfile>((string?)c["profile"], CompositionProfileExtensions.TryParseWire) ?? CompositionProfile.SequentialFirstDeny,
+                WireEnum.Parse<OnApproval>((string?)c["on_approval"], OnApprovalExtensions.TryParseWire) ?? OnApproval.Stop,
+                WireEnum.Parse<ConflictResolution>((string?)c["on_transform_conflict"], ConflictResolutionExtensions.TryParseWire) ?? ConflictResolution.Deny,
+                WireEnum.Parse<ConflictResolution>((string?)c["on_disagreement"], ConflictResolutionExtensions.TryParseWire) ?? ConflictResolution.Deny);
         }
         // §10.1: absent selects the default provider; an explicit null leaves records unbound.
         if (vector.TryGetPropertyValue("identity_provider", out var provider))
@@ -131,7 +130,7 @@ public static class Runner
     }
 
     /// <summary>
-    /// §7.7.9: the JSON text, file and typed <see cref="Draft.HostDeclaration"/> paths must resolve to the same
+    /// §7.7.9: the JSON text, file and typed <see cref="HostDeclaration"/> paths must resolve to the same
     /// declaration or refuse with the same class. Only a shape the typed model cannot express can be raw-only.
     /// </summary>
     public static (bool Equivalent, string Detail) ProvePaths(JsonObject document, HostRegistry registry)
@@ -149,8 +148,8 @@ public static class Runner
             finally { File.Delete(file); }
         });
         var outcomes = new List<(string Path, string Key)> { ("json", json), ("file", fromFile) };
-        Draft.HostDeclaration? typed = null;
-        try { typed = HookSerializer.Deserialize<Draft.HostDeclaration>(document); }
+        HostDeclaration? typed = null;
+        try { typed = HookSerializer.Deserialize<HostDeclaration>(document); }
         catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException)
         {
             if (json != fromFile || e is not JsonException mismatch || !IsShapeRefusal(json, mismatch))
@@ -175,7 +174,7 @@ public static class Runner
             {
                 // A failed alternative can report "type" for a representable value (e.g. an out-of-range
                 // long in integer|null). Do not grant the exception on ambiguous or value-only findings.
-                var keywords = Schemas.DetailedErrors(JsonNode.Parse(text), nameof(Draft.HostDeclaration)).Select(f => f.Keyword);
+                var keywords = Schemas.DetailedErrors(JsonNode.Parse(text), nameof(HostDeclaration)).Select(f => f.Keyword);
                 var leaves = keywords.Where(k => k is not ("properties" or "items" or "anyOf" or "allOf" or "oneOf" or "$ref")).ToList();
                 if (leaves.Count == 0 || !leaves.All(k => k is "enum" or "const" or "type" or "required")) return false;
             }
@@ -186,7 +185,7 @@ public static class Runner
 
             // Confirm the generated model rejects the actual wire text for the same data error, not
             // just that the SDK's conversion of the in-memory node threw on an invalid document.
-            try { JsonSerializer.Deserialize<Draft.HostDeclaration>(text, HookSerializer.Options); }
+            try { JsonSerializer.Deserialize<HostDeclaration>(text, HookSerializer.Options); }
             catch (JsonException wire) { return wire.Path == mismatch.Path && wire.Message == mismatch.Message; }
             return false;
         }

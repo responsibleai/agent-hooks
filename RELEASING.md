@@ -269,8 +269,8 @@ on tags, including dry runs; manual branch dry runs do not require a tag.
   channel tag from its label: `alpha` for `-alpha.N`, `beta` for
   `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
   versions carry only `latest`.
-- NuGet `ResponsibleAI.AgentHooks`, managed-only. It bundles the generated
-  `AgentHooks.Contracts` assembly, so there is no separate contracts package.
+- NuGet `ResponsibleAI.AgentHooks`, managed-only. The generated
+  contracts are compiled into the same assembly; there is no separate contracts package.
 - Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
   would see it. See the next section.
 
