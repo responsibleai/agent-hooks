@@ -13,7 +13,7 @@
   },
   "scripts": {
     "build": "pnpm generate && tsc -p tsconfig.json && babel src --extensions .tsx --out-dir dist --config-file ./babel.config.json && babel generated-defs/AgentHooks.CSharp.ts --out-file generated-defs/AgentHooks.CSharp.js --config-file ./babel.config.json",
-    "generate": "tspd --enable-experimental gen-extern-signature ."
+    "generate": "tspd --enable-experimental gen-extern-signature . && node -e \"const fs = require('node:fs'); const file = 'generated-defs/AgentHooks.CSharp.ts'; const source = fs.readFileSync(file, 'utf8'); if (!source.startsWith('// Copyright')) fs.writeFileSync(file, '// Copyright (c) Microsoft. All rights reserved.' + String.fromCharCode(10, 10) + source);\""
   },
   "dependencies": {
     "@alloy-js/core": "catalog:",
