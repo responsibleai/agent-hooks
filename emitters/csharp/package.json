@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "main": "./dist/emitter.js",
+  "tspMain": "lib/main.tsp",
   "exports": {
     ".": "./dist/emitter.js"
   },

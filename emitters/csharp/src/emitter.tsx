@@ -3,8 +3,8 @@
 import { code, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
-  type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
-  type Union, createTypeSpecLibrary, isNeverType, isTemplateDeclaration,
+  type DecoratorContext, type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation,
+  type Program, type Type, type Union, createTypeSpecLibrary, isNeverType, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
@@ -24,27 +24,23 @@ import {
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
   diagnostics: {},
+  state: {
+    csharpName: { description: "C# type name overrides" },
+  },
 });
+
+export const namespace = "AgentHooks.CSharp";
 
 type Declaration = Model | Enum | Union;
 type UnionContractInfo = ReturnType<typeof unionInfo>;
 
+export function $csharpName(context: DecoratorContext, target: Declaration, name: string): void {
+  context.program.stateMap($lib.stateKeys.csharpName).set(target, name);
+}
+
 /** TypeSpec models in AgentHooks mapped directly to built-in .NET types. */
 const BUILT_IN_MODELS: Readonly<Record<string, string>> = {
   JsonObject: "JsonObject",
-};
-
-/**
- * C#-only names for TypeSpec declarations whose names collide with common .NET
- * types (CS0104 under typical global usings). Schema and wire names are unchanged.
- */
-const CSHARP_NAMES: Readonly<Record<string, string>> = {
-  Configuration: "HostConfiguration",
-  Evidence: "VerdictEvidence",
-  Extensions: "ExtensionData",
-  Host: "HostInfo",
-  InputRequest: "AgentInputRequest",
-  Trace: "TraceContext",
 };
 
 /** Nullable unions are type expressions, not additional declarations. */
@@ -94,7 +90,8 @@ function contracts(program: Program) {
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
-  const renamed = new Set<string>();
+  const csharpNames = program.stateMap($lib.stateKeys.csharpName);
+  const renamed = new Set<Type>();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
     const inner = nullableInner(type);
@@ -115,9 +112,8 @@ function contracts(program: Program) {
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.namespace === namespace && type.name && Object.hasOwn(CSHARP_NAMES, type.name)
-      ? CSHARP_NAMES[type.name] : type.name;
-    if (type.name && sourceName !== type.name) renamed.add(type.name);
+    const sourceName = type.namespace === namespace ? csharpNames.get(type) ?? type.name : type.name;
+    if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
       templateArguments
         ? `${sourceName}${templateArguments.map((arg) => {
@@ -158,7 +154,10 @@ function contracts(program: Program) {
     if (!type.name) throw new Error("Unsupported unnamed JSON Schema contract root.");
     visit(type, type.name);
   }
-  const unusedRenames = Object.keys(CSHARP_NAMES).filter((name) => !renamed.has(name));
+  const unusedRenames = [...csharpNames].flatMap(([type]) => {
+    if (type.kind !== "Model" && type.kind !== "Enum" && type.kind !== "Union") return [];
+    return type.namespace === namespace && !renamed.has(type) ? [type.name] : [];
+  });
   if (unusedRenames.length) throw new Error(`Unused C# name overrides: ${unusedRenames.join(", ")}`);
   const handlers = new Map<string, { iface: Interface; operations: [Operation, string][] }>();
   for (const iface of namespace.interfaces.values()) {
