@@ -6,7 +6,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgentHooks.Contracts.Draft;
+namespace ResponsibleAI.AgentHooks;
 
 #nullable enable
 

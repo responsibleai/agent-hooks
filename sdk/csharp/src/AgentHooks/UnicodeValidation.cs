@@ -6,9 +6,8 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using AgentHooks.Contracts;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Rejects lone UTF-16 surrogates in strings, JSON elements, and object graphs before UTF-8 serialization replaces them with U+FFFD.</summary>
 internal static class UnicodeValidation

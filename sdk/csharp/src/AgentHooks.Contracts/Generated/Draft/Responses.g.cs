@@ -7,7 +7,7 @@ using System;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AgentHooks.Contracts.Draft;
+namespace ResponsibleAI.AgentHooks;
 
 #nullable enable
 

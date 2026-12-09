@@ -3,17 +3,16 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Globalization;
-using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.CompositionProfileExtensions;
-using static AgentHooks.Contracts.Draft.ConflictResolutionExtensions;
-using static AgentHooks.Contracts.Draft.ModeExtensions;
-using static AgentHooks.Contracts.Draft.OnApprovalExtensions;
+using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
+using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
+using static ResponsibleAI.AgentHooks.ModeExtensions;
+using static ResponsibleAI.AgentHooks.OnApprovalExtensions;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// Emits interception points through bound interceptors under one composition profile and delivers
-/// an <see cref="Draft.InterceptionRecord" /> per emission.
+/// an <see cref="InterceptionRecord" /> per emission.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -28,7 +27,7 @@ namespace AgentHooks;
 /// </para>
 /// <para>
 /// Whole-target transforms are validated in both modes and applied to the effective request only in
-/// <see cref="Draft.Mode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
+/// <see cref="Mode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
 /// audit delivery never disrupts emission.
 /// </para>
 /// </remarks>
@@ -43,7 +42,7 @@ public sealed partial class HookEmitter
     };
 
     private sealed record Binding(
-        IHookInterceptor Interceptor, string? Name, IReadOnlySet<Draft.InterceptionPoint>? Points, TimeSpan Timeout, Draft.OnError OnError);
+        IHookInterceptor Interceptor, string? Name, IReadOnlySet<InterceptionPoint>? Points, TimeSpan Timeout, OnError OnError);
 
     private sealed record Failure(string Reason, string? Detail, bool Continuable);
 
@@ -54,16 +53,16 @@ public sealed partial class HookEmitter
     }
 
     private readonly Binding[] _bindings;
-    private readonly Draft.CompositionProfile _profile;
-    private readonly Draft.OnApproval _onApproval;
-    private readonly Draft.ConflictResolution _onTransformConflict;
-    private readonly Draft.ConflictResolution _onDisagreement;
+    private readonly CompositionProfile _profile;
+    private readonly OnApproval _onApproval;
+    private readonly ConflictResolution _onTransformConflict;
+    private readonly ConflictResolution _onDisagreement;
     private readonly IdentityProvider? _identity;
     private readonly IRawApprovalResolver? _resolver;
     private readonly Func<JsonObject, JsonObject>? _redactor;
     private readonly TimeSpan _resolverTimeout;
     private readonly Action<ControlFailureNotice>? _notifier;
-    private readonly Action<Draft.InterceptionRecord>? _sink;
+    private readonly Action<InterceptionRecord>? _sink;
     private readonly string? _resolvedDeclarationJson;
 
     internal HookEmitter(HookEmitterBuilder builder)
@@ -90,10 +89,10 @@ public sealed partial class HookEmitter
     public static HookEmitterBuilder CreateBuilder() => new();
 
     /// <summary>Gets the emitter's enforcement mode (§8).</summary>
-    public Draft.Mode Mode { get; }
+    public Mode Mode { get; }
 
     /// <summary>Gets the host's posture when a tool seam yields a host error (§7.7.3).</summary>
-    public Draft.ToolSeamHostError ToolSeamPosture { get; }
+    public ToolSeamHostError ToolSeamPosture { get; }
 
     /// <summary>
     /// Emits a generated draft request through the bound interceptors.
@@ -124,7 +123,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Emits a wire JSON request through the bound interceptors and delivers an <see cref="Draft.InterceptionRecord" />.
+    /// Emits a wire JSON request through the bound interceptors and delivers an <see cref="InterceptionRecord" />.
     /// </summary>
     /// <param name="request">The wire request object; never mutated in place.</param>
     /// <param name="cancellationToken">A token that cancels active interceptor or approval-resolver invocations.</param>
@@ -132,22 +131,22 @@ public sealed partial class HookEmitter
     /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
     /// <remarks>
     /// <para>
-    /// Invalid requests fail closed with <see cref="Draft.HostErrorReason.ContextInvalid" /> before any interceptor is invoked.
+    /// Invalid requests fail closed with <see cref="HostErrorReason.ContextInvalid" /> before any interceptor is invoked.
     /// Before dispatch, the configured <see cref="IdentityProvider" /> computes the candidate <c>input_identity</c>;
     /// if it throws <see cref="HookException" />, emission fails closed before dispatch preserving
     /// <see cref="HookException.Reason" /> (and <see cref="HookException.Detail" />); any other provider exception
-    /// fails closed with <see cref="Draft.HostErrorReason.ContextInvalid" />.
+    /// fails closed with <see cref="HostErrorReason.ContextInvalid" />.
     /// </para>
     /// <para>
     /// After dispatch, the identity provider is invoked a second time over the effective request to compute
     /// <c>enforced_identity</c>. If this post-dispatch computation fails on a permitting verdict, the verdict is
     /// replaced with a fail-closed deny with <c>decided_by</c> set to <see langword="null" /> (preserving
-    /// <see cref="HookException.Reason" /> or falling back to <see cref="Draft.HostErrorReason.ContextInvalid" />); on an
+    /// <see cref="HookException.Reason" /> or falling back to <see cref="HostErrorReason.ContextInvalid" />); on an
     /// already-denying verdict, the failure leaves <c>enforced_identity</c> as <see langword="null" />.
     /// </para>
     /// <para>
     /// If <paramref name="cancellationToken" /> is canceled during dispatch, the emission does not throw; it fails
-    /// closed with a non-continuable <see cref="Draft.HostErrorReason.InterceptorFailed" /> deny and still emits an
+    /// closed with a non-continuable <see cref="HostErrorReason.InterceptorFailed" /> deny and still emits an
     /// interception record.
     /// </para>
     /// </remarks>
@@ -171,7 +170,7 @@ public sealed partial class HookEmitter
         }
         outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken);
         var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, active.Length);
-        return new(Mode == Draft.Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
+        return new(Mode == Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
     }
 
     /// <summary>
@@ -180,12 +179,12 @@ public sealed partial class HookEmitter
     /// <param name="point">The interception point at which request construction failed.</param>
     /// <param name="detail">Optional payload-free diagnostic detail attached to the synthesized deny message.</param>
     /// <param name="timestamp">Optional RFC 3339 timestamp string, if known.</param>
-    /// <returns>The projected <see cref="Draft.InterceptionRecord" /> carrying a <see cref="Draft.HostErrorReason.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
+    /// <returns>The projected <see cref="InterceptionRecord" /> carrying a <see cref="HostErrorReason.ContextInvalid" /> deny and <see langword="null" /> identities.</returns>
     /// <remarks>
     /// This method records the failure only; the host must still fail the guarded action closed.
     /// </remarks>
-    public Draft.InterceptionRecord RecordHostFailure(
-        Draft.InterceptionPoint point, string? detail = null, string? timestamp = null)
+    public InterceptionRecord RecordHostFailure(
+        InterceptionPoint point, string? detail = null, string? timestamp = null)
     {
         var basis = new JsonObject { ["interception_point"] = Points.Wire(point) };
         if (timestamp is not null) basis["timestamp"] = timestamp;
@@ -193,7 +192,7 @@ public sealed partial class HookEmitter
         return Finalize(basis, point, false, Outcome.Synthesized(HostErrors.ContextInvalid, detail), null, registered).Record;
     }
 
-    private static string? RequestProblem(JsonObject request, Draft.InterceptionPoint point)
+    private static string? RequestProblem(JsonObject request, InterceptionPoint point)
     {
         try { UnicodeValidation.CheckObjectGraph(request); }
         catch (JsonException) { return "$: contains a lone UTF-16 surrogate (see spec §4.4)"; }
@@ -278,8 +277,8 @@ public sealed partial class HookEmitter
         }
     }
 
-    private (JsonObject Verdict, Draft.InterceptionRecord Record) Finalize(
-        JsonObject request, Draft.InterceptionPoint? point, bool valid, Outcome outcome, string? inputIdentity, int registered)
+    private (JsonObject Verdict, InterceptionRecord Record) Finalize(
+        JsonObject request, InterceptionPoint? point, bool valid, Outcome outcome, string? inputIdentity, int registered)
     {
         var verdict = outcome.Verdict;
         var decidedBy = outcome.DecidedBy;
@@ -304,7 +303,7 @@ public sealed partial class HookEmitter
 
         var record = new JsonObject
         {
-            ["interception_point"] = point is { } p ? Points.Wire(p) : Points.Wire(Draft.InterceptionPoint.AgentStartup),
+            ["interception_point"] = point is { } p ? Points.Wire(p) : Points.Wire(InterceptionPoint.AgentStartup),
             ["mode"] = Mode.ToWire(),
             ["verdict"] = Verdicts.Project(verdict),
             ["input_identity"] = inputIdentity,
@@ -324,12 +323,12 @@ public sealed partial class HookEmitter
                 if (SafeString(trace[name]) is { } text) correlation[name] = text;
             if (correlation.Count > 0) record["trace"] = correlation;
         }
-        if (outcome.Slots.Count > 0 || _profile != Draft.CompositionProfile.SequentialFirstDeny)
+        if (outcome.Slots.Count > 0 || _profile != CompositionProfile.SequentialFirstDeny)
             record["verdicts"] = new JsonArray(outcome.Slots.Select(s => (JsonNode)s.DeepClone()).ToArray());
         if (outcome.FoldTruncated is { } truncated) record["fold_truncated"] = truncated;
         if (outcome.ResolvedBy is { } resolvedBy) record["resolved_by"] = resolvedBy;
 
-        var typed = HookSerializer.Deserialize<Draft.InterceptionRecord>(record);
+        var typed = HookSerializer.Deserialize<InterceptionRecord>(record);
         try { _sink?.Invoke(typed); }
         catch (Exception) { }
         return (verdict, typed);
@@ -340,9 +339,9 @@ public sealed partial class HookEmitter
         var composition = new JsonObject { ["profile"] = _profile.ToWire() };
         switch (_profile)
         {
-            case Draft.CompositionProfile.SequentialFirstDeny: composition["on_approval"] = _onApproval.ToWire(); break;
-            case Draft.CompositionProfile.ParallelStrictest: composition["on_transform_conflict"] = _onTransformConflict.ToWire(); break;
-            case Draft.CompositionProfile.ParallelUnanimous: composition["on_disagreement"] = _onDisagreement.ToWire(); break;
+            case CompositionProfile.SequentialFirstDeny: composition["on_approval"] = _onApproval.ToWire(); break;
+            case CompositionProfile.ParallelStrictest: composition["on_transform_conflict"] = _onTransformConflict.ToWire(); break;
+            case CompositionProfile.ParallelUnanimous: composition["on_disagreement"] = _onDisagreement.ToWire(); break;
         }
         return composition;
     }

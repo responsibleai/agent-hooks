@@ -6,6 +6,12 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): all public types now live in the single
+  `ResponsibleAI.AgentHooks` namespace. `AgentHooks`, `AgentHooks.Contracts`,
+  `AgentHooks.Contracts.Draft`, and `AgentHooks.Contracts.Serialization` are
+  gone; replace those `using` directives (and any `Draft.` alias prefixes) with
+  `using ResponsibleAI.AgentHooks;`. Assembly names, wire values, and behavior
+  are unchanged.
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
   Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.

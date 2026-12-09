@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 internal delegate bool WireParser<T>(string? wire, out T value) where T : struct, Enum;
 

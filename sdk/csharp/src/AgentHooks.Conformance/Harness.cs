@@ -2,7 +2,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// The CTK harness contract (spec §13.2): a framework integration that drives a scripted scenario through an

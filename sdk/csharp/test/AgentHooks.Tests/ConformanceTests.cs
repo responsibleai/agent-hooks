@@ -2,10 +2,9 @@
 
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using AgentHooks.Conformance;
 using Xunit;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The draft CTK vectors against the in-tree reference harness.</summary>
 [Trait("Category", "draft")]

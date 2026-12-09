@@ -5,7 +5,7 @@
     <PackageTags>agent-hooks;ai;agents;safety;policy;interception;guardrails</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <RootNamespace>AgentHooks</RootNamespace>
+    <RootNamespace>ResponsibleAI.AgentHooks</RootNamespace>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackContracts</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
   <ItemGroup>

@@ -7,7 +7,7 @@ using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
-namespace AgentHooks.Contracts.Draft;
+namespace ResponsibleAI.AgentHooks;
 
 #nullable enable
 

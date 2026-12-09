@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { code, For, List, type Children } from "@alloy-js/core";
+import { code, createNamePolicy, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
   type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
@@ -385,9 +385,9 @@ function GeneratedContracts(): Children {
     (entry): entry is [Model | Union, string] => entry[0].kind !== "Enum",
   );
   return <Experimental_ComponentOverrides overrides={overrides}>
-    <cs.Namespace name="AgentHooks.Contracts.Draft">
+    <cs.Namespace name="ResponsibleAI.AgentHooks">
       <cs.SourceFile path="Enums.g.cs" header={header}
-        using={["System", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Text.Json.Serialization"]}>
         <List doubleHardline>
           <>#nullable enable</>
           <For each={enumContracts} doubleHardline>
@@ -396,7 +396,7 @@ function GeneratedContracts(): Children {
         </List>
       </cs.SourceFile>
       <cs.SourceFile path="Models.g.cs" header={header}
-        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization", "AgentHooks.Contracts.Serialization"]}>
+        using={["System", "System.Collections.Generic", "System.Text.Json", "System.Text.Json.Nodes", "System.Text.Json.Serialization"]}>
         {"#nullable enable"}<hbr /><hbr />
         <For each={modelAndUnionContracts} doubleHardline>
           {([type, name]) => type.kind === "Union"
@@ -437,6 +437,13 @@ function GeneratedContracts(): Children {
   </Experimental_ComponentOverrides>;
 }
 
+// Namespace segments are emitted verbatim so acronyms such as `ResponsibleAI` are not re-cased.
+function contractNamePolicy() {
+  const csharp = cs.createCSharpNamePolicy();
+  return createNamePolicy<cs.CSharpElements>((name, element) =>
+    element === "namespace" ? name : csharp.getName(name, element));
+}
+
 export async function $onEmit(context: EmitContext): Promise<void> {
   try {
     await context.program.host.rm(context.emitterOutputDir, { recursive: true });
@@ -444,7 +451,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   await writeOutput(context.program,
-    <Output program={context.program} namePolicy={cs.createCSharpNamePolicy()} tabWidth={4}>
+    <Output program={context.program} namePolicy={contractNamePolicy()} tabWidth={4}>
       <GeneratedContracts />
     </Output>,
     context.emitterOutputDir,
