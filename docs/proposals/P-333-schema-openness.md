@@ -326,9 +326,14 @@ negotiation.
    `spec_unsupported`; neither rule changes here. Version acceptance and
    negotiation, including hosts and SDKs that accept more than one wire
    version, are deferred to a separate PR and release.
-3. **Typed SDK value sets.** Generated SDK enums should gain an "unknown"
+4. **Typed SDK value sets.** Generated SDK enums should gain an "unknown"
    representation so typed decoding follows the §4.5 fallbacks instead of
    failing (which is fail-safe but not interoperable). See the next section.
+5. **Shared interceptor-side preservation vector.** A conformance vector that
+   drives each SDK's typed interceptor callback and checks that its transform
+   keeps unknown members is deferred until the Go, Rust, Python and
+   TypeScript SDKs have typed draft models. Until then, AH-CTK-186 covers the
+   host side and the C# unit test covers the SDK side.
 
 ## Security and privacy
 
