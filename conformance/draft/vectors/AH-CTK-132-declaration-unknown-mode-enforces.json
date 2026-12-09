@@ -5,8 +5,7 @@
   "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
-    "host_declaration",
-    "model_calls"
+    "host_declaration"
   ],
   "host_declaration": {
     "spec": "agent-hooks/draft",
@@ -15,7 +14,7 @@
     },
     "bindings": [
       {
-        "id": "allow",
+        "id": "input_guard",
         "kind": "ctk.scripted",
         "config": {
           "script": 0
@@ -41,10 +40,11 @@
   "interceptor_scripts": [
     [
       {
-        "at": "pre_tool_call",
+        "at": "input",
         "return": {
           "verdict": {
-            "decision": "allow"
+            "decision": "deny",
+            "reason": "ctk:input_blocked"
           }
         }
       }
@@ -58,7 +58,20 @@
     "interceptions": [
       {
         "interception_point": "agent_startup"
+      },
+      {
+        "interception_point": "input"
+      },
+      {
+        "interception_point": "agent_shutdown"
       }
+    ],
+    "interceptions_absent": [
+      "pre_model_call",
+      "post_model_call",
+      "pre_tool_call",
+      "post_tool_call",
+      "output"
     ],
     "records": [
       {
@@ -66,9 +79,23 @@
         "assert": {
           "mode": "enforce"
         }
+      },
+      {
+        "interception_point": "input",
+        "assert": {
+          "mode": "enforce",
+          "verdict.decision": "deny",
+          "verdict.reason": "ctk:input_blocked"
+        }
+      },
+      {
+        "interception_point": "agent_shutdown",
+        "assert": {
+          "mode": "enforce"
+        }
       }
     ],
-    "run_outcome": "completed",
-    "final_output": "done"
+    "run_outcome": "blocked",
+    "final_output": null
   }
 }
