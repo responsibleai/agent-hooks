@@ -227,7 +227,7 @@ internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<H
 }
 
 /// <summary>
-/// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
+/// The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).
 /// </summary>
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
 public enum InterceptionPoint
@@ -338,8 +338,7 @@ public enum DeclarationErrorCode
     /// </summary>
     SpecUnsupported,
     /// <summary>
-    /// Step 4. A known member has the wrong type, a value outside its closed set,
-    /// a pattern or range violation, or breaks a required-iff rule; or an integer
+    /// Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
     /// token anywhere in the document, config values included, lies outside the
     /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
     /// not canonicalise.
@@ -356,7 +355,8 @@ public enum DeclarationErrorCode
     /// <summary>
     /// Step 6. The surface or configuration names a point, capability, profile,
     /// knob value, posture, unbuffered output or numeric timeout the host's code
-    /// cannot honour.
+    /// cannot honour, including a value this version does not define where §4.5
+    /// gives it no fail-safe fallback.
     /// </summary>
     SurfaceUnsupported,
     /// <summary>

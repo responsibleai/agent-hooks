@@ -179,7 +179,13 @@ public static class Runner
                 var leaves = keywords.Where(k => k is not ("properties" or "items" or "anyOf" or "allOf" or "oneOf" or "$ref")).ToList();
                 if (leaves.Count == 0 || !leaves.All(k => k is "enum" or "const" or "type" or "required")) return false;
             }
-            // Apart from step 4, only a missing/unsupported spec qualifies.
+            // §4.5: the typed contract keeps enums closed, so it cannot represent a value this
+            // version does not define; the raw paths either take its fail-safe value or refuse it.
+            else if (raw.StartsWith("ok:", StringComparison.Ordinal) || raw == "err:declaration_error:surface_unsupported")
+            {
+                if (!IsUndefinedString(document, mismatch.Path)) return false;
+            }
+            // Apart from those, only a missing/unsupported spec qualifies.
             else if (raw != "err:declaration_error:spec_unsupported") return false;
             if (raw == "err:declaration_error:spec_unsupported" && mismatch.Path != (document.ContainsKey("spec") ? "$.spec" : "$"))
                 return false;
@@ -189,6 +195,16 @@ public static class Runner
             try { JsonSerializer.Deserialize<Draft.HostDeclaration>(text, HookSerializer.Options); }
             catch (JsonException wire) { return wire.Path == mismatch.Path && wire.Message == mismatch.Message; }
             return false;
+        }
+
+        // A JSON string at a System.Text.Json path such as $.surface.capabilities[0].
+        static bool IsUndefinedString(JsonObject root, string path)
+        {
+            JsonNode? node = root;
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(path, @"\.([^.\[]+)|\[(\d+)\]"))
+                node = m.Groups[1].Success ? (node as JsonObject)?[m.Groups[1].Value]
+                    : (node as JsonArray) is { } a && int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) is var i && i < a.Count ? a[i] : null;
+            return node is JsonValue v && v.TryGetValue(out string? _);
         }
 
         static string Outcome(Func<HookEmitter> build)

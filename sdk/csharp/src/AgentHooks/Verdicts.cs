@@ -48,6 +48,10 @@ internal static class Verdicts
         _ => 0,
     };
 
+    /// <summary>§4.5: the open decision set admits any string on the wire; only a defined decision is honoured.</summary>
+    internal static bool HasKnownDecision(JsonObject verdict) =>
+        verdict["decision"] is JsonValue d && d.TryGetValue(out string? s) && s is "allow" or "deny" or "transform";
+
     /// <summary>Checks a hook response beyond its schema (§5.3); returns a payload-free failure detail or null.</summary>
     internal static string? Gate(Draft.InterceptionPoint point, JsonObject response)
     {
@@ -55,6 +59,8 @@ internal static class Verdicts
         if (!Schemas.IsValid(response, schema))
             return $"the response does not satisfy the {schema} schema (see spec §5)";
         var verdict = (JsonObject)response["verdict"]!;
+        if (!HasKnownDecision(verdict))
+            return "the verdict decision is not one this version defines (see spec §4.5)";
         try
         {
             UnicodeValidation.CheckObjectGraph(response);

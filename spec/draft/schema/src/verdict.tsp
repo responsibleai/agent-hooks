@@ -1,5 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
 /** The three decisions (§5). */
@@ -34,6 +35,18 @@ model Evidence {
   artefact?: string;
 
   verification_pointers?: VerificationPointers;
+}
+
+/** A decision this version does not define (§4.5). */
+@extension("not", #{ `enum`: #["allow", "deny", "transform"] })
+scalar UnknownDecision extends string;
+
+/**
+ * A verdict whose decision a later version defines. Schema-valid so it can be
+ * decoded and recorded; a host treats it as host_error:verdict_invalid (§4.5).
+ */
+model UnknownVerdict {
+  decision: UnknownDecision;
 }
 
 /** Members every decision may carry. */
@@ -104,6 +117,7 @@ model TransformVerdict<TTransform> {
 union NonTransformVerdict {
   AllowVerdict,
   DenyVerdict,
+  UnknownVerdict,
 }
 /**
  * Interceptor return value (AGENT-HOOKS-0.1 §5). Three decisions: allow (absorbs
@@ -114,4 +128,5 @@ union NonTransformVerdict {
 alias Verdict<TTransform> =
   | AllowVerdict
   | DenyVerdict
-  | TransformVerdict<TTransform>;
+  | TransformVerdict<TTransform>
+  | UnknownVerdict;

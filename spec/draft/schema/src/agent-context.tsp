@@ -18,7 +18,7 @@ enum InputRole {
 /** Conditional payload of input (§4.2). */
 model Input {
   content: unknown;
-  role: InputRole;
+  role: Open<InputRole>;
 }
 
 /** Conditional payload of pre_model_call and post_model_call (§4.2). */
@@ -101,7 +101,7 @@ enum SummaryReason {
 
 /** Conditional payload of agent_shutdown (§4.2). */
 model Summary {
-  reason: SummaryReason;
+  reason: Open<SummaryReason>;
 
   @minValue(0)
   tool_calls?: safeint;
@@ -212,6 +212,17 @@ model AgentShutdownContext {
   summary: Summary;
 }
 
+/** An interception point this version does not define (§4.5). */
+@extension("not", #{ `enum`: #["agent_startup", "input", "pre_model_call", "post_model_call", "pre_tool_call", "post_tool_call", "output", "agent_shutdown"] })
+scalar UnknownInterceptionPoint extends string;
+
+/** A request at an interception point a later version defines (§4.5). */
+model UnknownPointContext {
+  ...ContextMetadata;
+  interception_point: UnknownInterceptionPoint;
+  extensions?: Extensions;
+}
+
 /**
  * Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).
  * Each variant requires its discriminator and own hook payload, with shared
@@ -228,6 +239,7 @@ union AgentContext {
   PostToolCallContext,
   OutputContext,
   AgentShutdownContext,
+  UnknownPointContext,
 }
 
 /** Candidate request at agent_startup; unknown members are ignored (§4.5). */

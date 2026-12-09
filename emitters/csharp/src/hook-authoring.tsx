@@ -85,11 +85,13 @@ function verdictVariants(response: Model): [VerdictKind, Model][] {
     const decision = model.kind === "Model" ? unwrap(model.properties.get("decision")?.type ?? model) : model;
     const value = decision.kind === "String" ? decision.value
       : decision.kind === "EnumMember" ? decision.value ?? decision.name : undefined;
+    // UnknownVerdict (§4.5) has no literal decision and gets no factory.
+    if (model.kind === "Model" && value === undefined) return undefined;
     if (model.kind !== "Model" || (value !== "allow" && value !== "deny" && value !== "transform")) {
       throw new Error(`Unsupported verdict variant in ${response.name}; add a response factory for it.`);
     }
-    return [value, model];
-  });
+    return [value, model] as [VerdictKind, Model];
+  }).filter((entry): entry is [VerdictKind, Model] => entry !== undefined);
 }
 
 function ResponseFactoryMethod(props: {

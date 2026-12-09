@@ -64,6 +64,49 @@ public sealed class DeclarationTests
         Assert.Equal(JsonCanonicalizer.Canonicalize(plain.ResolvedDeclaration!), JsonCanonicalizer.Canonicalize(extended.ResolvedDeclaration!));
     }
 
+    [Theory]
+    [InlineData("/configuration/failure/on_error", "/configuration/failure/on_error", "deny")]
+    [InlineData("/bindings/0/on_error", "/bindings/0/on_error", "deny")]
+    [InlineData("/configuration/mode", "/configuration/mode", "enforce")]
+    public void UnknownControlValuesTakeTheFailSafeValue(string member, string resolvedAt, string expected)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1])
+        {
+            var next = int.TryParse(segment, out var index) ? parent[index] : parent[segment];
+            if (next is null) { next = new JsonObject(); parent[segment] = next; }
+            parent = next;
+        }
+        parent[segments[^1]] = "a_future_value";
+
+        var resolved = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+
+        JsonNode? node = resolved;
+        foreach (var segment in resolvedAt.Trim('/').Split('/'))
+            node = int.TryParse(segment, out var index) ? node![index] : node![segment];
+        Assert.Equal(expected, (string?)node);
+    }
+
+    [Theory]
+    [InlineData("/surface/capabilities", "a_future_capability")]
+    [InlineData("/configuration/composition/profile", "a_future/profile")]
+    public void UnknownValuesTheHostCannotHonourAreRefusedAtStepSeven(string member, string value)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1]) parent = parent[segment] ??= new JsonObject();
+        if (segments[^1] == "capabilities") ((JsonArray)parent["capabilities"]!).Add(value);
+        else parent[segments[^1]] = value;
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer.StartsWith(member, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void UnregisteredReferencesAreRefusedInStageOrder()
     {

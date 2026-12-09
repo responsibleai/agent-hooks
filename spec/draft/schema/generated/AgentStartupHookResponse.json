@@ -23,6 +23,9 @@
                 },
                 {
                     "$ref": "#/$defs/DenyVerdict"
+                },
+                {
+                    "$ref": "#/$defs/UnknownVerdict"
                 }
             ],
             "description": "Verdict choices for hooks that do not support transforms."
@@ -118,6 +121,18 @@
             ],
             "description": "deny: stop the action. Absorbs escalate through the approval block (§5.1)."
         },
+        "UnknownVerdict": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "$ref": "#/$defs/UnknownDecision"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "description": "A verdict whose decision a later version defines. Schema-valid so it can be\ndecoded and recorded; a host treats it as host_error:verdict_invalid (§4.5)."
+        },
         "Warning": {
             "type": "object",
             "properties": {
@@ -150,6 +165,17 @@
             "properties": {},
             "unevaluatedProperties": {},
             "description": "An open JSON object, not an arbitrary JSON value."
+        },
+        "UnknownDecision": {
+            "type": "string",
+            "description": "A decision this version does not define (§4.5).",
+            "not": {
+                "enum": [
+                    "allow",
+                    "deny",
+                    "transform"
+                ]
+            }
         },
         "VerificationPointers": {
             "type": "object",

@@ -25,6 +25,9 @@
         },
         {
             "$ref": "#/$defs/AgentShutdownContext"
+        },
+        {
+            "$ref": "#/$defs/UnknownPointContext"
         }
     ],
     "description": "Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).\nEach variant requires its discriminator and own hook payload, with shared\nmetadata and optional namespaced extensions.",
@@ -396,6 +399,43 @@
             ],
             "description": "The request at agent_shutdown: summary is required (§4.2)."
         },
+        "UnknownPointContext": {
+            "type": "object",
+            "properties": {
+                "spec": {
+                    "type": "string",
+                    "const": "agent-hooks/draft",
+                    "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
+                },
+                "timestamp": {
+                    "$ref": "#/$defs/payloadTimestamp"
+                },
+                "trace": {
+                    "type": "object",
+                    "properties": {
+                        "trace_id": {
+                            "type": "string"
+                        },
+                        "span_id": {
+                            "type": "string"
+                        }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
+                },
+                "interception_point": {
+                    "$ref": "#/$defs/UnknownInterceptionPoint"
+                },
+                "extensions": {
+                    "$ref": "#/$defs/Extensions"
+                }
+            },
+            "required": [
+                "spec",
+                "timestamp",
+                "interception_point"
+            ],
+            "description": "A request at an interception point a later version defines (§4.5)."
+        },
         "payloadTimestamp": {
             "type": "string",
             "format": "date-time",
@@ -430,7 +470,14 @@
             "properties": {
                 "content": {},
                 "role": {
-                    "$ref": "#/$defs/InputRole"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/InputRole"
+                        },
+                        {
+                            "type": "string"
+                        }
+                    ]
                 }
             },
             "required": [
@@ -582,7 +629,14 @@
             "type": "object",
             "properties": {
                 "reason": {
-                    "$ref": "#/$defs/SummaryReason"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/SummaryReason"
+                        },
+                        {
+                            "type": "string"
+                        }
+                    ]
                 },
                 "tool_calls": {
                     "type": "integer",
@@ -601,6 +655,22 @@
                 "reason"
             ],
             "description": "Conditional payload of agent_shutdown (§4.2)."
+        },
+        "UnknownInterceptionPoint": {
+            "type": "string",
+            "description": "An interception point this version does not define (§4.5).",
+            "not": {
+                "enum": [
+                    "agent_startup",
+                    "input",
+                    "pre_model_call",
+                    "post_model_call",
+                    "pre_tool_call",
+                    "post_tool_call",
+                    "output",
+                    "agent_shutdown"
+                ]
+            }
         },
         "InputRole": {
             "type": "string",

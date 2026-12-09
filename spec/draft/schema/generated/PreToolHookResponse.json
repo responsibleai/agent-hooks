@@ -13,6 +13,9 @@
                 },
                 {
                     "$ref": "#/$defs/TransformVerdictPreToolHookTransform"
+                },
+                {
+                    "$ref": "#/$defs/UnknownVerdict"
                 }
             ]
         },
@@ -151,6 +154,18 @@
             ],
             "description": "transform: proceed with the hook-specific replacement payload."
         },
+        "UnknownVerdict": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "$ref": "#/$defs/UnknownDecision"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "description": "A verdict whose decision a later version defines. Schema-valid so it can be\ndecoded and recorded; a host treats it as host_error:verdict_invalid (§4.5)."
+        },
         "Extensions": {
             "type": "object",
             "properties": {},
@@ -204,6 +219,17 @@
                 "args"
             ],
             "description": "Replaces the complete tool args for the pre-tool hook."
+        },
+        "UnknownDecision": {
+            "type": "string",
+            "description": "A decision this version does not define (§4.5).",
+            "not": {
+                "enum": [
+                    "allow",
+                    "deny",
+                    "transform"
+                ]
+            }
         },
         "VerificationPointers": {
             "type": "object",

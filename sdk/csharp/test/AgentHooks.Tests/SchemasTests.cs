@@ -111,7 +111,7 @@ public sealed class SchemasTests
         Assert.Empty(Schemas.Errors(valid, nameof(Draft.ApprovalRequest)));
 
         var invalidPoint = (JsonObject)valid.DeepClone();
-        invalidPoint["interception_point"] = "not_a_point";
+        invalidPoint["interception_point"] = 7;
         Assert.False(Schemas.IsValid(invalidPoint, nameof(Draft.ApprovalRequest)));
         Assert.Contains(Schemas.Errors(invalidPoint, nameof(Draft.ApprovalRequest)), e => e.Pointer == "/interception_point");
 

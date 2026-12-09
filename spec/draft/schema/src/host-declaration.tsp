@@ -76,8 +76,7 @@ enum DeclarationErrorCode {
   SpecUnsupported: "declaration_error:spec_unsupported",
 
   /**
-   * Step 4. A known member has the wrong type, a value outside its closed set,
-   * a pattern or range violation, or breaks a required-iff rule; or an integer
+   * Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
    * token anywhere in the document, config values included, lies outside the
    * I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
    * not canonicalise.
@@ -96,7 +95,8 @@ enum DeclarationErrorCode {
   /**
    * Step 6. The surface or configuration names a point, capability, profile,
    * knob value, posture, unbuffered output or numeric timeout the host's code
-   * cannot honour.
+   * cannot honour, including a value this version does not define where §4.5
+   * gives it no fail-safe fallback.
    */
   SurfaceUnsupported: "declaration_error:surface_unsupported",
 
@@ -134,16 +134,16 @@ model Host {
  */
 model CompositionConfig {
 
-  profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
+  profile?: Open<CompositionProfile> = CompositionProfile.SequentialFirstDeny;
 
   /** Consulted by sequential/first_deny only; refused under any other profile (§7.7.3). */
-  on_approval?: OnApproval;
+  on_approval?: Open<OnApproval>;
 
   /** Consulted by parallel/unanimous only. */
-  on_disagreement?: ConflictResolution;
+  on_disagreement?: Open<ConflictResolution>;
 
   /** Consulted by parallel/strictest only. */
-  on_transform_conflict?: ConflictResolution;
+  on_transform_conflict?: Open<ConflictResolution>;
 }
 
 model ApprovalConfig {
@@ -163,7 +163,7 @@ model ApprovalConfig {
 model PostureConfig {
 
   /** §13.1. Must equal the posture the host's code implements. */
-  tool_seam_host_error?: ToolSeamHostError = ToolSeamHostError.Continue;
+  tool_seam_host_error?: Open<ToolSeamHostError> = ToolSeamHostError.Continue;
 }
 
 model TimeoutsConfig {
@@ -193,7 +193,7 @@ model FailureConfig {
    * the §6.3 substituted deny; continue substitutes an allow carrying
    * host_warning:control_failed and records the cause in substituted_for.
    */
-  on_error?: OnError = OnError.Deny;
+  on_error?: Open<OnError> = OnError.Deny;
 }
 
 /**
@@ -203,7 +203,7 @@ model FailureConfig {
 model Configuration {
 
   /** §8. */
-  mode?: Mode = Mode.Enforce;
+  mode?: Open<Mode> = Mode.Enforce;
 
   composition?: CompositionConfig;
 
@@ -225,7 +225,7 @@ model FirstDenySupport {
 
   @uniqueItems
   @minItems(1)
-  on_approval?: OnApproval[];
+  on_approval?: Open<OnApproval>[];
 }
 
 model RunAllSupport {
@@ -235,14 +235,14 @@ model StrictestSupport {
 
   @uniqueItems
   @minItems(1)
-  on_transform_conflict?: ConflictResolution[];
+  on_transform_conflict?: Open<ConflictResolution>[];
 }
 
 model UnanimousSupport {
 
   @uniqueItems
   @minItems(1)
-  on_disagreement?: ConflictResolution[];
+  on_disagreement?: Open<ConflictResolution>[];
 }
 
 /**
@@ -266,10 +266,10 @@ model SurfaceBase {
   @uniqueItems
   @minItems(4)
   @maxItems(8)
-  interception_points?: InterceptionPoint[];
+  interception_points?: Open<InterceptionPoint>[];
 
   @uniqueItems
-  capabilities?: Capability[];
+  capabilities?: Open<Capability>[];
 
   profiles?: ProfileSupport;
 }
@@ -337,7 +337,7 @@ model Binding {
    */
   @uniqueItems
   @minItems(1)
-  at?: InterceptionPoint[];
+  at?: Open<InterceptionPoint>[];
 
   /** Per-binding bound. Default: configuration.timeouts.interceptor_ms; null is unbounded. */
   timeout_ms?: TimeoutMs;
@@ -347,7 +347,7 @@ model Binding {
    * interceptor raises, times out or returns an invalid verdict. Default:
    * configuration.failure.on_error.
    */
-  on_error?: OnError;
+  on_error?: Open<OnError>;
 }
 
 // Example: [document policy](../examples/HostDeclaration/document-policy.json)
@@ -360,8 +360,8 @@ model Binding {
  * (§13.1) and its interceptor bindings. The document's spec member selects
  * its format and behavior; this file describes agent-hooks/draft. Every object is
  * open: a loader ignores members this version does not define (§4.5), and they
- * never enter the resolved form. Value sets stay closed: a value outside a
- * member's enumeration is refused as invalid_field (§7.7.6). This schema
+ * never enter the resolved form. Value sets are open too; §4.5 gives each
+ * unknown value its fail-safe meaning. This schema
  * is self-contained so a settings validator can use it alone. Rules it cannot
  * express (knob consistency, the §3.2 floor, surface against the host's code,
  * registered names) live in the loader (§7.7.6).

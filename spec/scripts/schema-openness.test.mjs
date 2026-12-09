@@ -67,34 +67,23 @@ test("unknown members validate everywhere: requests, responses, verdicts, approv
   expectValidity("InterceptionRecord", { ...record, telemetry: { sampled: true } }, true);
 });
 
-test("value sets stay closed: unknown enum values are rejected even though objects are open", async () => {
-  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, false);
+test("unknown values validate; the spec, not the schema, gives them their fail-safe meaning", async () => {
+  expectValidity("InputHookResponse", { verdict: { decision: "escalate" } }, true);
   const resolution = await example("ApprovalResolution", "approve-allow");
-  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, false);
+  expectValidity("ApprovalResolution", { ...resolution, outcome: "defer" }, true);
 
-  for (const mutate of [
-    (d) => { d.configuration.mode = "audit"; },
-    (d) => { d.configuration.failure = { on_error: "retry" }; },
-    (d) => { d.configuration.composition = { profile: "sequential/any_allow" }; },
-    (d) => { d.surface = { ...(d.surface ?? {}), capabilities: ["telepathy"] }; },
-  ]) {
-    const declaration = await example("HostDeclaration", "document-policy");
-    mutate(declaration);
-    expectValidity("HostDeclaration", declaration, false);
-  }
+  const declaration = await example("HostDeclaration", "document-policy");
+  declaration.configuration.mode = "audit";
+  declaration.configuration.failure = { on_error: "retry" };
+  expectValidity("HostDeclaration", declaration, true);
 
   const shutdown = await example("AgentContext", "agent-shutdown");
   shutdown.summary.reason = "paused";
-  expectValidity("AgentShutdownRequest", shutdown, false);
-  expectValidity("AgentContext", shutdown, false);
+  expectValidity("AgentShutdownRequest", shutdown, true);
   const input = await example("AgentContext", "input");
   input.input.role = "administrator";
-  expectValidity("InputRequest", input, false);
-  const unknownPoint = await example("AgentContext", "input");
-  expectValidity("AgentContext", { ...unknownPoint, interception_point: "custom_hook" }, false);
-
-  const record = await example("InterceptionRecord", "allow");
-  expectValidity("InterceptionRecord", { ...record, mode: "audit" }, false);
+  expectValidity("InputRequest", input, true);
+  expectValidity("AgentContext", { ...input, interception_point: "custom_hook" }, true);
 });
 
 test("openness never relaxes known members, discriminators or namespace syntax", async () => {
