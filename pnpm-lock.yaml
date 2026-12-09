@@ -4538,28 +4538,28 @@ packages:
       integrity: sha512-Ni/6qKgAzaU3mFwbk6OIdwLfDpNjerauwiJowbG1swv0RQkddsyeit8re5jS/8MrYPJzL6Dtw0grHAyqLrC6EA==
 
   '@alloy-js/markdown@0.25.0':
-    resolution: {integrity: sha1-4PYy8PxKKKAUp74c91vBJleVM0U=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@alloy-js/markdown/-/markdown-0.25.0.tgz}
+    resolution: {integrity: sha1-4PYy8PxKKKAUp74c91vBJleVM0U=, tarball: https://registry.npmjs.org/@alloy-js/markdown/-/markdown-0.25.0.tgz}
 
   '@gerrit0/mini-shiki@3.23.0':
-    resolution: {integrity: sha1-2UFPMIC4gwOxjzoxGEbjfkJNgAw=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@gerrit0/mini-shiki/-/mini-shiki-3.23.0.tgz}
+    resolution: {integrity: sha1-2UFPMIC4gwOxjzoxGEbjfkJNgAw=, tarball: https://registry.npmjs.org/@gerrit0/mini-shiki/-/mini-shiki-3.23.0.tgz}
 
   '@microsoft/api-extractor-model@7.33.17':
-    resolution: {integrity: sha512-wgwh//FGNsKXgJ6SS3587gfJrAOjfqD5nfWCZLtsB7CTTn8E+dynemhPgVoGwqgpGVPRQaXGWeuwBo8WTtcVJw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@microsoft/api-extractor-model/-/api-extractor-model-7.33.17.tgz}
+    resolution: {integrity: sha512-wgwh//FGNsKXgJ6SS3587gfJrAOjfqD5nfWCZLtsB7CTTn8E+dynemhPgVoGwqgpGVPRQaXGWeuwBo8WTtcVJw==, tarball: https://registry.npmjs.org/@microsoft/api-extractor-model/-/api-extractor-model-7.33.17.tgz}
     engines: {node: '>=20.9.0'}
 
   '@microsoft/api-extractor@7.60.2':
-    resolution: {integrity: sha512-owna1VUKWRkaLOuc31tI5f0/KGIGUCRT4Rm1ajboKwDTutyFS+mrl/TCeeQpp6rvw/5gXJBQDHg1Nk5ldC4jsw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@microsoft/api-extractor/-/api-extractor-7.60.2.tgz}
+    resolution: {integrity: sha512-owna1VUKWRkaLOuc31tI5f0/KGIGUCRT4Rm1ajboKwDTutyFS+mrl/TCeeQpp6rvw/5gXJBQDHg1Nk5ldC4jsw==, tarball: https://registry.npmjs.org/@microsoft/api-extractor/-/api-extractor-7.60.2.tgz}
     engines: {node: '>=20.9.0'}
     hasBin: true
 
   '@microsoft/tsdoc-config@0.18.3':
-    resolution: {integrity: sha512-0I0rGXo1eJziw3EEErkDS9p/0RzBcyOiV+zbSDqOZTeURmhtut+WIvpih0LM5g+ZpZ9SyFxDfkhAcl/r8e2zGw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@microsoft/tsdoc-config/-/tsdoc-config-0.18.3.tgz}
+    resolution: {integrity: sha512-0I0rGXo1eJziw3EEErkDS9p/0RzBcyOiV+zbSDqOZTeURmhtut+WIvpih0LM5g+ZpZ9SyFxDfkhAcl/r8e2zGw==, tarball: https://registry.npmjs.org/@microsoft/tsdoc-config/-/tsdoc-config-0.18.3.tgz}
 
   '@microsoft/tsdoc@0.17.1':
-    resolution: {integrity: sha512-VHyYyyoH63jFoO3shpw9Zfijk5v/9p/VrClW35z0/q6ooK7sSmxpzOkS4iZPxs3vO4XtBW4H38HRAKkAMIK7DA==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@microsoft/tsdoc/-/tsdoc-0.17.1.tgz}
+    resolution: {integrity: sha512-VHyYyyoH63jFoO3shpw9Zfijk5v/9p/VrClW35z0/q6ooK7sSmxpzOkS4iZPxs3vO4XtBW4H38HRAKkAMIK7DA==, tarball: https://registry.npmjs.org/@microsoft/tsdoc/-/tsdoc-0.17.1.tgz}
 
   '@rushstack/node-core-library@5.25.3':
-    resolution: {integrity: sha512-23r8C1bX9+YL+EfNZrvlKUYhJpHI6h6tvOTik6It3M44z0q4AomhRLjRLZ9hBxcmidbN5G94O61wC4ZihSWeUw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@rushstack/node-core-library/-/node-core-library-5.25.3.tgz}
+    resolution: {integrity: sha512-23r8C1bX9+YL+EfNZrvlKUYhJpHI6h6tvOTik6It3M44z0q4AomhRLjRLZ9hBxcmidbN5G94O61wC4ZihSWeUw==, tarball: https://registry.npmjs.org/@rushstack/node-core-library/-/node-core-library-5.25.3.tgz}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       '@types/node': '*'
@@ -4568,7 +4568,7 @@ packages:
         optional: true
 
   '@rushstack/problem-matcher@0.2.1':
-    resolution: {integrity: sha1-6fbKwt1qiC1g52qNRGK30ktPF+U=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@rushstack/problem-matcher/-/problem-matcher-0.2.1.tgz}
+    resolution: {integrity: sha1-6fbKwt1qiC1g52qNRGK30ktPF+U=, tarball: https://registry.npmjs.org/@rushstack/problem-matcher/-/problem-matcher-0.2.1.tgz}
     peerDependencies:
       '@types/node': '*'
     peerDependenciesMeta:
@@ -4576,11 +4576,11 @@ packages:
         optional: true
 
   '@rushstack/rig-package@0.7.4':
-    resolution: {integrity: sha512-SHZdzc9b2ptUb5uvRWALtAceD/QKZ4UAnZjcaKviTMPmHBnW14gs7XDocn6sDv2EqgnxxFPFkpV7/I3cUijCbw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@rushstack/rig-package/-/rig-package-0.7.4.tgz}
+    resolution: {integrity: sha512-SHZdzc9b2ptUb5uvRWALtAceD/QKZ4UAnZjcaKviTMPmHBnW14gs7XDocn6sDv2EqgnxxFPFkpV7/I3cUijCbw==, tarball: https://registry.npmjs.org/@rushstack/rig-package/-/rig-package-0.7.4.tgz}
     engines: {node: '>=20.9.0'}
 
   '@rushstack/terminal@0.24.9':
-    resolution: {integrity: sha512-CqzfVWhyDoP42gNy70i+YN6uZPyFeRXjE88C2hbpyFZrZrHfpbjF6y4La3e/VoW3hdEIPEn5LAv+3UB1SztcVw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@rushstack/terminal/-/terminal-0.24.9.tgz}
+    resolution: {integrity: sha512-CqzfVWhyDoP42gNy70i+YN6uZPyFeRXjE88C2hbpyFZrZrHfpbjF6y4La3e/VoW3hdEIPEn5LAv+3UB1SztcVw==, tarball: https://registry.npmjs.org/@rushstack/terminal/-/terminal-0.24.9.tgz}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       '@types/node': '*'
@@ -4589,35 +4589,35 @@ packages:
         optional: true
 
   '@rushstack/ts-command-line@5.3.19':
-    resolution: {integrity: sha512-qPniAxmwWkdxC814p3hDA8yn10z0Oi2IDKC66VzYP/4a+YWu4cSs/+1MUdzb+fgvpoK9LLdugqSahxSQpwVY2w==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@rushstack/ts-command-line/-/ts-command-line-5.3.19.tgz}
+    resolution: {integrity: sha512-qPniAxmwWkdxC814p3hDA8yn10z0Oi2IDKC66VzYP/4a+YWu4cSs/+1MUdzb+fgvpoK9LLdugqSahxSQpwVY2w==, tarball: https://registry.npmjs.org/@rushstack/ts-command-line/-/ts-command-line-5.3.19.tgz}
     engines: {node: '>=20.9.0'}
 
   '@shikijs/engine-oniguruma@3.23.0':
-    resolution: {integrity: sha1-eJQhBI1mrBszYTFp1tGLnMbjQO0=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@shikijs/engine-oniguruma/-/engine-oniguruma-3.23.0.tgz}
+    resolution: {integrity: sha1-eJQhBI1mrBszYTFp1tGLnMbjQO0=, tarball: https://registry.npmjs.org/@shikijs/engine-oniguruma/-/engine-oniguruma-3.23.0.tgz}
 
   '@shikijs/langs@3.23.0':
-    resolution: {integrity: sha1-AJWdixbH9nEiGuebOtjN5+alwRI=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@shikijs/langs/-/langs-3.23.0.tgz}
+    resolution: {integrity: sha1-AJWdixbH9nEiGuebOtjN5+alwRI=, tarball: https://registry.npmjs.org/@shikijs/langs/-/langs-3.23.0.tgz}
 
   '@shikijs/themes@3.23.0':
-    resolution: {integrity: sha1-/ZbKWtUmOQV5lbwgk2gohOGEbyc=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@shikijs/themes/-/themes-3.23.0.tgz}
+    resolution: {integrity: sha1-/ZbKWtUmOQV5lbwgk2gohOGEbyc=, tarball: https://registry.npmjs.org/@shikijs/themes/-/themes-3.23.0.tgz}
 
   '@shikijs/types@3.23.0':
-    resolution: {integrity: sha1-1EFXGgWGQZJgGK496Zhm855bvfI=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@shikijs/types/-/types-3.23.0.tgz}
+    resolution: {integrity: sha1-1EFXGgWGQZJgGK496Zhm855bvfI=, tarball: https://registry.npmjs.org/@shikijs/types/-/types-3.23.0.tgz}
 
   '@types/argparse@1.0.38':
-    resolution: {integrity: sha1-qB/YYG1IH4c6OADG665PHXaKVqk=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@types/argparse/-/argparse-1.0.38.tgz}
+    resolution: {integrity: sha1-qB/YYG1IH4c6OADG665PHXaKVqk=, tarball: https://registry.npmjs.org/@types/argparse/-/argparse-1.0.38.tgz}
 
   '@typescript/typescript6@6.0.2':
-    resolution: {integrity: sha1-eeDkdJJWTIP4YCAT190Q1evFGow=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@typescript/typescript6/-/typescript6-6.0.2.tgz}
+    resolution: {integrity: sha1-eeDkdJJWTIP4YCAT190Q1evFGow=, tarball: https://registry.npmjs.org/@typescript/typescript6/-/typescript6-6.0.2.tgz}
     hasBin: true
 
   '@typespec/tspd@0.78.0':
-    resolution: {integrity: sha512-6vhNYImQon9OLVo39qfqlnCXdykQGk1XgET6ALF+2Pgl+wBtlq6NfvcoJ33n+IROjsone+9+PjpDGRbFq803Ew==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/@typespec/tspd/-/tspd-0.78.0.tgz}
+    resolution: {integrity: sha512-6vhNYImQon9OLVo39qfqlnCXdykQGk1XgET6ALF+2Pgl+wBtlq6NfvcoJ33n+IROjsone+9+PjpDGRbFq803Ew==, tarball: https://registry.npmjs.org/@typespec/tspd/-/tspd-0.78.0.tgz}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
   ajv-draft-04@1.0.0:
-    resolution: {integrity: sha1-O2R2GyaLoLnmaPC0G6U/zgrXf8g=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/ajv-draft-04/-/ajv-draft-04-1.0.0.tgz}
+    resolution: {integrity: sha1-O2R2GyaLoLnmaPC0G6U/zgrXf8g=, tarball: https://registry.npmjs.org/ajv-draft-04/-/ajv-draft-04-1.0.0.tgz}
     peerDependencies:
       ajv: ^8.5.0
     peerDependenciesMeta:
@@ -4625,115 +4625,115 @@ packages:
         optional: true
 
   ajv@8.18.0:
-    resolution: {integrity: sha1-iGQYa2c40APrOpMxcrs4M+EM77w=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/ajv/-/ajv-8.18.0.tgz}
+    resolution: {integrity: sha1-iGQYa2c40APrOpMxcrs4M+EM77w=, tarball: https://registry.npmjs.org/ajv/-/ajv-8.18.0.tgz}
 
   argparse@2.0.1:
-    resolution: {integrity: sha1-JG9Q88p4oyQPbJl+ipvR6sSeSzg=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/argparse/-/argparse-2.0.1.tgz}
+    resolution: {integrity: sha1-JG9Q88p4oyQPbJl+ipvR6sSeSzg=, tarball: https://registry.npmjs.org/argparse/-/argparse-2.0.1.tgz}
 
   diff@8.0.4:
-    resolution: {integrity: sha1-T1uvMYi5skMRF7li6yC6Mw+t9pY=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/diff/-/diff-8.0.4.tgz}
+    resolution: {integrity: sha1-T1uvMYi5skMRF7li6yC6Mw+t9pY=, tarball: https://registry.npmjs.org/diff/-/diff-8.0.4.tgz}
     engines: {node: '>=0.3.1'}
 
   es-errors@1.3.0:
-    resolution: {integrity: sha1-BfdaJdq5jk+x3NXhRywFRtUFfI8=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/es-errors/-/es-errors-1.3.0.tgz}
+    resolution: {integrity: sha1-BfdaJdq5jk+x3NXhRywFRtUFfI8=, tarball: https://registry.npmjs.org/es-errors/-/es-errors-1.3.0.tgz}
     engines: {node: '>= 0.4'}
 
   fs-extra@11.3.6:
-    resolution: {integrity: sha1-98uA6d9VDNHbb1N/pc3VaNPnDRA=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/fs-extra/-/fs-extra-11.3.6.tgz}
+    resolution: {integrity: sha1-98uA6d9VDNHbb1N/pc3VaNPnDRA=, tarball: https://registry.npmjs.org/fs-extra/-/fs-extra-11.3.6.tgz}
     engines: {node: '>=14.14'}
 
   function-bind@1.1.2:
-    resolution: {integrity: sha1-LALYZNl/PqbIgwxGTL0Rq26rehw=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/function-bind/-/function-bind-1.1.2.tgz}
+    resolution: {integrity: sha1-LALYZNl/PqbIgwxGTL0Rq26rehw=, tarball: https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz}
 
   graceful-fs@4.2.12:
-    resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/graceful-fs/-/graceful-fs-4.2.12.tgz}
+    resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==, tarball: https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz}
 
   has-flag@4.0.0:
-    resolution: {integrity: sha1-lEdx/ZyByBJlxNaUGGDaBrtZR5s=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/has-flag/-/has-flag-4.0.0.tgz}
+    resolution: {integrity: sha1-lEdx/ZyByBJlxNaUGGDaBrtZR5s=, tarball: https://registry.npmjs.org/has-flag/-/has-flag-4.0.0.tgz}
     engines: {node: '>=8'}
 
   hasown@2.0.4:
-    resolution: {integrity: sha1-jGLYy5C+sqrV0KW2dYGtmFTD8AM=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/hasown/-/hasown-2.0.4.tgz}
+    resolution: {integrity: sha1-jGLYy5C+sqrV0KW2dYGtmFTD8AM=, tarball: https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz}
     engines: {node: '>= 0.4'}
 
   import-lazy@4.0.0:
-    resolution: {integrity: sha1-6OtidIOgpD2jwD8+NVSL5csMwVM=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/import-lazy/-/import-lazy-4.0.0.tgz}
+    resolution: {integrity: sha1-6OtidIOgpD2jwD8+NVSL5csMwVM=, tarball: https://registry.npmjs.org/import-lazy/-/import-lazy-4.0.0.tgz}
     engines: {node: '>=8'}
 
   is-core-module@2.18.0:
-    resolution: {integrity: sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/is-core-module/-/is-core-module-2.18.0.tgz}
+    resolution: {integrity: sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==, tarball: https://registry.npmjs.org/is-core-module/-/is-core-module-2.18.0.tgz}
     engines: {node: '>= 0.4'}
 
   jju@1.4.0:
-    resolution: {integrity: sha1-o6vicYryQaKykE+EpiWXDzia4yo=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/jju/-/jju-1.4.0.tgz}
+    resolution: {integrity: sha1-o6vicYryQaKykE+EpiWXDzia4yo=, tarball: https://registry.npmjs.org/jju/-/jju-1.4.0.tgz}
 
   jsonfile@6.2.1:
-    resolution: {integrity: sha1-tuMXF/Isw3MwsIHOAFHtXeU68vY=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/jsonfile/-/jsonfile-6.2.1.tgz}
+    resolution: {integrity: sha1-tuMXF/Isw3MwsIHOAFHtXeU68vY=, tarball: https://registry.npmjs.org/jsonfile/-/jsonfile-6.2.1.tgz}
 
   linkify-it@5.0.2:
-    resolution: {integrity: sha1-074KaTrz2p3ziD8eNGoOl0YajBk=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/linkify-it/-/linkify-it-5.0.2.tgz}
+    resolution: {integrity: sha1-074KaTrz2p3ziD8eNGoOl0YajBk=, tarball: https://registry.npmjs.org/linkify-it/-/linkify-it-5.0.2.tgz}
 
   lunr@2.3.9:
-    resolution: {integrity: sha1-GLEjFCgyM33W6WTfGlp3B7JdNeE=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/lunr/-/lunr-2.3.9.tgz}
+    resolution: {integrity: sha1-GLEjFCgyM33W6WTfGlp3B7JdNeE=, tarball: https://registry.npmjs.org/lunr/-/lunr-2.3.9.tgz}
 
   markdown-it@14.3.3:
-    resolution: {integrity: sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/markdown-it/-/markdown-it-14.3.3.tgz}
+    resolution: {integrity: sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==, tarball: https://registry.npmjs.org/markdown-it/-/markdown-it-14.3.3.tgz}
     hasBin: true
 
   mdurl@2.1.0:
-    resolution: {integrity: sha1-1xHT97zn8ixIfJG+eFRfNW+pZXM=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/mdurl/-/mdurl-2.1.0.tgz}
+    resolution: {integrity: sha1-1xHT97zn8ixIfJG+eFRfNW+pZXM=, tarball: https://registry.npmjs.org/mdurl/-/mdurl-2.1.0.tgz}
 
   path-parse@1.0.7:
-    resolution: {integrity: sha1-+8EUtgykKzDZ2vWFjkvWi77bZzU=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/path-parse/-/path-parse-1.0.7.tgz}
+    resolution: {integrity: sha1-+8EUtgykKzDZ2vWFjkvWi77bZzU=, tarball: https://registry.npmjs.org/path-parse/-/path-parse-1.0.7.tgz}
 
   punycode.js@2.3.1:
-    resolution: {integrity: sha1-a1PlatdViCNOefSv+pCXLH3Yzbc=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/punycode.js/-/punycode.js-2.3.1.tgz}
+    resolution: {integrity: sha1-a1PlatdViCNOefSv+pCXLH3Yzbc=, tarball: https://registry.npmjs.org/punycode.js/-/punycode.js-2.3.1.tgz}
     engines: {node: '>=6'}
 
   resolve@1.22.14:
-    resolution: {integrity: sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/resolve/-/resolve-1.22.14.tgz}
+    resolution: {integrity: sha512-1ZjYvR9sbkiwC5+9QHetqW5HmA2pHRMaoupD01t2HlYnV/vydC2zPwLixhsMieSWVZt0JJRg5LVIk0Ow1D/TrA==, tarball: https://registry.npmjs.org/resolve/-/resolve-1.22.14.tgz}
     engines: {node: '>= 0.4'}
     hasBin: true
 
   semver@7.7.4:
-    resolution: {integrity: sha1-KEZONgYOmR+noR0CedLT87V6foo=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/semver/-/semver-7.7.4.tgz}
+    resolution: {integrity: sha1-KEZONgYOmR+noR0CedLT87V6foo=, tarball: https://registry.npmjs.org/semver/-/semver-7.7.4.tgz}
     engines: {node: '>=10'}
     hasBin: true
 
   source-map@0.6.1:
-    resolution: {integrity: sha1-dHIq8y6WFOnCh6jQu95IteLxomM=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/source-map/-/source-map-0.6.1.tgz}
+    resolution: {integrity: sha1-dHIq8y6WFOnCh6jQu95IteLxomM=, tarball: https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz}
     engines: {node: '>=0.10.0'}
 
   string-argv@0.3.2:
-    resolution: {integrity: sha1-K20O8ktlYnTZV9VOCku/YVPcArY=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/string-argv/-/string-argv-0.3.2.tgz}
+    resolution: {integrity: sha1-K20O8ktlYnTZV9VOCku/YVPcArY=, tarball: https://registry.npmjs.org/string-argv/-/string-argv-0.3.2.tgz}
     engines: {node: '>=0.6.19'}
 
   supports-color@8.1.1:
-    resolution: {integrity: sha1-zW/BfihQDP9WwbhsCn/UpUpzAFw=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/supports-color/-/supports-color-8.1.1.tgz}
+    resolution: {integrity: sha1-zW/BfihQDP9WwbhsCn/UpUpzAFw=, tarball: https://registry.npmjs.org/supports-color/-/supports-color-8.1.1.tgz}
     engines: {node: '>=10'}
 
   supports-preserve-symlinks-flag@1.0.0:
-    resolution: {integrity: sha1-btpL00SjyUrqN21MwxvHcxEDngk=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/supports-preserve-symlinks-flag/-/supports-preserve-symlinks-flag-1.0.0.tgz}
+    resolution: {integrity: sha1-btpL00SjyUrqN21MwxvHcxEDngk=, tarball: https://registry.npmjs.org/supports-preserve-symlinks-flag/-/supports-preserve-symlinks-flag-1.0.0.tgz}
     engines: {node: '>= 0.4'}
 
   typedoc-plugin-markdown@4.14.1:
-    resolution: {integrity: sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg==, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/typedoc-plugin-markdown/-/typedoc-plugin-markdown-4.14.1.tgz}
+    resolution: {integrity: sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg==, tarball: https://registry.npmjs.org/typedoc-plugin-markdown/-/typedoc-plugin-markdown-4.14.1.tgz}
     engines: {node: '>= 18'}
     peerDependencies:
       typedoc: 0.28.x
 
   typedoc@0.28.20:
-    resolution: {integrity: sha1-I8nIQVh8UotWz5wNAXynF3RbsNk=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/typedoc/-/typedoc-0.28.20.tgz}
+    resolution: {integrity: sha1-I8nIQVh8UotWz5wNAXynF3RbsNk=, tarball: https://registry.npmjs.org/typedoc/-/typedoc-0.28.20.tgz}
     engines: {node: '>= 18', pnpm: '>= 10'}
     hasBin: true
     peerDependencies:
       typescript: 5.0.x || 5.1.x || 5.2.x || 5.3.x || 5.4.x || 5.5.x || 5.6.x || 5.7.x || 5.8.x || 5.9.x || 6.0.x
 
   uc.micro@2.1.0:
-    resolution: {integrity: sha1-+NP30OxMPeo1p+PI76TLi0XJ5+4=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/uc.micro/-/uc.micro-2.1.0.tgz}
+    resolution: {integrity: sha1-+NP30OxMPeo1p+PI76TLi0XJ5+4=, tarball: https://registry.npmjs.org/uc.micro/-/uc.micro-2.1.0.tgz}
 
   universalify@2.0.1:
-    resolution: {integrity: sha1-Fo78IYCWTmOG0GHglN9hr+I5sY0=, tarball: https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/universalify/-/universalify-2.0.1.tgz}
+    resolution: {integrity: sha1-Fo78IYCWTmOG0GHglN9hr+I5sY0=, tarball: https://registry.npmjs.org/universalify/-/universalify-2.0.1.tgz}
     engines: {node: '>= 10.0.0'}
 
 snapshots:
