@@ -730,6 +730,14 @@ internal static class Declarations
             f.Bad("/configuration/composition/profile", "the composition profile is not defined by this version (see spec §4.5)");
         UnknownValues<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
         UnknownValues<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire, "/surface/capabilities", f);
+        // §7.7.6 step 6: a support-list value the host's code does not define cannot be honoured and has no fallback.
+        foreach (var (key, support) in profiles ?? [])
+            if (WireEnum.Parse<Draft.CompositionProfile>(key, Draft.CompositionProfileExtensions.TryParseWire) is not null && support is JsonObject lists)
+                foreach (var listKnob in (string[])["on_approval", "on_disagreement", "on_transform_conflict"])
+                    if (lists[listKnob] is JsonArray values)
+                        for (var i = 0; i < values.Count; i++)
+                            if (Str(values[i]) is { } raw && !IsDefinedKnobValue(listKnob, raw))
+                                f.Bad($"/surface/profiles/{key.Replace("~", "~0").Replace("/", "~1")}/{listKnob}/{i}", "the value is not defined by this version (see spec §4.5)");
         // §4.5: on_approval has no fail-safe fallback; an omitted value is stop, an unknown one is refused.
         if (knob == "on_approval" && UnknownOnApproval(composition) is not null)
             f.Bad("/configuration/composition/on_approval", "the on_approval value is not defined by this version and has no fallback (see spec §4.5)");
@@ -972,12 +980,9 @@ internal static class Declarations
                 if (WireEnum.Parse<Draft.CompositionProfile>(profileKey, Draft.CompositionProfileExtensions.TryParseWire) is not { } known)
                     continue;
                 var resolvedSupport = new JsonObject();
-                // §4.5: an unknown support-list value is accepted and has no effect, so it is not retained in the
-                // resolved form; the configured knob is checked against the defined values only.
                 if (supportNode is JsonObject support && Knob(known) is { } supportKnob && support[supportKnob] is { } valuesNode)
                     resolvedSupport[supportKnob] = valuesNode is JsonArray arr
-                        ? new JsonArray(arr.Select(Str).OfType<string>().Where(v => IsDefinedKnobValue(supportKnob, v))
-                            .Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
+                        ? new JsonArray(arr.Select(Str).OfType<string>().Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
                         : valuesNode.DeepClone();
                 resolvedProfiles[profileKey] = resolvedSupport;
             }

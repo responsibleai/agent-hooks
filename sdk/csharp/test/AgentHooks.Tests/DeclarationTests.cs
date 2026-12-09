@@ -96,23 +96,18 @@ public sealed class DeclarationTests
     }
 
     [Fact]
-    public void UnknownSupportListValuesHaveNoEffectAndAreNotRetained()
+    public void UnknownSupportListValuesAreRefusedAsSurfaceUnsupported()
     {
         var document = JsonNode.Parse(Document)!.AsObject();
         var support = document["surface"]!["profiles"]!["sequential/first_deny"]!.AsObject();
         support["on_approval"] = new JsonArray("resume", "a_future_value");
 
-        Assert.NotNull(HookEmitter.ValidateDeclaration(document.ToJsonString(), Registry()));
-        var emitter = HookEmitter.FromDeclaration(document.ToJsonString(), Registry());
-        Assert.NotNull(emitter.GetDeclaration());
-        var resolvedSupport = emitter.ResolvedDeclaration!["surface"]!["profiles"]!["sequential/first_deny"]!["on_approval"]!.AsArray();
-        Assert.Equal(["resume"], resolvedSupport.Select(v => (string?)v));
-
-        // A list of only unknown values supports no defined value, so the configured knob is not in it (step 5).
-        support["on_approval"] = new JsonArray("a_future_value");
-        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
-        Assert.Equal("declaration_error:inconsistent", error.Code);
-        Assert.Contains(error.Findings, f => f.Pointer == "/configuration/composition/on_approval");
+        // §7.7.6 step 6: the surface names a value the host's code cannot honour and §4.5 gives it no fallback.
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(document.ToJsonString(), Registry()));
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        var finding = Assert.Single(error.Findings);
+        Assert.Equal("/surface/profiles/sequential~1first_deny/on_approval/1", finding.Pointer);
+        Assert.DoesNotContain("a_future_value", finding.Detail);
     }
 
     [Fact]
