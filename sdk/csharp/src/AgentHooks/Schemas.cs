@@ -3,7 +3,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Validates wire JSON against the draft contracts generated from the TypeSpec.</summary>
 internal static class Schemas
@@ -45,15 +45,15 @@ internal static class Schemas
     // Each schema is named after its TypeSpec declaration; unions are generated as I-prefixed interfaces.
     private static Type Contract(string schema)
     {
-        var assembly = typeof(Contracts.Draft.InterceptionRecord).Assembly;
+        var assembly = typeof(InterceptionRecord).Assembly;
         var typeName = schema switch
         {
             "InputRequest" => "AgentInputRequest",
             "OutputRequest" => "AgentOutputRequest",
             _ => schema,
         };
-        return assembly.GetType($"AgentHooks.Contracts.Draft.{typeName}")
-            ?? assembly.GetType($"AgentHooks.Contracts.Draft.I{typeName}")
+        return assembly.GetType($"ResponsibleAI.AgentHooks.{typeName}")
+            ?? assembly.GetType($"ResponsibleAI.AgentHooks.I{typeName}")
             ?? throw new InvalidOperationException($"Unknown schema: {schema}.");
     }
 

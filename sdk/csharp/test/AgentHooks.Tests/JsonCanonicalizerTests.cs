@@ -5,11 +5,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentHooks.Contracts;
 using Xunit;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed class JsonCanonicalizerTests
 {
@@ -39,10 +37,10 @@ public sealed class JsonCanonicalizerTests
     [Trait("Category", "draft")]
     public void DistinctCloseDecimalsProduceDistinctIdentities()
     {
-        static Draft.PreToolCallRequest Make(double n) => new()
+        static PreToolCallRequest Make(double n) => new()
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            ToolCall = new Draft.ToolCall
+            ToolCall = new ToolCall
             {
                 Id = "tc",
                 Name = "t",
@@ -69,14 +67,14 @@ public sealed class JsonCanonicalizerTests
             ["timestamp"] = timestamp,
             ["agent_init"] = new JsonObject { ["tools_registered"] = new JsonArray() },
         };
-        var request = HookSerializer.Deserialize<Draft.AgentStartupRequest>(raw);
+        var request = HookSerializer.Deserialize<AgentStartupRequest>(raw);
         var wire = HookSerializer.Serialize(request);
         Assert.True(JsonNode.DeepEquals(raw, wire));
         Assert.Equal(JsonCanonicalizer.ContextIdentity(raw), JsonCanonicalizer.ContextIdentity(wire));
 
         var instant = request.Timestamp;
         request.Timestamp = instant;
-        var fresh = new Draft.AgentStartupRequest { Timestamp = instant, AgentInit = request.AgentInit };
+        var fresh = new AgentStartupRequest { Timestamp = instant, AgentInit = request.AgentInit };
         Assert.True(JsonNode.DeepEquals(HookSerializer.Serialize(fresh), HookSerializer.Serialize(request)));
         Assert.NotEqual(JsonCanonicalizer.ContextIdentity(raw), JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(request)));
     }
@@ -134,38 +132,38 @@ public sealed class JsonCanonicalizerTests
         Assert.Equal("{\"dt\":\"2026-01-01T00:00:00Z\",\"dto\":\"2026-01-01T00:00:00+00:00\"}", JsonCanonicalizer.Canonicalize(withDates));
 
         Assert.Throws<JsonException>(() => HookSerializer.Serialize("not-an-object"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Points.RequestSchema((Draft.InterceptionPoint)99));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Points.ResponseSchema((Draft.InterceptionPoint)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Points.RequestSchema((InterceptionPoint)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Points.ResponseSchema((InterceptionPoint)99));
     }
 
     [Fact]
     public void LoneSurrogatesFailClosedBeforeSerialization()
     {
-        var typed = new Draft.PreToolCallRequest
+        var typed = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new Draft.ContextMetadataTrace { TraceId = "\uD800" },
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
+            Trace = new ContextMetadataTrace { TraceId = "\uD800" },
+            ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(typed));
 
-        var badKey = new Draft.PreToolCallRequest
+        var badKey = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
-            Extensions = new Draft.ExtensionData { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
+            ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
+            Extensions = new ExtensionData { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(badKey));
 
-        var badExtensionData = new Draft.PreToolCallRequest
+        var badExtensionData = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
+            ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
             AdditionalProperties = new Dictionary<string, JsonElement> { ["\uDC00"] = JsonSerializer.SerializeToElement(1) },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(badExtensionData));
 
-        var badOptional = new Draft.ApprovalConfig { Resolver = new Optional<string?>("\uD800") };
+        var badOptional = new ApprovalConfig { Resolver = new Optional<string?>("\uD800") };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(badOptional));
 
         var badNodeValue = new JsonObject { ["k"] = "\uD800" };
@@ -178,17 +176,17 @@ public sealed class JsonCanonicalizerTests
         Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badCharValue)).Reason);
 
         var badFromJson = new JsonObject { ["trace_id"] = "\uD800" };
-        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<Draft.ContextMetadataTrace>(badFromJson));
+        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<ContextMetadataTrace>(badFromJson));
     }
 
     [Fact]
     [Trait("Category", "draft")]
     public void InvalidEnvelopesFailClosedInContextIdentity()
     {
-        static JsonObject ValidBase() => HookSerializer.Serialize(new Draft.PreToolCallRequest
+        static JsonObject ValidBase() => HookSerializer.Serialize(new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            ToolCall = new Draft.ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
+            ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
         });
 
         var missingPoint = ValidBase();
@@ -234,18 +232,18 @@ public sealed class JsonCanonicalizerTests
     [Trait("Category", "draft")]
     public void IdentityBindsOnlyTheRequiredProjection()
     {
-        var request = new Draft.PreToolCallRequest
+        var request = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new Draft.ContextMetadataTrace { TraceId = "ignored" },
-            ToolCall = new Draft.ToolCall
+            Trace = new ContextMetadataTrace { TraceId = "ignored" },
+            ToolCall = new ToolCall
             {
                 Id = "tc",
                 Name = "t",
                 Args = new JsonObject { ["x"] = 1 },
                 ContentHash = "sha256:" + new string('0', 64),
             },
-            Extensions = new Draft.ExtensionData { ["host"] = JsonSerializer.SerializeToElement(new { big = 18446744073709551616m }) },
+            Extensions = new ExtensionData { ["host"] = JsonSerializer.SerializeToElement(new { big = 18446744073709551616m }) },
         };
 
         // An independently computed SHA-256 over the §10.1 required-member preimage.

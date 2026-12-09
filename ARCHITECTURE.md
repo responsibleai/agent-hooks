@@ -24,8 +24,8 @@ Rust-native hosts these live in the core crate itself
 behind the `ctk` feature); the other languages implement them over the
 FFI, except C#, whose callbacks and primitives are all managed.
 
-The C# SDK is draft-only and built on `AgentHooks.Contracts` (bundled in the
-single `ResponsibleAI.AgentHooks` package), generated from
+The C# SDK is draft-only and built on contracts (in the single
+`ResponsibleAI.AgentHooks` package) generated from
 TypeSpec using emitter-framework and Alloy. Requests and verdicts flow through
 the engine as wire JSON (`JsonObject`); the generated records, interfaces and
 request types are the typed edge (`HookEmitterBuilder.OnPreToolCall(...)`,

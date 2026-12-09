@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-namespace AgentHooks.Contracts.Serialization;
+namespace ResponsibleAI.AgentHooks;
 
 // Wire constraints the C# property types cannot express, emitted from the TypeSpec
 // decorators onto the generated contracts. Everything else (names, requiredness,

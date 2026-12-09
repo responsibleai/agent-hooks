@@ -10,9 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using AgentHooks.Contracts.Serialization;
-
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// Validates wire JSON against the generated draft contracts: member names, requiredness, value types, enums,
@@ -145,7 +143,7 @@ internal static class WireValidator
                     errors.Add(new(Child(path, property.Name), "not", "Unexpected property."));
             }
         }
-        if (type == typeof(Contracts.Draft.InterceptionRecord)) CheckRecordRules(value, path, errors);
+        if (type == typeof(InterceptionRecord)) CheckRecordRules(value, path, errors);
     }
 
     private static void CheckMember(JsonElement value, Member member, string path, List<Error> errors)
@@ -245,7 +243,7 @@ internal static class WireValidator
     private static Shape ShapeOf(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Contracts.Optional<>))
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>))
             return ShapeOf(type.GetGenericArguments()[0]);
         if (type == typeof(JsonElement) || type == typeof(object)) return new(Kind.Any, type);
         if (type == typeof(JsonObject)) return new(Kind.Object, type);
