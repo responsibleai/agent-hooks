@@ -120,7 +120,19 @@ public sealed class SchemasTests
     }
 
     [Fact]
-    public void GeneratedValidatorsAcceptPublishedSchemaExamples()
+    public void EverySchemaMapsToAGeneratedContract()
+    {
+        var root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(HookEmitterTests.Example("HostDeclaration/document-policy.json"))))!;
+        var schemas = Directory.EnumerateFiles(Path.Combine(root, "generated"), "*.json").Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.Equal(25, schemas.Count);
+        using var empty = JsonDocument.Parse("{}");
+        // Every schema name resolves to a contract; an unmapped name throws.
+        foreach (var schema in schemas)
+            _ = Schemas.Errors(empty.RootElement, schema!);
+    }
+
+    [Fact]
+    public void ContractsAcceptPublishedSchemaExamples()
     {
         var root = Path.GetDirectoryName(Path.GetDirectoryName(HookEmitterTests.Example("HostDeclaration/document-policy.json")))!;
         foreach (var path in Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories))
@@ -204,7 +216,7 @@ public sealed class SchemasTests
     }
 
     [Fact]
-    public void RawCrossMemberExtensionsAreLoweredIntoRecordValidation()
+    public void InterceptionRecordCrossMemberRulesAreValidated()
     {
         var record = JsonNode.Parse(File.ReadAllText(HookEmitterTests.Example("InterceptionRecord/allow.json")))!.AsObject();
         record["composition"]!["profile"] = "parallel/strictest";

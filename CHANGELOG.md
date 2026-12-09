@@ -6,8 +6,9 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
-- C#: remove the JsonSchema.Net runtime dependency. Wire validation is generated
-  directly from the draft TypeSpec alongside the C# contracts.
+- C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
+  payloads against the generated contracts, using constraint attributes emitted
+  from the draft TypeSpec.
 
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.

@@ -8,7 +8,7 @@
     <RootNamespace>AgentHooks.Contracts</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Validators are generated alongside contracts but belong to the SDK runtime. -->
-    <Compile Remove="Generated/Draft/Validators.g.cs" />
+    <!-- Wire-validation attributes and converter metadata stay internal to the SDK. -->
+    <InternalsVisibleTo Include="AgentHooks" />
   </ItemGroup>
 </Project>

@@ -74,9 +74,27 @@ internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
 
 internal delegate bool TryParseEnumWire<T>(string? wire, out T value) where T : struct, Enum;
 
-internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryParseEnumWire<T> tryParse) : JsonConverter<T>
+/// <summary>Wire-value metadata of a closed string enum, for validation without deserialization.</summary>
+internal interface IWireEnumConverter
+{
+    bool IsWireValue(string wire);
+}
+
+/// <summary>Discriminator metadata of a discriminated union, for validation without deserialization.</summary>
+internal interface IDiscriminatedUnionConverter
+{
+    string Discriminator { get; }
+
+    IReadOnlyDictionary<(JsonValueKind Kind, string Value), Type> Variants { get; }
+
+    Type? DefaultVariant { get; }
+}
+
+internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryParseEnumWire<T> tryParse) : JsonConverter<T>, IWireEnumConverter
     where T : struct, Enum
 {
+    public bool IsWireValue(string wire) => tryParse(wire, out _);
+
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String || !tryParse(reader.GetString(), out var value))
@@ -98,9 +116,15 @@ internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryPa
 }
 
 internal abstract class DiscriminatedUnionJsonConverter<T>(
-    string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>
+    string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>, IDiscriminatedUnionConverter
     where T : class
 {
+    public string Discriminator => discriminator;
+
+    public IReadOnlyDictionary<(JsonValueKind Kind, string Value), Type> Variants => variants;
+
+    public Type? DefaultVariant => defaultVariant;
+
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);

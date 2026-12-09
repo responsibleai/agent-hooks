@@ -5,8 +5,8 @@ using System.Text.Json.Nodes;
 
 namespace AgentHooks;
 
-/// <summary>Validates wire JSON using validators generated from the draft TypeSpec.</summary>
-internal static partial class Schemas
+/// <summary>Validates wire JSON against the draft contracts generated from the TypeSpec.</summary>
+internal static class Schemas
 {
     private const string Prefix = "AgentHooks.Schemas.";
     private static readonly Lazy<IReadOnlyDictionary<string, JsonObject>> Documents = new(() =>
@@ -37,9 +37,18 @@ internal static partial class Schemas
     /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonElement value, string schema)
     {
-        var errors = new List<(string Pointer, string Keyword, string Message)>();
-        ValidateGenerated(value, schema, errors);
-        return errors.Distinct().ToList();
+        var errors = new List<WireValidator.Error>();
+        WireValidator.Validate(value, Contract(schema), errors);
+        return errors.Select(e => (e.Pointer, e.Keyword, e.Message)).Distinct().ToList();
+    }
+
+    // Each schema is named after its TypeSpec declaration; unions are generated as I-prefixed interfaces.
+    private static Type Contract(string schema)
+    {
+        var assembly = typeof(Contracts.Draft.InterceptionRecord).Assembly;
+        return assembly.GetType($"AgentHooks.Contracts.Draft.{schema}")
+            ?? assembly.GetType($"AgentHooks.Contracts.Draft.I{schema}")
+            ?? throw new InvalidOperationException($"Unknown schema: {schema}.");
     }
 
     /// <summary>

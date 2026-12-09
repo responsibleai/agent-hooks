@@ -22,10 +22,10 @@ options:
 Run `pnpm generate` and commit the output with the source change. CI fails if
 they differ.
 
-The C# emitter also generates `Validators.g.cs` directly from the TypeSpec type
-graph and constraint decorators. It is compiled into `AgentHooks`, not the
-contracts assembly. `Schemas.Primitives.cs` supplies JSON number, string, array
-equality and RFC 3339 operations; it does not interpret JSON Schema. Validation
-extensions (`propertyNames.pattern` and `allOf` with `if`/`then`) are lowered to
-C# at generation time. Unsupported type shapes, formats and extension keywords
-fail generation rather than being silently ignored.
+The C# emitter also carries the TypeSpec constraints that C# types cannot express
+onto the generated contracts as internal attributes (`[WirePattern]`,
+`[WireLength]`, `[WireRange]`, `[WireItems]`, `[WireConst]`, `[WireNullable]`,
+`[WireClosed]`, `[WireKeyPattern]`). The SDK's `WireValidator` reads them with
+the contract shape itself to validate wire JSON. The `InterceptionRecord` `allOf`
+cross-member rules are checked by hand in `WireValidator`. Any other constraint
+or extension fails generation rather than being silently ignored.
