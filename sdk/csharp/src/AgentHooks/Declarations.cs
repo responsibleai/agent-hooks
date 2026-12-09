@@ -3,10 +3,10 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using static ResponsibleAI.AgentHooks.CapabilityExtensions;
+using static ResponsibleAI.AgentHooks.SurfaceCapabilityExtensions;
 using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
 using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
-using static ResponsibleAI.AgentHooks.ModeExtensions;
+using static ResponsibleAI.AgentHooks.EnforcementModeExtensions;
 using static ResponsibleAI.AgentHooks.OnApprovalExtensions;
 using static ResponsibleAI.AgentHooks.OnErrorExtensions;
 using static ResponsibleAI.AgentHooks.ToolSeamHostErrorExtensions;
@@ -16,21 +16,21 @@ namespace ResponsibleAI.AgentHooks;
 /// <summary>Describes what the host runtime can honor (§13.1); a declaration's surface must be a subset of it.</summary>
 /// <param name="Capabilities">The set of specification capabilities implemented by the host.</param>
 /// <param name="ToolSeamPosture">The tool-seam host-error posture implemented by the host.</param>
-public sealed record HostSurface(IReadOnlySet<Capability> Capabilities, ToolSeamHostError ToolSeamPosture = ToolSeamHostError.Continue)
+public sealed record HostSurface(IReadOnlySet<SurfaceCapability> Capabilities, ToolSeamHostError ToolSeamPosture = ToolSeamHostError.Continue)
 {
     /// <summary>Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output, and <see cref="ToolSeamHostError.Continue" />.</summary>
-    public static HostSurface Default { get; } = new(new HashSet<Capability>
+    public static HostSurface Default { get; } = new(new HashSet<SurfaceCapability>
     {
-        Capability.HostDeclaration, Capability.ModelCalls, Capability.ToolCalls, Capability.ParallelToolCalls,
-        Capability.MultiTurn, Capability.Int64Json, Capability.BigintJson,
+        SurfaceCapability.HostDeclaration, SurfaceCapability.ModelCalls, SurfaceCapability.ToolCalls, SurfaceCapability.ParallelToolCalls,
+        SurfaceCapability.MultiTurn, SurfaceCapability.Int64Json, SurfaceCapability.BigintJson,
     });
 
     /// <summary>Gets the §3.2 floor interception points plus the model and tool point pairs implied by <see cref="Capabilities" />.</summary>
     public IReadOnlySet<InterceptionPoint> InterceptionPoints => Points.All
         .Where(p => p switch
         {
-            InterceptionPoint.PreModelCall or InterceptionPoint.PostModelCall => Capabilities.Contains(Capability.ModelCalls),
-            InterceptionPoint.PreToolCall or InterceptionPoint.PostToolCall => Capabilities.Contains(Capability.ToolCalls),
+            InterceptionPoint.PreModelCall or InterceptionPoint.PostModelCall => Capabilities.Contains(SurfaceCapability.ModelCalls),
+            InterceptionPoint.PreToolCall or InterceptionPoint.PostToolCall => Capabilities.Contains(SurfaceCapability.ToolCalls),
             _ => true,
         })
         .ToHashSet();
@@ -714,7 +714,7 @@ internal static class Declarations
         var host = registry.Surface;
         var surface = doc["surface"] as JsonObject;
         var points = Set<InterceptionPoint>(surface?["interception_points"], InterceptionPointExtensions.TryParseWire) ?? host.InterceptionPoints.ToHashSet();
-        var caps = Set<Capability>(surface?["capabilities"], CapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
+        var caps = Set<SurfaceCapability>(surface?["capabilities"], SurfaceCapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
         var buffered = surface?["buffered_output"] is not JsonValue b || b.GetValue<bool>();
         var profiles = surface?["profiles"] as JsonObject;
         var cfg = doc["configuration"] as JsonObject;
@@ -729,7 +729,7 @@ internal static class Declarations
             f.Bad("/surface/interception_points", $"the host does not emit {point}");
         foreach (var cap in caps.Where(c => !host.Capabilities.Contains(c)).Select(c => c.ToWire()))
             f.Bad("/surface/capabilities", $"the host does not have capability {cap}");
-        if (!buffered && !host.Capabilities.Contains(Capability.Streaming))
+        if (!buffered && !host.Capabilities.Contains(SurfaceCapability.Streaming))
             f.Bad("/surface/buffered_output", "the host buffers caller-bound output and cannot declare false");
         var posture = WireEnum.Parse<ToolSeamHostError>(Str(cfg?["posture"]?["tool_seam_host_error"]), ToolSeamHostErrorExtensions.TryParseWire) ?? ToolSeamHostError.Continue;
         if (posture != host.ToolSeamPosture)
@@ -756,7 +756,7 @@ internal static class Declarations
         f.Refuse("surface_unsupported");
 
         var builder = new HookEmitterBuilder()
-            .WithMode(WireEnum.Parse<Mode>(Str(cfg?["mode"]), ModeExtensions.TryParseWire) ?? Mode.Enforce)
+            .WithMode(WireEnum.Parse<EnforcementMode>(Str(cfg?["mode"]), EnforcementModeExtensions.TryParseWire) ?? EnforcementMode.Enforce)
             .WithToolSeamPosture(posture)
             .WithDefaultOnError(defaultOnError);
         var knobValue = knob is null ? null : Str(composition?[knob]);
@@ -845,18 +845,18 @@ internal static class Declarations
     }
 
     private static void CheckConsistency(
-        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<Capability> caps, bool buffered, JsonObject? profiles,
+        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered, JsonObject? profiles,
         JsonObject? composition, string profile, string? knob, Findings f)
     {
         foreach (var point in Floor.Where(p => !points.Contains(p)))
             f.Bad("/surface/interception_points", $"the §3.2 floor requires {Points.Wire(point)}");
         var model = Pair(points, InterceptionPoint.PreModelCall, InterceptionPoint.PostModelCall, "model", f);
         var tool = Pair(points, InterceptionPoint.PreToolCall, InterceptionPoint.PostToolCall, "tool", f);
-        if (caps.Contains(Capability.ModelCalls) != model)
+        if (caps.Contains(SurfaceCapability.ModelCalls) != model)
             f.Bad("/surface/capabilities", "model_calls is listed iff both model points are listed (see spec §3.2)");
-        if (caps.Contains(Capability.ToolCalls) != tool)
+        if (caps.Contains(SurfaceCapability.ToolCalls) != tool)
             f.Bad("/surface/capabilities", "tool_calls is listed iff both tool points are listed (see spec §3.2)");
-        if (caps.Contains(Capability.IncrementalOutput))
+        if (caps.Contains(SurfaceCapability.IncrementalOutput))
         {
             if (buffered) f.Bad("/surface/capabilities", "incremental_output requires buffered_output: false (see spec §12.1)");
             if (!model) f.Bad("/surface/capabilities", "incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
@@ -946,7 +946,7 @@ internal static class Declarations
             : throw new DeclarationException("declaration_error:invalid_field", [new("", $"{key} must be an integer without a fraction or exponent (see spec §7.7.3)")]);
 
     private static JsonObject Resolved(
-        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<Capability> caps, bool buffered,
+        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered,
         HookEmitterBuilder b, List<JsonObject> bindings, TimeSpan interceptorTimeout)
     {
         static JsonNode? Ms(TimeSpan t) => t == System.Threading.Timeout.InfiniteTimeSpan ? null : (long)t.TotalMilliseconds;

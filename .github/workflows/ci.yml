@@ -276,6 +276,9 @@ jobs:
             unzip -Z1 "$pkg" | grep -qx "$required" ||
               { echo "::error::$pkg is missing $required"; exit 1; }
           done
+          dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
+          test "$dlls" = "lib/net8.0/AgentHooks.dll" ||
+            { echo "::error::$pkg must contain only lib/net8.0/AgentHooks.dll (found: $dlls)"; exit 1; }
           unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
             { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
           rm -rf dist

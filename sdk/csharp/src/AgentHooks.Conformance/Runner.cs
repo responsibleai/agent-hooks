@@ -2,7 +2,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using static ResponsibleAI.AgentHooks.CapabilityExtensions;
+using static ResponsibleAI.AgentHooks.SurfaceCapabilityExtensions;
 using static ResponsibleAI.AgentHooks.OnErrorExtensions;
 using static ResponsibleAI.AgentHooks.ToolSeamHostErrorExtensions;
 
@@ -105,7 +105,7 @@ public static class Runner
     private static HookEmitterBuilder FromFields(JsonObject vector, Scripts scripts, HostSurface surface)
     {
         var builder = HookEmitter.CreateBuilder()
-            .WithMode(WireEnum.Parse<Mode>((string?)vector["mode"], ModeExtensions.TryParseWire) ?? Mode.Enforce)
+            .WithMode(WireEnum.Parse<EnforcementMode>((string?)vector["mode"], EnforcementModeExtensions.TryParseWire) ?? EnforcementMode.Enforce)
             .WithToolSeamPosture(surface.ToolSeamPosture);
         if (vector["composition"] is JsonObject c)
         {

@@ -4,7 +4,7 @@ import { code, createNamePolicy, For, List, type Children } from "@alloy-js/core
 import * as cs from "@alloy-js/csharp";
 import {
   type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
-  type Union, createTypeSpecLibrary, isNeverType, isTemplateDeclaration,
+  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, isNeverType, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
@@ -20,11 +20,15 @@ import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
 } from "./point-metadata.js";
+import { getCsharpName } from "../generated-defs/AgentHooks.CSharp.js";
 
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
   diagnostics: {},
 });
+
+export const namespace = "AgentHooks.CSharp";
+const CSHARP_NAME_DECORATOR = "AgentHooks.CSharp.csharpName";
 
 type Declaration = Model | Enum | Union;
 type UnionContractInfo = ReturnType<typeof unionInfo>;
@@ -81,6 +85,8 @@ function contracts(program: Program) {
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
+  const csharpNames = getAutoDecoratorTargets(program, CSHARP_NAME_DECORATOR);
+  const renamed = new Set<Type>();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
     const inner = nullableInner(type);
@@ -101,7 +107,10 @@ function contracts(program: Program) {
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.name;
+    const sourceName = type.namespace === namespace
+      ? getCsharpName(program, type) ?? type.name
+      : type.name;
+    if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
       templateArguments
         ? `${sourceName}${templateArguments.map((arg) => {
@@ -142,6 +151,11 @@ function contracts(program: Program) {
     if (!type.name) throw new Error("Unsupported unnamed JSON Schema contract root.");
     visit(type, type.name);
   }
+  const unusedRenames = [...csharpNames.keys()].flatMap((type) => {
+    if (type.kind !== "Model" && type.kind !== "Enum" && type.kind !== "Union") return [];
+    return type.namespace === namespace && !renamed.has(type) ? [type.name] : [];
+  });
+  if (unusedRenames.length) throw new Error(`Unused C# name overrides: ${unusedRenames.join(", ")}`);
   const handlers = new Map<string, { iface: Interface; operations: [Operation, string][] }>();
   for (const iface of namespace.interfaces.values()) {
     const interfaceName = `I${policy.getName(iface.name, "class")}`;

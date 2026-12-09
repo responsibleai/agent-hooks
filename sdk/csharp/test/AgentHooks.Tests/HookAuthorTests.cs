@@ -47,11 +47,11 @@ public sealed class HookAuthorTests
     public async Task DelegatesEnforceWholeTargetTransforms(string example, string? target)
     {
         var content = JsonSerializer.SerializeToElement("redacted");
-        var input = new Input { Content = content, Role = InputRole.User };
-        Message[] messages = [new() { Content = content, Role = "user" }];
-        var response = new Response { Content = content, ToolCalls = [], FinishReason = "stop" };
+        var input = new AgentInput { Content = content, Role = AgentInputRole.User };
+        ModelMessage[] messages = [new() { Content = content, Role = "user" }];
+        var response = new ModelResponse { Content = content, ToolCalls = [], FinishReason = "stop" };
         var args = new JsonObject { ["query"] = "redacted" };
-        var output = new Output { Content = content };
+        var output = new AgentOutput { Content = content };
         var builder = HookEmitter.CreateBuilder();
         var named = new BindingOptions { Name = "rewrite" };
         switch (example)
@@ -89,7 +89,7 @@ public sealed class HookAuthorTests
         Assert.True(result.Proceeds);
         Assert.True(JsonNode.DeepEquals(original, request));
         Assert.Equal("rewrite", Assert.Single(result.Record.Verdicts!).Name);
-        Assert.Equal(target is null ? Decision.Allow : Decision.Transform, result.Record.Verdict.Decision);
+        Assert.Equal(target is null ? VerdictDecision.Allow : VerdictDecision.Transform, result.Record.Verdict.Decision);
         Assert.Null(HookSerializer.Serialize(result.Record)["verdict"]!["transform"]);
         if (target is not null)
         {
@@ -177,7 +177,7 @@ public sealed class HookAuthorTests
 
         Assert.True(result.Proceeds);
         Assert.Equal(JsonValueKind.Null, result.Request.ToolResult.Value.ValueKind);
-        Assert.Equal(Decision.Transform, result.Record.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Transform, result.Record.Verdict.Decision);
         Assert.Equal(JsonValueKind.Object, request.ToolResult.Value.ValueKind);
     }
 
@@ -200,7 +200,7 @@ public sealed class HookAuthorTests
     public async Task FactoryDenyStillUsesTheRuntimeVerdictGate()
     {
         var response = PreToolHookResponse.Deny("policy_blocked");
-        response.Extensions = new Extensions { ["acme"] = JsonSerializer.SerializeToElement(new string('x', 65536)) };
+        response.Extensions = new ExtensionData { ["acme"] = JsonSerializer.SerializeToElement(new string('x', 65536)) };
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((_, _) => Task.FromResult(response))
             .Build();
@@ -232,7 +232,7 @@ public sealed class HookAuthorTests
             .Build();
         var approved = await approvedEmitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(approved.Proceeds);
-        Assert.Equal(Decision.Allow, approved.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Allow, approved.Verdict.Decision);
         Assert.Equal("ok", approved.Verdict.Reason);
         Assert.Equal("approved by operator", approved.Verdict.Message);
         Assert.False(approved.Verdict.IsLiftable);
@@ -295,7 +295,7 @@ public sealed class HookAuthorTests
 
         public Task<AgentStartupHookResponse> OnAgentStartupAsync(AgentStartupRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.AgentStartup, AgentStartupHookResponse.Deny("policy_blocked"));
-        public Task<InputHookResponse> OnInputAsync(InputRequest request, CancellationToken cancellationToken) =>
+        public Task<InputHookResponse> OnInputAsync(AgentInputRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.Input, InputHookResponse.Deny("policy_blocked"));
         public Task<PreModelHookResponse> OnPreModelCallAsync(PreModelCallRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.PreModelCall, PreModelHookResponse.Deny("policy_blocked"));
@@ -305,7 +305,7 @@ public sealed class HookAuthorTests
             Denied(InterceptionPoint.PreToolCall, PreToolHookResponse.Deny("policy_blocked"));
         public Task<PostToolHookResponse> OnPostToolCallAsync(PostToolCallRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.PostToolCall, PostToolHookResponse.Deny("policy_blocked"));
-        public Task<OutputHookResponse> OnOutputAsync(OutputRequest request, CancellationToken cancellationToken) =>
+        public Task<OutputHookResponse> OnOutputAsync(AgentOutputRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.Output, OutputHookResponse.Deny("policy_blocked"));
         public Task<AgentShutdownHookResponse> OnAgentShutdownAsync(AgentShutdownRequest request, CancellationToken cancellationToken) =>
             Denied(InterceptionPoint.AgentShutdown, AgentShutdownHookResponse.Deny("policy_blocked"));

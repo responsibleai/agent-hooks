@@ -151,7 +151,7 @@ public sealed class JsonCanonicalizerTests
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
             ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
-            Extensions = new Extensions { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
+            Extensions = new ExtensionData { ["\uD800"] = JsonSerializer.SerializeToElement(1) },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(badKey));
 
@@ -243,7 +243,7 @@ public sealed class JsonCanonicalizerTests
                 Args = new JsonObject { ["x"] = 1 },
                 ContentHash = "sha256:" + new string('0', 64),
             },
-            Extensions = new Extensions { ["host"] = JsonSerializer.SerializeToElement(new { big = 18446744073709551616m }) },
+            Extensions = new ExtensionData { ["host"] = JsonSerializer.SerializeToElement(new { big = 18446744073709551616m }) },
         };
 
         // An independently computed SHA-256 over the §10.1 required-member preimage.

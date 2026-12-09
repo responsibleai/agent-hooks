@@ -7,7 +7,7 @@ namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Configures a <see cref="HookEmitter" />. Not thread-safe; the built emitter is immutable and thread-safe.</summary>
 /// <remarks>
-/// Defaults follow the draft specification: <see cref="Mode.Enforce" />,
+/// Defaults follow the draft specification: <see cref="EnforcementMode.Enforce" />,
 /// <see cref="CompositionProfile.SequentialFirstDeny" /> with <see cref="OnApproval.Stop" />,
 /// <see cref="ConflictResolution.Deny" />, <see cref="IdentityProvider.JcsSha256" />, a 5-second interceptor
 /// and resolver timeout, <see cref="OnError.Deny" />, and <see cref="ToolSeamHostError.Continue" />.
@@ -18,7 +18,7 @@ public sealed partial class HookEmitterBuilder
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<InterceptionPoint>? Points, TimeSpan? Timeout, OnError? OnError);
 
     internal readonly List<Binding> Bindings = [];
-    internal Mode Mode = Mode.Enforce;
+    internal EnforcementMode Mode = EnforcementMode.Enforce;
     internal CompositionProfile Profile = CompositionProfile.SequentialFirstDeny;
     internal OnApproval OnApproval = OnApproval.Stop;
     internal ConflictResolution OnTransformConflict = ConflictResolution.Deny;
@@ -85,7 +85,7 @@ public sealed partial class HookEmitterBuilder
     /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
-    public HookEmitterBuilder OnInput(Func<InputRequest, CancellationToken, Task<InputHookResponse>> handler, BindingOptions? options = null) =>
+    public HookEmitterBuilder OnInput(Func<AgentInputRequest, CancellationToken, Task<InputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(InterceptionPoint.Input, handler, options);
 
     /// <summary>Binds a typed handler at <see cref="InterceptionPoint.PreModelCall" />.</summary>
@@ -135,7 +135,7 @@ public sealed partial class HookEmitterBuilder
     /// <exception cref="ArgumentNullException"><paramref name="handler" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentException"><see cref="BindingOptions.Name" /> is empty or exceeds 128 UTF-8 bytes.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="BindingOptions.Timeout" /> is neither positive nor <see cref="Timeout.InfiniteTimeSpan" />.</exception>
-    public HookEmitterBuilder OnOutput(Func<OutputRequest, CancellationToken, Task<OutputHookResponse>> handler, BindingOptions? options = null) =>
+    public HookEmitterBuilder OnOutput(Func<AgentOutputRequest, CancellationToken, Task<OutputHookResponse>> handler, BindingOptions? options = null) =>
         Typed(InterceptionPoint.Output, handler, options);
 
     /// <summary>Binds a typed handler at <see cref="InterceptionPoint.AgentShutdown" />.</summary>
@@ -151,7 +151,7 @@ public sealed partial class HookEmitterBuilder
     /// <summary>Sets whether verdicts are enforced or evaluated and recorded only (§8).</summary>
     /// <param name="mode">The enforcement mode.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
-    public HookEmitterBuilder WithMode(Mode mode)
+    public HookEmitterBuilder WithMode(EnforcementMode mode)
     {
         Mode = mode;
         return this;

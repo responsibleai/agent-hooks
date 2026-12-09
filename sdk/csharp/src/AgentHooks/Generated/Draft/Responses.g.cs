@@ -105,7 +105,7 @@ public sealed partial class InputHookResponse
     /// A new <see cref="InputHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="input" /> is <see langword="null" />.</exception>
-    public static InputHookResponse TransformInput(Input input)
+    public static InputHookResponse TransformInput(AgentInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
         return new() { Verdict = new TransformVerdictInputHookTransform { Transform = new() { Input = input } } };
@@ -161,7 +161,7 @@ public sealed partial class PreModelHookResponse
     /// A new <see cref="PreModelHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="messages" /> is <see langword="null" />.</exception>
-    public static PreModelHookResponse TransformMessages(Message[] messages)
+    public static PreModelHookResponse TransformMessages(ModelMessage[] messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
         return new() { Verdict = new TransformVerdictPreModelHookTransform { Transform = new() { Messages = messages } } };
@@ -217,7 +217,7 @@ public sealed partial class PostModelHookResponse
     /// A new <see cref="PostModelHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="response" /> is <see langword="null" />.</exception>
-    public static PostModelHookResponse TransformResponse(Response response)
+    public static PostModelHookResponse TransformResponse(ModelResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
         return new() { Verdict = new TransformVerdictPostModelHookTransform { Transform = new() { Response = response } } };
@@ -381,7 +381,7 @@ public sealed partial class OutputHookResponse
     /// A new <see cref="OutputHookResponse" /> carrying a transform verdict.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="output" /> is <see langword="null" />.</exception>
-    public static OutputHookResponse TransformOutput(Output output)
+    public static OutputHookResponse TransformOutput(AgentOutput output)
     {
         ArgumentNullException.ThrowIfNull(output);
         return new() { Verdict = new TransformVerdictOutputHookTransform { Transform = new() { Output = output } } };

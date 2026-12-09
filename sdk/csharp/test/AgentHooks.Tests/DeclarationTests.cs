@@ -193,9 +193,9 @@ public sealed class DeclarationTests
           ]
         }
         """;
-        var surface = new HostSurface(new HashSet<Capability>
+        var surface = new HostSurface(new HashSet<SurfaceCapability>
         {
-            Capability.HostDeclaration, Capability.Streaming,
+            SurfaceCapability.HostDeclaration, SurfaceCapability.Streaming,
         });
         var registry = new HostRegistry(surface).AddKind("example.document_policy", binding =>
         {
@@ -228,8 +228,8 @@ public sealed class DeclarationTests
         var unbuffered = Assert.IsType<UnbufferedSurface>(typed.Surface);
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
-        typed.Configuration.Mode = Mode.EvaluateOnly;
-        Assert.Equal(Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
+        typed.Configuration.Mode = EnforcementMode.EvaluateOnly;
+        Assert.Equal(EnforcementMode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
@@ -304,7 +304,7 @@ public sealed class DeclarationTests
         Assert.Equal(0, factoryCalls);
         Assert.Equal(1, validatorCalls);
         Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
-        Assert.Equal(Mode.Enforce, resolved.Configuration!.Mode);
+        Assert.Equal(EnforcementMode.Enforce, resolved.Configuration!.Mode);
         Assert.Equal(CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
         Assert.Equal(OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
         Assert.Equal(5000, resolved.Configuration.Timeouts!.InterceptorMs.Value);

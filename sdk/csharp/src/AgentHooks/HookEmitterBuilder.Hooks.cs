@@ -66,7 +66,7 @@ public sealed partial class HookEmitterBuilder
             InterceptionPoint.AgentStartup when hook is IAgentStartupHook h =>
                 HookSerializer.Serialize(await h.OnAgentStartupAsync(HookSerializer.Deserialize<AgentStartupRequest>(call.Request), cancellationToken)),
             InterceptionPoint.Input when hook is IInputHook h =>
-                HookSerializer.Serialize(await h.OnInputAsync(HookSerializer.Deserialize<InputRequest>(call.Request), cancellationToken)),
+                HookSerializer.Serialize(await h.OnInputAsync(HookSerializer.Deserialize<AgentInputRequest>(call.Request), cancellationToken)),
             InterceptionPoint.PreModelCall when hook is IPreModelCallHook h =>
                 HookSerializer.Serialize(await h.OnPreModelCallAsync(HookSerializer.Deserialize<PreModelCallRequest>(call.Request), cancellationToken)),
             InterceptionPoint.PostModelCall when hook is IPostModelCallHook h =>
@@ -76,7 +76,7 @@ public sealed partial class HookEmitterBuilder
             InterceptionPoint.PostToolCall when hook is IPostToolCallHook h =>
                 HookSerializer.Serialize(await h.OnPostToolCallAsync(HookSerializer.Deserialize<PostToolCallRequest>(call.Request), cancellationToken)),
             InterceptionPoint.Output when hook is IOutputHook h =>
-                HookSerializer.Serialize(await h.OnOutputAsync(HookSerializer.Deserialize<OutputRequest>(call.Request), cancellationToken)),
+                HookSerializer.Serialize(await h.OnOutputAsync(HookSerializer.Deserialize<AgentOutputRequest>(call.Request), cancellationToken)),
             InterceptionPoint.AgentShutdown when hook is IAgentShutdownHook h =>
                 HookSerializer.Serialize(await h.OnAgentShutdownAsync(HookSerializer.Deserialize<AgentShutdownRequest>(call.Request), cancellationToken)),
             _ => throw new InvalidOperationException($"Hook does not implement an interface for {call.Point}."),

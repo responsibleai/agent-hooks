@@ -235,7 +235,7 @@ public sealed partial class HookEmitter
         parent[path[^1]] = value?.DeepClone();
         if (!Schemas.IsValid(candidate, Points.RequestSchema(point)))
             return Verdicts.HostError(HostErrors.TransformInvalid, $"the transformed request does not satisfy the {Points.RequestSchema(point)} schema (see spec §5)");
-        if (Mode == Mode.Enforce)
+        if (Mode == EnforcementMode.Enforce)
         {
             state.Clear();
             foreach (var (key, node) in candidate.ToList())
@@ -251,7 +251,7 @@ public sealed partial class HookEmitter
     private async Task<Consultation?> ConsultAsync(
         InterceptionPoint point, JsonObject state, JsonObject verdict, CancellationToken ct)
     {
-        if (!Verdicts.IsLiftable(verdict) || Mode != Mode.Enforce || point == InterceptionPoint.AgentShutdown || _resolver is null)
+        if (!Verdicts.IsLiftable(verdict) || Mode != EnforcementMode.Enforce || point == InterceptionPoint.AgentShutdown || _resolver is null)
             return null;
         static Consultation Fail(string reason, string? detail = null) => new(Verdicts.HostError(reason, detail), false);
 

@@ -35,7 +35,7 @@ public sealed class HookEmitterTests
         Assert.Equal("redacted", result.Request.ToolCall.Args["query"]?.GetValue<string>());
         Assert.False(result.Request.ToolCall.Args.ContainsKey("collection"));
         Assert.Same(result.Record, Assert.Single(records));
-        Assert.Equal(Decision.Transform, result.Record.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Transform, result.Record.Verdict.Decision);
         Assert.Null(HookSerializer.Serialize(result.Record)["verdict"]!["transform"]);
         Assert.Equal(0, result.Record.DecidedBy.Value);
         Assert.NotEqual(result.Record.InputIdentity, result.Record.EnforcedIdentity);
@@ -181,7 +181,7 @@ public sealed class HookEmitterTests
         var record = HookEmitter.CreateBuilder().Build()
             .RecordHostFailure(InterceptionPoint.Output, "adapter failed", timestamp: "2026-01-01T00:00:00Z");
 
-        Assert.Equal((Decision.Deny, HostErrors.ContextInvalid), (record.Verdict.Decision, record.Verdict.Reason!));
+        Assert.Equal((VerdictDecision.Deny, HostErrors.ContextInvalid), (record.Verdict.Decision, record.Verdict.Reason!));
         Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), record.Timestamp);
         Assert.Null(record.InputIdentity);
     }
@@ -190,7 +190,7 @@ public sealed class HookEmitterTests
     public async Task TypedEmissionsTolerateIntegersOutsideTheCanonicalDomain()
     {
         var request = PreToolCall();
-        request.Extensions = new Extensions { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
+        request.Extensions = new ExtensionData { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
 
         var result = await HookEmitter.CreateBuilder().Build().EmitAsync(request);
 
@@ -465,7 +465,7 @@ public sealed class HookEmitterTests
             .Build();
         var ok = await okEmitter.EmitAsync(PreToolCall());
         Assert.True(ok.Proceeds);
-        Assert.Equal(Decision.Allow, ok.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Allow, ok.Verdict.Decision);
         Assert.Equal(["checked"], ok.Verdict.ResultLabels);
 
         var denyEmitter = HookEmitter.CreateBuilder()
@@ -473,7 +473,7 @@ public sealed class HookEmitterTests
             .Build();
         var denied = await denyEmitter.EmitAsync(PreToolCall());
         Assert.False(denied.Proceeds);
-        Assert.Equal(Decision.Deny, denied.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Deny, denied.Verdict.Decision);
         Assert.Equal("http_denied", denied.Verdict.Reason);
         Assert.Equal("Blocked remotely", denied.Verdict.Message);
 

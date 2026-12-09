@@ -132,8 +132,8 @@ public interface IHookInterceptor
 /// <summary>The raw wire-JSON approval resolver seam (§9): wire approval request in, wire approval resolution out.</summary>
 /// <remarks>
 /// Prefer implementing the generated typed <see cref="IApprovalResolver" /> interface for application code.
-/// Consulted only for liftable denies in <see cref="Mode.Enforce" /> mode, and never at
-/// <see cref="InterceptionPoint.AgentShutdown" /> or in <see cref="Mode.EvaluateOnly" /> mode. The
+/// Consulted only for liftable denies in <see cref="EnforcementMode.Enforce" /> mode, and never at
+/// <see cref="InterceptionPoint.AgentShutdown" /> or in <see cref="EnforcementMode.EvaluateOnly" /> mode. The
 /// returned resolution must echo the request's <c>context_identity</c> and satisfy the
 /// <see cref="IApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
 /// </remarks>
@@ -198,27 +198,27 @@ public sealed record ControlFailureNotice(
 /// The combined in-process verdict decided by an emission, preserving the untruncated <see cref="Message" /> and
 /// full wire <see cref="Raw" /> JSON before <see cref="InterceptionRecord" /> projection.
 /// </summary>
-/// <param name="Decision">The final decision (<see cref="Decision.Allow" />, <see cref="Decision.Deny" />, or <see cref="Decision.Transform" />).</param>
+/// <param name="Decision">The final decision (<see cref="VerdictDecision.Allow" />, <see cref="VerdictDecision.Deny" />, or <see cref="VerdictDecision.Transform" />).</param>
 /// <param name="Reason">Optional machine-readable reason identifier (including reserved <c>host_error:*</c> reasons).</param>
 /// <param name="Message">Optional untruncated human-readable message.</param>
 /// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="HostWarningReason.ControlFailed" /> when continued).</param>
 /// <param name="ResultLabels">Unioned result labels across permitting verdicts, or empty on a deny.</param>
 /// <param name="Evidence">Optional offline-verifiable evidence attached to the deciding verdict.</param>
-/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Decision.Deny" /> and an <c>approval</c> object is present.</param>
+/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="VerdictDecision.Deny" /> and an <c>approval</c> object is present.</param>
 /// <param name="Raw">An immutable snapshot of the full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
 public sealed record HookVerdict(
-    Decision Decision,
+    VerdictDecision Decision,
     string? Reason,
     string? Message,
     IReadOnlyList<WarningProjection> Warnings,
     IReadOnlyList<string> ResultLabels,
-    Evidence? Evidence,
+    VerdictEvidence? Evidence,
     bool IsLiftable,
     JsonElement Raw);
 
 /// <summary>The outcome of one emission at the wire JSON level.</summary>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">The effective wire request after any enforced whole-target transforms.</param>
@@ -229,7 +229,7 @@ public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict V
 /// <summary>The outcome of one typed emission; <see cref="Request" /> is what the guarded action must consume.</summary>
 /// <typeparam name="TRequest">The generated draft request contract type.</typeparam>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">

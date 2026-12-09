@@ -36,16 +36,16 @@ public sealed record ToolSpec(string Name, IReadOnlyList<JsonObject> Behavior)
     }
 }
 
-public sealed record ModelResponse(JsonNode? Content, JsonArray ToolCalls, string FinishReason);
+public sealed record HarnessModelResponse(JsonNode? Content, JsonArray ToolCalls, string FinishReason);
 
-public sealed record Scenario(JsonObject Input, IReadOnlyDictionary<string, ToolSpec> Tools, IReadOnlyList<ModelResponse> ModelScript)
+public sealed record Scenario(JsonObject Input, IReadOnlyDictionary<string, ToolSpec> Tools, IReadOnlyList<HarnessModelResponse> ModelScript)
 {
     public static Scenario FromWire(JsonObject wire)
     {
         var tools = (wire["tools"] as JsonArray ?? []).Select(t => t!.AsObject()).ToDictionary(
             t => (string)t["name"]!,
             t => new ToolSpec((string)t["name"]!, t["behavior"]!.AsArray().Select(b => b!.DeepClone().AsObject()).ToList()));
-        var script = (wire["model_script"] as JsonArray ?? []).Select(m => m!["respond"]!).Select(r => new ModelResponse(
+        var script = (wire["model_script"] as JsonArray ?? []).Select(m => m!["respond"]!).Select(r => new HarnessModelResponse(
             r["content"]?.DeepClone(), r["tool_calls"]!.DeepClone().AsArray(), (string)r["finish_reason"]!)).ToList();
         return new(wire["input"]!.DeepClone().AsObject(), tools, script);
     }

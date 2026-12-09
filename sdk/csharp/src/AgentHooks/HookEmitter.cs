@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using System.Globalization;
 using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
 using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
-using static ResponsibleAI.AgentHooks.ModeExtensions;
+using static ResponsibleAI.AgentHooks.EnforcementModeExtensions;
 using static ResponsibleAI.AgentHooks.OnApprovalExtensions;
 
 namespace ResponsibleAI.AgentHooks;
@@ -27,7 +27,7 @@ namespace ResponsibleAI.AgentHooks;
 /// </para>
 /// <para>
 /// Whole-target transforms are validated in both modes and applied to the effective request only in
-/// <see cref="Mode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
+/// <see cref="EnforcementMode.Enforce" /> mode. Exceptions thrown by the configured record sink are swallowed so
 /// audit delivery never disrupts emission.
 /// </para>
 /// </remarks>
@@ -89,7 +89,7 @@ public sealed partial class HookEmitter
     public static HookEmitterBuilder CreateBuilder() => new();
 
     /// <summary>Gets the emitter's enforcement mode (§8).</summary>
-    public Mode Mode { get; }
+    public EnforcementMode Mode { get; }
 
     /// <summary>Gets the host's posture when a tool seam yields a host error (§7.7.3).</summary>
     public ToolSeamHostError ToolSeamPosture { get; }
@@ -170,7 +170,7 @@ public sealed partial class HookEmitter
         }
         outcome ??= await DispatchAsync(point!.Value, state, active, cancellationToken);
         var (verdict, record) = Finalize(state, point, problem is null, outcome, inputIdentity, active.Length);
-        return new(Mode == Mode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
+        return new(Mode == EnforcementMode.EvaluateOnly || Verdicts.Permits(verdict), state, Verdicts.ToHookVerdict(verdict), record);
     }
 
     /// <summary>

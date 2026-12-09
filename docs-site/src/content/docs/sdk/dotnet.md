@@ -25,18 +25,15 @@ payloads. See [§1.4 of the draft specification](../../spec/draft/#14-trust-mode
 
 ## Package layout
 
-The `ResponsibleAI.AgentHooks` NuGet package ships a single managed assembly,
-`AgentHooks.dll`, containing:
-
-- Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories), transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`..
-- The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookException`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`..
+The `ResponsibleAI.AgentHooks` NuGet package ships one managed assembly,
+`AgentHooks.dll`, containing the runtime and all contracts generated from
+`spec/draft` TypeSpec. Every public type is in the `ResponsibleAI.AgentHooks`
+namespace.
 
 `AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
 harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
-
-All public types live in the single `ResponsibleAI.AgentHooks` namespace:
 
 ```csharp
 using System.Text.Json;
@@ -57,7 +54,7 @@ mutations never leak across bindings or back to the caller.
 `EmitResult<TRequest>` with four properties:
 
 - `Proceeds`: `true` when the guarded action may run (an `allow` or `transform`
-  verdict, or any emission in `Mode.EvaluateOnly`); `false` when the host
+  verdict, or any emission in `EnforcementMode.EvaluateOnly`); `false` when the host
   must block the action.
 - `Request`: the effective typed request after any enforced whole-target
   transforms (the original instance when unchanged). **Always consume
@@ -190,12 +187,12 @@ configured sink.
 closed [interception points](../concepts/interception-points.md):
 
 - `OnAgentStartup` (`AgentStartupRequest` → `AgentStartupHookResponse`)
-- `OnInput` (`InputRequest` → `InputHookResponse`)
+- `OnInput` (`AgentInputRequest` → `InputHookResponse`)
 - `OnPreModelCall` (`PreModelCallRequest` → `PreModelHookResponse`)
 - `OnPostModelCall` (`PostModelCallRequest` → `PostModelHookResponse`)
 - `OnPreToolCall` (`PreToolCallRequest` → `PreToolHookResponse`)
 - `OnPostToolCall` (`PostToolCallRequest` → `PostToolHookResponse`)
-- `OnOutput` (`OutputRequest` → `OutputHookResponse`)
+- `OnOutput` (`AgentOutputRequest` → `OutputHookResponse`)
 - `OnAgentShutdown` (`AgentShutdownRequest` → `AgentShutdownHookResponse`)
 
 Each handler has signature `(TRequest request, CancellationToken ct) => Task<TResponse>`
@@ -211,12 +208,12 @@ expose whole-target transform factories:
 | Interception point | Response type | Factories |
 | --- | --- | --- |
 | `agent_startup` | `AgentStartupHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)` |
-| `input` | `InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(Input)` |
-| `pre_model_call` | `PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(Message[])` |
-| `post_model_call` | `PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(Response)` |
+| `input` | `InputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformInput(AgentInput)` |
+| `pre_model_call` | `PreModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformMessages(ModelMessage[])` |
+| `post_model_call` | `PostModelHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformResponse(ModelResponse)` |
 | `pre_tool_call` | `PreToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformArgs(JsonObject)` |
 | `post_tool_call` | `PostToolHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformValue(JsonElement)` |
-| `output` | `OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(Output)` |
+| `output` | `OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(AgentOutput)` |
 | `agent_shutdown` | `AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
 
 Transforms in the draft specification replace the **whole target member**, not
@@ -306,7 +303,7 @@ var escalate = new PreToolHookResponse
         {
             ["scope"] = "wire_transfer",
         },
-        Evidence = new Evidence
+        Evidence = new VerdictEvidence
         {
             Artefact = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             VerificationPointers = new VerificationPointers
@@ -395,7 +392,7 @@ PreToolHookResponse response = await guard.OnPreToolCallAsync(request);
 ## Composition, mode, timeouts, and failure posture
 
 `HookEmitterBuilder` defaults to the specification baseline:
-`Mode.Enforce`, `CompositionProfile.SequentialFirstDeny` with
+`EnforcementMode.Enforce`, `CompositionProfile.SequentialFirstDeny` with
 `OnApproval.Stop`, `ConflictResolution.Deny`, a 5-second timeout,
 `OnError.Deny`, and `ToolSeamHostError.Continue`.
 
@@ -404,7 +401,7 @@ var emitter = HookEmitter.CreateBuilder()
     .WithComposition(
         CompositionProfile.SequentialFirstDeny,
         onApproval: OnApproval.Resume)
-    .WithMode(Mode.Enforce)
+    .WithMode(EnforcementMode.Enforce)
     .WithTimeouts(
         interceptor: TimeSpan.FromSeconds(2),
         approvalResolver: TimeSpan.FromSeconds(30))
@@ -430,7 +427,7 @@ Key behaviors:
   (knob: `onTransformConflict` = `Deny` | `Approval`), and `ParallelUnanimous`
   (knob: `onDisagreement` = `Deny` | `Approval`). Each profile consults only
   its own knob.
-- **Enforcement mode (`WithMode`)**: In `Mode.EvaluateOnly`, transforms
+- **Enforcement mode (`WithMode`)**: In `EnforcementMode.EvaluateOnly`, transforms
   are still validated against the point's request schema, but they are not
   applied to `result.Request`, the approval seam is not consulted, and
   `result.Proceeds` is always `true`. The emitted `InterceptionRecord` records
@@ -458,7 +455,8 @@ Key behaviors:
   bytes recorded in `InterceptionRecord.Verdicts[].Name` and
   `ControlFailureNotice.Binding`.
 
-For string-valued reasons, compare against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
+For string-valued reasons, import `ResponsibleAI.AgentHooks` and compare
+against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
 
 ## Approval seam and context identity
 
@@ -505,7 +503,7 @@ var emitter = HookEmitter.CreateBuilder()
 - `WithApprovalResolver` accepts a `IApprovalResolver`, an inline
   `Func<ApprovalRequest, CancellationToken, Task<IApprovalResolution>>`
   delegate, or a raw `IRawApprovalResolver` (`ResolveAsync(JsonObject, CancellationToken)`).
-- The approval seam is consulted only in `Mode.Enforce` and never at
+- The approval seam is consulted only in `EnforcementMode.Enforce` and never at
   `InterceptionPoint.AgentShutdown`. With no resolver registered,
   liftable denies are enforced as plain denies (`result.Verdict.IsLiftable == true`).
 
@@ -558,11 +556,11 @@ document, a file on disk, or a typed `HostDeclaration` instance.
 
 ```csharp
 var surface = new HostSurface(
-    new HashSet<Capability>
+    new HashSet<SurfaceCapability>
     {
-        Capability.HostDeclaration,
-        Capability.ModelCalls,
-        Capability.ToolCalls,
+        SurfaceCapability.HostDeclaration,
+        SurfaceCapability.ModelCalls,
+        SurfaceCapability.ToolCalls,
     },
     ToolSeamHostError.Continue);
 

@@ -19,12 +19,10 @@ platform-specific assets.
 
 ## Package contents
 
-The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, carrying a
-single managed assembly, `AgentHooks.dll`. All public types live in the
-`ResponsibleAI.AgentHooks` namespace:
-
-- Types generated from `spec/draft` TypeSpec: per-point requests, responses (with `Allow`/`Deny`/`Escalate`/`Transform*` factories) and transforms, verdicts, approval requests (with `Approve`/`Reject`/`Unresolved` helpers) and resolutions, `InterceptionRecord`, `HostDeclaration`, per-point hook interfaces (`IAgentStartupHook` … `IAgentShutdownHook`), `IInterceptor`, `IApprovalResolver`, and `InterceptionPointMetadata`..
-- The runtime: `HookEmitter`, `HookEmitterBuilder`, `HookVerdict`, `HookCall`, `HookOutcome`, `IHookInterceptor`, `IRawApprovalResolver`, `BindingOptions`, `IdentityProvider`, `JsonCanonicalizer`, `HookSerializer`, `HostSurface`, `HostRegistry`, and `DeclarationException`..
+The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, containing a
+single managed assembly, `AgentHooks.dll`. It combines the runtime with all
+contracts generated from `spec/draft` TypeSpec. Every public type is in the
+`ResponsibleAI.AgentHooks` namespace.
 
 `AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
 the repository and is not packaged.
@@ -140,7 +138,7 @@ without special test factories.
 - **Composition & mode:** `WithComposition` configures all four profiles
   (`SequentialFirstDeny`, `SequentialRunAll`, `ParallelStrictest`,
   `ParallelUnanimous`) and their knobs (`onApproval`, `onTransformConflict`,
-  `onDisagreement`). `WithMode(Mode.EvaluateOnly)` evaluates and records
+  `onDisagreement`). `WithMode(EnforcementMode.EvaluateOnly)` evaluates and records
   verdicts without blocking or applying transforms.
 - **Timeouts & failure posture:** The emitter enforces a 5000 ms default
   timeout (`WithTimeouts`, `BindingOptions.Timeout`). Failures map to reserved
@@ -157,7 +155,8 @@ without special test factories.
   `IdentityProvider.JcsSha256` (default, backed by `JsonCanonicalizer` including `JsonCanonicalizer.Parse`),
   a custom provider, or `null` (identity-unbound).
 
-For string-valued reasons, compare against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
+For string-valued reasons, import `ResponsibleAI.AgentHooks` and compare
+against `HostErrorReason.ContextInvalid.ToWire()` (or another reason enum value).
 
 ## Host declarations
 

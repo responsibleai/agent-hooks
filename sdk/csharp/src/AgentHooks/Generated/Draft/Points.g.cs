@@ -110,7 +110,7 @@ public sealed class InterceptionPointMetadata
         "input",
         "InputRequest",
         "InputHookResponse",
-        typeof(InputRequest),
+        typeof(AgentInputRequest),
         typeof(InputHookResponse),
         new TransformTarget("input", ["input"])
     );
@@ -160,7 +160,7 @@ public sealed class InterceptionPointMetadata
         "output",
         "OutputRequest",
         "OutputHookResponse",
-        typeof(OutputRequest),
+        typeof(AgentOutputRequest),
         typeof(OutputHookResponse),
         new TransformTarget("output", ["output"])
     );
