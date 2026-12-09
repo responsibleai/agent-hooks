@@ -45,12 +45,12 @@ public sealed class ConformanceTests
     }
 
     [Theory]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[]}""", "accepted")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.missing"}]}""", "err:declaration_error:kind_unknown")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"id":"INVALID"}""", "err:declaration_error:invalid_field")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[]}""", "accepted")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[{"id":"a","kind":"example.missing"}]}""", "err:declaration_error:kind_unknown")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"id":"INVALID"}""", "err:declaration_error:invalid_field")]
     public void RepresentableWireDeclarationsRequireTheTypedPath(string text, string raw)
     {
-        var document = JsonNode.Parse(text)!.AsObject();
+        var document = ParseDeclaration(text);
         // Writing the editor hint replaces the lone surrogate with U+FFFD; typed deserialization rejects it.
         document["$schema"] = "\uD800";
 
@@ -65,14 +65,14 @@ public sealed class ConformanceTests
     [Theory]
     [InlineData("""{"bindings":[]}""")]
     [InlineData("""{"spec":null,"bindings":[]}""")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"extra":null}""")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"configuration":{"mode":"invalid"}}""")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":{}}""")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"surface":{"capabilities":["unknown"]}}""")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[],"configuration":{"timeouts":{"interceptor_ms":"invalid"}}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"extra":null}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"configuration":{"mode":"invalid"}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":{}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"surface":{"capabilities":["unknown"]}}""")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[],"configuration":{"timeouts":{"interceptor_ms":"invalid"}}}""")]
     public void MatchingRawRefusalsCanProveUnrepresentableShapes(string text)
     {
-        var document = JsonNode.Parse(text)!.AsObject();
+        var document = ParseDeclaration(text);
         var (equivalent, detail) = Runner.ProvePaths(document, new HostRegistry());
         Assert.True(equivalent, $"{text}: {detail}");
     }
@@ -82,7 +82,7 @@ public sealed class ConformanceTests
     [InlineData(false)]
     public void ReportsBothRawPathsWhenTypedDeserializationFails(bool refuseJson)
     {
-        var document = JsonNode.Parse("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.probe","config":{"secret":"must-not-appear"}}]}""")!.AsObject();
+        var document = ParseDeclaration("""{"spec":"{SPEC}","bindings":[{"id":"a","kind":"example.probe","config":{"secret":"must-not-appear"}}]}""");
         document["$schema"] = "\uD800";
         int loads = 0;
         var registry = new HostRegistry().AddKind("example.probe", _ =>
@@ -103,10 +103,13 @@ public sealed class ConformanceTests
             throw new InvalidOperationException("Proving construction paths must not run the interceptor.");
     }
 
+    private static JsonObject ParseDeclaration(string template) =>
+        JsonNode.Parse(template.Replace("{SPEC}", HookEmitter.SpecVersion, StringComparison.Ordinal))!.AsObject();
+
     [Fact]
     public void SerializerFaultIsNotAStructuralRefusal()
     {
-        var document = JsonNode.Parse("""{"spec":"agent-hooks/draft","bindings":[],"extra":true}""")!.AsObject();
+        var document = ParseDeclaration("""{"spec":"{SPEC}","bindings":[],"extra":true}""");
         var reads = 0;
         IEnumerable<int> Values()
         {
