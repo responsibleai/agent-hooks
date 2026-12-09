@@ -31,16 +31,7 @@
             "$ref": "#/$defs/Extensions"
         },
         "output": {
-            "type": "object",
-            "properties": {
-                "content": {}
-            },
-            "required": [
-                "content"
-            ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "$ref": "#/$defs/Output"
         }
     },
     "required": [
@@ -49,7 +40,7 @@
         "interception_point",
         "output"
     ],
-    "description": "Candidate request at output, with a closed required payload.",
+    "description": "Candidate request at output; unknown members are ignored (§4.5).",
     "title": "Agent Hooks output request",
     "$defs": {
         "payloadTimestamp": {
@@ -65,6 +56,16 @@
             "propertyNames": {
                 "pattern": "^[a-z][a-z0-9_]*$"
             }
+        },
+        "Output": {
+            "type": "object",
+            "properties": {
+                "content": {}
+            },
+            "required": [
+                "content"
+            ],
+            "description": "Conditional payload of output (§4.2)."
         }
     }
 }

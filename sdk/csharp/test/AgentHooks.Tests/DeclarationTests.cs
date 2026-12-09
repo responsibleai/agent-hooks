@@ -37,7 +37,6 @@ public sealed class DeclarationTests
 
     [Theory]
     [InlineData("spec", "\"agent-hooks/0.1\"", "declaration_error:spec_unsupported", "/spec")]
-    [InlineData("surprise", "true", "declaration_error:unknown_field", "/surprise")]
     [InlineData("bindings", "{}", "declaration_error:invalid_field", "/bindings")]
     public void MalformedDeclarationsAreRefusedWithPointers(string member, string value, string code, string pointer)
     {
@@ -48,6 +47,148 @@ public sealed class DeclarationTests
 
         Assert.Equal(code, error.Code);
         Assert.Contains(error.Findings, f => f.Pointer == pointer);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    public void ExposureBoundIsRefusedUnlessOutputIsUnbuffered(bool? buffered, bool refused)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var surface = document["surface"]!.AsObject();
+        surface.Remove("buffered_output");
+        if (buffered is { } value) surface["buffered_output"] = value;
+        surface["exposure_bound"] = "one chunk";
+        surface["future_member"] = true;
+
+        var error = Record.Exception(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        // An unbuffered surface passes step 4; this host has no streaming capability, so step 6 refuses it instead.
+        var expected = refused ? "declaration_error:invalid_field" : "declaration_error:surface_unsupported";
+        Assert.Equal(expected, Assert.IsType<DeclarationException>(error).Code);
+    }
+
+    [Theory]
+    [InlineData("/configuration/composition/profile")]
+    [InlineData("/configuration/composition/on_approval")]
+    [InlineData("/configuration/posture/tool_seam_host_error")]
+    [InlineData("/surface/capabilities/3")]
+    [InlineData("/bindings/0/at/0")]
+    public void RefusalsOfUnknownValuesStayBoundedAndDoNotEchoThem(string pointer)
+    {
+        var value = new string('x', 4096);
+        var document = JsonNode.Parse(Document)!.AsObject();
+        switch (pointer)
+        {
+            case "/surface/capabilities/3": document["surface"]!["capabilities"]!.AsArray().Add(value); break;
+            case "/bindings/0/at/0": document["bindings"]![0]!["at"] = new JsonArray(value); break;
+            case "/configuration/posture/tool_seam_host_error": document["configuration"]!["posture"] = new JsonObject { ["tool_seam_host_error"] = value }; break;
+            default: document["configuration"]!["composition"]![pointer.Split('/')[^1]] = value; break;
+        }
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        var finding = Assert.Single(error.Findings, f => f.Pointer == pointer);
+        Assert.True(finding.Detail.Length <= 512);
+        Assert.DoesNotContain("xxxx", finding.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnknownSupportListValuesAreRefusedAsSurfaceUnsupported()
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var support = document["surface"]!["profiles"]!["sequential/first_deny"]!.AsObject();
+        support["on_approval"] = new JsonArray("resume", "a_future_value");
+
+        // §7.7.6 step 6: the surface names a value the host's code cannot honour and §4.5 gives it no fallback.
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(document.ToJsonString(), Registry()));
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        var finding = Assert.Single(error.Findings);
+        Assert.Equal("/surface/profiles/sequential~1first_deny/on_approval/1", finding.Pointer);
+        Assert.DoesNotContain("a_future_value", finding.Detail);
+    }
+
+    [Fact]
+    public void AnUnknownProfileDoesNotSkipProfileIndependentConsistencyChecks()
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        document["configuration"]!["composition"]!["profile"] = "a_future/profile";
+        var bindings = document["bindings"]!.AsArray();
+        bindings.Add(bindings[0]!.DeepClone());
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:inconsistent", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer == "/bindings/1/id");
+    }
+
+    [Fact]
+    public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
+    {
+        var baseline = JsonNode.Parse(Document)!.AsObject();
+        baseline["host"] = new JsonObject { ["name"] = "example-host" };
+        var document = baseline.DeepClone().AsObject();
+        document["surprise"] = true;
+        document["configuration"]!.AsObject()["surprise"] = new JsonObject { ["nested"] = 1 };
+        document["bindings"]![0]!.AsObject()["surprise"] = "x";
+        document["host"]!.AsObject()["future"] = "x";
+        var profiles = document["surface"]!["profiles"]!.AsObject();
+        profiles["sequential/first_deny"]!.AsObject()["future_knob"] = new JsonArray("x");
+        profiles["a_future/profile"] = new JsonObject { ["future_knob"] = new JsonArray("x") };
+
+        var plain = HookEmitter.FromDeclaration(baseline.ToJsonString(), Registry());
+        var extended = HookEmitter.FromDeclaration(document.ToJsonString(), Registry());
+
+        Assert.Equal(JsonCanonicalizer.Canonicalize(plain.ResolvedDeclaration!), JsonCanonicalizer.Canonicalize(extended.ResolvedDeclaration!));
+
+        // Binding config is opaque to the loader (§7.7.5), so its members are retained, not projected.
+        document["bindings"]![0]!["config"]!.AsObject()["future"] = "kept";
+        var configured = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+        Assert.Equal("kept", (string?)configured["bindings"]![0]!["config"]!["future"]);
+    }
+
+    [Theory]
+    [InlineData("/configuration/failure/on_error", "/configuration/failure/on_error", "deny")]
+    [InlineData("/bindings/0/on_error", "/bindings/0/on_error", "deny")]
+    [InlineData("/configuration/mode", "/configuration/mode", "enforce")]
+    public void UnknownControlValuesTakeTheFailSafeValue(string member, string resolvedAt, string expected)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1])
+        {
+            var next = int.TryParse(segment, out var index) ? parent[index] : parent[segment];
+            if (next is null) { next = new JsonObject(); parent[segment] = next; }
+            parent = next;
+        }
+        parent[segments[^1]] = "a_future_value";
+
+        var resolved = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+
+        JsonNode? node = resolved;
+        foreach (var segment in resolvedAt.Trim('/').Split('/'))
+            node = int.TryParse(segment, out var index) ? node![index] : node![segment];
+        Assert.Equal(expected, (string?)node);
+    }
+
+    [Theory]
+    [InlineData("/surface/capabilities", "a_future_capability")]
+    [InlineData("/configuration/composition/profile", "a_future/profile")]
+    public void UnknownValuesTheHostCannotHonourAreRefusedAtStepSeven(string member, string value)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1]) parent = parent[segment] ??= new JsonObject();
+        if (segments[^1] == "capabilities") ((JsonArray)parent["capabilities"]!).Add(value);
+        else parent[segments[^1]] = value;
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer.StartsWith(member, StringComparison.Ordinal));
     }
 
     [Fact]

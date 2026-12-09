@@ -31,21 +31,7 @@
             "$ref": "#/$defs/Extensions"
         },
         "agent_init": {
-            "type": "object",
-            "properties": {
-                "tools_registered": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            },
-            "required": [
-                "tools_registered"
-            ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "$ref": "#/$defs/AgentInit"
         }
     },
     "required": [
@@ -54,7 +40,7 @@
         "interception_point",
         "agent_init"
     ],
-    "description": "Candidate request at agent_startup, with a closed required payload.",
+    "description": "Candidate request at agent_startup; unknown members are ignored (§4.5).",
     "title": "Agent Hooks agent_startup request",
     "$defs": {
         "payloadTimestamp": {
@@ -70,6 +56,21 @@
             "propertyNames": {
                 "pattern": "^[a-z][a-z0-9_]*$"
             }
+        },
+        "AgentInit": {
+            "type": "object",
+            "properties": {
+                "tools_registered": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "tools_registered"
+            ],
+            "description": "Conditional payload of agent_startup (§4.2)."
         }
     }
 }

@@ -31,6 +31,33 @@
             "$ref": "#/$defs/Extensions"
         },
         "summary": {
+            "$ref": "#/$defs/Summary"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "summary"
+    ],
+    "description": "Candidate request at agent_shutdown; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks agent_shutdown request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "Summary": {
             "type": "object",
             "properties": {
                 "reason": {
@@ -52,40 +79,25 @@
             "required": [
                 "reason"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
-        }
-    },
-    "required": [
-        "spec",
-        "timestamp",
-        "interception_point",
-        "summary"
-    ],
-    "description": "Candidate request at agent_shutdown, with a closed required payload.",
-    "title": "Agent Hooks agent_shutdown request",
-    "$defs": {
-        "payloadTimestamp": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Context timestamp whose original wire spelling contributes to payload identity."
-        },
-        "Extensions": {
-            "type": "object",
-            "properties": {},
-            "unevaluatedProperties": {},
-            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
-            "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*$"
-            }
+            "description": "Conditional payload of agent_shutdown (§4.2)."
         },
         "SummaryReason": {
-            "type": "string",
-            "enum": [
-                "completed",
-                "error",
-                "cancelled"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "completed"
+                },
+                {
+                    "type": "string",
+                    "const": "error"
+                },
+                {
+                    "type": "string",
+                    "const": "cancelled"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Why the agent stopped (§4.2)."
         }

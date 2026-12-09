@@ -57,6 +57,8 @@ jobs:
           echo "schemas validated for $validated bundle(s)"
       - name: Test draft conformance vector schema
         run: node --test conformance/scripts/vector-schema.test.mjs
+      - name: Test draft schema openness boundaries
+        run: node --test spec/scripts/schema-openness.test.mjs
       - name: Validate each released conformance suite
         run: |
           set -e

@@ -30,13 +30,44 @@
         "extensions": {
             "$ref": "#/$defs/Extensions"
         },
+        "model": {
+            "$ref": "#/$defs/Model"
+        },
+        "response": {
+            "$ref": "#/$defs/Response"
+        },
         "request_id": {
             "type": "string"
         },
         "usage": {
             "$ref": "#/$defs/Usage"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "model",
+        "response"
+    ],
+    "description": "Candidate request at post_model_call; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks post_model_call request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
         },
-        "model": {
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "Model": {
             "type": "object",
             "properties": {
                 "id": {
@@ -52,11 +83,9 @@
             "required": [
                 "id"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "description": "Conditional payload of pre_model_call and post_model_call (§4.2)."
         },
-        "response": {
+        "Response": {
             "type": "object",
             "properties": {
                 "content": {},
@@ -75,34 +104,7 @@
                 "tool_calls",
                 "finish_reason"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
-        }
-    },
-    "required": [
-        "spec",
-        "timestamp",
-        "interception_point",
-        "model",
-        "response"
-    ],
-    "description": "Candidate request at post_model_call, with closed required object payloads.",
-    "title": "Agent Hooks post_model_call request",
-    "$defs": {
-        "payloadTimestamp": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Context timestamp whose original wire spelling contributes to payload identity."
-        },
-        "Extensions": {
-            "type": "object",
-            "properties": {},
-            "unevaluatedProperties": {},
-            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
-            "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*$"
-            }
+            "description": "Conditional payload of post_model_call (§4.2)."
         },
         "Usage": {
             "type": "object",

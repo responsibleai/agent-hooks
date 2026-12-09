@@ -17,7 +17,7 @@ namespace ResponsibleAI.AgentHooks;
 #nullable enable
 
 /// <summary>
-/// Candidate request at agent_startup, with a closed required payload.
+/// Candidate request at agent_startup; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class AgentStartupRequest
 {
@@ -120,7 +120,7 @@ public sealed class AgentInit
 }
 
 /// <summary>
-/// Candidate request at input, with a closed required payload.
+/// Candidate request at input; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class AgentInputRequest
 {
@@ -201,7 +201,7 @@ public sealed class AgentInput
 }
 
 /// <summary>
-/// Candidate request at pre_model_call, with a closed required model payload.
+/// Candidate request at pre_model_call; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class PreModelCallRequest
 {
@@ -255,6 +255,9 @@ public sealed class PreModelCallRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
 
+    [JsonPropertyName("model")]
+    public required ModelInfo Model { get; set; }
+
     [JsonPropertyName("messages")]
     public required ModelMessage[] Messages { get; set; }
 
@@ -266,8 +269,28 @@ public sealed class PreModelCallRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
 
-    [JsonPropertyName("model")]
-    public required ModelInfo Model { get; set; }
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
+}
+
+/// <summary>
+/// Conditional payload of pre_model_call and post_model_call (§4.2).
+/// </summary>
+public sealed class ModelInfo
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; set; }
+
+    [JsonPropertyName("vendor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Vendor { get; set; }
+
+    [JsonPropertyName("params")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonObject? Params { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -318,30 +341,7 @@ public sealed class ToolDecl
 }
 
 /// <summary>
-/// Conditional payload of pre_model_call and post_model_call (§4.2).
-/// </summary>
-public sealed class ModelInfo
-{
-    [JsonPropertyName("id")]
-    public required string Id { get; set; }
-
-    [JsonPropertyName("vendor")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Vendor { get; set; }
-
-    [JsonPropertyName("params")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public JsonObject? Params { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// Candidate request at post_model_call, with closed required object payloads.
+/// Candidate request at post_model_call; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class PostModelCallRequest
 {
@@ -395,6 +395,12 @@ public sealed class PostModelCallRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
 
+    [JsonPropertyName("model")]
+    public required ModelInfo Model { get; set; }
+
+    [JsonPropertyName("response")]
+    public required ModelResponse Response { get; set; }
+
     [JsonPropertyName("request_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RequestId { get; set; }
@@ -402,32 +408,6 @@ public sealed class PostModelCallRequest
     [JsonPropertyName("usage")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TokenUsage? Usage { get; set; }
-
-    [JsonPropertyName("model")]
-    public required ModelInfo Model { get; set; }
-
-    [JsonPropertyName("response")]
-    public required ModelResponse Response { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// Token usage of a model call (§4.3).
-/// </summary>
-public sealed class TokenUsage
-{
-    [JsonPropertyName("prompt_tokens")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public long? PromptTokens { get; set; }
-
-    [JsonPropertyName("completion_tokens")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public long? CompletionTokens { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -480,7 +460,27 @@ public sealed class ToolCallRequest
 }
 
 /// <summary>
-/// Candidate request at pre_tool_call, with a closed required payload.
+/// Token usage of a model call (§4.3).
+/// </summary>
+public sealed class TokenUsage
+{
+    [JsonPropertyName("prompt_tokens")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? PromptTokens { get; set; }
+
+    [JsonPropertyName("completion_tokens")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CompletionTokens { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
+}
+
+/// <summary>
+/// Candidate request at pre_tool_call; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class PreToolCallRequest
 {
@@ -570,7 +570,7 @@ public sealed class ToolCall
 }
 
 /// <summary>
-/// Candidate request at post_tool_call, with closed required object payloads.
+/// Candidate request at post_tool_call; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class PostToolCallRequest
 {
@@ -660,7 +660,7 @@ public sealed class ToolResult
 }
 
 /// <summary>
-/// Candidate request at output, with a closed required payload.
+/// Candidate request at output; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class AgentOutputRequest
 {
@@ -738,7 +738,7 @@ public sealed class AgentOutput
 }
 
 /// <summary>
-/// Candidate request at agent_shutdown, with a closed required payload.
+/// Candidate request at agent_shutdown; unknown members are ignored (§4.5).
 /// </summary>
 public sealed class AgentShutdownRequest
 {
@@ -832,7 +832,6 @@ public sealed class AgentShutdownSummary
 /// <summary>
 /// agent_startup response: transforms are forbidden.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class AgentStartupHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -841,6 +840,12 @@ public sealed partial class AgentStartupHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -871,7 +876,6 @@ internal sealed class NonTransformVerdictJsonConverter : DiscriminatedUnionJsonC
 /// <summary>
 /// allow: proceed. Absorbs warn through warnings[] (§5.1).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
@@ -921,12 +925,17 @@ public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdi
         get { return VerdictDecision.Allow; }
         set { if (value != VerdictDecision.Allow) throw new JsonException("Expected decision = allow."); }
     }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// A recorded concern that does not affect control flow (§5.1).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictWarning
 {
     /// <summary>
@@ -942,12 +951,17 @@ public sealed class VerdictWarning
     [JsonPropertyName("message")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Offline-verifiable evidence attached to a verdict (§14).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictEvidence
 {
     /// <summary>
@@ -960,6 +974,12 @@ public sealed class VerdictEvidence
     [JsonPropertyName("verification_pointers")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VerificationPointers? VerificationPointers { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -970,7 +990,6 @@ public sealed class VerificationPointers : Dictionary<string, string> {}
 /// <summary>
 /// deny: stop the action. Absorbs escalate through the approval block (§5.1).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdict, IPreModelHookResponseVerdict, IPostModelHookResponseVerdict, IPreToolHookResponseVerdict, IPostToolHookResponseVerdict, IOutputHookResponseVerdict
 {
     /// <summary>
@@ -1028,12 +1047,17 @@ public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdic
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonObject? Approval { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// input response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class InputHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1042,6 +1066,12 @@ public sealed partial class InputHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1073,7 +1103,6 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdict
 {
     /// <summary>
@@ -1126,22 +1155,32 @@ public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdi
 
     [JsonPropertyName("transform")]
     public required InputHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces the complete input payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InputHookTransform
 {
     [JsonPropertyName("input")]
     public required AgentInput Input { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// pre_model_call response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PreModelHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1150,6 +1189,12 @@ public sealed partial class PreModelHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1181,7 +1226,6 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictPreModelHookTransform : IPreModelHookResponseVerdict
 {
     /// <summary>
@@ -1234,22 +1278,32 @@ public sealed class TransformVerdictPreModelHookTransform : IPreModelHookRespons
 
     [JsonPropertyName("transform")]
     public required PreModelHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces the complete model-message array.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PreModelHookTransform
 {
     [JsonPropertyName("messages")]
     public required ModelMessage[] Messages { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// post_model_call response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PostModelHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1258,6 +1312,12 @@ public sealed partial class PostModelHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1289,7 +1349,6 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictPostModelHookTransform : IPostModelHookResponseVerdict
 {
     /// <summary>
@@ -1342,22 +1401,32 @@ public sealed class TransformVerdictPostModelHookTransform : IPostModelHookRespo
 
     [JsonPropertyName("transform")]
     public required PostModelHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces the complete model response payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostModelHookTransform
 {
     [JsonPropertyName("response")]
     public required ModelResponse Response { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// pre_tool_call response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PreToolHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1366,6 +1435,12 @@ public sealed partial class PreToolHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1397,7 +1472,6 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseVerdict
 {
     /// <summary>
@@ -1450,22 +1524,32 @@ public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseV
 
     [JsonPropertyName("transform")]
     public required PreToolHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces the complete tool args for the pre-tool hook.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PreToolHookTransform
 {
     [JsonPropertyName("args")]
     public required JsonObject Args { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// post_tool_call response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class PostToolHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1474,6 +1558,12 @@ public sealed partial class PostToolHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1505,7 +1595,6 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictPostToolHookTransform : IPostToolHookResponseVerdict
 {
     /// <summary>
@@ -1558,22 +1647,32 @@ public sealed class TransformVerdictPostToolHookTransform : IPostToolHookRespons
 
     [JsonPropertyName("transform")]
     public required PostToolHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces only the value of the tool result.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostToolHookTransform
 {
     [JsonPropertyName("value")]
     public required JsonElement Value { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// output response.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class OutputHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1582,6 +1681,12 @@ public sealed partial class OutputHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -1613,7 +1718,6 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVerdict
 {
     /// <summary>
@@ -1666,22 +1770,32 @@ public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVer
 
     [JsonPropertyName("transform")]
     public required OutputHookTransform Transform { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Replaces the complete output payload.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class OutputHookTransform
 {
     [JsonPropertyName("output")]
     public required AgentOutput Output { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// agent_shutdown response: transforms are forbidden.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class AgentShutdownHookResponse
 {
     [JsonPropertyName("verdict")]
@@ -1690,12 +1804,17 @@ public sealed partial class AgentShutdownHookResponse
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// What the host hands the resolver (§9).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed partial class ApprovalRequest
 {
     [JsonPropertyName("context_identity")]
@@ -1713,6 +1832,12 @@ public sealed partial class ApprovalRequest
     [JsonPropertyName("context")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IAgentContext? Context { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2328,7 +2453,6 @@ public sealed class AgentShutdownContext : IAgentContext
 /// is REQUIRED under the multi-verdict profiles (§7.4), and the identities are
 /// null when identity_provider is null (§10.3).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InterceptionRecord
 {
     [JsonPropertyName("interception_point")]
@@ -2424,6 +2548,12 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("interceptors_registered")]
     public required long InterceptorsRegistered { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2432,7 +2562,6 @@ public sealed class InterceptionRecord
 /// 256 UTF-8 bytes.
 /// warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictProjection
 {
     [JsonPropertyName("decision")]
@@ -2465,12 +2594,17 @@ public sealed class VerdictProjection
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ApprovalPresence? Approval { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Warning metadata retained in a payload-free record projection.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class WarningProjection
 {
     [JsonPropertyName("reason")]
@@ -2480,19 +2614,23 @@ public sealed class WarningProjection
     [JsonPropertyName("message")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Presence only; members are stripped by the projection.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class ApprovalPresence {}
+public sealed class ApprovalPresence : Dictionary<string, JsonElement> {}
 
 /// <summary>
 /// W3C Trace Context identifiers echoed from the context's optional trace block
 /// (§4.5, §10.3).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class HookTraceContext
 {
     [JsonPropertyName("trace_id")]
@@ -2502,9 +2640,14 @@ public sealed class HookTraceContext
     [JsonPropertyName("span_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SpanId { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InterceptionRecordComposition
 {
     [JsonPropertyName("profile")]
@@ -2521,12 +2664,17 @@ public sealed class InterceptionRecordComposition
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution? OnTransformConflict { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Payload-free summary of one interceptor's verdict (§10.3).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class VerdictSlot
 {
     [JsonPropertyName("index")]
@@ -2554,6 +2702,12 @@ public sealed class VerdictSlot
     [JsonPropertyName("substituted_for")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SubstitutedFor? SubstitutedFor { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2561,12 +2715,13 @@ public sealed class VerdictSlot
 /// fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
 /// (§13.1) and its interceptor bindings. The document's spec member selects
 /// its format and behavior; this file describes agent-hooks/draft. Every object is
-/// closed except bindings[].config and the values under extensions. This schema
+/// open: a loader ignores members this version does not define (§4.5), and they
+/// never enter the resolved form. Value sets are open too; §4.5 gives each
+/// unknown value its fail-safe meaning. This schema
 /// is self-contained so a settings validator can use it alone. Rules it cannot
 /// express (knob consistency, the §3.2 floor, surface against the host's code,
 /// registered names) live in the loader (§7.7.6).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class HostDeclaration
 {
     [JsonPropertyName("configuration")]
@@ -2631,13 +2786,18 @@ public sealed class HostDeclaration
     [JsonPropertyName("extensions")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtensionData? Extensions { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// Host configuration (§7.1). Every member is OPTIONAL; defaults are the values
 /// the specification already names and fail closed.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class HostConfiguration
 {
     /// <summary>
@@ -2678,13 +2838,18 @@ public sealed class HostConfiguration
     [JsonPropertyName("failure")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FailureConfig? Failure { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// §7.2. A knob the declared profile does not consult is refused, never cleared;
 /// a consulted knob left unset takes the §7.2 default.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class CompositionConfig
 {
     [JsonPropertyName("profile")]
@@ -2711,9 +2876,14 @@ public sealed class CompositionConfig
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution? OnTransformConflict { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ApprovalConfig
 {
     /// <summary>
@@ -2730,9 +2900,14 @@ public sealed class ApprovalConfig
     [JsonPropertyName("redactor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> Redactor { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class PostureConfig
 {
     /// <summary>
@@ -2741,9 +2916,14 @@ public sealed class PostureConfig
     [JsonPropertyName("tool_seam_host_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ToolSeamHostError? ToolSeamHostError { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class TimeoutsConfig
 {
     /// <summary>
@@ -2759,9 +2939,14 @@ public sealed class TimeoutsConfig
     [JsonPropertyName("approval_resolver_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<long?> ApprovalResolverMs { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class RecordsConfig
 {
     /// <summary>
@@ -2771,9 +2956,14 @@ public sealed class RecordsConfig
     [JsonPropertyName("max_buffered")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<long?> MaxBuffered { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class FailureConfig
 {
     /// <summary>
@@ -2784,12 +2974,17 @@ public sealed class FailureConfig
     [JsonPropertyName("on_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OnError? OnError { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// One interceptor binding (§7.7.4).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class InterceptorBinding
 {
     /// <summary>
@@ -2840,12 +3035,17 @@ public sealed class InterceptorBinding
     [JsonPropertyName("on_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OnError? OnError { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// OPTIONAL and informative; never checked against code.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class HostInfo
 {
     /// <summary>
@@ -2857,6 +3057,12 @@ public sealed class HostInfo
     [JsonPropertyName("version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Version { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2886,9 +3092,9 @@ internal sealed class HostSurfaceJsonConverter : DiscriminatedUnionJsonConverter
 
 /// <summary>
 /// The surface of a host that buffers output (§12.1a), the default:
-/// exposure_bound is absent.
+/// exposure_bound is absent. An exposure_bound member is invalid here despite
+/// openness (§4.5, §7.7.4).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class BufferedSurface : IHostSurface
 {
     /// <summary>
@@ -2921,6 +3127,12 @@ public sealed class BufferedSurface : IHostSurface
             if (value is not null && value != true) throw new JsonException("Expected buffered_output = true."); _bufferedOutput = value;
         }
     }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2928,7 +3140,6 @@ public sealed class BufferedSurface : IHostSurface
 /// profile consults may appear; an absent knob member means the §7.2 default
 /// value only.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ProfileSupport
 {
     [JsonPropertyName("sequential/first_deny")]
@@ -2946,40 +3157,59 @@ public sealed class ProfileSupport
     [JsonPropertyName("parallel/unanimous")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public UnanimousSupport? ParallelUnanimous { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class FirstDenySupport
 {
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OnApproval[]? OnApproval { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class RunAllSupport {}
+public sealed class RunAllSupport : Dictionary<string, JsonElement> {}
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class StrictestSupport
 {
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution[]? OnTransformConflict { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class UnanimousSupport
 {
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ConflictResolution[]? OnDisagreement { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// The surface of a host that streams output (§12.1a): buffered_output is
 /// written as false and exposure_bound is present.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class UnbufferedSurface : IHostSurface
 {
     /// <summary>
@@ -3015,6 +3245,12 @@ public sealed class UnbufferedSurface : IHostSurface
     /// </summary>
     [JsonPropertyName("exposure_bound")]
     public required string ExposureBound { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -3046,7 +3282,6 @@ internal sealed class ApprovalResolutionJsonConverter : DiscriminatedUnionJsonCo
 /// <summary>
 /// approve: the resolver lifts the deny with an allow verdict.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ApproveResolution : IApprovalResolution
 {
     /// <summary>
@@ -3070,12 +3305,17 @@ public sealed class ApproveResolution : IApprovalResolution
 
     [JsonPropertyName("verdict")]
     public required AllowVerdict Verdict { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// reject: the resolver keeps a deny.
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class RejectResolution : IApprovalResolution
 {
     /// <summary>
@@ -3099,12 +3339,18 @@ public sealed class RejectResolution : IApprovalResolution
 
     [JsonPropertyName("verdict")]
     public required DenyVerdict Verdict { get; set; }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
 /// unresolved: no decision; the deny stands and no verdict is carried.
+/// A <c>verdict</c> member, even null, is invalid here despite openness (§4.5).
 /// </summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class UnresolvedResolution : IApprovalResolution
 {
     /// <summary>
@@ -3125,4 +3371,10 @@ public sealed class UnresolvedResolution : IApprovalResolution
         get { return ApprovalOutcome.Unresolved; }
         set { if (value != ApprovalOutcome.Unresolved) throw new JsonException("Expected outcome = unresolved."); }
     }
+
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }

@@ -103,6 +103,7 @@ using AgentHooks.Docs;
 @@category(AgentHooks.HostDeclaration, Categories.Declaration);
 
 @@category(AgentHooks.InterceptionPoint, Categories.Common);
+@@category(AgentHooks.OpenInterceptionPoint, Categories.Common);
 
 @@category(AgentHooks.ApprovalPresence, Categories.Records);
 @@category(AgentHooks.WarningProjection, Categories.Records);

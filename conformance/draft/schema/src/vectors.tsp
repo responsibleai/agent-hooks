@@ -101,7 +101,7 @@ model `vectors.schema` {
   host_declaration?: Record<unknown>;
 
   /**
-   * True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, an unknown member, an enum violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load.
+   * True on a refusal vector whose document deliberately breaks the host-declaration JSON schema (a reserved version, a missing version, a wrong-typed member, a pattern violation), so schema-lint does not validate it against that schema. The loader's refusal class is still pinned by expect.load.
    */
   host_declaration_invalid?: boolean = false;
 }
