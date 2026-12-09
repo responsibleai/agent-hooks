@@ -2,9 +2,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
-using AgentHooks.Contracts.Serialization;
 
-namespace AgentHooks.Contracts;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// Distinguishes an omitted JSON property from a present value, including explicit <see langword="null" />.

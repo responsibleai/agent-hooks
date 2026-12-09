@@ -2,7 +2,7 @@
 
 using System.Text.Json.Nodes;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// The scripted interceptors, resolver and redactor a vector describes (conformance/HARNESS.md). Draft scripts return

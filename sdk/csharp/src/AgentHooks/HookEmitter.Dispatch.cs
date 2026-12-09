@@ -2,9 +2,8 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 // Dispatch under the §7 composition profiles, the §6.3 failure posture and the §9 approval seam.
 public sealed partial class HookEmitter
@@ -12,19 +11,19 @@ public sealed partial class HookEmitter
     private sealed record Consultation(JsonObject Verdict, bool Permitted);
 
     private Task<Outcome> DispatchAsync(
-        Draft.InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
+        InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
     {
         if (active.Length == 0)
             return Task.FromResult(Outcome.Synthesized(HostErrors.NoInterceptor, "no interceptor is bound at this point (see spec §6.2)"));
         return _profile switch
         {
-            Draft.CompositionProfile.SequentialFirstDeny => FirstDenyAsync(point, state, active, ct),
-            Draft.CompositionProfile.SequentialRunAll => RunAllAsync(point, state, active, ct),
+            CompositionProfile.SequentialFirstDeny => FirstDenyAsync(point, state, active, ct),
+            CompositionProfile.SequentialRunAll => RunAllAsync(point, state, active, ct),
             _ => ParallelAsync(point, state, active, ct),
         };
     }
 
-    private async Task<Outcome> FirstDenyAsync(Draft.InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
+    private async Task<Outcome> FirstDenyAsync(InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
     {
         var slots = new List<JsonObject>();
         var pool = new List<JsonObject>();
@@ -48,7 +47,7 @@ public sealed partial class HookEmitter
                     return new(Verdicts.WithUnions(c.Verdict, [.. pool, c.Verdict]), Verdicts.IsHostSynthesized(c.Verdict) ? null : i, slots, Truncated(i), "rejection");
                 resolvedBy = "approval";
                 pool.Add(c.Verdict);
-                if (_onApproval == Draft.OnApproval.Stop)
+                if (_onApproval == OnApproval.Stop)
                     return new(Verdicts.WithUnions(c.Verdict, pool), i, slots, Truncated(i), resolvedBy);
             }
             else if (Verdicts.Decision(v) == "transform")
@@ -63,7 +62,7 @@ public sealed partial class HookEmitter
         return new(Verdicts.WithUnions(combined, pool), decidedBy, slots, false, resolvedBy);
     }
 
-    private async Task<Outcome> RunAllAsync(Draft.InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
+    private async Task<Outcome> RunAllAsync(InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
     {
         var all = new List<JsonObject>();
         var slots = new List<JsonObject>();
@@ -81,7 +80,7 @@ public sealed partial class HookEmitter
         return await AggregateAsync(point, state, all, slots, ct);
     }
 
-    private async Task<Outcome> ParallelAsync(Draft.InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
+    private async Task<Outcome> ParallelAsync(InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
     {
         var snapshot = (JsonObject)state.DeepClone();
         var failures = await Task.WhenAll(active.Select(b => CallAsync(point, snapshot, b, ct)));
@@ -98,24 +97,24 @@ public sealed partial class HookEmitter
 
     /// <summary>Severity-max aggregation (§7.3) with the parallel conflict rules (§7.5), then at most one consultation.</summary>
     private async Task<Outcome> AggregateAsync(
-        Draft.InterceptionPoint point, JsonObject state, List<JsonObject> all, List<JsonObject> slots, CancellationToken ct)
+        InterceptionPoint point, JsonObject state, List<JsonObject> all, List<JsonObject> slots, CancellationToken ct)
     {
-        var parallel = _profile is Draft.CompositionProfile.ParallelStrictest or Draft.CompositionProfile.ParallelUnanimous;
+        var parallel = _profile is CompositionProfile.ParallelStrictest or CompositionProfile.ParallelUnanimous;
         var max = all.Max(Verdicts.Severity);
         var top = Enumerable.Range(0, all.Count).Where(i => Verdicts.Severity(all[i]) == max).ToList();
         JsonObject combined;
         int? decidedBy = null;
-        if (_profile == Draft.CompositionProfile.ParallelUnanimous && max > 0)
+        if (_profile == CompositionProfile.ParallelUnanimous && max > 0)
         {
             combined = Verdicts.HostError(
                 HostErrors.CompositionDisagreement, "non-unanimous outcome under parallel/unanimous (see spec §7.5)",
-                _onDisagreement == Draft.ConflictResolution.Approval);
+                _onDisagreement == ConflictResolution.Approval);
         }
         else if (parallel && max == 1 && top.Count > 1)
         {
             combined = Verdicts.HostError(
                 HostErrors.TransformConflict, $"conflicting transforms from interceptors [{string.Join(", ", top)}] (see spec §7.5)",
-                _onTransformConflict == Draft.ConflictResolution.Approval);
+                _onTransformConflict == ConflictResolution.Approval);
         }
         else
         {
@@ -147,7 +146,7 @@ public sealed partial class HookEmitter
 
     /// <summary>Calls one interceptor on an isolated copy under its time limit; returns its verdict or a §6.3 failure.</summary>
     private async Task<(JsonObject? Verdict, Failure? Failure)> CallAsync(
-        Draft.InterceptionPoint point, JsonObject state, Binding binding, CancellationToken ct)
+        InterceptionPoint point, JsonObject state, Binding binding, CancellationToken ct)
     {
         var call = new HookCall(point, (JsonObject)state.DeepClone(), binding.Timeout);
         HookOutcome outcome;
@@ -172,7 +171,7 @@ public sealed partial class HookEmitter
         };
     }
 
-    private static (JsonObject? Verdict, Failure? Failure) GateResponse(Draft.InterceptionPoint point, JsonObject? body)
+    private static (JsonObject? Verdict, Failure? Failure) GateResponse(InterceptionPoint point, JsonObject? body)
     {
         if (body is null)
             return (null, new(HostErrors.VerdictInvalid, "the response body is null (see spec §5)", true));
@@ -181,7 +180,7 @@ public sealed partial class HookEmitter
             : ((JsonObject)body["verdict"]!.DeepClone(), null);
     }
 
-    private static (JsonObject? Verdict, Failure? Failure) ParseAndGateResponse(Draft.InterceptionPoint point, string? rawJson)
+    private static (JsonObject? Verdict, Failure? Failure) ParseAndGateResponse(InterceptionPoint point, string? rawJson)
     {
         if (rawJson is null)
             return (null, new(HostErrors.VerdictInvalid, "the response JSON is null (see spec §5)", true));
@@ -198,10 +197,10 @@ public sealed partial class HookEmitter
 
     /// <summary>Applies <c>on_error</c> (§6.3.1): a deny, or the notified allow substitute under <c>continue</c>.</summary>
     private (JsonObject Verdict, string? SubstitutedFor) Settle(
-        Draft.InterceptionPoint point, int index, Binding binding, (JsonObject? Verdict, Failure? Failure) call)
+        InterceptionPoint point, int index, Binding binding, (JsonObject? Verdict, Failure? Failure) call)
     {
         if (call.Failure is not { } failure) return (call.Verdict!, null);
-        if (binding.OnError != Draft.OnError.Continue || !failure.Continuable)
+        if (binding.OnError != OnError.Continue || !failure.Continuable)
             return (Verdicts.HostError(failure.Reason, failure.Detail), null);
         if (_notifier is null)
             return (Verdicts.HostError(failure.Reason, "on_error: continue without a control failure notifier; the deny stands (see spec §6.3)"), null);
@@ -219,7 +218,7 @@ public sealed partial class HookEmitter
     /// Applies a whole-member transform (§5) to <paramref name="state"/> in enforce mode, or only validates it in
     /// evaluate-only mode. Returns the host-error deny when the candidate request is invalid.
     /// </summary>
-    private JsonObject? Fold(Draft.InterceptionPoint point, JsonObject state, JsonObject verdict)
+    private JsonObject? Fold(InterceptionPoint point, JsonObject state, JsonObject verdict)
     {
         if (Points.TransformTarget(point) is not var (member, path)
             || verdict["transform"] is not JsonObject transform
@@ -236,7 +235,7 @@ public sealed partial class HookEmitter
         parent[path[^1]] = value?.DeepClone();
         if (!Schemas.IsValid(candidate, Points.RequestSchema(point)))
             return Verdicts.HostError(HostErrors.TransformInvalid, $"the transformed request does not satisfy the {Points.RequestSchema(point)} schema (see spec §5)");
-        if (Mode == Draft.EnforcementMode.Enforce)
+        if (Mode == EnforcementMode.Enforce)
         {
             state.Clear();
             foreach (var (key, node) in candidate.ToList())
@@ -250,9 +249,9 @@ public sealed partial class HookEmitter
 
     /// <summary>Consults the approval resolver for a liftable deny (§9); null when the seam does not apply.</summary>
     private async Task<Consultation?> ConsultAsync(
-        Draft.InterceptionPoint point, JsonObject state, JsonObject verdict, CancellationToken ct)
+        InterceptionPoint point, JsonObject state, JsonObject verdict, CancellationToken ct)
     {
-        if (!Verdicts.IsLiftable(verdict) || Mode != Draft.EnforcementMode.Enforce || point == Draft.InterceptionPoint.AgentShutdown || _resolver is null)
+        if (!Verdicts.IsLiftable(verdict) || Mode != EnforcementMode.Enforce || point == InterceptionPoint.AgentShutdown || _resolver is null)
             return null;
         static Consultation Fail(string reason, string? detail = null) => new(Verdicts.HostError(reason, detail), false);
 

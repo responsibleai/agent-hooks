@@ -90,7 +90,7 @@ drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-sourc
 ## C# contract generation
 
 `spec/draft/main.tsp` imports this source and drives the experimental,
-Rust-independent `sdk/csharp/src/AgentHooks.Contracts/` assembly. From the repository root, run
+Rust-independent contracts in `sdk/csharp/src/AgentHooks/Generated/`. From the repository root, run
 `pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
 `Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
 before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,

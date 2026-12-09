@@ -5,7 +5,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using Xunit;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// Public type names must not require aliases when the SDK namespaces are imported next to
@@ -30,7 +30,7 @@ public sealed class TypeNameCollisionTests
     [Fact]
     public void PublicTypesAreUnambiguousNextToCommonNamespaces()
     {
-        var sdkTypes = new[] { typeof(HookEmitter).Assembly, typeof(Contracts.Draft.InterceptionPoint).Assembly }
+        var sdkTypes = new[] { typeof(HookEmitter).Assembly, typeof(IHarness).Assembly }
             .SelectMany(assembly => assembly.GetExportedTypes())
             .Where(type => !type.IsNested)
             .Select(type => (Namespace: type.Namespace!, Name: type.Name))

@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The CTK assertion engine (conformance/RUNNER.md): checks a run against a vector's <c>expect</c>.</summary>
 internal static partial class CtkEngine
