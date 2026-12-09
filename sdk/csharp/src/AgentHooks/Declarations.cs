@@ -891,6 +891,11 @@ internal static class Declarations
             ? raw
             : null;
 
+    /// <summary>Whether <paramref name="value"/> is a value this version defines for <paramref name="knob"/> (§7.2).</summary>
+    private static bool IsDefinedKnobValue(string knob, string value) => knob == "on_approval"
+        ? WireEnum.Parse<Draft.OnApproval>(value, Draft.OnApprovalExtensions.TryParseWire) is not null
+        : WireEnum.Parse<Draft.ConflictResolution>(value, Draft.ConflictResolutionExtensions.TryParseWire) is not null;
+
     /// <summary>The knob a profile consults (§7.4–§7.5); <c>sequential/run_all</c> has none.</summary>
     private static string? Knob(Draft.CompositionProfile profile) => profile switch
     {
@@ -967,9 +972,12 @@ internal static class Declarations
                 if (WireEnum.Parse<Draft.CompositionProfile>(profileKey, Draft.CompositionProfileExtensions.TryParseWire) is not { } known)
                     continue;
                 var resolvedSupport = new JsonObject();
+                // §4.5: an unknown support-list value is accepted and has no effect, so it is not retained in the
+                // resolved form; the configured knob is checked against the defined values only.
                 if (supportNode is JsonObject support && Knob(known) is { } supportKnob && support[supportKnob] is { } valuesNode)
                     resolvedSupport[supportKnob] = valuesNode is JsonArray arr
-                        ? new JsonArray(arr.Select(Str).OfType<string>().Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
+                        ? new JsonArray(arr.Select(Str).OfType<string>().Where(v => IsDefinedKnobValue(supportKnob, v))
+                            .Order(StringComparer.Ordinal).Select(s => (JsonNode)s).ToArray())
                         : valuesNode.DeepClone();
                 resolvedProfiles[profileKey] = resolvedSupport;
             }
