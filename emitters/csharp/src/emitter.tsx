@@ -3,8 +3,8 @@
 import { code, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
-  type DecoratorContext, type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation,
-  type Program, type Type, type Union, createTypeSpecLibrary, isNeverType, isTemplateDeclaration,
+  type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
+  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, isNeverType, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
@@ -24,24 +24,25 @@ import {
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
   diagnostics: {},
-  state: {
-    csharpName: { description: "C# type name overrides" },
-  },
 });
 
 export const namespace = "AgentHooks.CSharp";
+const CSHARP_NAME_DECORATOR = "AgentHooks.CSharp.csharpName";
 
 type Declaration = Model | Enum | Union;
 type UnionContractInfo = ReturnType<typeof unionInfo>;
-
-export function $csharpName(context: DecoratorContext, target: Declaration, name: string): void {
-  context.program.stateMap($lib.stateKeys.csharpName).set(target, name);
-}
 
 /** TypeSpec models in AgentHooks mapped directly to built-in .NET types. */
 const BUILT_IN_MODELS: Readonly<Record<string, string>> = {
   JsonObject: "JsonObject",
 };
+
+function csharpNameValue(value: unknown, type: Declaration): string {
+  if (typeof value !== "object" || value === null || !("name" in value) || typeof value.name !== "string") {
+    throw new Error(`Invalid @csharpName value for ${type.name}.`);
+  }
+  return value.name;
+}
 
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
@@ -90,7 +91,7 @@ function contracts(program: Program) {
   const builtIns = new Map<Model, string>();
   const usedNames = new Set<string>([...POINT_METADATA_TYPE_NAMES, ...Object.values(BUILT_IN_MODELS)]);
   const policy = cs.createCSharpNamePolicy();
-  const csharpNames = program.stateMap($lib.stateKeys.csharpName);
+  const csharpNames = getAutoDecoratorTargets(program, CSHARP_NAME_DECORATOR);
   const renamed = new Set<Type>();
   function visit(source: Type, hint: string): void {
     const type = unwrap(source);
@@ -112,7 +113,10 @@ function contracts(program: Program) {
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const sourceName = type.namespace === namespace ? csharpNames.get(type) ?? type.name : type.name;
+    const nameOverride = csharpNames.get(type);
+    const sourceName = type.namespace === namespace && nameOverride !== undefined
+      ? csharpNameValue(nameOverride, type)
+      : type.name;
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
       templateArguments
@@ -154,7 +158,7 @@ function contracts(program: Program) {
     if (!type.name) throw new Error("Unsupported unnamed JSON Schema contract root.");
     visit(type, type.name);
   }
-  const unusedRenames = [...csharpNames].flatMap(([type]) => {
+  const unusedRenames = [...csharpNames.keys()].flatMap((type) => {
     if (type.kind !== "Model" && type.kind !== "Enum" && type.kind !== "Union") return [];
     return type.namespace === namespace && !renamed.has(type) ? [type.name] : [];
   });

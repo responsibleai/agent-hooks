@@ -1,7 +1,5 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import "../dist/emitter.js";
-
 using TypeSpec.Reflection;
 
 namespace AgentHooks.CSharp;
@@ -11,7 +9,7 @@ namespace AgentHooks.CSharp;
  *
  * @param name The C# type name.
  */
-extern dec csharpName(
+auto dec csharpName(
   target: TypeSpec.Reflection.Model | TypeSpec.Reflection.Enum | TypeSpec.Reflection.Union,
   name: valueof string,
 );
