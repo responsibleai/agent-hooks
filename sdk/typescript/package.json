@@ -30,11 +30,16 @@
     ]
   },
   "scripts": {
-    "build:native": "napi build --release --platform --js binding.js --dts binding.d.ts",
-    "build:native:debug": "napi build --platform --js binding.js --dts binding.d.ts",
-    "build": "pnpm run build:native && tsc",
-    "test": "pnpm run build && node --test test/*.mjs",
-    "test:draft": "node --test test/draft/*.mjs"
+    "build:native": "cargo fetch --locked && napi build --release --platform --js binding.js --dts binding.d.ts",
+    "build:native:debug": "cargo fetch --locked && napi build --platform --js binding.js --dts binding.d.ts",
+    "build:typescript": "tsc",
+    "build": "pnpm run build:native && pnpm run build:typescript",
+    "build:debug": "pnpm run build:native:debug && pnpm run build:typescript",
+    "test": "pnpm run build && pnpm run test:released",
+    "test:released": "node --test test/*.mjs",
+    "test:draft": "node --test test/draft/*.mjs",
+    "pack": "pnpm run build:typescript && npm pack",
+    "pack:artifacts": "napi artifacts -d artifacts && pnpm run pack"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.11.1",

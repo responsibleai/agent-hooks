@@ -2,7 +2,11 @@
   "name": "@agent-hooks/sdk-csharp",
   "private": true,
   "scripts": {
-    "build": "dotnet build"
+    "build": "dotnet build -warnaserror",
+    "lint": "dotnet restore && dotnet format --no-restore --verify-no-changes",
+    "test": "dotnet test test/AgentHooks.Tests/ --nologo --filter \"Category!=draft\"",
+    "test:draft": "dotnet test test/AgentHooks.Tests/ --nologo --filter \"Category=draft\"",
+    "pack": "dotnet pack src/AgentHooks -c Release -o dist -warnaserror"
   },
   "devDependencies": {
     "@agent-hooks/spec-draft": "workspace:*"

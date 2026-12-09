@@ -2,6 +2,10 @@
   "name": "@agent-hooks/sdk-rust",
   "private": true,
   "scripts": {
-    "build": "cargo build --locked --workspace --release"
+    "build": "cargo build --locked --workspace --release",
+    "lint": "cargo fmt --all --check && cargo clippy --locked --workspace --all-features -- -D warnings",
+    "test": "cargo test --locked --workspace --all-features -- --skip draft_",
+    "test:draft": "cargo test --locked --workspace --all-features -- draft_",
+    "pack": "cargo package --locked -p agent-hooks-sdk"
   }
 }

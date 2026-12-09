@@ -2,7 +2,10 @@
   "name": "@agent-hooks/sdk-go",
   "private": true,
   "scripts": {
-    "build": "go build ./..."
+    "build": "go build ./...",
+    "lint": "node ../../scripts/check-gofmt.ts && go vet ./...",
+    "test": "go test ./... -skip DraftSuite -v",
+    "test:draft": "go test ./... -run DraftSuite -v"
   },
   "devDependencies": {
     "@agent-hooks/sdk-rust": "workspace:*"
