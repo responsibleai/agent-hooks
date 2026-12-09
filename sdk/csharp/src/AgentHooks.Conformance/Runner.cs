@@ -132,33 +132,64 @@ public static class Runner
 
     /// <summary>
     /// §7.7.9: the JSON text, file and typed <see cref="Draft.HostDeclaration"/> paths must resolve to the same
-    /// declaration or refuse with the same class. A document the typed model cannot represent skips that path.
+    /// declaration or refuse with the same class. Only a shape the typed model cannot express can be raw-only.
     /// </summary>
     public static (bool Equivalent, string Detail) ProvePaths(JsonObject document, HostRegistry registry)
     {
         var text = document.ToJsonString();
         var file = Path.Combine(Path.GetTempPath(), $"ctk-declaration-{Guid.NewGuid():N}.json");
-        var outcomes = new List<(string Path, string Key)>
+        var json = Outcome(() => HookEmitter.FromDeclaration(text, registry));
+        var fromFile = Outcome(() =>
         {
-            ("json", Outcome(() => HookEmitter.FromDeclaration(text, registry))),
-            ("file", Outcome(() =>
+            try
             {
-                try
-                {
-                    File.WriteAllText(file, text);
-                    return HookEmitter.FromDeclarationFile(file, registry);
-                }
-                finally { File.Delete(file); }
-            })),
-        };
+                File.WriteAllText(file, text);
+                return HookEmitter.FromDeclarationFile(file, registry);
+            }
+            finally { File.Delete(file); }
+        });
+        var outcomes = new List<(string Path, string Key)> { ("json", json), ("file", fromFile) };
         Draft.HostDeclaration? typed = null;
         try { typed = HookSerializer.Deserialize<Draft.HostDeclaration>(document); }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException) { }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException)
+        {
+            if (json != fromFile || e is not JsonException mismatch || !IsShapeRefusal(json, mismatch))
+                outcomes.Add(("typed", $"deserialization failed ({e.GetType().Name})"));
+        }
         if (typed is not null) outcomes.Add(("typed", Outcome(() => HookEmitter.FromDeclaration(typed, registry))));
 
-        return outcomes.All(o => o.Key == outcomes[0].Key)
-            ? (true, "")
-            : (false, string.Join("; ", outcomes.Select(o => $"{o.Path}: {o.Key}")));
+        if (outcomes.All(o => o.Key == json)) return (true, "");
+        // Compare the actual canonical forms, but never print binding config in a diagnostic (§7.7.6).
+        var forms = outcomes.Select(o => o.Key).Where(k => k.StartsWith("ok:", StringComparison.Ordinal)).Distinct().ToList();
+        string Describe(string key)
+        {
+            var index = forms.IndexOf(key);
+            return index < 0 ? key : $"accepted (form {index + 1})";
+        }
+        return (false, string.Join("; ", outcomes.Select(o => $"{o.Path}: {Describe(o.Key)}")));
+
+        bool IsShapeRefusal(string raw, JsonException mismatch)
+        {
+            if (mismatch.Path is null) return false;
+            if (raw == "err:declaration_error:invalid_field")
+            {
+                // A failed alternative can report "type" for a representable value (e.g. an out-of-range
+                // long in integer|null). Do not grant the exception on ambiguous or value-only findings.
+                var keywords = Schemas.DetailedErrors(JsonNode.Parse(text), nameof(Draft.HostDeclaration)).Select(f => f.Keyword);
+                var leaves = keywords.Where(k => k is not ("properties" or "items" or "anyOf" or "allOf" or "oneOf" or "$ref")).ToList();
+                if (leaves.Count == 0 || !leaves.All(k => k is "enum" or "const" or "type" or "required")) return false;
+            }
+            // Apart from step 5, only a missing/unsupported spec or an unknown member of a closed object qualifies.
+            else if (raw is not ("err:declaration_error:spec_unsupported" or "err:declaration_error:unknown_field")) return false;
+            if (raw == "err:declaration_error:spec_unsupported" && mismatch.Path != (document.ContainsKey("spec") ? "$.spec" : "$"))
+                return false;
+
+            // Confirm the generated model rejects the actual wire text for the same data error, not
+            // just that the SDK's conversion of the in-memory node threw on an invalid document.
+            try { JsonSerializer.Deserialize<Draft.HostDeclaration>(text, HookSerializer.Options); }
+            catch (JsonException wire) { return wire.Path == mismatch.Path && wire.Message == mismatch.Message; }
+            return false;
+        }
 
         static string Outcome(Func<HookEmitter> build)
         {

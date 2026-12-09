@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -49,6 +49,7 @@ describe("specification bundles", () => {
     // 0.10 sorts after 0.2 numerically, not lexically.
     bundle("0.10", "v0.10");
     bundle("draft", "draft");
+    write("spec/draft/REFERENCE.md", "# Schema reference\n\nTypeSpec declarations.\n");
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -62,7 +63,7 @@ describe("specification bundles", () => {
     const latestText = ["AGENT-HOOKS", "0.10.md"].join("-");
     write(
       "spec/draft/AGENT-HOOKS-DRAFT.md",
-      `# Draft\n\nSee [0.10](../0.10/${latestText}) and [grammar](schema/path-grammar.abnf).\n`,
+      `# Draft\n\nSee [0.10](../0.10/${latestText}) and [grammar](schema/path-grammar.abnf). [Reference](REFERENCE.md).\n`,
     );
     assert.deepEqual(specPages(root), [
       { id: "spec", title: "Spec 0.10", body: "\nBody 0.10.\n" },
@@ -72,9 +73,41 @@ describe("specification bundles", () => {
       {
         id: "spec/draft",
         title: "Draft",
-        body: "\nSee [0.10](../0.10/) and [grammar](../../schema/draft/path-grammar.abnf).\n",
+        body: "\nSee [0.10](../0.10/) and [grammar](../../schema/draft/path-grammar.abnf). [Reference](reference/).\n",
+      },
+      {
+        id: "spec/draft/reference",
+        title: "Schema reference",
+        body: "\nTypeSpec declarations.\n",
       },
     ]);
+  });
+
+  it("resolves grammar links from the latest alias and each bundle to its own grammar", () => {
+    for (const version of ["0.2", "0.10", "draft"]) {
+      const label = version === "draft" ? "DRAFT" : version;
+      write(
+        `spec/${version}/AGENT-HOOKS-${label}.md`,
+        "# Spec\n\n[grammar](schema/path-grammar.abnf)\n",
+      );
+      write(`spec/${version}/schema/path-grammar.abnf`, `path = "${version}"\n`);
+    }
+    const files = schemaFiles(root);
+    for (const { id, body } of specPages(root)) {
+      if (id === "spec/0.1") {
+        assert.equal(body, "\nBody 0.1.\n");
+        continue;
+      }
+      if (id === "spec/draft/reference") continue;
+      const href = /\[grammar\]\(([^)]+)\)/.exec(body)?.[1];
+      assert.ok(href, id);
+      const url = new URL(href, `https://responsibleai.github.io/agent-hooks/${id}/`);
+      assert.ok(url.href.startsWith(ID_BASE), url.href);
+      const file = files.get(url.href.slice(ID_BASE.length));
+      assert.ok(file, url.href);
+      const version = id === "spec" ? "0.10" : id.split("/")[1];
+      assert.equal(readFileSync(file, "utf8"), `path = "${version}"\n`);
+    }
   });
 
   it("publishes every bundle document at its $id path", () => {
