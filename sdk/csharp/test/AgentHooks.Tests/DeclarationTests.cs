@@ -70,6 +70,31 @@ public sealed class DeclarationTests
         Assert.Equal(expected, Assert.IsType<DeclarationException>(error).Code);
     }
 
+    [Theory]
+    [InlineData("/configuration/composition/profile")]
+    [InlineData("/configuration/composition/on_approval")]
+    [InlineData("/configuration/posture/tool_seam_host_error")]
+    [InlineData("/surface/capabilities/3")]
+    [InlineData("/bindings/0/at/0")]
+    public void RefusalsOfUnknownValuesStayBoundedAndDoNotEchoThem(string pointer)
+    {
+        var value = new string('x', 4096);
+        var document = JsonNode.Parse(Document)!.AsObject();
+        switch (pointer)
+        {
+            case "/surface/capabilities/3": document["surface"]!["capabilities"]!.AsArray().Add(value); break;
+            case "/bindings/0/at/0": document["bindings"]![0]!["at"] = new JsonArray(value); break;
+            case "/configuration/posture/tool_seam_host_error": document["configuration"]!["posture"] = new JsonObject { ["tool_seam_host_error"] = value }; break;
+            default: document["configuration"]!["composition"]![pointer.Split('/')[^1]] = value; break;
+        }
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        var finding = Assert.Single(error.Findings, f => f.Pointer == pointer);
+        Assert.True(finding.Detail.Length <= 512);
+        Assert.DoesNotContain("xxxx", finding.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnUnknownProfileDoesNotSkipProfileIndependentConsistencyChecks()
     {

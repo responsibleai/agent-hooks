@@ -727,15 +727,15 @@ internal static class Declarations
 
         // §4.5: a value this version does not define, where the host cannot honour it.
         if (profile is null && profileRaw is not null)
-            f.Bad("/configuration/composition/profile", $"unknown composition profile {profileRaw}");
+            f.Bad("/configuration/composition/profile", "the composition profile is not defined by this version (see spec §4.5)");
         UnknownValues<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
         UnknownValues<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire, "/surface/capabilities", f);
         // §4.5: on_approval has no fail-safe fallback; an omitted value is stop, an unknown one is refused.
-        if (knob == "on_approval" && UnknownOnApproval(composition) is { } onApprovalRaw)
-            f.Bad("/configuration/composition/on_approval", $"unknown on_approval {onApprovalRaw}");
+        if (knob == "on_approval" && UnknownOnApproval(composition) is not null)
+            f.Bad("/configuration/composition/on_approval", "the on_approval value is not defined by this version and has no fallback (see spec §4.5)");
         var postureRaw = Str(cfg?["posture"]?["tool_seam_host_error"]);
         if (postureRaw is not null && WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire) is null)
-            f.Bad("/configuration/posture/tool_seam_host_error", $"unknown posture {postureRaw}");
+            f.Bad("/configuration/posture/tool_seam_host_error", "the posture value is not defined by this version (see spec §4.5)");
         var declared = (JsonArray)doc["bindings"]!;
         for (var i = 0; i < declared.Count; i++)
             UnknownValues<Draft.InterceptionPoint>(declared[i]!["at"], Draft.InterceptionPointExtensions.TryParseWire, $"/bindings/{i}/at", f);
@@ -1040,7 +1040,7 @@ internal static class Declarations
         if (node is not JsonArray array) return;
         for (var i = 0; i < array.Count; i++)
             if (Str(array[i]) is { } raw && WireEnum.Parse(raw, parse) is null)
-                f.Bad($"{pointer}/{i}", $"unknown value {raw}");
+                f.Bad($"{pointer}/{i}", "the value is not defined by this version (see spec §4.5)");
     }
 
     private static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue(out string? s) ? s : null;
