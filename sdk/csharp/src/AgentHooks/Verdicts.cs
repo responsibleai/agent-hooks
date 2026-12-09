@@ -58,9 +58,13 @@ internal static class Verdicts
         {
             UnicodeValidation.CheckObjectGraph(response);
             // Every other member, including unknown ones (§4.5), must be in the I-JSON domain before composition
-            // (§4.3); a transform body is checked as the replacement context at finalize (§10.2, context_invalid).
+            // (§4.3); only a transform verdict's replacement value is checked as the replacement context at
+            // finalize (§10.2, context_invalid).
             var metadata = (JsonObject)response.DeepClone();
-            ((JsonObject)metadata["verdict"]!).Remove("transform");
+            if (Decision(verdict) == "transform"
+                && metadata["verdict"]?["transform"] is JsonObject replacement
+                && Points.TransformTarget(point) is var (member, _))
+                replacement.Remove(member);
             JsonCanonicalizer.Canonicalize(metadata);
             if (verdict["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return "evidence canonical size exceeds 10240 bytes (see spec §5.3)";

@@ -225,6 +225,37 @@ public sealed class HookEmitterTests
         Assert.Equal(HostErrors.VerdictInvalid, Assert.Single(records).Verdict.Reason);
     }
 
+    [Theory]
+    [InlineData("""{ "decision": "allow", "transform": { "args": { "n": 9007199254740992 } } }""")]
+    [InlineData("""{ "decision": "transform", "transform": { "args": {}, "future": 9007199254740992 } }""")]
+    public async Task OnlyTheTransformReplacementIsDeferredFromTheEarlyIJsonCheck(string verdict)
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject { ["verdict"] = JsonNode.Parse(verdict) }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task AnOutOfDomainTransformReplacementIsAContextFailureAtFinalize()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = JsonNode.Parse("""{ "decision": "transform", "transform": { "args": { "n": 9007199254740992 } } }"""),
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+    }
+
     [Fact]
     public async Task WarningsDeduplicateOnReasonAndMessageOnly()
     {
