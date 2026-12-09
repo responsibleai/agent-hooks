@@ -137,10 +137,16 @@ and that is already the fail-safe result:
 | `verdict.decision` (interceptor response) | Invalid verdict: `deny` with `host_error:verdict_invalid`; `on_error` applies |
 | `verdict.decision` (approval resolution's verdict) | Invalid resolution: `deny` with `host_error:verdict_invalid`; `on_error` does not apply to the approval seam, so the deny stands |
 | Approval `outcome` | Invalid resolution: `host_error:approval_resolver_failed`; the deny stands |
-| Request `interception_point` | Never reaches an older interceptor: hosts send only points an interceptor is bound to, and binding an undefined point is refused at load |
+| Request `interception_point` | Dispatch is limited only by a limited effective `at` set; an omitted `at` defaults to every point on the host's declared surface (§7.7.5), so an older interceptor may receive a newly added point |
 
 A later revision adds a decision, outcome or point as a new variant. That is
-purely additive and needs no catch-all arm in today's schema.
+schema-additive and needs no catch-all arm in today's schema, but it does not
+by itself ensure compatibility. Support for a new point must be established
+before dispatch, for example by limiting an older interceptor's binding `at`
+to points it supports, or by a separately specified capability negotiation
+mechanism (Future work). An explicit `at` list helps only when it is
+configured from points the interceptor is known to support; the list itself
+does not prove support.
 
 **Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
 SDKs MUST preserve unknown members when they re-serialize a replacement, so
@@ -278,11 +284,12 @@ ways to open them were considered and not adopted:
   weaker validation errors, and is harder for code generators to map to
   typed unions.
 
-Neither is needed for compatibility. Every path that can meet an undefined
-selector already fails safe: an unknown decision or outcome is an invalid
-verdict or resolution (deny, or the deny stands) whether the schema rejects
-it or a §4.5 table handles it, and a host never sends an interceptor a point
-it did not bind. Adding a variant later is additive. Closed selectors also
+Neither is needed for decisions or outcomes. An unknown decision or outcome
+is an invalid verdict or resolution (deny, or the deny stands) whether the
+schema rejects it or a §4.5 table handles it. A catch-all would not help with
+a new interception point either: an older interceptor whose `at` is omitted
+can still receive it, so support must be established before dispatch (see
+above). Adding a variant later is schema-additive. Closed selectors also
 keep generated unions simple.
 
 ### Recommendation

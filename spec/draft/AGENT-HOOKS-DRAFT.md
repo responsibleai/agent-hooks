@@ -496,20 +496,25 @@ version they speak: a host MUST NOT emit an undefined `interception_point`
 `outcome` (§9) and request `interception_point` (§3) each select which shape the
 rest of the object takes. Their value sets are closed: the schemas define no
 catch-all variant, and a document carrying an undefined value fails validation.
-The members of each variant are still open. A closed selector is not a
-compatibility break, because every path that can meet an undefined value
-already has a fail-safe outcome:
+The members of each variant are still open. An undefined `decision` or
+`outcome` is not a compatibility break, because it already has a fail-safe
+outcome; an undefined `interception_point` is handled by dispatch, not by a
+fail-safe outcome:
 
 | Undefined selector value | Result |
 | --- | --- |
 | `verdict.decision` in an interceptor response (§5.1) | The verdict is invalid: `deny` with `host_error:verdict_invalid` (§6.3); the registration's `on_error` (§6.3.1) applies as to any invalid verdict. |
 | `verdict.decision` in an approval resolution's verdict (§9) | The resolution is invalid: `deny` with `host_error:verdict_invalid` (§9 resolution validation step 3); `on_error` does not apply to approval seam failures (§6.3.1), so the deny stands. |
 | Approval resolution `outcome` (§9) | The resolution is invalid: a failed consultation, `host_error:approval_resolver_failed`; the deny stands. |
-| Request `interception_point` | Never received by an older interceptor: a host sends a request only for a point the interceptor is bound to (§7.7.5), and a binding to an undefined point is refused at load (§7.7.6). |
+| Request `interception_point` | A binding limits dispatch only when its effective `at` set is limited. An omitted `at` defaults to every point on the host's declared surface (§7.7.5), so an older interceptor may receive a newly added point. |
 
-A later revision adds a decision, outcome or point as a new variant; that is
-purely additive, and the version boundary below keeps it from reaching a peer
-that does not define it.
+A later revision adds a decision, outcome or point as a new variant. That is
+schema-additive, but it does not by itself ensure compatibility: support for a
+new point must be established before the host dispatches it, for example by
+limiting an older interceptor's binding `at` to points it supports, or by a
+separately specified capability negotiation mechanism. An explicit `at` list
+helps only when it is configured from points the interceptor is known to
+support; the list itself does not prove support.
 
 **Transforms.** A `transform` replaces a whole member (§5.1.2.4). Interceptor
 SDKs MUST preserve unknown members when they re-serialize a transform's
