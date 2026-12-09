@@ -51,7 +51,7 @@ sys.exit(code)
 
 
 def production_loop():
-    text = (ROOT / ".github/workflows/release.yml").read_text()
+    text = (ROOT / ".github/workflows/release-tracks.yml").read_text()
     step = text.split(
         "      - name: Publish to npm (platform packages, then the loader package)\n", 1
     )[1]
@@ -62,9 +62,7 @@ def production_loop():
     if any(line and not line.startswith("          ") for line in lines):
         raise ValueError("Unexpected workflow indentation")
     script = "\n".join(line[10:] for line in lines) + "\n"
-    # Omit npm installation and package preparation; keep everything after
-    # the manifest-writing Node command, including both production loops.
-    return script.split("\n'\n", 1)[1]
+    return script
 
 
 class NpmReleaseTest(unittest.TestCase):
@@ -104,6 +102,7 @@ class NpmReleaseTest(unittest.TestCase):
             env = dict(
                 PATH=str(bindir) + ":/usr/bin:/bin",
                 V=version,
+                NPM_VERSION=version,
                 NPM_CHANNEL=channel,
                 PACKAGE_STATES=json.dumps(dict(zip(NAMES, states))),
                 CALL_LOG=str(root / "calls.jsonl"),
@@ -131,9 +130,10 @@ class NpmReleaseTest(unittest.TestCase):
             for name, state in zip(NAMES, states):
                 if missing:
                     break
-                if state != "existing":
-                    expected_publishes.append(name)
-                if state == "hard":
+                if state == "existing":
+                    break
+                expected_publishes.append(name)
+                if state != "fresh":
                     break
             self.assertEqual(publishes, expected_publishes)
             eligible = [
@@ -141,7 +141,11 @@ class NpmReleaseTest(unittest.TestCase):
                 for name, state in zip(NAMES, states)
                 if state in ("existing", "fresh")
             ]
-            expected_tags = [] if stable or missing or "hard" in states else eligible
+            expected_tags = (
+                []
+                if stable or missing or any(s != "fresh" for s in states)
+                else eligible
+            )
             if tag_fail:
                 expected_tags = expected_tags[: expected_tags.index(tag_fail) + 1]
             self.assertEqual(tags, expected_tags)
@@ -165,13 +169,11 @@ class NpmReleaseTest(unittest.TestCase):
                 self.assertFalse(
                     any(c["args"][0] == "publish" for c in calls[first_tag:])
                 )
-            if "soft" in states:
-                self.assertIn("::warning::", result.stdout)
             if missing:
                 self.assertIn("has no native artifact", result.stdout)
 
     def test_visible(self):
-        self.run_case(["existing"] * 6)
+        self.run_case(["existing"] * 6, status=1)
 
     def test_stale_after_success(self):
         self.run_case(["fresh"] * 6)
@@ -180,16 +182,18 @@ class NpmReleaseTest(unittest.TestCase):
         self.run_case(["fresh"] * 6, stable=True)
 
     def test_stable_existing(self):
-        self.run_case(["existing"] * 6, stable=True)
+        self.run_case(["existing"] * 6, stable=True, status=1)
 
     def test_mixed_eligibility(self):
-        self.run_case(["existing", "fresh", "soft", "fresh", "existing", "fresh"])
+        self.run_case(
+            ["fresh", "existing", "fresh", "fresh", "existing", "fresh"], status=1
+        )
 
     def test_existing_publish_failure(self):
         self.run_case(["hard"] + ["existing"] * 5, status=1)
 
     def test_soft_first_publication(self):
-        self.run_case(["soft"] * 6)
+        self.run_case(["soft"] * 6, status=1)
 
     def test_missing_artifact(self):
         self.run_case(["fresh"] * 6, missing=True, status=1)

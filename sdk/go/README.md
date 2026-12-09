@@ -143,6 +143,9 @@ are separate concerns:
 ```bash
 # Build time (compile + link)
 export CGO_ENABLED=1
+# A module-proxy download omits sibling Rust sources. Use the header and
+# library built from the same signed Go tag.
+export CGO_CFLAGS="-I/path/to/agent-hooks/sdk/rust/ffi/include"
 export CGO_LDFLAGS="-L/path/to/agent-hooks/sdk/rust/target/release -lagent_hooks_ffi"
 go build ./...
 
