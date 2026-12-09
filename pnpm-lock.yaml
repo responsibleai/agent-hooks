@@ -247,6 +247,9 @@ importers:
 
   .:
     devDependencies:
+      '@agent-hooks/emitter-csharp':
+        specifier: workspace:*
+        version: link:emitters/csharp
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.11)
