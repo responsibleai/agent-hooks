@@ -24,6 +24,7 @@ catalog:
   "@typespec/compiler": 1.18.0
   "@typespec/emitter-framework": 0.22.0
   "@typespec/json-schema": 1.18.0
+  "@typespec/tspd": 0.78.0
   ajv: 8.20.0
   ajv-cli: 5.0.0
   ajv-formats: 3.0.1

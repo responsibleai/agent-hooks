@@ -20,6 +20,7 @@ import { OperationHandler } from "./operation-handler.js";
 import {
   POINT_METADATA_TYPE_NAMES, PointMetadataDeclarations, resolvePointMetadata,
 } from "./point-metadata.js";
+import { getCsharpName } from "../generated-defs/AgentHooks.CSharp.js";
 
 export const $lib = createTypeSpecLibrary({
   name: "@agent-hooks/emitter-csharp",
@@ -36,13 +37,6 @@ type UnionContractInfo = ReturnType<typeof unionInfo>;
 const BUILT_IN_MODELS: Readonly<Record<string, string>> = {
   JsonObject: "JsonObject",
 };
-
-function csharpNameValue(value: unknown, type: Declaration): string {
-  if (typeof value !== "object" || value === null || !("name" in value) || typeof value.name !== "string") {
-    throw new Error(`Invalid @csharpName value for ${type.name}.`);
-  }
-  return value.name;
-}
 
 /** Nullable unions are type expressions, not additional declarations. */
 function nullableInner(type: Type): Type | undefined {
@@ -113,9 +107,8 @@ function contracts(program: Program) {
     }
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
-    const nameOverride = csharpNames.get(type);
-    const sourceName = type.namespace === namespace && nameOverride !== undefined
-      ? csharpNameValue(nameOverride, type)
+    const sourceName = type.namespace === namespace
+      ? getCsharpName(program, type) ?? type.name
       : type.name;
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
