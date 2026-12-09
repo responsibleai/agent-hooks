@@ -11,6 +11,11 @@
   ],
   "host_declaration": {
     "spec": "agent-hooks/draft",
+    "configuration": {
+      "failure": {
+        "on_error": "continue"
+      }
+    },
     "bindings": [
       {
         "id": "broken",
