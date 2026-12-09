@@ -171,7 +171,8 @@ public sealed class SchemasTests
     public void NullableIntegerBoundsAreCheckedWithoutFloatingPointRounding(string timeout, bool valid)
     {
         var declaration = JsonNode.Parse(
-            """{"spec":"agent-hooks/draft","bindings":[],"configuration":{"timeouts":{}}}""")!;
+            """{"bindings":[],"configuration":{"timeouts":{}}}""")!;
+        declaration["spec"] = HookEmitter.SpecVersion;
         declaration["configuration"]!["timeouts"]!["interceptor_ms"] = JsonNode.Parse(timeout);
         Assert.Equal(valid, Schemas.IsValid(declaration, nameof(HostDeclaration)));
     }
@@ -190,7 +191,8 @@ public sealed class SchemasTests
     public void LengthCountsUnicodeScalarsAndArraysEnforceUniquenessAndBounds()
     {
         var declaration = JsonNode.Parse(
-            """{"spec":"agent-hooks/draft","bindings":[],"host":{"name":"host","version":""}}""")!;
+            """{"bindings":[],"host":{"name":"host","version":""}}""")!;
+        declaration["spec"] = HookEmitter.SpecVersion;
         declaration["host"]!["version"] = string.Concat(Enumerable.Repeat("\U0001F600", 64));
         Assert.True(Schemas.IsValid(declaration, nameof(HostDeclaration)));
         declaration["host"]!["version"] = string.Concat(Enumerable.Repeat("\U0001F600", 65));
