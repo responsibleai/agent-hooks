@@ -1,9 +1,8 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using AgentHooks.Contracts;
 using Xunit;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed class OptionalTests
 {

@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace AgentHooks.Contracts.Serialization;
+namespace ResponsibleAI.AgentHooks;
 
 // RFC 3339 date-times: UTC values serialize with "Z" rather than "+00:00".
 internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>

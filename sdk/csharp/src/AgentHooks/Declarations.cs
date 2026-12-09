@@ -3,35 +3,34 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.CapabilityExtensions;
-using static AgentHooks.Contracts.Draft.CompositionProfileExtensions;
-using static AgentHooks.Contracts.Draft.ConflictResolutionExtensions;
-using static AgentHooks.Contracts.Draft.ModeExtensions;
-using static AgentHooks.Contracts.Draft.OnApprovalExtensions;
-using static AgentHooks.Contracts.Draft.OnErrorExtensions;
-using static AgentHooks.Contracts.Draft.ToolSeamHostErrorExtensions;
+using static ResponsibleAI.AgentHooks.SurfaceCapabilityExtensions;
+using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
+using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
+using static ResponsibleAI.AgentHooks.EnforcementModeExtensions;
+using static ResponsibleAI.AgentHooks.OnApprovalExtensions;
+using static ResponsibleAI.AgentHooks.OnErrorExtensions;
+using static ResponsibleAI.AgentHooks.ToolSeamHostErrorExtensions;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Describes what the host runtime can honor (§13.1); a declaration's surface must be a subset of it.</summary>
 /// <param name="Capabilities">The set of specification capabilities implemented by the host.</param>
 /// <param name="ToolSeamPosture">The tool-seam host-error posture implemented by the host.</param>
-public sealed record HostSurface(IReadOnlySet<Draft.Capability> Capabilities, Draft.ToolSeamHostError ToolSeamPosture = Draft.ToolSeamHostError.Continue)
+public sealed record HostSurface(IReadOnlySet<SurfaceCapability> Capabilities, ToolSeamHostError ToolSeamPosture = ToolSeamHostError.Continue)
 {
-    /// <summary>Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output, and <see cref="Draft.ToolSeamHostError.Continue" />.</summary>
-    public static HostSurface Default { get; } = new(new HashSet<Draft.Capability>
+    /// <summary>Gets the default surface: model and tool calls with 64-bit and big-integer JSON, buffered output, and <see cref="ToolSeamHostError.Continue" />.</summary>
+    public static HostSurface Default { get; } = new(new HashSet<SurfaceCapability>
     {
-        Draft.Capability.HostDeclaration, Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.ParallelToolCalls,
-        Draft.Capability.MultiTurn, Draft.Capability.Int64Json, Draft.Capability.BigintJson,
+        SurfaceCapability.HostDeclaration, SurfaceCapability.ModelCalls, SurfaceCapability.ToolCalls, SurfaceCapability.ParallelToolCalls,
+        SurfaceCapability.MultiTurn, SurfaceCapability.Int64Json, SurfaceCapability.BigintJson,
     });
 
     /// <summary>Gets the §3.2 floor interception points plus the model and tool point pairs implied by <see cref="Capabilities" />.</summary>
-    public IReadOnlySet<Draft.InterceptionPoint> InterceptionPoints => Points.All
+    public IReadOnlySet<InterceptionPoint> InterceptionPoints => Points.All
         .Where(p => p switch
         {
-            Draft.InterceptionPoint.PreModelCall or Draft.InterceptionPoint.PostModelCall => Capabilities.Contains(Draft.Capability.ModelCalls),
-            Draft.InterceptionPoint.PreToolCall or Draft.InterceptionPoint.PostToolCall => Capabilities.Contains(Draft.Capability.ToolCalls),
+            InterceptionPoint.PreModelCall or InterceptionPoint.PostModelCall => Capabilities.Contains(SurfaceCapability.ModelCalls),
+            InterceptionPoint.PreToolCall or InterceptionPoint.PostToolCall => Capabilities.Contains(SurfaceCapability.ToolCalls),
             _ => true,
         })
         .ToHashSet();
@@ -62,7 +61,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     internal readonly Dictionary<string, IRawApprovalResolver> Resolvers = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, Func<JsonObject, JsonObject>> Redactors = new(StringComparer.Ordinal);
     internal Action<ControlFailureNotice>? Notifier;
-    internal Action<Draft.InterceptionRecord>? Sink;
+    internal Action<InterceptionRecord>? Sink;
 
     /// <summary>Gets the surface the host runtime can honor.</summary>
     public HostSurface Surface { get; } = surface ?? HostSurface.Default;
@@ -97,7 +96,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
 
     /// <summary>
     /// Registers a factory that instantiates typed hook objects (implementing one or more generated per-point hook
-    /// interfaces such as <see cref="Draft.IPreToolCallHook" />) for bindings of <paramref name="kind" />.
+    /// interfaces such as <see cref="IPreToolCallHook" />) for bindings of <paramref name="kind" />.
     /// </summary>
     /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
     /// <param name="factory">Factory creating a typed hook instance from a <see cref="BindingDefinition" />.</param>
@@ -143,7 +142,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
 
     /// <summary>
     /// Registers an asynchronous factory that instantiates typed hook objects (implementing one or more generated
-    /// per-point hook interfaces such as <see cref="Draft.IPreToolCallHook" />) for bindings of
+    /// per-point hook interfaces such as <see cref="IPreToolCallHook" />) for bindings of
     /// <paramref name="kind" /> (used by <see cref="HookEmitter.FromDeclarationAsync(string, HostRegistry, CancellationToken)" />).
     /// </summary>
     /// <param name="kind">The binding kind identifier referenced by <c>bindings[].kind</c>.</param>
@@ -180,7 +179,7 @@ public sealed class HostRegistry(HostSurface? surface = null)
     /// <param name="resolver">The typed approval resolver implementation.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
-    public HostRegistry AddApprovalResolver(string name, Draft.IApprovalResolver resolver)
+    public HostRegistry AddApprovalResolver(string name, IApprovalResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -200,12 +199,12 @@ public sealed class HostRegistry(HostSurface? surface = null)
 
     /// <summary>Registers a named typed approval resolver delegate referenced by <c>configuration.approval.resolver</c>.</summary>
     /// <param name="name">The resolver name referenced in the declaration.</param>
-    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="Draft.ApprovalRequest" /> to a <see cref="Draft.IApprovalResolution" />.</param>
+    /// <param name="resolver">The asynchronous delegate resolving a typed <see cref="ApprovalRequest" /> to a <see cref="IApprovalResolution" />.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name" /> or <paramref name="resolver" /> is <see langword="null" />.</exception>
     public HostRegistry AddApprovalResolver(
         string name,
-        Func<Draft.ApprovalRequest, CancellationToken, Task<Draft.IApprovalResolution>> resolver)
+        Func<ApprovalRequest, CancellationToken, Task<IApprovalResolution>> resolver)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -232,10 +231,10 @@ public sealed class HostRegistry(HostSurface? surface = null)
         return this;
     }
 
-    /// <summary>Sets the sink that receives every emitted <see cref="Draft.InterceptionRecord" />.</summary>
+    /// <summary>Sets the sink that receives every emitted <see cref="InterceptionRecord" />.</summary>
     /// <param name="sink">Callback invoked once per emission.</param>
     /// <returns>This registry instance for fluent chaining.</returns>
-    public HostRegistry WithRecordSink(Action<Draft.InterceptionRecord> sink)
+    public HostRegistry WithRecordSink(Action<InterceptionRecord> sink)
     {
         Sink = sink;
         return this;
@@ -274,10 +273,10 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
-    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <returns>The resolved <see cref="HostDeclaration" /> with every specification default filled.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="json" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">The declaration is refused by one of the §7.7.6 validation stages or a registered config validator.</exception>
-    public static Draft.HostDeclaration ValidateDeclaration(string json, HostRegistry registry)
+    public static HostDeclaration ValidateDeclaration(string json, HostRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(registry);
@@ -289,13 +288,13 @@ public sealed partial class HookEmitter
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
-    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <returns>The resolved <see cref="HostDeclaration" /> with every specification default filled.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
     /// The file cannot be read, exceeds 1 MiB, starts with a UTF-8 BOM, or is invalid UTF-8
     /// (<c>declaration_error:unreadable</c>), or the document fails a subsequent §7.7.6 validation stage or config validator.
     /// </exception>
-    public static Draft.HostDeclaration ValidateDeclarationFile(string path, HostRegistry registry)
+    public static HostDeclaration ValidateDeclarationFile(string path, HostRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(registry);
@@ -303,17 +302,17 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Validates and resolves a typed draft <see cref="Draft.HostDeclaration" /> (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a typed draft <see cref="HostDeclaration" /> (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
-    /// <returns>The resolved <see cref="Draft.HostDeclaration" /> with every specification default filled.</returns>
+    /// <returns>The resolved <see cref="HostDeclaration" /> with every specification default filled.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="declaration" /> or <paramref name="registry" /> is <see langword="null" />.</exception>
     /// <exception cref="DeclarationException">
     /// <paramref name="declaration" /> cannot be serialized to valid I-JSON (<c>declaration_error:malformed</c>) or
     /// fails a subsequent §7.7.6 validation stage or config validator.
     /// </exception>
-    public static Draft.HostDeclaration ValidateDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
+    public static HostDeclaration ValidateDeclaration(HostDeclaration declaration, HostRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
@@ -357,7 +356,7 @@ public sealed partial class HookEmitter
         return FromDeclaration(Declarations.ReadDocument(path), registry);
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a typed draft <see cref="Draft.HostDeclaration" /> (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7).</summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -366,8 +365,8 @@ public sealed partial class HookEmitter
     /// <paramref name="declaration" /> cannot be serialized to valid I-JSON (<c>declaration_error:malformed</c>) or
     /// fails a subsequent §7.7.6 validation stage.
     /// </exception>
-    /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(Draft.HostDeclaration, HostRegistry, CancellationToken)" /> instead.</exception>
-    public static HookEmitter FromDeclaration(Draft.HostDeclaration declaration, HostRegistry registry)
+    /// <exception cref="InvalidOperationException">A referenced binding kind is registered with an asynchronous factory; call <see cref="FromDeclarationAsync(HostDeclaration, HostRegistry, CancellationToken)" /> instead.</exception>
+    public static HookEmitter FromDeclaration(HostDeclaration declaration, HostRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
@@ -414,7 +413,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed draft <see cref="Draft.HostDeclaration" /> (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
@@ -427,7 +426,7 @@ public sealed partial class HookEmitter
     /// fails a subsequent §7.7.6 validation stage.
     /// </exception>
     public static Task<HookEmitter> FromDeclarationAsync(
-        Draft.HostDeclaration declaration, HostRegistry registry, CancellationToken cancellationToken = default)
+        HostDeclaration declaration, HostRegistry registry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(declaration);
         ArgumentNullException.ThrowIfNull(registry);
@@ -438,11 +437,11 @@ public sealed partial class HookEmitter
     /// Returns a new copy of the resolved typed declaration (every default filled), or <see langword="null" />
     /// when built programmatically.
     /// </summary>
-    /// <returns>A fresh, caller-owned <see cref="Draft.HostDeclaration" /> on each call.</returns>
-    public Draft.HostDeclaration? GetDeclaration() =>
+    /// <returns>A fresh, caller-owned <see cref="HostDeclaration" /> on each call.</returns>
+    public HostDeclaration? GetDeclaration() =>
         _resolvedDeclarationJson is null
             ? null
-            : JsonSerializer.Deserialize<Draft.HostDeclaration>(_resolvedDeclarationJson, HookSerializer.Options);
+            : JsonSerializer.Deserialize<HostDeclaration>(_resolvedDeclarationJson, HookSerializer.Options);
 
     /// <summary>The resolved wire JSON declaration (every default filled), for exact JCS equivalence checks.</summary>
     internal JsonObject? ResolvedDeclaration { get; private init; }
@@ -452,19 +451,19 @@ public sealed partial class HookEmitter
 internal static class Declarations
 {
     internal const int MaxDocumentBytes = 1 << 20;
-    private static readonly Draft.InterceptionPoint[] Floor =
-        [Draft.InterceptionPoint.AgentStartup, Draft.InterceptionPoint.Input, Draft.InterceptionPoint.Output, Draft.InterceptionPoint.AgentShutdown];
+    private static readonly InterceptionPoint[] Floor =
+        [InterceptionPoint.AgentStartup, InterceptionPoint.Input, InterceptionPoint.Output, InterceptionPoint.AgentShutdown];
     private static readonly string[] Knobs = ["on_approval", "on_transform_conflict", "on_disagreement"];
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private sealed record Prepared(
         HookEmitterBuilder Builder,
-        HashSet<Draft.InterceptionPoint> Points,
+        HashSet<InterceptionPoint> Points,
         List<JsonObject> Bindings,
         TimeSpan InterceptorTimeout,
         JsonObject ResolvedJson);
 
-    internal static string SerializeDeclaration(Draft.HostDeclaration declaration)
+    internal static string SerializeDeclaration(HostDeclaration declaration)
     {
         try { return HookSerializer.Serialize(declaration).ToJsonString(); }
         catch (JsonException)
@@ -511,7 +510,7 @@ internal static class Declarations
         }
     }
 
-    internal static Draft.HostDeclaration Validate(string text, HostRegistry registry)
+    internal static HostDeclaration Validate(string text, HostRegistry registry)
     {
         var prepared = Prepare(text, registry);
         for (var i = 0; i < prepared.Bindings.Count; i++)
@@ -520,7 +519,7 @@ internal static class Declarations
             var registration = registry.Kinds[Str(binding["kind"])!];
             ValidateConfig(i, binding, registration);
         }
-        return HookSerializer.Deserialize<Draft.HostDeclaration>(prepared.ResolvedJson);
+        return HookSerializer.Deserialize<HostDeclaration>(prepared.ResolvedJson);
     }
 
     internal static HookEmitterBuilder Load(string text, HostRegistry registry)
@@ -671,22 +670,22 @@ internal static class Declarations
     };
 
     private static void BindInterceptor(
-        JsonObject binding, BindingDefinition definition, HashSet<Draft.InterceptionPoint> surfacePoints,
+        JsonObject binding, BindingDefinition definition, HashSet<InterceptionPoint> surfacePoints,
         TimeSpan interceptorTimeout, HookEmitterBuilder builder, IHookInterceptor interceptor)
     {
-        var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
+        var at = Set<InterceptionPoint>(binding["at"], InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
         builder.Use(interceptor, CreateBindingOptions(binding, definition, interceptorTimeout), [.. Points.All.Where(at.Contains)]);
     }
 
     private static void BindTypedHook(
-        int index, JsonObject binding, BindingDefinition definition, HashSet<Draft.InterceptionPoint> surfacePoints,
+        int index, JsonObject binding, BindingDefinition definition, HashSet<InterceptionPoint> surfacePoints,
         TimeSpan interceptorTimeout, HookEmitterBuilder builder, object hook)
     {
         var implemented = HookEmitterBuilder.ImplementedPoints(hook);
         if (implemented.Count == 0)
             throw RejectBinding(index, $"the {definition.Kind} hook implements no per-point hook interface");
         var implementedSet = implemented.ToHashSet();
-        var targetPoints = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
+        var targetPoints = Set<InterceptionPoint>(binding["at"], InterceptionPointExtensions.TryParseWire) ?? surfacePoints;
         var boundPoints = Points.All.Where(targetPoints.Contains).ToArray();
         foreach (var requiredPoint in boundPoints)
         {
@@ -703,23 +702,23 @@ internal static class Declarations
         if (Str(doc["spec"]) != HookEmitter.SpecVersion) f.Bad("/spec", $"must be \"{HookEmitter.SpecVersion}\"");
         f.Refuse("spec_unsupported");
 
-        foreach (var (pointer, message) in Schemas.Errors(doc, nameof(Draft.HostDeclaration))) f.Bad(pointer, message);
+        foreach (var (pointer, message) in Schemas.Errors(doc, nameof(HostDeclaration))) f.Bad(pointer, message);
         CheckIntegerTokens(text, f);
         if (!JsonCanonicalizer.InIntegerDomain(text)) f.Bad("", "an integer lies outside ±(2^53−1) (see spec §7.7.6)");
         f.Refuse("invalid_field");
 
         var host = registry.Surface;
         var surface = doc["surface"] as JsonObject;
-        var points = Set<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire) ?? host.InterceptionPoints.ToHashSet();
-        var caps = Set<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
+        var points = Set<InterceptionPoint>(surface?["interception_points"], InterceptionPointExtensions.TryParseWire) ?? host.InterceptionPoints.ToHashSet();
+        var caps = Set<SurfaceCapability>(surface?["capabilities"], SurfaceCapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
         var buffered = surface?["buffered_output"] is not JsonValue b || b.GetValue<bool>();
         var profiles = surface?["profiles"] as JsonObject;
         var cfg = doc["configuration"] as JsonObject;
         var composition = cfg?["composition"] as JsonObject;
         var profileRaw = Str(composition?["profile"]);
-        var profile = WireEnum.Parse<Draft.CompositionProfile>(profileRaw, Draft.CompositionProfileExtensions.TryParseWire);
-        var profileWire = (profile ?? Draft.CompositionProfile.SequentialFirstDeny).ToWire();
-        var knob = Knob(profile ?? Draft.CompositionProfile.SequentialFirstDeny);
+        var profile = WireEnum.Parse<CompositionProfile>(profileRaw, CompositionProfileExtensions.TryParseWire);
+        var profileWire = (profile ?? CompositionProfile.SequentialFirstDeny).ToWire();
+        var knob = Knob(profile ?? CompositionProfile.SequentialFirstDeny);
         // §4.5: an unknown profile is refused at step 6; step 5 still runs every check that does not depend on it.
         var profileKnown = profileRaw is null || profile is not null;
         CheckConsistency(doc, points, caps, buffered, profiles, composition, profileKnown ? profileWire : null, knob, f);
@@ -728,11 +727,11 @@ internal static class Declarations
         // §4.5: a value this version does not define, where the host cannot honour it.
         if (profile is null && profileRaw is not null)
             f.Bad("/configuration/composition/profile", "the composition profile is not defined by this version (see spec §4.5)");
-        UnknownValues<Draft.InterceptionPoint>(surface?["interception_points"], Draft.InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
-        UnknownValues<Draft.Capability>(surface?["capabilities"], Draft.CapabilityExtensions.TryParseWire, "/surface/capabilities", f);
+        UnknownValues<InterceptionPoint>(surface?["interception_points"], InterceptionPointExtensions.TryParseWire, "/surface/interception_points", f);
+        UnknownValues<SurfaceCapability>(surface?["capabilities"], SurfaceCapabilityExtensions.TryParseWire, "/surface/capabilities", f);
         // §7.7.6 step 6: a support-list value the host's code does not define cannot be honoured and has no fallback.
         foreach (var (key, support) in profiles ?? [])
-            if (WireEnum.Parse<Draft.CompositionProfile>(key, Draft.CompositionProfileExtensions.TryParseWire) is not null && support is JsonObject lists)
+            if (WireEnum.Parse<CompositionProfile>(key, CompositionProfileExtensions.TryParseWire) is not null && support is JsonObject lists)
                 foreach (var listKnob in (string[])["on_approval", "on_disagreement", "on_transform_conflict"])
                     if (lists[listKnob] is JsonArray values)
                         for (var i = 0; i < values.Count; i++)
@@ -742,24 +741,24 @@ internal static class Declarations
         if (knob == "on_approval" && UnknownOnApproval(composition) is not null)
             f.Bad("/configuration/composition/on_approval", "the on_approval value is not defined by this version and has no fallback (see spec §4.5)");
         var postureRaw = Str(cfg?["posture"]?["tool_seam_host_error"]);
-        if (postureRaw is not null && WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire) is null)
+        if (postureRaw is not null && WireEnum.Parse<ToolSeamHostError>(postureRaw, ToolSeamHostErrorExtensions.TryParseWire) is null)
             f.Bad("/configuration/posture/tool_seam_host_error", "the posture value is not defined by this version (see spec §4.5)");
         var declared = (JsonArray)doc["bindings"]!;
         for (var i = 0; i < declared.Count; i++)
-            UnknownValues<Draft.InterceptionPoint>(declared[i]!["at"], Draft.InterceptionPointExtensions.TryParseWire, $"/bindings/{i}/at", f);
+            UnknownValues<InterceptionPoint>(declared[i]!["at"], InterceptionPointExtensions.TryParseWire, $"/bindings/{i}/at", f);
 
         foreach (var point in points.Where(p => !host.InterceptionPoints.Contains(p)).Select(Points.Wire))
             f.Bad("/surface/interception_points", $"the host does not emit {point}");
         foreach (var cap in caps.Where(c => !host.Capabilities.Contains(c)).Select(c => c.ToWire()))
             f.Bad("/surface/capabilities", $"the host does not have capability {cap}");
-        if (!buffered && !host.Capabilities.Contains(Draft.Capability.Streaming))
+        if (!buffered && !host.Capabilities.Contains(SurfaceCapability.Streaming))
             f.Bad("/surface/buffered_output", "the host buffers caller-bound output and cannot declare false");
-        var postureKnown = WireEnum.Parse<Draft.ToolSeamHostError>(postureRaw, Draft.ToolSeamHostErrorExtensions.TryParseWire);
-        var posture = postureKnown ?? Draft.ToolSeamHostError.Continue;
+        var postureKnown = WireEnum.Parse<ToolSeamHostError>(postureRaw, ToolSeamHostErrorExtensions.TryParseWire);
+        var posture = postureKnown ?? ToolSeamHostError.Continue;
         if ((postureRaw is null || postureKnown is not null) && posture != host.ToolSeamPosture)
             f.Bad("/configuration/posture/tool_seam_host_error", $"the host implements {host.ToolSeamPosture.ToWire()}");
         // §4.5: an absent or unknown on_error is deny.
-        var defaultOnError = WireEnum.Parse<Draft.OnError>(Str(cfg?["failure"]?["on_error"]), Draft.OnErrorExtensions.TryParseWire) ?? Draft.OnError.Deny;
+        var defaultOnError = WireEnum.Parse<OnError>(Str(cfg?["failure"]?["on_error"]), OnErrorExtensions.TryParseWire) ?? OnError.Deny;
         if (registry.Notifier is null)
         {
             var declaredBindings = (JsonArray)doc["bindings"]!;
@@ -768,7 +767,7 @@ internal static class Declarations
             {
                 var binding = (JsonObject)declaredBindings[i]!;
                 var explicitOnError = BindingOnError(binding);
-                if ((explicitOnError ?? defaultOnError) != Draft.OnError.Continue) continue;
+                if ((explicitOnError ?? defaultOnError) != OnError.Continue) continue;
                 if (explicitOnError is not null)
                     f.Bad($"/bindings/{i}/on_error", "on_error: continue requires a control failure notifier (see spec §6.3.1)");
                 else if (!reportedDefault)
@@ -781,15 +780,15 @@ internal static class Declarations
         f.Refuse("surface_unsupported");
 
         var builder = new HookEmitterBuilder()
-            .WithMode(WireEnum.Parse<Draft.Mode>(Str(cfg?["mode"]), Draft.ModeExtensions.TryParseWire) ?? Draft.Mode.Enforce)
+            .WithMode(WireEnum.Parse<EnforcementMode>(Str(cfg?["mode"]), EnforcementModeExtensions.TryParseWire) ?? EnforcementMode.Enforce)
             .WithToolSeamPosture(posture)
             .WithDefaultOnError(defaultOnError);
         var knobValue = knob is null ? null : Str(composition?[knob]);
         builder.WithComposition(
-            profile ?? Draft.CompositionProfile.SequentialFirstDeny,
-            WireEnum.Parse<Draft.OnApproval>(knob == "on_approval" ? knobValue : null, Draft.OnApprovalExtensions.TryParseWire) ?? Draft.OnApproval.Stop,
-            WireEnum.Parse<Draft.ConflictResolution>(knob == "on_transform_conflict" ? knobValue : null, Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny,
-            WireEnum.Parse<Draft.ConflictResolution>(knob == "on_disagreement" ? knobValue : null, Draft.ConflictResolutionExtensions.TryParseWire) ?? Draft.ConflictResolution.Deny);
+            profile ?? CompositionProfile.SequentialFirstDeny,
+            WireEnum.Parse<OnApproval>(knob == "on_approval" ? knobValue : null, OnApprovalExtensions.TryParseWire) ?? OnApproval.Stop,
+            WireEnum.Parse<ConflictResolution>(knob == "on_transform_conflict" ? knobValue : null, ConflictResolutionExtensions.TryParseWire) ?? ConflictResolution.Deny,
+            WireEnum.Parse<ConflictResolution>(knob == "on_disagreement" ? knobValue : null, ConflictResolutionExtensions.TryParseWire) ?? ConflictResolution.Deny);
         var interceptorTimeout = Timeout(cfg?["timeouts"] as JsonObject, "interceptor_ms", TimeSpan.FromMilliseconds(5000));
         builder.WithTimeouts(interceptorTimeout, Timeout(cfg?["timeouts"] as JsonObject, "approval_resolver_ms", interceptorTimeout));
 
@@ -837,18 +836,18 @@ internal static class Declarations
     }
 
     private static void CheckConsistency(
-        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered, JsonObject? profiles,
+        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered, JsonObject? profiles,
         JsonObject? composition, string? profile, string? knob, Findings f)
     {
         foreach (var point in Floor.Where(p => !points.Contains(p)))
             f.Bad("/surface/interception_points", $"the §3.2 floor requires {Points.Wire(point)}");
-        var model = Pair(points, Draft.InterceptionPoint.PreModelCall, Draft.InterceptionPoint.PostModelCall, "model", f);
-        var tool = Pair(points, Draft.InterceptionPoint.PreToolCall, Draft.InterceptionPoint.PostToolCall, "tool", f);
-        if (caps.Contains(Draft.Capability.ModelCalls) != model)
+        var model = Pair(points, InterceptionPoint.PreModelCall, InterceptionPoint.PostModelCall, "model", f);
+        var tool = Pair(points, InterceptionPoint.PreToolCall, InterceptionPoint.PostToolCall, "tool", f);
+        if (caps.Contains(SurfaceCapability.ModelCalls) != model)
             f.Bad("/surface/capabilities", "model_calls is listed iff both model points are listed (see spec §3.2)");
-        if (caps.Contains(Draft.Capability.ToolCalls) != tool)
+        if (caps.Contains(SurfaceCapability.ToolCalls) != tool)
             f.Bad("/surface/capabilities", "tool_calls is listed iff both tool points are listed (see spec §3.2)");
-        if (caps.Contains(Draft.Capability.IncrementalOutput))
+        if (caps.Contains(SurfaceCapability.IncrementalOutput))
         {
             if (buffered) f.Bad("/surface/capabilities", "incremental_output requires buffered_output: false (see spec §12.1)");
             if (!model) f.Bad("/surface/capabilities", "incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
@@ -864,12 +863,12 @@ internal static class Declarations
             else if (knob is not null && !(knob == "on_approval" && UnknownOnApproval(composition) is not null))
             {
                 // §7.2: an omitted knob takes its default, and an omitted support list admits only that default.
-                var fallback = knob == "on_approval" ? Draft.OnApproval.Stop.ToWire() : Draft.ConflictResolution.Deny.ToWire();
+                var fallback = knob == "on_approval" ? OnApproval.Stop.ToWire() : ConflictResolution.Deny.ToWire();
                 // §4.5: an unknown on_approval is refused at step 6; other unknown knob values take the fail-safe default.
                 var raw = Str(composition?[knob]);
                 var known = knob == "on_approval"
-                    ? WireEnum.Parse<Draft.OnApproval>(raw, Draft.OnApprovalExtensions.TryParseWire)?.ToWire()
-                    : WireEnum.Parse<Draft.ConflictResolution>(raw, Draft.ConflictResolutionExtensions.TryParseWire)?.ToWire();
+                    ? WireEnum.Parse<OnApproval>(raw, OnApprovalExtensions.TryParseWire)?.ToWire()
+                    : WireEnum.Parse<ConflictResolution>(raw, ConflictResolutionExtensions.TryParseWire)?.ToWire();
                 var value = known ?? fallback;
                 var allowed = support[knob] is JsonArray list ? list.Select(Str) : [fallback];
                 if (!allowed.Contains(value, StringComparer.Ordinal))
@@ -881,11 +880,11 @@ internal static class Declarations
         for (var i = 0; i < bindings.Count; i++)
         {
             if (!ids.Add(Str(bindings[i]!["id"])!)) f.Bad($"/bindings/{i}/id", "binding ids are unique");
-            foreach (var point in Set<Draft.InterceptionPoint>(bindings[i]!["at"], Draft.InterceptionPointExtensions.TryParseWire)?.Where(p => !points.Contains(p)) ?? [])
+            foreach (var point in Set<InterceptionPoint>(bindings[i]!["at"], InterceptionPointExtensions.TryParseWire)?.Where(p => !points.Contains(p)) ?? [])
                 f.Bad($"/bindings/{i}/at", $"{Points.Wire(point)} is not in surface.interception_points");
         }
 
-        static bool Pair(HashSet<Draft.InterceptionPoint> points, Draft.InterceptionPoint pre, Draft.InterceptionPoint post, string noun, Findings f)
+        static bool Pair(HashSet<InterceptionPoint> points, InterceptionPoint pre, InterceptionPoint post, string noun, Findings f)
         {
             if (points.Contains(pre) != points.Contains(post))
                 f.Bad("/surface/interception_points", $"the {noun} points are omitted together or not at all (see spec §3.2)");
@@ -895,21 +894,21 @@ internal static class Declarations
 
     /// <summary>A present <c>on_approval</c> value this version does not define (§4.5), or <see langword="null" />.</summary>
     private static string? UnknownOnApproval(JsonObject? composition) =>
-        Str(composition?["on_approval"]) is { } raw && WireEnum.Parse<Draft.OnApproval>(raw, Draft.OnApprovalExtensions.TryParseWire) is null
+        Str(composition?["on_approval"]) is { } raw && WireEnum.Parse<OnApproval>(raw, OnApprovalExtensions.TryParseWire) is null
             ? raw
             : null;
 
     /// <summary>Whether <paramref name="value"/> is a value this version defines for <paramref name="knob"/> (§7.2).</summary>
     private static bool IsDefinedKnobValue(string knob, string value) => knob == "on_approval"
-        ? WireEnum.Parse<Draft.OnApproval>(value, Draft.OnApprovalExtensions.TryParseWire) is not null
-        : WireEnum.Parse<Draft.ConflictResolution>(value, Draft.ConflictResolutionExtensions.TryParseWire) is not null;
+        ? WireEnum.Parse<OnApproval>(value, OnApprovalExtensions.TryParseWire) is not null
+        : WireEnum.Parse<ConflictResolution>(value, ConflictResolutionExtensions.TryParseWire) is not null;
 
     /// <summary>The knob a profile consults (§7.4–§7.5); <c>sequential/run_all</c> has none.</summary>
-    private static string? Knob(Draft.CompositionProfile profile) => profile switch
+    private static string? Knob(CompositionProfile profile) => profile switch
     {
-        Draft.CompositionProfile.SequentialFirstDeny => "on_approval",
-        Draft.CompositionProfile.ParallelStrictest => "on_transform_conflict",
-        Draft.CompositionProfile.ParallelUnanimous => "on_disagreement",
+        CompositionProfile.SequentialFirstDeny => "on_approval",
+        CompositionProfile.ParallelStrictest => "on_transform_conflict",
+        CompositionProfile.ParallelUnanimous => "on_disagreement",
         _ => null,
     };
 
@@ -956,7 +955,7 @@ internal static class Declarations
             : throw new DeclarationException("declaration_error:invalid_field", [new("", $"{key} must be an integer without a fraction or exponent (see spec §7.7.3)")]);
 
     private static JsonObject Resolved(
-        JsonObject doc, HashSet<Draft.InterceptionPoint> points, HashSet<Draft.Capability> caps, bool buffered,
+        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered,
         HookEmitterBuilder b, List<JsonObject> bindings, TimeSpan interceptorTimeout)
     {
         static JsonNode? Ms(TimeSpan t) => t == System.Threading.Timeout.InfiniteTimeSpan ? null : (long)t.TotalMilliseconds;
@@ -977,7 +976,7 @@ internal static class Declarations
             foreach (var (profileKey, supportNode) in profiles)
             {
                 // §4.5: only the four defined profiles and the knob each consults survive; unknown members are dropped.
-                if (WireEnum.Parse<Draft.CompositionProfile>(profileKey, Draft.CompositionProfileExtensions.TryParseWire) is not { } known)
+                if (WireEnum.Parse<CompositionProfile>(profileKey, CompositionProfileExtensions.TryParseWire) is not { } known)
                     continue;
                 var resolvedSupport = new JsonObject();
                 if (supportNode is JsonObject support && Knob(known) is { } supportKnob && support[supportKnob] is { } valuesNode)
@@ -1025,7 +1024,7 @@ internal static class Declarations
         resolved["surface"] = resolvedSurface;
         resolved["bindings"] = new JsonArray(bindings.Select(binding =>
         {
-            var at = Set<Draft.InterceptionPoint>(binding["at"], Draft.InterceptionPointExtensions.TryParseWire) ?? points;
+            var at = Set<InterceptionPoint>(binding["at"], InterceptionPointExtensions.TryParseWire) ?? points;
             var timeout = binding.ContainsKey("timeout_ms") ? Timeout(binding, "timeout_ms", interceptorTimeout) : interceptorTimeout;
             var onError = BindingOnError(binding) ?? b.DefaultOnError;
             return (JsonNode)new JsonObject
@@ -1043,9 +1042,9 @@ internal static class Declarations
     }
 
     /// <summary>A binding's on_error: null when absent, deny when the value is unknown (§4.5).</summary>
-    private static Draft.OnError? BindingOnError(JsonObject binding) =>
+    private static OnError? BindingOnError(JsonObject binding) =>
         Str(binding["on_error"]) is not { } raw ? null
-        : WireEnum.Parse<Draft.OnError>(raw, Draft.OnErrorExtensions.TryParseWire) ?? Draft.OnError.Deny;
+        : WireEnum.Parse<OnError>(raw, OnErrorExtensions.TryParseWire) ?? OnError.Deny;
 
     /// <summary>Flags array entries this version does not define (§4.5, refused at step 7).</summary>
     private static void UnknownValues<T>(JsonNode? node, WireParser<T> parse, string pointer, Findings f) where T : struct, Enum

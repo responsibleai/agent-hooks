@@ -66,7 +66,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    emitters also generate contracts for released versions is still open
    (#225); the copy's `tspconfig.yaml` is the draft's, unchanged. The cut
    leaves out the draft's `package.json`: a released bundle is not a
-   workspace package and compiles with the repository root's TypeSpec.
+   workspace package and resolves TypeSpec imports from the repository root.
+   Keep packages imported by the copied TypeSpec source in the root
+   `devDependencies`, even when only the JSON Schema emitter runs.
 
 3. In `spec/draft/AGENT-HOOKS-DRAFT.md`, point the banner at the new
    version: `The latest released version is [X.Y](../X.Y/AGENT-HOOKS-X.Y.md).`
@@ -267,8 +269,8 @@ on tags, including dry runs; manual branch dry runs do not require a tag.
   channel tag from its label: `alpha` for `-alpha.N`, `beta` for
   `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
   versions carry only `latest`.
-- NuGet `ResponsibleAI.AgentHooks`, managed-only. It bundles the generated
-  `AgentHooks.Contracts` assembly, so there is no separate contracts package.
+- NuGet `ResponsibleAI.AgentHooks`, managed-only. The generated
+  contracts are compiled into the same assembly; there is no separate contracts package.
 - Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
   would see it. See the next section.
 

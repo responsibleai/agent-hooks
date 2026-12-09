@@ -3,12 +3,9 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentHooks.Contracts;
-using AgentHooks.Contracts.Draft;
-using Draft = AgentHooks.Contracts.Draft;
 using Xunit;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 [Trait("Category", "draft")]
 public sealed class GeneratedContractTests
@@ -24,9 +21,9 @@ public sealed class GeneratedContractTests
             var type = group switch
             {
                 "Verdict" => VerdictType(path),
-                "AgentContext" => typeof(Draft.IAgentContext),
-                "ApprovalResolution" => typeof(Draft.IApprovalResolution),
-                _ => typeof(Draft.IAgentContext).Assembly.GetType($"AgentHooks.Contracts.Draft.{group}", throwOnError: true)!,
+                "AgentContext" => typeof(IAgentContext),
+                "ApprovalResolution" => typeof(IApprovalResolution),
+                _ => typeof(IAgentContext).Assembly.GetType($"ResponsibleAI.AgentHooks.{group}", throwOnError: true)!,
             };
             yield return [Path.GetRelativePath(ExamplesDirectory(), path), type];
         }
@@ -35,15 +32,15 @@ public sealed class GeneratedContractTests
     private static Type VerdictType(string path)
     {
         var json = JsonNode.Parse(File.ReadAllText(path))!;
-        if (json["decision"]!.GetValue<string>() != "transform") return typeof(Draft.INonTransformVerdict);
+        if (json["decision"]!.GetValue<string>() != "transform") return typeof(INonTransformVerdict);
         return json["transform"]!.AsObject().Single().Key switch
         {
-            "input" => typeof(Draft.TransformVerdictInputHookTransform),
-            "messages" => typeof(Draft.TransformVerdictPreModelHookTransform),
-            "response" => typeof(Draft.TransformVerdictPostModelHookTransform),
-            "args" => typeof(Draft.TransformVerdictPreToolHookTransform),
-            "value" => typeof(Draft.TransformVerdictPostToolHookTransform),
-            "output" => typeof(Draft.TransformVerdictOutputHookTransform),
+            "input" => typeof(TransformVerdictInputHookTransform),
+            "messages" => typeof(TransformVerdictPreModelHookTransform),
+            "response" => typeof(TransformVerdictPostModelHookTransform),
+            "args" => typeof(TransformVerdictPreToolHookTransform),
+            "value" => typeof(TransformVerdictPostToolHookTransform),
+            "output" => typeof(TransformVerdictOutputHookTransform),
             var key => throw new InvalidOperationException($"Unexpected transform example: {key}"),
         };
     }
@@ -62,7 +59,7 @@ public sealed class GeneratedContractTests
     [Fact]
     public void OptionalValuesPreserveOmissionNullFalseAndZero()
     {
-        var timeouts = JsonSerializer.Deserialize<Draft.TimeoutsConfig>("""{"interceptor_ms":null}""")!;
+        var timeouts = JsonSerializer.Deserialize<TimeoutsConfig>("""{"interceptor_ms":null}""")!;
         Assert.True(timeouts.InterceptorMs.IsDefined);
         Assert.Null(timeouts.InterceptorMs.Value);
         Assert.False(timeouts.ApprovalResolverMs.IsDefined);
@@ -72,8 +69,8 @@ public sealed class GeneratedContractTests
         timeouts.InterceptorMs = 5000;
         Assert.Equal("""{"interceptor_ms":5000}""", JsonSerializer.Serialize(timeouts));
         Assert.Equal("""{"prompt_tokens":0}""",
-            JsonSerializer.Serialize(JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0}""")));
-        var usage = JsonSerializer.Deserialize<Draft.Usage>("{}")!;
+            JsonSerializer.Serialize(JsonSerializer.Deserialize<TokenUsage>("""{"prompt_tokens":0}""")));
+        var usage = JsonSerializer.Deserialize<TokenUsage>("{}")!;
         Assert.Null(usage.PromptTokens);
         Assert.Equal("{}", JsonSerializer.Serialize(usage));
     }
@@ -84,7 +81,7 @@ public sealed class GeneratedContractTests
     [InlineData("""{"id":"one","kind":"example.kind","config":{"enabled":false}}""", true)]
     public void BindingConfigPreservesPresenceAndArbitraryJson(string json, bool defined)
     {
-        var binding = JsonSerializer.Deserialize<Draft.Binding>(json)!;
+        var binding = JsonSerializer.Deserialize<InterceptorBinding>(json)!;
         Assert.Equal(defined, binding.Config.IsDefined);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(JsonSerializer.Serialize(binding))));
     }
@@ -95,7 +92,7 @@ public sealed class GeneratedContractTests
     [InlineData("""{"resolver":"human"}""", true, "human")]
     public void OptionalStringsPreserveOmissionNullAndValue(string json, bool defined, string? value)
     {
-        var approval = JsonSerializer.Deserialize<Draft.ApprovalConfig>(json)!;
+        var approval = JsonSerializer.Deserialize<ApprovalConfig>(json)!;
         Assert.Equal(defined, approval.Resolver.IsDefined);
         if (defined) Assert.Equal(value, approval.Resolver.Value);
         Assert.Equal(json, JsonSerializer.Serialize(approval));
@@ -120,54 +117,54 @@ public sealed class GeneratedContractTests
     [Fact]
     public void BufferedSurfacePreservesOmissionAndEnforcesItsLiteralDiscriminator()
     {
-        Assert.Equal("{}", JsonSerializer.Serialize<Draft.ISurface>(new Draft.BufferedSurface()));
+        Assert.Equal("{}", JsonSerializer.Serialize<IHostSurface>(new BufferedSurface()));
         Assert.Equal("""{"buffered_output":false,"exposure_bound":"one token"}""",
-            JsonSerializer.Serialize<Draft.ISurface>(new Draft.UnbufferedSurface { ExposureBound = "one token" }));
+            JsonSerializer.Serialize<IHostSurface>(new UnbufferedSurface { ExposureBound = "one token" }));
         Assert.Equal("""{"buffered_output":true}""",
-            JsonSerializer.Serialize<Draft.ISurface>(new Draft.BufferedSurface { BufferedOutput = true }));
-        Assert.Throws<JsonException>(() => _ = new Draft.BufferedSurface { BufferedOutput = false });
+            JsonSerializer.Serialize<IHostSurface>(new BufferedSurface { BufferedOutput = true }));
+        Assert.Throws<JsonException>(() => _ = new BufferedSurface { BufferedOutput = false });
         Assert.Throws<JsonException>(() =>
-            JsonSerializer.Deserialize<Draft.BufferedSurface>("""{"buffered_output":false}"""));
+            JsonSerializer.Deserialize<BufferedSurface>("""{"buffered_output":false}"""));
         Assert.Throws<JsonException>(() =>
-            JsonSerializer.Deserialize<Draft.ISurface>("""{"buffered_output":"true"}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.ISurface>(
+            JsonSerializer.Deserialize<IHostSurface>("""{"buffered_output":"true"}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IHostSurface>(
             """{"buffered_output":"false","exposure_bound":"one token"}"""));
     }
 
     [Fact]
     public void HookResponsesExposeTheirTypedTransformAndRejectUnsupportedDecisions()
     {
-        var response = JsonSerializer.Deserialize<Draft.InputHookResponse>(
+        var response = JsonSerializer.Deserialize<InputHookResponse>(
             """{"verdict":{"decision":"transform","transform":{"input":{"role":"user","content":["redacted"]}}}}""")!;
-        var transform = Assert.IsType<Draft.TransformVerdictInputHookTransform>(response.Verdict);
-        Assert.Equal(Draft.InputRole.User, transform.Transform.Input.Role);
+        var transform = Assert.IsType<TransformVerdictInputHookTransform>(response.Verdict);
+        Assert.Equal(AgentInputRole.User, transform.Transform.Input.Role);
         Assert.Equal("redacted", transform.Transform.Input.Content[0].GetString());
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.AgentStartupHookResponse>(
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentStartupHookResponse>(
             """{"verdict":{"decision":"transform","transform":{}}}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.InputHookResponse>(
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputHookResponse>(
             """{"verdict":{"decision":"warn"}}"""));
         // A member the decision does not define is an unknown member (§4.5): ignored, never applied.
-        Assert.IsType<Draft.AllowVerdict>(JsonSerializer.Deserialize<Draft.InputHookResponse>(
+        Assert.IsType<AllowVerdict>(JsonSerializer.Deserialize<InputHookResponse>(
             """{"verdict":{"decision":"allow","transform":{}}}""")!.Verdict);
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.InputHookResponse>("{}"));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<InputHookResponse>("{}"));
     }
 
     [Theory]
-    [InlineData(typeof(Draft.IAgentStartupHook), nameof(Draft.IAgentStartupHook.OnAgentStartupAsync), typeof(Draft.AgentStartupRequest), typeof(Draft.AgentStartupHookResponse))]
-    [InlineData(typeof(Draft.IInputHook), nameof(Draft.IInputHook.OnInputAsync), typeof(Draft.InputRequest), typeof(Draft.InputHookResponse))]
-    [InlineData(typeof(Draft.IPreModelCallHook), nameof(Draft.IPreModelCallHook.OnPreModelCallAsync), typeof(Draft.PreModelCallRequest), typeof(Draft.PreModelHookResponse))]
-    [InlineData(typeof(Draft.IPostModelCallHook), nameof(Draft.IPostModelCallHook.OnPostModelCallAsync), typeof(Draft.PostModelCallRequest), typeof(Draft.PostModelHookResponse))]
-    [InlineData(typeof(Draft.IPreToolCallHook), nameof(Draft.IPreToolCallHook.OnPreToolCallAsync), typeof(Draft.PreToolCallRequest), typeof(Draft.PreToolHookResponse))]
-    [InlineData(typeof(Draft.IPostToolCallHook), nameof(Draft.IPostToolCallHook.OnPostToolCallAsync), typeof(Draft.PostToolCallRequest), typeof(Draft.PostToolHookResponse))]
-    [InlineData(typeof(Draft.IOutputHook), nameof(Draft.IOutputHook.OnOutputAsync), typeof(Draft.OutputRequest), typeof(Draft.OutputHookResponse))]
-    [InlineData(typeof(Draft.IAgentShutdownHook), nameof(Draft.IAgentShutdownHook.OnAgentShutdownAsync), typeof(Draft.AgentShutdownRequest), typeof(Draft.AgentShutdownHookResponse))]
-    [InlineData(typeof(Draft.IApprovalResolver), nameof(Draft.IApprovalResolver.ResolveAsync), typeof(Draft.ApprovalRequest), typeof(Draft.IApprovalResolution))]
+    [InlineData(typeof(IAgentStartupHook), nameof(IAgentStartupHook.OnAgentStartupAsync), typeof(AgentStartupRequest), typeof(AgentStartupHookResponse))]
+    [InlineData(typeof(IInputHook), nameof(IInputHook.OnInputAsync), typeof(AgentInputRequest), typeof(InputHookResponse))]
+    [InlineData(typeof(IPreModelCallHook), nameof(IPreModelCallHook.OnPreModelCallAsync), typeof(PreModelCallRequest), typeof(PreModelHookResponse))]
+    [InlineData(typeof(IPostModelCallHook), nameof(IPostModelCallHook.OnPostModelCallAsync), typeof(PostModelCallRequest), typeof(PostModelHookResponse))]
+    [InlineData(typeof(IPreToolCallHook), nameof(IPreToolCallHook.OnPreToolCallAsync), typeof(PreToolCallRequest), typeof(PreToolHookResponse))]
+    [InlineData(typeof(IPostToolCallHook), nameof(IPostToolCallHook.OnPostToolCallAsync), typeof(PostToolCallRequest), typeof(PostToolHookResponse))]
+    [InlineData(typeof(IOutputHook), nameof(IOutputHook.OnOutputAsync), typeof(AgentOutputRequest), typeof(OutputHookResponse))]
+    [InlineData(typeof(IAgentShutdownHook), nameof(IAgentShutdownHook.OnAgentShutdownAsync), typeof(AgentShutdownRequest), typeof(AgentShutdownHookResponse))]
+    [InlineData(typeof(IApprovalResolver), nameof(IApprovalResolver.ResolveAsync), typeof(ApprovalRequest), typeof(IApprovalResolution))]
     public void HookMethodsExposeTypedRequestsAndResponses(Type contract, string name, Type request, Type response)
     {
         var method = contract.GetMethod(name);
         Assert.NotNull(method);
-        if (contract != typeof(Draft.IApprovalResolver))
-            Assert.True(contract.IsAssignableFrom(typeof(Draft.IInterceptor)));
+        if (contract != typeof(IApprovalResolver))
+            Assert.True(contract.IsAssignableFrom(typeof(IInterceptor)));
         Assert.Equal(typeof(Task<>).MakeGenericType(response), method.ReturnType);
         var parameters = method.GetParameters();
         Assert.Equal(2, parameters.Length);
@@ -182,10 +179,10 @@ public sealed class GeneratedContractTests
         // §4.5/§5.1.2.4: an interceptor SDK MUST preserve unknown members when it re-serializes a replacement.
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "AgentContext/input.json")))!;
         json["input"]!["future_member"] = new JsonObject { ["nested"] = new JsonObject { ["flag"] = true }, ["n"] = 3 };
-        var request = JsonSerializer.Deserialize<Draft.InputRequest>(json.ToJsonString())!;
+        var request = JsonSerializer.Deserialize<AgentInputRequest>(json.ToJsonString())!;
         request.Input.Content = JsonSerializer.SerializeToElement("rewritten");
 
-        var replacement = JsonNode.Parse(JsonSerializer.Serialize(new Draft.InputHookTransform { Input = request.Input }))!;
+        var replacement = JsonNode.Parse(JsonSerializer.Serialize(new InputHookTransform { Input = request.Input }))!;
         Assert.Equal("rewritten", (string?)replacement["input"]!["content"]);
         Assert.True(JsonNode.DeepEquals(json["input"]!["future_member"], replacement["input"]!["future_member"]));
     }
@@ -197,51 +194,51 @@ public sealed class GeneratedContractTests
         const string bigInteger = "1844674407370955161600001";
         json["trace"] = new JsonObject { ["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) } };
         json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(bigInteger), ["empty"] = null };
-        var context = Assert.IsType<Draft.PreToolCallContext>(
-            JsonSerializer.Deserialize<Draft.IAgentContext>(json.ToJsonString()));
+        var context = Assert.IsType<PreToolCallContext>(
+            JsonSerializer.Deserialize<IAgentContext>(json.ToJsonString()));
         Assert.NotNull(context.Trace);
         Assert.Equal(bigInteger, context.Trace.AdditionalProperties["extra"].GetProperty("nested").GetRawText());
         Assert.IsType<JsonObject>(context.ToolCall.Args);
         Assert.Equal(bigInteger, context.ToolCall.Args["n"]!.ToJsonString());
         Assert.True(context.ToolCall.Args.ContainsKey("empty"));
         Assert.Null(context.ToolCall.Args["empty"]);
-        Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.IAgentContext>(context))));
-        var maxUsage = JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":9223372036854775807}""")!;
+        Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<IAgentContext>(context))));
+        var maxUsage = JsonSerializer.Deserialize<TokenUsage>("""{"prompt_tokens":9223372036854775807}""")!;
         Assert.Equal(long.MaxValue, maxUsage.PromptTokens);
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":0.5}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.Usage>("""{"prompt_tokens":9223372036854775808}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.PreToolHookTransform>("""{"args":[1,2]}"""));
-        Assert.Null(typeof(Draft.IAgentContext).Assembly.GetType("AgentHooks.Contracts.Draft.JsonObject"));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TokenUsage>("""{"prompt_tokens":0.5}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TokenUsage>("""{"prompt_tokens":9223372036854775808}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PreToolHookTransform>("""{"args":[1,2]}"""));
+        Assert.Null(typeof(IAgentContext).Assembly.GetType("ResponsibleAI.AgentHooks.JsonObject"));
     }
 
     [Fact]
     public void UnionSelectionHonorsOptionalSurfaceDiscriminatorAndLiteralWireValues()
     {
-        Assert.IsType<Draft.BufferedSurface>(JsonSerializer.Deserialize<Draft.ISurface>("{}"));
-        Assert.IsType<Draft.UnbufferedSurface>(JsonSerializer.Deserialize<Draft.ISurface>(
+        Assert.IsType<BufferedSurface>(JsonSerializer.Deserialize<IHostSurface>("{}"));
+        Assert.IsType<UnbufferedSurface>(JsonSerializer.Deserialize<IHostSurface>(
             """{"buffered_output":false,"exposure_bound":"one token"}"""));
         Assert.Throws<JsonException>(() =>
-            JsonSerializer.Deserialize<Draft.ISurface>("""{"buffered_output":false}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.ISurface>("""{"buffered_output":"false"}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.HostDeclaration>(
+            JsonSerializer.Deserialize<IHostSurface>("""{"buffered_output":false}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IHostSurface>("""{"buffered_output":"false"}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HostDeclaration>(
             """{"spec":"agent-hooks/0.1","bindings":[]}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.HostDeclaration>("""{"bindings":[]}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.CompositionConfig>("""{"profile":0}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.CompositionConfig>(
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HostDeclaration>("""{"bindings":[]}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompositionConfig>("""{"profile":0}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompositionConfig>(
             """{"profile":"SequentialFirstDeny"}"""));
     }
 
     [Theory]
-    [InlineData(Draft.InterceptionPoint.AgentStartup, "agent_startup", "AgentStartupRequest", "AgentStartupHookResponse", typeof(Draft.AgentStartupRequest), typeof(Draft.AgentStartupHookResponse), null, null)]
-    [InlineData(Draft.InterceptionPoint.Input, "input", "InputRequest", "InputHookResponse", typeof(Draft.InputRequest), typeof(Draft.InputHookResponse), "input", new[] { "input" })]
-    [InlineData(Draft.InterceptionPoint.PreModelCall, "pre_model_call", "PreModelCallRequest", "PreModelHookResponse", typeof(Draft.PreModelCallRequest), typeof(Draft.PreModelHookResponse), "messages", new[] { "messages" })]
-    [InlineData(Draft.InterceptionPoint.PostModelCall, "post_model_call", "PostModelCallRequest", "PostModelHookResponse", typeof(Draft.PostModelCallRequest), typeof(Draft.PostModelHookResponse), "response", new[] { "response" })]
-    [InlineData(Draft.InterceptionPoint.PreToolCall, "pre_tool_call", "PreToolCallRequest", "PreToolHookResponse", typeof(Draft.PreToolCallRequest), typeof(Draft.PreToolHookResponse), "args", new[] { "tool_call", "args" })]
-    [InlineData(Draft.InterceptionPoint.PostToolCall, "post_tool_call", "PostToolCallRequest", "PostToolHookResponse", typeof(Draft.PostToolCallRequest), typeof(Draft.PostToolHookResponse), "value", new[] { "tool_result", "value" })]
-    [InlineData(Draft.InterceptionPoint.Output, "output", "OutputRequest", "OutputHookResponse", typeof(Draft.OutputRequest), typeof(Draft.OutputHookResponse), "output", new[] { "output" })]
-    [InlineData(Draft.InterceptionPoint.AgentShutdown, "agent_shutdown", "AgentShutdownRequest", "AgentShutdownHookResponse", typeof(Draft.AgentShutdownRequest), typeof(Draft.AgentShutdownHookResponse), null, null)]
+    [InlineData(InterceptionPoint.AgentStartup, "agent_startup", "AgentStartupRequest", "AgentStartupHookResponse", typeof(AgentStartupRequest), typeof(AgentStartupHookResponse), null, null)]
+    [InlineData(InterceptionPoint.Input, "input", "InputRequest", "InputHookResponse", typeof(AgentInputRequest), typeof(InputHookResponse), "input", new[] { "input" })]
+    [InlineData(InterceptionPoint.PreModelCall, "pre_model_call", "PreModelCallRequest", "PreModelHookResponse", typeof(PreModelCallRequest), typeof(PreModelHookResponse), "messages", new[] { "messages" })]
+    [InlineData(InterceptionPoint.PostModelCall, "post_model_call", "PostModelCallRequest", "PostModelHookResponse", typeof(PostModelCallRequest), typeof(PostModelHookResponse), "response", new[] { "response" })]
+    [InlineData(InterceptionPoint.PreToolCall, "pre_tool_call", "PreToolCallRequest", "PreToolHookResponse", typeof(PreToolCallRequest), typeof(PreToolHookResponse), "args", new[] { "tool_call", "args" })]
+    [InlineData(InterceptionPoint.PostToolCall, "post_tool_call", "PostToolCallRequest", "PostToolHookResponse", typeof(PostToolCallRequest), typeof(PostToolHookResponse), "value", new[] { "tool_result", "value" })]
+    [InlineData(InterceptionPoint.Output, "output", "OutputRequest", "OutputHookResponse", typeof(AgentOutputRequest), typeof(OutputHookResponse), "output", new[] { "output" })]
+    [InlineData(InterceptionPoint.AgentShutdown, "agent_shutdown", "AgentShutdownRequest", "AgentShutdownHookResponse", typeof(AgentShutdownRequest), typeof(AgentShutdownHookResponse), null, null)]
     public void InterceptionPointMetadataMatchesWireContracts(
-        Draft.InterceptionPoint point,
+        InterceptionPoint point,
         string wireName,
         string requestSchema,
         string responseSchema,
@@ -250,7 +247,7 @@ public sealed class GeneratedContractTests
         string? transformMember,
         string[]? transformPath)
     {
-        var metadata = Draft.InterceptionPointMetadata.Get(point);
+        var metadata = InterceptionPointMetadata.Get(point);
         Assert.Equal(point, metadata.Point);
         Assert.Equal(wireName, metadata.WireName);
         Assert.Equal(JsonSerializer.Serialize(point), JsonSerializer.Serialize(metadata.WireName));
@@ -270,56 +267,56 @@ public sealed class GeneratedContractTests
             Assert.Equal(transformPath, metadata.TransformTarget.Path);
         }
 
-        Assert.True(Draft.InterceptionPointMetadata.TryGet(point, out var byPoint));
+        Assert.True(InterceptionPointMetadata.TryGet(point, out var byPoint));
         Assert.Same(metadata, byPoint);
-        Assert.True(Draft.InterceptionPointMetadata.TryGetByWireName(wireName, out var byWire));
+        Assert.True(InterceptionPointMetadata.TryGetByWireName(wireName, out var byWire));
         Assert.Same(metadata, byWire);
-        Assert.True(Draft.InterceptionPointMetadata.TryParse(wireName, out var parsed));
+        Assert.True(InterceptionPointMetadata.TryParse(wireName, out var parsed));
         Assert.Equal(point, parsed);
     }
 
     [Fact]
     public void InterceptionPointMetadataCoversAllEnumValuesAndRejectsInvalidLookups()
     {
-        var expected = Enum.GetValues<Draft.InterceptionPoint>();
-        Assert.Equal(expected.Length, Draft.InterceptionPointMetadata.All.Length);
-        Assert.Equal(expected, Draft.InterceptionPointMetadata.All.Select(m => m.Point));
+        var expected = Enum.GetValues<InterceptionPoint>();
+        Assert.Equal(expected.Length, InterceptionPointMetadata.All.Length);
+        Assert.Equal(expected, InterceptionPointMetadata.All.Select(m => m.Point));
 
-        var invalid = (Draft.InterceptionPoint)99;
-        Assert.Throws<ArgumentOutOfRangeException>(() => Draft.InterceptionPointMetadata.Get(invalid));
-        Assert.False(Draft.InterceptionPointMetadata.TryGet(invalid, out var missingByPoint));
+        var invalid = (InterceptionPoint)99;
+        Assert.Throws<ArgumentOutOfRangeException>(() => InterceptionPointMetadata.Get(invalid));
+        Assert.False(InterceptionPointMetadata.TryGet(invalid, out var missingByPoint));
         Assert.Null(missingByPoint);
 
         foreach (var wire in new[] { null, "", "Input", "unknown_point" })
         {
-            Assert.False(Draft.InterceptionPointMetadata.TryGetByWireName(wire, out var missingByWire));
+            Assert.False(InterceptionPointMetadata.TryGetByWireName(wire, out var missingByWire));
             Assert.Null(missingByWire);
-            Assert.False(Draft.InterceptionPointMetadata.TryParse(wire, out _));
+            Assert.False(InterceptionPointMetadata.TryParse(wire, out _));
         }
     }
 
     [Fact]
     public void GeneratedEnumExtensionsRoundTripAndRejectInvalidValues()
     {
-        Assert.Equal("pre_tool_call", Draft.InterceptionPoint.PreToolCall.ToWire());
-        Assert.True(Draft.InterceptionPointExtensions.TryParseWire("pre_tool_call", out var point));
-        Assert.Equal(Draft.InterceptionPoint.PreToolCall, point);
-        Assert.False(Draft.InterceptionPointExtensions.TryParseWire(null, out _));
-        Assert.False(Draft.InterceptionPointExtensions.TryParseWire("PreToolCall", out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ((Draft.InterceptionPoint)99).ToWire());
-        Assert.Throws<JsonException>(() => JsonSerializer.Serialize((Draft.InterceptionPoint)99));
+        Assert.Equal("pre_tool_call", InterceptionPoint.PreToolCall.ToWire());
+        Assert.True(InterceptionPointExtensions.TryParseWire("pre_tool_call", out var point));
+        Assert.Equal(InterceptionPoint.PreToolCall, point);
+        Assert.False(InterceptionPointExtensions.TryParseWire(null, out _));
+        Assert.False(InterceptionPointExtensions.TryParseWire("PreToolCall", out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((InterceptionPoint)99).ToWire());
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize((InterceptionPoint)99));
 
-        Assert.Equal("sequential/first_deny", Draft.CompositionProfile.SequentialFirstDeny.ToWire());
-        Assert.True(Draft.CompositionProfileExtensions.TryParseWire("sequential/first_deny", out var profile));
-        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, profile);
-        Assert.False(Draft.CompositionProfileExtensions.TryParseWire("unknown", out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ((Draft.CompositionProfile)99).ToWire());
+        Assert.Equal("sequential/first_deny", CompositionProfile.SequentialFirstDeny.ToWire());
+        Assert.True(CompositionProfileExtensions.TryParseWire("sequential/first_deny", out var profile));
+        Assert.Equal(CompositionProfile.SequentialFirstDeny, profile);
+        Assert.False(CompositionProfileExtensions.TryParseWire("unknown", out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((CompositionProfile)99).ToWire());
 
-        foreach (var mode in Enum.GetValues<Draft.Mode>())
+        foreach (var mode in Enum.GetValues<EnforcementMode>())
         {
             var wire = mode.ToWire();
             Assert.Equal(JsonSerializer.Serialize(mode), JsonSerializer.Serialize(wire));
-            Assert.True(Draft.ModeExtensions.TryParseWire(wire, out var parsed));
+            Assert.True(EnforcementModeExtensions.TryParseWire(wire, out var parsed));
             Assert.Equal(mode, parsed);
         }
     }

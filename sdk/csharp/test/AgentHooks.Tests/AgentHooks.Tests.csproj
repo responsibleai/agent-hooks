@@ -10,6 +10,5 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="../../src/AgentHooks/AgentHooks.csproj" />
     <ProjectReference Include="../../src/AgentHooks.Conformance/AgentHooks.Conformance.csproj" />
-    <ProjectReference Include="../../src/AgentHooks.Contracts/AgentHooks.Contracts.csproj" />
   </ItemGroup>
 </Project>

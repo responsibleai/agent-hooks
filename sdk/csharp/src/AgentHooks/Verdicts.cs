@@ -3,9 +3,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Wire-level verdict rules: validation, synthesis, severity, unions and record projection (§5–§7, §10.3).</summary>
 internal static class Verdicts
@@ -49,7 +48,7 @@ internal static class Verdicts
     };
 
     /// <summary>Checks a hook response beyond its schema (§5.3); returns a payload-free failure detail or null.</summary>
-    internal static string? Gate(Draft.InterceptionPoint point, JsonObject response)
+    internal static string? Gate(InterceptionPoint point, JsonObject response)
     {
         var schema = Points.ResponseSchema(point);
         if (!Schemas.IsValid(response, schema))
@@ -94,13 +93,13 @@ internal static class Verdicts
     /// <summary>Projects a combined wire verdict into the typed in-process <see cref="HookVerdict" />.</summary>
     internal static HookVerdict ToHookVerdict(JsonObject verdict)
     {
-        var decision = Draft.DecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
+        var decision = VerdictDecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
             ? parsed
-            : Draft.Decision.Deny;
+            : VerdictDecision.Deny;
         var reason = Reason(verdict);
         var message = verdict["message"] is JsonValue m && m.TryGetValue(out string? text) ? text : null;
-        IReadOnlyList<Draft.WarningProjection> warnings = verdict["warnings"] is JsonArray warningArray && warningArray.Count > 0
-            ? Array.AsReadOnly(warningArray.OfType<JsonObject>().Select(w => new Draft.WarningProjection
+        IReadOnlyList<WarningProjection> warnings = verdict["warnings"] is JsonArray warningArray && warningArray.Count > 0
+            ? Array.AsReadOnly(warningArray.OfType<JsonObject>().Select(w => new WarningProjection
             {
                 Reason = w["reason"] is JsonValue wr && wr.TryGetValue(out string? wrText) ? wrText : null,
                 Message = w["message"] is JsonValue wm && wm.TryGetValue(out string? wmText) ? wmText : null,
@@ -109,7 +108,7 @@ internal static class Verdicts
         IReadOnlyList<string> labels = verdict["result_labels"] is JsonArray labelArray && labelArray.Count > 0
             ? Array.AsReadOnly(labelArray.OfType<JsonValue>().Select(v => v.TryGetValue(out string? s) ? s : null).OfType<string>().ToArray())
             : [];
-        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.Evidence>(ev) : null;
+        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<VerdictEvidence>(ev) : null;
         return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 

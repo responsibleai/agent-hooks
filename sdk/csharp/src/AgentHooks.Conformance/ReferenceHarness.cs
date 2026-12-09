@@ -2,27 +2,26 @@
 
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.InterceptionPointExtensions;
+using static ResponsibleAI.AgentHooks.InterceptionPointExtensions;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>An in-memory conformant host driving a scripted agent loop; the CTK self-test target.</summary>
 public sealed class ReferenceHarness : IHarness
 {
     public string Name => "reference-agent";
 
-    public HostSurface Surface { get; } = new(new HashSet<Draft.Capability>
+    public HostSurface Surface { get; } = new(new HashSet<SurfaceCapability>
     {
-        Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.Int64Json,
-        Draft.Capability.BigintJson, Draft.Capability.HostDeclaration,
+        SurfaceCapability.ModelCalls, SurfaceCapability.ToolCalls, SurfaceCapability.Int64Json,
+        SurfaceCapability.BigintJson, SurfaceCapability.HostDeclaration,
     });
 
     public async Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default)
     {
         var requests = new RequestFactory();
         var tools = new List<JsonObject>();
-        async Task<EmitResult> Emit(Draft.InterceptionPoint point, JsonObject body) =>
+        async Task<EmitResult> Emit(InterceptionPoint point, JsonObject body) =>
             await emitter.EmitAsync(requests.Create(point, body), cancellationToken);
         static Exception Blocked() => new BlockedException();
 
@@ -31,9 +30,9 @@ public sealed class ReferenceHarness : IHarness
         try
         {
             var registered = new JsonArray(scenario.Tools.Keys.Order(StringComparer.Ordinal).Select(k => (JsonNode)k).ToArray());
-            if (!(await Emit(Draft.InterceptionPoint.AgentStartup, new() { ["agent_init"] = new JsonObject { ["tools_registered"] = registered } })).Proceeds)
+            if (!(await Emit(InterceptionPoint.AgentStartup, new() { ["agent_init"] = new JsonObject { ["tools_registered"] = registered } })).Proceeds)
                 throw Blocked();
-            var inputResult = await Emit(Draft.InterceptionPoint.Input, new() { ["input"] = scenario.Input.DeepClone() });
+            var inputResult = await Emit(InterceptionPoint.Input, new() { ["input"] = scenario.Input.DeepClone() });
             if (!inputResult.Proceeds) throw Blocked();
             var input = inputResult.Request["input"]!.AsObject();
 
@@ -41,11 +40,11 @@ public sealed class ReferenceHarness : IHarness
             foreach (var response in scenario.ModelScript)
             {
                 var model = new JsonObject { ["id"] = "mock" };
-                var pre = await Emit(Draft.InterceptionPoint.PreModelCall, new() { ["model"] = model.DeepClone(), ["messages"] = messages.DeepClone() });
+                var pre = await Emit(InterceptionPoint.PreModelCall, new() { ["model"] = model.DeepClone(), ["messages"] = messages.DeepClone() });
                 if (!pre.Proceeds) throw Blocked();
                 messages = pre.Request["messages"]!.DeepClone().AsArray();
 
-                var post = await Emit(Draft.InterceptionPoint.PostModelCall, new()
+                var post = await Emit(InterceptionPoint.PostModelCall, new()
                 {
                     ["model"] = model,
                     ["response"] = new JsonObject
@@ -73,7 +72,7 @@ public sealed class ReferenceHarness : IHarness
 
             if (final is not null)
             {
-                var output = await Emit(Draft.InterceptionPoint.Output, new() { ["output"] = new JsonObject { ["content"] = final } });
+                var output = await Emit(InterceptionPoint.Output, new() { ["output"] = new JsonObject { ["content"] = final } });
                 if (!output.Proceeds) throw Blocked();
                 final = output.Request["output"]?["content"]?.DeepClone();
             }
@@ -85,7 +84,7 @@ public sealed class ReferenceHarness : IHarness
         }
 
         // The run is over either way: shutdown is reported, not guarded.
-        await Emit(Draft.InterceptionPoint.AgentShutdown, new()
+        await Emit(InterceptionPoint.AgentShutdown, new()
         {
             ["summary"] = new JsonObject { ["reason"] = outcome == RunOutcome.Completed ? "completed" : "error" },
         });
@@ -97,14 +96,14 @@ public sealed class ReferenceHarness : IHarness
             var name = (string)call["name"]!;
             // The model's tool call is forwarded whole, including members this version does not define (§4.5).
             var toolCall = call.DeepClone().AsObject();
-            var pre = await Emit(Draft.InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall });
+            var pre = await Emit(InterceptionPoint.PreToolCall, new() { ["tool_call"] = toolCall });
             if (!pre.Proceeds) return $"blocked: {pre.Verdict.Reason}";
 
             var executed = pre.Request["tool_call"]!.DeepClone().AsObject();
             var args = executed["args"]!.DeepClone().AsObject();
             var (value, isError) = scenario.Tools[name].Invoke(args);
             tools.Add(new JsonObject { ["name"] = name, ["args"] = args.DeepClone() });
-            var post = await Emit(Draft.InterceptionPoint.PostToolCall, new()
+            var post = await Emit(InterceptionPoint.PostToolCall, new()
             {
                 ["tool_call"] = executed,
                 ["tool_result"] = new JsonObject { ["value"] = value?.DeepClone(), ["is_error"] = isError },
@@ -118,7 +117,7 @@ public sealed class ReferenceHarness : IHarness
     /// <summary>Stamps the §4 envelope (spec, point, timestamp) onto per-point members.</summary>
     private sealed class RequestFactory
     {
-        public JsonObject Create(Draft.InterceptionPoint point, JsonObject members)
+        public JsonObject Create(InterceptionPoint point, JsonObject members)
         {
             var request = new JsonObject
             {

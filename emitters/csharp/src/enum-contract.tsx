@@ -107,6 +107,7 @@ export function EnumContract(props: { type: Enum; name: string }): Children {
       <ef.EnumDeclaration
         public
         type={props.type}
+        name={props.name}
         attributes={[<JsonConverterAttribute name={converterName} />]}
       />
       <cs.ClassDeclaration

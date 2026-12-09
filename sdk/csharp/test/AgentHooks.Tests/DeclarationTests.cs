@@ -2,9 +2,8 @@
 
 using System.Text.Json.Nodes;
 using Xunit;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed class DeclarationTests
 {
@@ -23,16 +22,16 @@ public sealed class DeclarationTests
     {
         var configs = new List<JsonNode?>();
         var fromJson = HookEmitter.FromDeclaration(Document, Registry(configs));
-        var fromType = HookEmitter.FromDeclaration(HookSerializer.Deserialize<Draft.HostDeclaration>(JsonNode.Parse(Document)), Registry());
+        var fromType = HookEmitter.FromDeclaration(HookSerializer.Deserialize<HostDeclaration>(JsonNode.Parse(Document)), Registry());
 
         Assert.Equal("public", (string?)configs.Single()!["permitted_collection"]);
         foreach (var emitter in new[] { fromJson, fromType })
         {
             var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
             Assert.True(result.Proceeds);
-            Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
+            Assert.Equal(ResolvedBy.Approval, result.Record.ResolvedBy);
             Assert.Null(result.Record.IdentityProvider);
-            Assert.Equal(Draft.OnApproval.Resume, result.Record.Composition.OnApproval);
+            Assert.Equal(OnApproval.Resume, result.Record.Composition.OnApproval);
         }
     }
 
@@ -335,9 +334,9 @@ public sealed class DeclarationTests
           ]
         }
         """;
-        var surface = new HostSurface(new HashSet<Draft.Capability>
+        var surface = new HostSurface(new HashSet<SurfaceCapability>
         {
-            Draft.Capability.HostDeclaration, Draft.Capability.Streaming,
+            SurfaceCapability.HostDeclaration, SurfaceCapability.Streaming,
         });
         var registry = new HostRegistry(surface).AddKind("example.document_policy", binding =>
         {
@@ -367,17 +366,17 @@ public sealed class DeclarationTests
         Assert.Equal("ops-host", typed.Id);
         Assert.Equal("example-host", typed.Host!.Name);
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
-        var unbuffered = Assert.IsType<Draft.UnbufferedSurface>(typed.Surface);
+        var unbuffered = Assert.IsType<UnbufferedSurface>(typed.Surface);
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
-        typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
+        typed.Configuration.Mode = EnforcementMode.EvaluateOnly;
+        Assert.Equal(EnforcementMode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
     public void TypedDeclarationSerializationErrorsAreWrappedAsMalformed()
     {
-        var declaration = new Draft.HostDeclaration
+        var declaration = new HostDeclaration
         {
             Id = "bad-\uD800-id",
             Bindings = [],
@@ -446,12 +445,12 @@ public sealed class DeclarationTests
         Assert.Equal(0, factoryCalls);
         Assert.Equal(1, validatorCalls);
         Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
-        Assert.Equal(Draft.Mode.Enforce, resolved.Configuration!.Mode);
-        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
-        Assert.Equal(Draft.OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
+        Assert.Equal(EnforcementMode.Enforce, resolved.Configuration!.Mode);
+        Assert.Equal(CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
+        Assert.Equal(OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
         Assert.Equal(5000, resolved.Configuration.Timeouts!.InterceptorMs.Value);
         Assert.Single(resolved.Bindings);
-        Assert.Equal(Draft.OnError.Deny, resolved.Bindings[0].OnError);
+        Assert.Equal(OnError.Deny, resolved.Bindings[0].OnError);
 
         var bad = JsonNode.Parse(Document)!.AsObject();
         bad["bindings"]![0]!["config"] = new JsonObject();
@@ -505,7 +504,7 @@ public sealed class DeclarationTests
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);
-        Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
+        Assert.Equal(ResolvedBy.Approval, result.Record.ResolvedBy);
         Assert.Equal("operator_approved", result.Verdict.Reason);
     }
 
@@ -558,21 +557,21 @@ public sealed class DeclarationTests
             });
     }
 
-    private sealed class EscalatingToolHook : Draft.IPreToolCallHook
+    private sealed class EscalatingToolHook : IPreToolCallHook
     {
-        public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(Draft.PreToolCallRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(Draft.PreToolHookResponse.Escalate("needs_review"));
+        public Task<PreToolHookResponse> OnPreToolCallAsync(PreToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(PreToolHookResponse.Escalate("needs_review"));
     }
 
-    private sealed class AllowPostToolHook : Draft.IPostToolCallHook
+    private sealed class AllowPostToolHook : IPostToolCallHook
     {
-        public Task<Draft.PostToolHookResponse> OnPostToolCallAsync(Draft.PostToolCallRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(Draft.PostToolHookResponse.Allow());
+        public Task<PostToolHookResponse> OnPostToolCallAsync(PostToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(PostToolHookResponse.Allow());
     }
 
-    private sealed class TypedApprove : Draft.IApprovalResolver
+    private sealed class TypedApprove : IApprovalResolver
     {
-        public Task<Draft.IApprovalResolution> ResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<IApprovalResolution> ResolveAsync(ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(request.Approve("operator_approved"));
     }
 

@@ -461,3 +461,5 @@ sdk/go/**/*.test
 .DS_Store
 .claude/
 docs-site/.astro/
+/emitters/csharp/generated-defs/*.js
+/emitters/csharp/generated-defs/*.ts-test.ts
