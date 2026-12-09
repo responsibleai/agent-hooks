@@ -46,8 +46,14 @@ internal static class Schemas
     private static Type Contract(string schema)
     {
         var assembly = typeof(Contracts.Draft.InterceptionRecord).Assembly;
-        return assembly.GetType($"AgentHooks.Contracts.Draft.{schema}")
-            ?? assembly.GetType($"AgentHooks.Contracts.Draft.I{schema}")
+        var typeName = schema switch
+        {
+            "InputRequest" => "AgentInputRequest",
+            "OutputRequest" => "AgentOutputRequest",
+            _ => schema,
+        };
+        return assembly.GetType($"AgentHooks.Contracts.Draft.{typeName}")
+            ?? assembly.GetType($"AgentHooks.Contracts.Draft.I{typeName}")
             ?? throw new InvalidOperationException($"Unknown schema: {schema}.");
     }
 

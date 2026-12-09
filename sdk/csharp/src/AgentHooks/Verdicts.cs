@@ -89,9 +89,9 @@ internal static class Verdicts
     /// <summary>Projects a combined wire verdict into the typed in-process <see cref="HookVerdict" />.</summary>
     internal static HookVerdict ToHookVerdict(JsonObject verdict)
     {
-        var decision = Draft.DecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
+        var decision = Draft.VerdictDecisionExtensions.TryParseWire(Decision(verdict), out var parsed)
             ? parsed
-            : Draft.Decision.Deny;
+            : Draft.VerdictDecision.Deny;
         var reason = Reason(verdict);
         var message = verdict["message"] is JsonValue m && m.TryGetValue(out string? text) ? text : null;
         IReadOnlyList<Draft.WarningProjection> warnings = verdict["warnings"] is JsonArray warningArray && warningArray.Count > 0
@@ -104,7 +104,7 @@ internal static class Verdicts
         IReadOnlyList<string> labels = verdict["result_labels"] is JsonArray labelArray && labelArray.Count > 0
             ? Array.AsReadOnly(labelArray.OfType<JsonValue>().Select(v => v.TryGetValue(out string? s) ? s : null).OfType<string>().ToArray())
             : [];
-        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.Evidence>(ev) : null;
+        var evidence = verdict["evidence"] is JsonObject ev ? HookSerializer.Deserialize<Draft.VerdictEvidence>(ev) : null;
         return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 

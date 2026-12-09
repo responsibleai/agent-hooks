@@ -12,10 +12,10 @@ public sealed class ReferenceHarness : IHarness
 {
     public string Name => "reference-agent";
 
-    public HostSurface Surface { get; } = new(new HashSet<Draft.Capability>
+    public HostSurface Surface { get; } = new(new HashSet<Draft.SurfaceCapability>
     {
-        Draft.Capability.ModelCalls, Draft.Capability.ToolCalls, Draft.Capability.Int64Json,
-        Draft.Capability.BigintJson, Draft.Capability.HostDeclaration,
+        Draft.SurfaceCapability.ModelCalls, Draft.SurfaceCapability.ToolCalls, Draft.SurfaceCapability.Int64Json,
+        Draft.SurfaceCapability.BigintJson, Draft.SurfaceCapability.HostDeclaration,
     });
 
     public async Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default)

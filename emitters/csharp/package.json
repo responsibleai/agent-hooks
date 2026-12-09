@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "main": "./dist/emitter.js",
+  "tspMain": "lib/main.tsp",
   "exports": {
-    ".": "./dist/emitter.js"
+    ".": {
+      "typespec": "./lib/main.tsp",
+      "import": "./dist/emitter.js"
+    }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && babel src --extensions .tsx --out-dir dist --config-file ./babel.config.json"
+    "build": "pnpm generate && tsc -p tsconfig.json && babel src --extensions .tsx --out-dir dist --config-file ./babel.config.json && babel generated-defs/AgentHooks.CSharp.ts --out-file generated-defs/AgentHooks.CSharp.js --config-file ./babel.config.json",
+    "generate": "tspd --enable-experimental gen-extern-signature . && node -e \"const fs = require('node:fs'); const file = 'generated-defs/AgentHooks.CSharp.ts'; const source = fs.readFileSync(file, 'utf8'); if (!source.startsWith('// Copyright')) fs.writeFileSync(file, '// Copyright (c) Microsoft. All rights reserved.' + String.fromCharCode(10, 10) + source);\""
   },
   "dependencies": {
     "@alloy-js/core": "catalog:",
@@ -23,7 +28,8 @@
     "@babel/core": "catalog:",
     "@babel/preset-typescript": "catalog:",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "@typespec/tspd": "catalog:",
+    "typescript": "6.0.3"
   },
   "engines": {
     "node": ">=22"

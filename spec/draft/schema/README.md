@@ -102,6 +102,10 @@ package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework
 TypeSpec context, model/enum declarations, properties, documentation and type
 references. Only declarations reachable from `@jsonSchema` roots or hook
 operations are emitted; spread-only helpers do not become standalone contracts.
+Some declarations get C#-only names (`CSHARP_NAMES`) because the TypeSpec name
+collides with a common .NET type or is too generic outside the spec, for example
+`Trace` → `TraceContext` and `Decision` → `VerdictDecision`. Schema and wire names
+are unchanged, and `TypeNameCollisionTests` fails on any new `CS0104` ambiguity.
 Optional properties map to C# nullable types and are omitted when
 null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses
 `Optional<JsonElement>`, so an absent member stays distinct from explicit JSON

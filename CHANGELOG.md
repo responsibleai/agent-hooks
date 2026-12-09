@@ -10,6 +10,21 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
   payloads against the generated contracts, using constraint attributes emitted
   from the draft TypeSpec.
 
+- Breaking (C#): give generic generated types domain-specific names. Agent
+  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
+  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
+  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
+  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
+  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
+  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
+  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
+  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
+  schema names are unchanged.
+- Breaking (C#): rename generated types whose names collided with common .NET
+  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
+  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
+  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
+  references and recompile; JSON names and schema names are unchanged.
 - Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
   to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
   Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
