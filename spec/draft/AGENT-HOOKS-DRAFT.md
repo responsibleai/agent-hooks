@@ -472,9 +472,7 @@ effect: it is not an error, it does not change the meaning of any known member,
 and it never acquires control semantics, however it is named or nested. An
 unknown `scope`, `conditions`, `policy` or `mode` member inside a verdict is
 ignored exactly like an unknown `trace` member. Ignoring is the whole receiving
-requirement; an SDK need not otherwise round-trip unknown members losslessly.
-The one exception is a transform replacement, which an interceptor SDK MUST
-re-serialize with its unknown members intact (below).
+requirement; an SDK need not round-trip unknown members losslessly.
 
 **Unknown values.** Where a member's value set is listed by this specification
 (a mode, a profile, a capability, a reason code, a role), a receiver MUST accept a string outside the list without
@@ -512,7 +510,7 @@ purely additive, and the version boundary below keeps it from reaching a peer
 that does not define it.
 
 **Transforms.** A `transform` replaces a whole member (§5.1.2.4). Interceptor
-SDKs MUST preserve unknown members when they re-serialize a transform's
+SDKs SHOULD preserve unknown members when they re-serialize a transform's
 replacement value, so that an interceptor built on an older SDK does not strip
 members added by a newer host. A member absent from the replacement is
 **removed**: the host MUST NOT restore it from the original, whether or not the
@@ -706,7 +704,7 @@ example, this is a complete `pre_tool_call` response:
   as instructions to preserve existing values.
   An interceptor returning a complete replacement is responsible for carrying
   forward members it intends to retain within that member; interceptor SDKs
-  MUST preserve unknown members when re-serializing it (§4.5). A member the
+  SHOULD preserve unknown members when re-serializing it (§4.5). A member the
   replacement omits is removed: the host MUST NOT restore it from the original,
   known or unknown. Members outside the replaced target remain unchanged.
 - Before applying a transform, the host MUST construct a candidate request

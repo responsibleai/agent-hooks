@@ -22,8 +22,8 @@ falls back to a more permissive behaviour.
 
 It adds four further rules:
 
-- A MUST-preserve rule for unknown members in transform replacements,
-  covered by conformance vector AH-CTK-186.
+- A SHOULD-preserve rule for unknown members in transform replacements.
+  Conformance vector AH-CTK-186 covers the host side of that path.
 - An interim rule that interceptors MUST NOT rely on anything the advertised
   `spec` version does not define.
 - Removal of `declaration_error:unknown_field`.
@@ -133,15 +133,20 @@ A later revision adds a decision, outcome or point as a new variant. That is
 purely additive and needs no catch-all arm in today's schema.
 
 **Transforms.** A transform replaces a whole member (§5.1.2.4). Interceptor
-SDKs MUST preserve unknown members when they re-serialize a replacement, so an
-interceptor that edits one known member does not strip members a newer host
+SDKs SHOULD preserve unknown members when they re-serialize a replacement, so
+an interceptor that edits one known member does not strip members a newer host
 added. A member absent from the replacement is **removed**: the host MUST NOT
-restore it from the original, whether or not it knows the member. Every SDK
-must behave the same way here, so the rule is a conformance requirement
-(AH-CTK-186), not a SHOULD: a pre_tool_call `args` transform that keeps extra
-scalar and nested arguments and edits one known argument is accepted, and the
-tool receives exactly the replacement. Members outside the replaced target,
-such as an unknown `tool_call` member, are unchanged.
+restore it from the original, whether or not it knows the member. AH-CTK-186
+covers the host side, which is already MUST-level: a pre_tool_call `args`
+transform that keeps extra scalar and nested arguments and edits one known
+argument is accepted, and the tool receives exactly the replacement. Members
+outside the replaced target, such as an unknown `tool_call` member, are
+unchanged.
+
+> **Open question for review.** Because every SDK should behave the same way
+> here, the SDK preservation rule may belong at MUST rather than SHOULD. This
+> proposal keeps the existing SHOULD wording; raising it to MUST is a
+> normative change left for reviewers to decide.
 
 **Version boundary (interim).** Interceptors MUST NOT rely on members or
 values that are not defined in the specification version the host advertises
