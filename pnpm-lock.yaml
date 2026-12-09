@@ -326,10 +326,10 @@ importers:
         version: 26.6.11
       '@typespec/tspd':
         specifier: 'catalog:'
-        version: 0.78.0(@types/node@26.6.11)(@typescript/typescript6@6.0.2)
+        version: 0.78.0(@types/node@26.6.11)(typescript@6.0.3)
       typescript:
-        specifier: npm:@typescript/typescript6@6.0.2
-        version: '@typescript/typescript6@6.0.2'
+        specifier: 6.0.3
+        version: 6.0.3
 
   emitters/reference-docs:
     dependencies:
@@ -4606,10 +4606,6 @@ packages:
 
   '@types/argparse@1.0.38':
     resolution: {integrity: sha1-qB/YYG1IH4c6OADG665PHXaKVqk=, tarball: https://registry.npmjs.org/@types/argparse/-/argparse-1.0.38.tgz}
-
-  '@typescript/typescript6@6.0.2':
-    resolution: {integrity: sha1-eeDkdJJWTIP4YCAT190Q1evFGow=, tarball: https://registry.npmjs.org/@typescript/typescript6/-/typescript6-6.0.2.tgz}
-    hasBin: true
 
   '@typespec/tspd@0.78.0':
     resolution: {integrity: sha512-6vhNYImQon9OLVo39qfqlnCXdykQGk1XgET6ALF+2Pgl+wBtlq6NfvcoJ33n+IROjsone+9+PjpDGRbFq803Ew==, tarball: https://registry.npmjs.org/@typespec/tspd/-/tspd-0.78.0.tgz}
@@ -9384,6 +9380,35 @@ snapshots:
       vfile: 6.0.3
     transitivePeerDependencies:
       - supports-color
+  '@alloy-js/babel-plugin-jsx-dom-expressions@0.40.0(@babel/core@8.1.4)(supports-color@8.1.1)':
+    dependencies:
+      '@babel/core': 8.1.4
+      '@babel/helper-module-imports': 7.27.1(supports-color@8.1.1)
+      '@babel/plugin-syntax-jsx': 7.29.7(@babel/core@8.1.4)
+      '@babel/types': 7.29.14
+      html-entities: 2.6.0
+      validate-html-nesting: 1.2.4
+    transitivePeerDependencies:
+      - supports-color
+
+  '@alloy-js/babel-plugin@0.2.1(@babel/core@8.1.4)(supports-color@8.1.1)':
+    dependencies:
+      '@babel/core': 8.1.4
+      '@babel/generator': 7.29.15
+      '@babel/helper-module-imports': 7.27.1(supports-color@8.1.1)
+      '@babel/plugin-syntax-jsx': 7.29.7(@babel/core@8.1.4)
+      '@babel/types': 7.29.14
+    transitivePeerDependencies:
+      - supports-color
+
+  '@alloy-js/babel-preset@0.4.0(@babel/core@8.1.4)(supports-color@8.1.1)':
+    dependencies:
+      '@alloy-js/babel-plugin': 0.2.1(@babel/core@8.1.4)(supports-color@8.1.1)
+      '@alloy-js/babel-plugin-jsx-dom-expressions': 0.40.0(@babel/core@8.1.4)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - supports-color
+
   '@alloy-js/markdown@0.25.0':
     dependencies:
       '@alloy-js/core': 0.25.0
@@ -9391,6 +9416,25 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@babel/helper-module-imports@7.27.1(supports-color@8.1.1)':
+    dependencies:
+      '@babel/traverse': 7.29.15(supports-color@8.1.1)
+      '@babel/types': 7.29.14
+    transitivePeerDependencies:
+      - supports-color
+
+  '@babel/traverse@7.29.15(supports-color@8.1.1)':
+    dependencies:
+      '@babel/code-frame': 7.29.7
+      '@babel/generator': 7.29.15
+      '@babel/helper-globals': 7.29.7
+      '@babel/parser': 7.29.15
+      '@babel/template': 7.29.7
+      '@babel/types': 7.29.15
+      debug: 4.4.3(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
 
   '@gerrit0/mini-shiki@3.23.0':
     dependencies:
@@ -9494,11 +9538,7 @@ snapshots:
 
   '@types/argparse@1.0.38': {}
 
-  '@typescript/typescript6@6.0.2':
-    dependencies:
-      '@typescript/old': typescript@6.0.3
-
-  '@typespec/tspd@0.78.0(@types/node@26.6.11)(@typescript/typescript6@6.0.2)':
+  '@typespec/tspd@0.78.0(@types/node@26.6.11)(typescript@6.0.3)':
     dependencies:
       '@alloy-js/core': 0.25.0
       '@alloy-js/markdown': 0.25.0
@@ -9510,8 +9550,8 @@ snapshots:
       '@typespec/compiler': 1.18.0(@types/node@26.6.11)
       picocolors: 1.1.1
       prettier: 3.10.1
-      typedoc: 0.28.20(@typescript/typescript6@6.0.2)
-      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+      typedoc: 0.28.20(typescript@6.0.3)
+      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
       yaml: 2.9.1
       yargs: 18.2.0
     transitivePeerDependencies:
@@ -9536,6 +9576,12 @@ snapshots:
       require-from-string: 2.0.2
 
   argparse@2.0.1: {}
+
+  debug@4.4.3(supports-color@8.1.1):
+    dependencies:
+      ms: 2.1.3
+    optionalDependencies:
+      supports-color: 8.1.1
 
   diff@8.0.4: {}
 
@@ -9611,17 +9657,17 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)):
+  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)):
     dependencies:
-      typedoc: 0.28.20(@typescript/typescript6@6.0.2)
+      typedoc: 0.28.20(typescript@6.0.3)
 
-  typedoc@0.28.20(@typescript/typescript6@6.0.2):
+  typedoc@0.28.20(typescript@6.0.3):
     dependencies:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
       markdown-it: 14.3.3
       minimatch: 11.0.9
-      typescript: '@typescript/typescript6@6.0.2'
+      typescript: 6.0.3
       yaml: 2.9.1
 
   uc.micro@2.1.0: {}
