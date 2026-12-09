@@ -16,3 +16,12 @@ enum InterceptionPoint {
   Output: "output",
   AgentShutdown: "agent_shutdown",
 }
+
+/**
+ * An interception point in a value position (§4.5): any string validates.
+ * Request and record discriminators use the closed InterceptionPoint.
+ */
+union OpenInterceptionPoint {
+  InterceptionPoint,
+  string,
+}

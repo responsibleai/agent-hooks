@@ -10,6 +10,7 @@ import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
 } from "@typespec/emitter-framework";
 import * as ef from "@typespec/emitter-framework/csharp";
+import { $ as typekit } from "@typespec/compiler/typekit";
 import { getJsonSchema } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
@@ -51,18 +52,36 @@ function literal(type: Type): string | number | boolean | undefined {
 }
 
 /**
- * An anonymous `Open<E>` (`E | string`, §4.5) maps to the known enum in C#.
- * Unknown values therefore fail to decode, which is the fail-safe direction.
+ * An extensible value set (§4.5) maps to a closed C# enum of its known values,
+ * so unknown values fail to decode, which is the fail-safe direction. Two
+ * shapes are recognised: a named union of string literals plus `string`
+ * (`union Mode { Enforce: "enforce", string }`), and a union of a closed enum
+ * plus `string` (`union OpenInterceptionPoint { InterceptionPoint, string }`).
  */
-function openEnum(type: Type): Enum | undefined {
-  if (type.kind !== "Union" || type.name) return undefined;
+const syntheticEnums = new WeakMap<Union, Enum>();
+function openEnum(program: Program, type: Type): Enum | undefined {
+  if (type.kind !== "Union") return undefined;
   const variants = [...type.variants.values()].map((variant) => unwrap(variant.type));
-  if (variants.length !== 2) return undefined;
-  const known = variants.find((variant): variant is Enum => variant.kind === "Enum");
-  const other = variants.find((variant) => variant.kind === "Scalar" && variant.name === "string");
-  return known && other ? known : undefined;
+  const strings = variants.filter((variant) => variant.kind === "Scalar" && variant.name === "string");
+  if (strings.length !== 1) return undefined;
+  const known = variants.filter((variant) => !strings.includes(variant));
+  if (known.length === 1 && known[0].kind === "Enum") return known[0];
+  if (!type.name || known.length === 0 || !known.every((variant) => variant.kind === "String")) return undefined;
+  let synthetic = syntheticEnums.get(type);
+  if (!synthetic) {
+    synthetic = typekit(program).enum.createFromUnion(type);
+    syntheticEnums.set(type, synthetic);
+  }
+  return synthetic;
 }
 
+/** A reference to one variant of an extensible value set, e.g. `Decision.Allow`. */
+function openEnumMember(program: Program, type: Type): { enum: Enum; name: string } | undefined {
+  while (type.kind === "ModelProperty") type = type.type;
+  if (type.kind !== "UnionVariant" || typeof type.name !== "string") return undefined;
+  const known = openEnum(program, type.union);
+  return known?.members.has(type.name) ? { enum: known, name: type.name } : undefined;
+}
 
 function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
@@ -92,7 +111,7 @@ function contracts(program: Program) {
       builtIns.set(type, BUILT_IN_MODELS[type.name]);
       return;
     }
-    const known = openEnum(type);
+    const known = openEnum(program, type);
     if (known) return visit(known, known.name);
     if (baseNames.has(type)) return;
     const templateArguments = type.kind === "Model" ? type.templateMapper?.args : undefined;
@@ -233,13 +252,15 @@ function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type |
       attributes.push(<JsonConverterAttribute name="DateTimeJsonConverter" />);
     }
   }
-  const expression = <ef.TypeExpression type={type} />;
+  const variantOf = openEnumMember($.program, property.type);
+  const expression = <ef.TypeExpression type={variantOf ? variantOf.enum : type} />;
   const propertyType = preservePresence ? code`Optional<${expression}>`
     : property.optional ? code`${expression}?` : expression;
   const csharpName = cs.createCSharpNamePolicy().getName(property.name, "class");
   const backingField = `_${csharpName[0].toLowerCase()}${csharpName.slice(1)}`;
-  const initializer = type.kind === "EnumMember"
-    ? code`${<ef.TypeExpression type={type.enum} />}.${cs.createCSharpNamePolicy().getName(type.name, "enum-member")}`
+  const member = type.kind === "EnumMember" ? { enum: type.enum, name: type.name } : openEnumMember($.program, property.type);
+  const initializer = member
+    ? code`${<ef.TypeExpression type={member.enum} />}.${cs.createCSharpNamePolicy().getName(member.name, "enum-member")}`
     : JSON.stringify(value);
   const setter = constant
     ? property.optional
@@ -355,7 +376,7 @@ function GeneratedContracts(): Children {
     .forTypeKind("ModelProperty", { declaration: ({ type }) => <ContractProperty type={type} payloadTimestamp={payloadTimestamp} /> })
     .forTypeKind("Union", {
       reference: ({ type, default: fallback }) => {
-        const known = openEnum(type);
+        const known = openEnum(program, type);
         return known ? <cs.Reference refkey={ef.efRefkey(known)} /> : fallback;
       },
     })

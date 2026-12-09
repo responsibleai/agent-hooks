@@ -22,7 +22,7 @@ union TimeoutMs {
  * less buffered_output, which is the boolean surface member, plus
  * host_declaration.
  */
-enum Capability {
+union Capability {
   ModelCalls: "model_calls",
   ToolCalls: "tool_calls",
   ParallelToolCalls: "parallel_tool_calls",
@@ -32,18 +32,21 @@ enum Capability {
   BigintJson: "bigint_json",
   IncrementalOutput: "incremental_output",
   HostDeclaration: "host_declaration",
+  string,
 }
 
 /** The tool-seam posture a host implements (§13.1). */
-enum ToolSeamHostError {
+union ToolSeamHostError {
   Continue: "continue",
   Terminate: "terminate",
+  string,
 }
 
 /** The failure posture (§6.3.1). */
-enum OnError {
+union OnError {
   Deny: "deny",
   Continue: "continue",
+  string,
 }
 
 /**
@@ -134,16 +137,16 @@ model Host {
  */
 model CompositionConfig {
 
-  profile?: Open<CompositionProfile> = CompositionProfile.SequentialFirstDeny;
+  profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
 
   /** Consulted by sequential/first_deny only; refused under any other profile (§7.7.3). */
-  on_approval?: Open<OnApproval>;
+  on_approval?: OnApproval;
 
   /** Consulted by parallel/unanimous only. */
-  on_disagreement?: Open<ConflictResolution>;
+  on_disagreement?: ConflictResolution;
 
   /** Consulted by parallel/strictest only. */
-  on_transform_conflict?: Open<ConflictResolution>;
+  on_transform_conflict?: ConflictResolution;
 }
 
 model ApprovalConfig {
@@ -163,7 +166,7 @@ model ApprovalConfig {
 model PostureConfig {
 
   /** §13.1. Must equal the posture the host's code implements. */
-  tool_seam_host_error?: Open<ToolSeamHostError> = ToolSeamHostError.Continue;
+  tool_seam_host_error?: ToolSeamHostError = ToolSeamHostError.Continue;
 }
 
 model TimeoutsConfig {
@@ -193,7 +196,7 @@ model FailureConfig {
    * the §6.3 substituted deny; continue substitutes an allow carrying
    * host_warning:control_failed and records the cause in substituted_for.
    */
-  on_error?: Open<OnError> = OnError.Deny;
+  on_error?: OnError = OnError.Deny;
 }
 
 /**
@@ -203,7 +206,7 @@ model FailureConfig {
 model Configuration {
 
   /** §8. */
-  mode?: Open<Mode> = Mode.Enforce;
+  mode?: Mode = Mode.Enforce;
 
   composition?: CompositionConfig;
 
@@ -225,7 +228,7 @@ model FirstDenySupport {
 
   @uniqueItems
   @minItems(1)
-  on_approval?: Open<OnApproval>[];
+  on_approval?: OnApproval[];
 }
 
 model RunAllSupport {
@@ -235,14 +238,14 @@ model StrictestSupport {
 
   @uniqueItems
   @minItems(1)
-  on_transform_conflict?: Open<ConflictResolution>[];
+  on_transform_conflict?: ConflictResolution[];
 }
 
 model UnanimousSupport {
 
   @uniqueItems
   @minItems(1)
-  on_disagreement?: Open<ConflictResolution>[];
+  on_disagreement?: ConflictResolution[];
 }
 
 /**
@@ -266,10 +269,10 @@ model SurfaceBase {
   @uniqueItems
   @minItems(4)
   @maxItems(8)
-  interception_points?: Open<InterceptionPoint>[];
+  interception_points?: OpenInterceptionPoint[];
 
   @uniqueItems
-  capabilities?: Open<Capability>[];
+  capabilities?: Capability[];
 
   profiles?: ProfileSupport;
 }
@@ -337,7 +340,7 @@ model Binding {
    */
   @uniqueItems
   @minItems(1)
-  at?: Open<InterceptionPoint>[];
+  at?: OpenInterceptionPoint[];
 
   /** Per-binding bound. Default: configuration.timeouts.interceptor_ms; null is unbounded. */
   timeout_ms?: TimeoutMs;
@@ -347,7 +350,7 @@ model Binding {
    * interceptor raises, times out or returns an invalid verdict. Default:
    * configuration.failure.on_error.
    */
-  on_error?: Open<OnError>;
+  on_error?: OnError;
 }
 
 // Example: [document policy](../examples/HostDeclaration/document-policy.json)

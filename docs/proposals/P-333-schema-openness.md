@@ -163,17 +163,27 @@ form (§7.7.3) contains only known members.
   (about 62 shapes: request payloads, response envelopes, transform wrappers,
   verdicts, `Warning`/`Evidence`, approvals and resolutions, the
   `HostDeclaration` tree, `InterceptionRecord`).
-- A new `alias Open<T> = T | string;` in `common.tsp`. Enum-typed members
-  are declared as `Open<E>`, so the generated schemas use `anyOf: [enum, string]`.
+- Extensible value sets are declared as named unions of their known string
+  literals plus `string`, e.g. `union InputRole { User: "user", System:
+  "system", External: "external", string, }`, and used directly
+  (`role: InputRole`). This is the TypeSpec extensible-enum pattern, so SDK
+  generators can produce extensible enum types and there is one literal list
+  per value set. The generated schemas use `anyOf: [const..., {type: string}]`.
 - Discriminated unions (`AgentContext`, verdicts, `ApprovalResolution`) are
-  unchanged apart from opening each variant's members. Their discriminators
-  are not wrapped in `Open<E>` and there are no catch-all `Unknown*` arms, so
-  an undefined `decision`, `outcome` or `interception_point` fails
-  validation.
+  unchanged apart from opening each variant's members. Discriminators
+  reference a named literal variant (`decision: Decision.Allow`) and there
+  are no catch-all `Unknown*` arms, so an undefined `decision`, `outcome` or
+  `interception_point` fails validation.
+- `Outcome` and `InterceptionPoint` stay closed enums because they select
+  variants. `InterceptionPoint` is also required as an enum by the C#
+  point-metadata emitter, so non-selector members (`ApprovalRequest`,
+  `InterceptionRecord`, host-declaration bindings) use a named wrapper
+  `union OpenInterceptionPoint { InterceptionPoint, string, }` rather than a
+  second literal list.
 - `DeclarationErrorCode.UnknownField` is removed.
 - Generated JSON Schemas and C# contracts are regenerated with
   `pnpm generate`. `spec/draft/schema/README.md` and `CONTRIBUTING.md` now
-  describe open objects and `Open<E>`, not sealing.
+  describe open objects and named extensible unions, not sealing.
 
 ## Rationale
 
@@ -326,7 +336,9 @@ The change applies to the draft only. Classified under
 
 - **C# (in this PR, minimal):**
   - The emitter generates open models with an extension-data bag and maps
-    `Open<E>` to the closed C# enum.
+    each named extensible union (known literals plus `string`) to the
+    existing closed C# enum, keeping the public C# API unchanged. Generating
+    extensible C# enum structs is follow-up SDK work.
   - Union discriminators are unchanged; an undefined `decision` or
     `outcome` fails schema validation and is handled as `verdict_invalid`/
     `approval_resolver_failed` by the existing paths.

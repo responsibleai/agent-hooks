@@ -14,14 +14,7 @@
             ]
         },
         "interception_point": {
-            "anyOf": [
-                {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
-                },
-                {
-                    "type": "string"
-                }
-            ]
+            "$ref": "#/$defs/OpenInterceptionPoint"
         },
         "verdict": {
             "$ref": "#/$defs/LiftableDeny"
@@ -39,6 +32,17 @@
     "description": "What the host hands the resolver (§9).",
     "title": "Agent Hooks approval request",
     "$defs": {
+        "OpenInterceptionPoint": {
+            "anyOf": [
+                {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                },
+                {
+                    "type": "string"
+                }
+            ],
+            "description": "An interception point in a value position (§4.5): any string validates.\nRequest and record discriminators use the closed InterceptionPoint."
+        },
         "LiftableDeny": {
             "type": "object",
             "properties": {

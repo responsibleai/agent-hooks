@@ -21,7 +21,7 @@ model LiftableDeny {
 @summary("Agent Hooks approval request")
 model ApprovalRequest {
   context_identity: string | null;
-  interception_point: Open<InterceptionPoint>;
+  interception_point: OpenInterceptionPoint;
   verdict: LiftableDeny;
 
   /** The AgentContext as presented to the resolver. MAY be redacted per host policy. */

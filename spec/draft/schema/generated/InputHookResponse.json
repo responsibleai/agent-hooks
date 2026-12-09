@@ -218,14 +218,7 @@
             "properties": {
                 "content": {},
                 "role": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/InputRole"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/InputRole"
                 }
             },
             "required": [
@@ -235,11 +228,22 @@
             "description": "Conditional payload of input (§4.2)."
         },
         "InputRole": {
-            "type": "string",
-            "enum": [
-                "user",
-                "system",
-                "external"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "user"
+                },
+                {
+                    "type": "string",
+                    "const": "system"
+                },
+                {
+                    "type": "string",
+                    "const": "external"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Who produced an input (§4.2)."
         }

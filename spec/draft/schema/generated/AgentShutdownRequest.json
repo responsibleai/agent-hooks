@@ -61,14 +61,7 @@
             "type": "object",
             "properties": {
                 "reason": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/SummaryReason"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/SummaryReason"
                 },
                 "tool_calls": {
                     "type": "integer",
@@ -89,11 +82,22 @@
             "description": "Conditional payload of agent_shutdown (§4.2)."
         },
         "SummaryReason": {
-            "type": "string",
-            "enum": [
-                "completed",
-                "error",
-                "cancelled"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "completed"
+                },
+                {
+                    "type": "string",
+                    "const": "error"
+                },
+                {
+                    "type": "string",
+                    "const": "cancelled"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Why the agent stopped (§4.2)."
         }

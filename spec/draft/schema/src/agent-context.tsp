@@ -9,16 +9,17 @@ model AgentInit {
 }
 
 /** Who produced an input (§4.2). */
-enum InputRole {
+union InputRole {
   User: "user",
   System: "system",
   External: "external",
+  string,
 }
 
 /** Conditional payload of input (§4.2). */
 model Input {
   content: unknown;
-  role: Open<InputRole>;
+  role: InputRole;
 }
 
 /** Conditional payload of pre_model_call and post_model_call (§4.2). */
@@ -93,15 +94,16 @@ model Output {
 }
 
 /** Why the agent stopped (§4.2). */
-enum SummaryReason {
+union SummaryReason {
   Completed: "completed",
   Error: "error",
   Cancelled: "cancelled",
+  string,
 }
 
 /** Conditional payload of agent_shutdown (§4.2). */
 model Summary {
-  reason: Open<SummaryReason>;
+  reason: SummaryReason;
 
   @minValue(0)
   tool_calls?: safeint;

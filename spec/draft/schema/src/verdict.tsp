@@ -3,10 +3,11 @@
 namespace AgentHooks;
 
 /** The three decisions (§5). */
-enum Decision {
+union Decision {
   Allow: "allow",
   Deny: "deny",
   Transform: "transform",
+  string,
 }
 
 /** A recorded concern that does not affect control flow (§5.1). */

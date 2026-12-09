@@ -135,7 +135,9 @@ differs from the generated text.
   constraints; reserve `@format` for formats without a native scalar.
   Optional properties use `?`; nullable values
   explicitly include `| null`. Draft objects are open (§4.5): never seal a
-  model with `...Record<never>`, and wrap enum-typed members in `Open<E>`.
+  model with `...Record<never>`, and declare extensible value sets as named
+  unions of known literals plus `string` (`union Mode { Enforce: "enforce",
+  ..., string, }`). Discriminators reference a named variant and stay closed.
   Use `Record<unknown>` for arbitrary-member maps.
 - A rule one member decides is a discriminated union: verdicts by
   `decision`, agent contexts by `interception_point`, approval

@@ -4,37 +4,34 @@ using TypeSpec.JsonSchema;
 @baseUri("https://responsibleai.github.io/agent-hooks/schema/draft/")
 namespace AgentHooks;
 
-/**
- * An open value set (§4.5): the known values of T, or any other string a
- * later version may define. Unknown values take the fail-safe handling §4.5
- * assigns to their member.
- */
-alias Open<T> = T | string;
-
 /** Enforcement modes (§8). */
-enum Mode {
+union Mode {
   Enforce: "enforce",
   EvaluateOnly: "evaluate_only",
+  string,
 }
 
 /** Composition profiles (§7.1), in §7.2 table order. */
-enum CompositionProfile {
+union CompositionProfile {
   SequentialFirstDeny: "sequential/first_deny",
   SequentialRunAll: "sequential/run_all",
   ParallelStrictest: "parallel/strictest",
   ParallelUnanimous: "parallel/unanimous",
+  string,
 }
 
 /** Values of the on_approval knob (§7.2). */
-enum OnApproval {
+union OnApproval {
   Stop: "stop",
   Resume: "resume",
+  string,
 }
 
 /** Values of the on_disagreement and on_transform_conflict knobs (§7.2). */
-enum ConflictResolution {
+union ConflictResolution {
   Deny: "deny",
   Approval: "approval",
+  string,
 }
 
 /**

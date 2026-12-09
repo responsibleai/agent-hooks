@@ -182,10 +182,18 @@
             "description": "Specification versions a vector may name in introduced_in; extend when a version is released."
         },
         "Mode": {
-            "type": "string",
-            "enum": [
-                "enforce",
-                "evaluate_only"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "enforce"
+                },
+                {
+                    "type": "string",
+                    "const": "evaluate_only"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Enforcement modes (§8)."
         },
@@ -593,28 +601,58 @@
             ]
         },
         "CompositionProfile": {
-            "type": "string",
-            "enum": [
-                "sequential/first_deny",
-                "sequential/run_all",
-                "parallel/strictest",
-                "parallel/unanimous"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "sequential/first_deny"
+                },
+                {
+                    "type": "string",
+                    "const": "sequential/run_all"
+                },
+                {
+                    "type": "string",
+                    "const": "parallel/strictest"
+                },
+                {
+                    "type": "string",
+                    "const": "parallel/unanimous"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Composition profiles (§7.1), in §7.2 table order."
         },
         "OnApproval": {
-            "type": "string",
-            "enum": [
-                "stop",
-                "resume"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "stop"
+                },
+                {
+                    "type": "string",
+                    "const": "resume"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Values of the on_approval knob (§7.2)."
         },
         "ConflictResolution": {
-            "type": "string",
-            "enum": [
-                "deny",
-                "approval"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "deny"
+                },
+                {
+                    "type": "string",
+                    "const": "approval"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Values of the on_disagreement and on_transform_conflict knobs (§7.2)."
         },
@@ -632,14 +670,7 @@
             "properties": {
                 "content": {},
                 "role": {
-                    "anyOf": [
-                        {
-                            "$ref": "#/$defs/InputRole"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ]
+                    "$ref": "#/$defs/InputRole"
                 }
             },
             "required": [
@@ -1140,11 +1171,22 @@
             ]
         },
         "InputRole": {
-            "type": "string",
-            "enum": [
-                "user",
-                "system",
-                "external"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "user"
+                },
+                {
+                    "type": "string",
+                    "const": "system"
+                },
+                {
+                    "type": "string",
+                    "const": "external"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Who produced an input (§4.2)."
         },

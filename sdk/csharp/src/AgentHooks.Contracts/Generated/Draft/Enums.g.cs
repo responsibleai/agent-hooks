@@ -578,6 +578,69 @@ internal sealed class SummaryReasonJsonConverter : StringEnumJsonConverter<Summa
 }
 
 /// <summary>
+/// Enforcement modes (§8).
+/// </summary>
+[JsonConverter(typeof(ModeJsonConverter))]
+public enum Mode
+{
+    Enforce,
+    EvaluateOnly
+}
+
+/// <summary>
+/// Wire-format conversion helpers for <see cref="Mode" />.
+/// </summary>
+public static class ModeExtensions
+{
+    /// <summary>
+    /// Returns the specification wire string for <paramref name="value" />.
+    /// </summary>
+    /// <param name="value">The enum value to convert.</param>
+    /// <returns>
+    /// The wire string representation of <paramref name="value" />.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Mode" /> value.</exception>
+    public static string ToWire(this Mode value) =>
+        value switch
+        {
+            Mode.Enforce => "enforce",
+            Mode.EvaluateOnly => "evaluate_only",
+            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+        };
+
+    /// <summary>
+    /// Attempts to parse a wire string as <see cref="Mode" />.
+    /// </summary>
+    /// <param name="wire">The wire string to parse.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Mode" /> value; otherwise, the default value.</param>
+    /// <returns>
+    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
+    /// </returns>
+    public static bool TryParseWire(string? wire, out Mode value)
+    {
+        Mode? parsed = wire switch
+        {
+            "enforce" => Mode.Enforce,
+            "evaluate_only" => Mode.EvaluateOnly,
+            _ => null,
+        };
+        value = parsed ?? default;
+        return parsed.HasValue;
+    }
+}
+
+/// <summary>
+/// JSON converter that serializes <see cref="Mode" /> values using their specification wire strings.
+/// </summary>
+internal sealed class ModeJsonConverter : StringEnumJsonConverter<Mode>
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModeJsonConverter" /> class.
+    /// </summary>
+    public ModeJsonConverter() : base(ModeExtensions.ToWire, ModeExtensions.TryParseWire) {}
+}
+
+/// <summary>
 /// The three decisions (§5).
 /// </summary>
 [JsonConverter(typeof(DecisionJsonConverter))]
@@ -641,69 +704,6 @@ internal sealed class DecisionJsonConverter : StringEnumJsonConverter<Decision>
     /// Initializes a new instance of the <see cref="DecisionJsonConverter" /> class.
     /// </summary>
     public DecisionJsonConverter() : base(DecisionExtensions.ToWire, DecisionExtensions.TryParseWire) {}
-}
-
-/// <summary>
-/// Enforcement modes (§8).
-/// </summary>
-[JsonConverter(typeof(ModeJsonConverter))]
-public enum Mode
-{
-    Enforce,
-    EvaluateOnly
-}
-
-/// <summary>
-/// Wire-format conversion helpers for <see cref="Mode" />.
-/// </summary>
-public static class ModeExtensions
-{
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="Mode" /> value.</exception>
-    public static string ToWire(this Mode value) =>
-        value switch
-        {
-            Mode.Enforce => "enforce",
-            Mode.EvaluateOnly => "evaluate_only",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="Mode" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="Mode" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out Mode value)
-    {
-        Mode? parsed = wire switch
-        {
-            "enforce" => Mode.Enforce,
-            "evaluate_only" => Mode.EvaluateOnly,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
-}
-
-/// <summary>
-/// JSON converter that serializes <see cref="Mode" /> values using their specification wire strings.
-/// </summary>
-internal sealed class ModeJsonConverter : StringEnumJsonConverter<Mode>
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ModeJsonConverter" /> class.
-    /// </summary>
-    public ModeJsonConverter() : base(ModeExtensions.ToWire, ModeExtensions.TryParseWire) {}
 }
 
 /// <summary>

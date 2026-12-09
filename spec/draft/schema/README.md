@@ -76,10 +76,16 @@ Use `safeint` for integer-valued fields (matching the §4.3 I-JSON `±(2^53 − 
 domain), `float64` for fractional fields,
 `JsonObject` (`Record<unknown>`) for open objects and `unknown` for arbitrary
 JSON. Do not seal models with `...Record<never>`: every draft object is open
-(§4.5). Wrap an enum-typed member in `Open<E>` (`E | string`) so unknown values
-validate; the spec gives each unknown value its fail-safe meaning. Do not wrap
-a union's discriminator (`decision`, `outcome`, `interception_point`) and do not
-add catch-all union arms: variant selectors stay closed (§4.5).
+(§4.5). Declare an extensible value set as a named union of its known string
+literals plus `string` (`union InputRole { User: "user", System: "system",
+External: "external", string, }`) and use it directly (`role: InputRole`), so
+unknown values validate; the spec gives each unknown value its fail-safe
+meaning. Variant selectors stay closed (§4.5): discriminators reference a
+named literal variant (`decision: Decision.Allow`), and there are no catch-all
+union arms. `InterceptionPoint` and `Outcome` remain closed enums because they
+select variants; `InterceptionPoint` is also needed as an enum by the C#
+point-metadata emitter. Non-selector members use the `OpenInterceptionPoint`
+wrapper (`InterceptionPoint | string`).
 Use native optional-property defaults such as `mode?: Mode = Mode.Enforce`;
 validators do not insert defaults unless configured to do so. `@extension`
 expresses conditional `allOf` and extension-key `propertyNames` rules that

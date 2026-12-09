@@ -27,6 +27,7 @@ Each declaration is shown as a TypeSpec source excerpt, followed by its member d
 - [`JsonObject`](#agenthooks-jsonobject)
 - [`Mode`](#agenthooks-mode)
 - [`OnApproval`](#agenthooks-onapproval)
+- [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)
 
 <a id="agenthooks-compositionprofile"></a>
 
@@ -35,29 +36,20 @@ Each declaration is shown as a TypeSpec source excerpt, followed by its member d
 Composition profiles (§7.1), in §7.2 table order.
 
 ```typespec
-enum CompositionProfile {
+union CompositionProfile {
   SequentialFirstDeny: "sequential/first_deny",
   SequentialRunAll: "sequential/run_all",
   ParallelStrictest: "parallel/strictest",
   ParallelUnanimous: "parallel/unanimous",
+  string,
 }
 ```
 
-#### `SequentialFirstDeny`
-
-Value: `"sequential/first_deny"`.
-
-#### `SequentialRunAll`
-
-Value: `"sequential/run_all"`.
-
-#### `ParallelStrictest`
-
-Value: `"parallel/strictest"`.
-
-#### `ParallelUnanimous`
-
-Value: `"parallel/unanimous"`.
+- `"sequential/first_deny"`
+- `"sequential/run_all"`
+- `"parallel/strictest"`
+- `"parallel/unanimous"`
+- `string`
 
 <a id="agenthooks-conflictresolution"></a>
 
@@ -66,19 +58,16 @@ Value: `"parallel/unanimous"`.
 Values of the on_disagreement and on_transform_conflict knobs (§7.2).
 
 ```typespec
-enum ConflictResolution {
+union ConflictResolution {
   Deny: "deny",
   Approval: "approval",
+  string,
 }
 ```
 
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Approval`
-
-Value: `"approval"`.
+- `"deny"`
+- `"approval"`
+- `string`
 
 <a id="agenthooks-extensions"></a>
 
@@ -311,19 +300,16 @@ Additional entries: `unknown`.
 Enforcement modes (§8).
 
 ```typespec
-enum Mode {
+union Mode {
   Enforce: "enforce",
   EvaluateOnly: "evaluate_only",
+  string,
 }
 ```
 
-#### `Enforce`
-
-Value: `"enforce"`.
-
-#### `EvaluateOnly`
-
-Value: `"evaluate_only"`.
+- `"enforce"`
+- `"evaluate_only"`
+- `string`
 
 <a id="agenthooks-onapproval"></a>
 
@@ -332,19 +318,33 @@ Value: `"evaluate_only"`.
 Values of the on_approval knob (§7.2).
 
 ```typespec
-enum OnApproval {
+union OnApproval {
   Stop: "stop",
   Resume: "resume",
+  string,
 }
 ```
 
-#### `Stop`
+- `"stop"`
+- `"resume"`
+- `string`
 
-Value: `"stop"`.
+<a id="agenthooks-openinterceptionpoint"></a>
 
-#### `Resume`
+### `OpenInterceptionPoint`
 
-Value: `"resume"`.
+An interception point in a value position (§4.5): any string validates.
+Request and record discriminators use the closed InterceptionPoint.
+
+```typespec
+union OpenInterceptionPoint {
+  InterceptionPoint,
+  string,
+}
+```
+
+- [`InterceptionPoint`](#agenthooks-interceptionpoint)
+- `string`
 
 <a id="reference-hook-requests"></a>
 
@@ -735,7 +735,7 @@ Conditional payload of input (§4.2).
 ```typespec
 model Input {
   content: unknown;
-  role: Open<InputRole>;
+  role: InputRole;
 }
 ```
 
@@ -745,7 +745,7 @@ Type: `unknown`.
 
 #### `role`
 
-Type: [`InputRole`](#agenthooks-inputrole) | `string`.
+Type: [`InputRole`](#agenthooks-inputrole).
 
 <a id="agenthooks-inputcontext"></a>
 
@@ -855,24 +855,18 @@ Type: [`Input`](#agenthooks-input).
 Who produced an input (§4.2).
 
 ```typespec
-enum InputRole {
+union InputRole {
   User: "user",
   System: "system",
   External: "external",
+  string,
 }
 ```
 
-#### `User`
-
-Value: `"user"`.
-
-#### `System`
-
-Value: `"system"`.
-
-#### `External`
-
-Value: `"external"`.
+- `"user"`
+- `"system"`
+- `"external"`
+- `string`
 
 <a id="agenthooks-message"></a>
 
@@ -1551,7 +1545,7 @@ Conditional payload of agent_shutdown (§4.2).
 
 ```typespec
 model Summary {
-  reason: Open<SummaryReason>;
+  reason: SummaryReason;
 
   @minValue(0)
   tool_calls?: safeint;
@@ -1566,7 +1560,7 @@ model Summary {
 
 #### `reason`
 
-Type: [`SummaryReason`](#agenthooks-summaryreason) | `string`.
+Type: [`SummaryReason`](#agenthooks-summaryreason).
 
 #### `tool_calls?`
 
@@ -1593,24 +1587,18 @@ minimum: `0`
 Why the agent stopped (§4.2).
 
 ```typespec
-enum SummaryReason {
+union SummaryReason {
   Completed: "completed",
   Error: "error",
   Cancelled: "cancelled",
+  string,
 }
 ```
 
-#### `Completed`
-
-Value: `"completed"`.
-
-#### `Error`
-
-Value: `"error"`.
-
-#### `Cancelled`
-
-Value: `"cancelled"`.
+- `"completed"`
+- `"error"`
+- `"cancelled"`
+- `string`
 
 <a id="agenthooks-toolcall"></a>
 
@@ -2125,7 +2113,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Allow`](#agenthooks-decision).
+Type: `"allow"`.
 
 <a id="agenthooks-decision"></a>
 
@@ -2134,24 +2122,18 @@ Type: [`Decision.Allow`](#agenthooks-decision).
 The three decisions (§5).
 
 ```typespec
-enum Decision {
+union Decision {
   Allow: "allow",
   Deny: "deny",
   Transform: "transform",
+  string,
 }
 ```
 
-#### `Allow`
-
-Value: `"allow"`.
-
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Transform`
-
-Value: `"transform"`.
+- `"allow"`
+- `"deny"`
+- `"transform"`
+- `string`
 
 <a id="agenthooks-denyverdict"></a>
 
@@ -2204,7 +2186,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Deny`](#agenthooks-decision).
+Type: `"deny"`.
 
 #### `approval?`
 
@@ -2304,7 +2286,7 @@ Type: `string`[].
 
 #### `decision`
 
-Type: [`Decision.Transform`](#agenthooks-decision).
+Type: `"transform"`.
 
 #### `transform`
 
@@ -2432,7 +2414,7 @@ What the host hands the resolver (§9).
 ```typespec
 model ApprovalRequest {
   context_identity: string | null;
-  interception_point: Open<InterceptionPoint>;
+  interception_point: OpenInterceptionPoint;
   verdict: LiftableDeny;
 
   context?: AgentContext;
@@ -2445,7 +2427,7 @@ Type: `string` | `null`.
 
 #### `interception_point`
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`.
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint).
 
 #### `verdict`
 
@@ -2527,7 +2509,7 @@ Additional entries: `unknown`.
 
 #### `decision`
 
-Type: [`Decision.Deny`](#agenthooks-decision).
+Type: `"deny"`.
 
 <a id="agenthooks-outcome"></a>
 
@@ -2703,8 +2685,8 @@ null when identity_provider is null (§10.3).
   ]
 )
 model InterceptionRecord {
-  interception_point: Open<InterceptionPoint>;
-  mode: Open<Mode>;
+  interception_point: OpenInterceptionPoint;
+  mode: Mode;
   verdict: VerdictProjection;
 
   input_identity: string | null;
@@ -2722,17 +2704,17 @@ model InterceptionRecord {
   decided_by?: safeint | null;
 
   composition: {
-    profile: Open<CompositionProfile>;
-    on_approval?: Open<OnApproval>;
-    on_disagreement?: Open<ConflictResolution>;
-    on_transform_conflict?: Open<ConflictResolution>;
+    profile: CompositionProfile;
+    on_approval?: OnApproval;
+    on_disagreement?: ConflictResolution;
+    on_transform_conflict?: ConflictResolution;
   };
 
   verdicts?: VerdictSlot[];
 
   fold_truncated?: boolean;
 
-  resolved_by?: Open<ResolvedBy>;
+  resolved_by?: ResolvedBy;
 
   @minValue(0)
   interceptors_registered: safeint;
@@ -2743,11 +2725,11 @@ allOf: `[{"if":{"properties":{"composition":{"type":"object","properties":{"prof
 
 #### `interception_point`
 
-Type: [`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`.
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint).
 
 #### `mode`
 
-Type: [`Mode`](#agenthooks-mode) | `string`.
+Type: [`Mode`](#agenthooks-mode).
 
 #### `verdict`
 
@@ -2803,23 +2785,23 @@ minimum: `0`
 
 The composition profile and knobs in effect for this emission (§7.1).
 
-Type: { `profile`: [`CompositionProfile`](#agenthooks-compositionprofile) | `string`; `on_approval?`: [`OnApproval`](#agenthooks-onapproval) | `string`; `on_disagreement?`: [`ConflictResolution`](#agenthooks-conflictresolution) | `string`; `on_transform_conflict?`: [`ConflictResolution`](#agenthooks-conflictresolution) | `string` }.
+Type: { `profile`: [`CompositionProfile`](#agenthooks-compositionprofile); `on_approval?`: [`OnApproval`](#agenthooks-onapproval); `on_disagreement?`: [`ConflictResolution`](#agenthooks-conflictresolution); `on_transform_conflict?`: [`ConflictResolution`](#agenthooks-conflictresolution) }.
 
 #### `composition.profile`
 
-Type: [`CompositionProfile`](#agenthooks-compositionprofile) | `string`.
+Type: [`CompositionProfile`](#agenthooks-compositionprofile).
 
 #### `composition.on_approval?`
 
-Type: [`OnApproval`](#agenthooks-onapproval) | `string`.
+Type: [`OnApproval`](#agenthooks-onapproval).
 
 #### `composition.on_disagreement?`
 
-Type: [`ConflictResolution`](#agenthooks-conflictresolution) | `string`.
+Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
 #### `composition.on_transform_conflict?`
 
-Type: [`ConflictResolution`](#agenthooks-conflictresolution) | `string`.
+Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
 #### `verdicts?`
 
@@ -2843,7 +2825,7 @@ Consultation outcome (§7.6, §10.3): "approval" iff a permit resolution
 substituted for a verdict; "rejection" iff the seam was consulted and did not
 lift the deny; absent iff never consulted.
 
-Type: [`ResolvedBy`](#agenthooks-resolvedby) | `string`.
+Type: [`ResolvedBy`](#agenthooks-resolvedby).
 
 #### `interceptors_registered`
 
@@ -2860,19 +2842,16 @@ minimum: `0`
 Consultation outcomes a record names (§7.6).
 
 ```typespec
-enum ResolvedBy {
+union ResolvedBy {
   Approval: "approval",
   Rejection: "rejection",
+  string,
 }
 ```
 
-#### `Approval`
-
-Value: `"approval"`.
-
-#### `Rejection`
-
-Value: `"rejection"`.
+- `"approval"`
+- `"rejection"`
+- `string`
 
 <a id="agenthooks-substitutedfor"></a>
 
@@ -2881,24 +2860,18 @@ Value: `"rejection"`.
 The host_error reasons a continue posture may substitute for (§6.3.1).
 
 ```typespec
-enum SubstitutedFor {
+union SubstitutedFor {
   InterceptorFailed: "host_error:interceptor_failed",
   InterceptorTimeout: "host_error:interceptor_timeout",
   VerdictInvalid: "host_error:verdict_invalid",
+  string,
 }
 ```
 
-#### `InterceptorFailed`
-
-Value: `"host_error:interceptor_failed"`.
-
-#### `InterceptorTimeout`
-
-Value: `"host_error:interceptor_timeout"`.
-
-#### `VerdictInvalid`
-
-Value: `"host_error:verdict_invalid"`.
+- `"host_error:interceptor_failed"`
+- `"host_error:interceptor_timeout"`
+- `"host_error:verdict_invalid"`
+- `string`
 
 <a id="agenthooks-trace"></a>
 
@@ -2933,7 +2906,7 @@ warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
 
 ```typespec
 model VerdictProjection {
-  decision: Open<Decision>;
+  decision: Decision;
   reason?: string;
   message?: string;
   warnings?: WarningProjection[];
@@ -2945,7 +2918,7 @@ model VerdictProjection {
 
 #### `decision`
 
-Type: [`Decision`](#agenthooks-decision) | `string`.
+Type: [`Decision`](#agenthooks-decision).
 
 #### `reason?`
 
@@ -2986,12 +2959,12 @@ model VerdictSlot {
   @minValue(0)
   index: safeint;
 
-  decision: Open<Decision>;
+  decision: Decision;
   reason?: string;
 
   name?: string;
 
-  substituted_for?: Open<SubstitutedFor>;
+  substituted_for?: SubstitutedFor;
 }
 ```
 
@@ -3003,7 +2976,7 @@ minimum: `0`
 
 #### `decision`
 
-Type: [`Decision`](#agenthooks-decision) | `string`.
+Type: [`Decision`](#agenthooks-decision).
 
 #### `reason?`
 
@@ -3021,7 +2994,7 @@ Present iff this slot's verdict is the allow the host substituted under
 on_error: continue (§6.3.1): the host_error reason the §6.3 deny would have
 carried. The entry's decision is allow and reason is absent.
 
-Type: [`SubstitutedFor`](#agenthooks-substitutedfor) | `string`.
+Type: [`SubstitutedFor`](#agenthooks-substitutedfor).
 
 <a id="agenthooks-warningprojection"></a>
 
@@ -3126,11 +3099,11 @@ model Binding {
 
   @uniqueItems
   @minItems(1)
-  at?: Open<InterceptionPoint>[];
+  at?: OpenInterceptionPoint[];
 
   timeout_ms?: TimeoutMs;
 
-  on_error?: Open<OnError>;
+  on_error?: OnError;
 }
 ```
 
@@ -3165,7 +3138,7 @@ Type: `unknown`.
 Points this binding runs at, each in the surface. Default: every surface
 point.
 
-Type: ([`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `1`; uniqueItems
 
@@ -3181,7 +3154,7 @@ Type: [`TimeoutMs`](#agenthooks-timeoutms).
 interceptor raises, times out or returns an invalid verdict. Default:
 configuration.failure.on_error.
 
-Type: [`OnError`](#agenthooks-onerror) | `string`.
+Type: [`OnError`](#agenthooks-onerror).
 
 <a id="agenthooks-boundedtimeoutms"></a>
 
@@ -3217,13 +3190,13 @@ model BufferedSurface {
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: ([`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 
 #### `capabilities?`
 
-Type: ([`Capability`](#agenthooks-capability) | `string`)[].
+Type: [`Capability`](#agenthooks-capability)[].
 
 uniqueItems
 
@@ -3246,7 +3219,7 @@ less buffered_output, which is the boolean surface member, plus
 host_declaration.
 
 ```typespec
-enum Capability {
+union Capability {
   ModelCalls: "model_calls",
   ToolCalls: "tool_calls",
   ParallelToolCalls: "parallel_tool_calls",
@@ -3256,44 +3229,20 @@ enum Capability {
   BigintJson: "bigint_json",
   IncrementalOutput: "incremental_output",
   HostDeclaration: "host_declaration",
+  string,
 }
 ```
 
-#### `ModelCalls`
-
-Value: `"model_calls"`.
-
-#### `ToolCalls`
-
-Value: `"tool_calls"`.
-
-#### `ParallelToolCalls`
-
-Value: `"parallel_tool_calls"`.
-
-#### `Streaming`
-
-Value: `"streaming"`.
-
-#### `MultiTurn`
-
-Value: `"multi_turn"`.
-
-#### `Int64Json`
-
-Value: `"int64_json"`.
-
-#### `BigintJson`
-
-Value: `"bigint_json"`.
-
-#### `IncrementalOutput`
-
-Value: `"incremental_output"`.
-
-#### `HostDeclaration`
-
-Value: `"host_declaration"`.
+- `"model_calls"`
+- `"tool_calls"`
+- `"parallel_tool_calls"`
+- `"streaming"`
+- `"multi_turn"`
+- `"int64_json"`
+- `"bigint_json"`
+- `"incremental_output"`
+- `"host_declaration"`
+- `string`
 
 <a id="agenthooks-compositionconfig"></a>
 
@@ -3305,37 +3254,37 @@ a consulted knob left unset takes the §7.2 default.
 ```typespec
 model CompositionConfig {
 
-  profile?: Open<CompositionProfile> = CompositionProfile.SequentialFirstDeny;
+  profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
 
-  on_approval?: Open<OnApproval>;
+  on_approval?: OnApproval;
 
-  on_disagreement?: Open<ConflictResolution>;
+  on_disagreement?: ConflictResolution;
 
-  on_transform_conflict?: Open<ConflictResolution>;
+  on_transform_conflict?: ConflictResolution;
 }
 ```
 
 #### `profile?`
 
-Type: [`CompositionProfile`](#agenthooks-compositionprofile) | `string`.
+Type: [`CompositionProfile`](#agenthooks-compositionprofile).
 
 #### `on_approval?`
 
 Consulted by sequential/first_deny only; refused under any other profile (§7.7.3).
 
-Type: [`OnApproval`](#agenthooks-onapproval) | `string`.
+Type: [`OnApproval`](#agenthooks-onapproval).
 
 #### `on_disagreement?`
 
 Consulted by parallel/unanimous only.
 
-Type: [`ConflictResolution`](#agenthooks-conflictresolution) | `string`.
+Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
 #### `on_transform_conflict?`
 
 Consulted by parallel/strictest only.
 
-Type: [`ConflictResolution`](#agenthooks-conflictresolution) | `string`.
+Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
 <a id="agenthooks-configuration"></a>
 
@@ -3347,7 +3296,7 @@ the specification already names and fail closed.
 ```typespec
 model Configuration {
 
-  mode?: Open<Mode> = Mode.Enforce;
+  mode?: Mode = Mode.Enforce;
 
   composition?: CompositionConfig;
 
@@ -3366,7 +3315,7 @@ model Configuration {
 
 §8.
 
-Type: [`Mode`](#agenthooks-mode) | `string`.
+Type: [`Mode`](#agenthooks-mode).
 
 #### `composition?`
 
@@ -3511,7 +3460,7 @@ Value: `"declaration_error:binding_rejected"`.
 ```typespec
 model FailureConfig {
 
-  on_error?: Open<OnError> = OnError.Deny;
+  on_error?: OnError = OnError.Deny;
 }
 ```
 
@@ -3521,7 +3470,7 @@ model FailureConfig {
 the §6.3 substituted deny; continue substitutes an allow carrying
 host_warning:control_failed and records the cause in substituted_for.
 
-Type: [`OnError`](#agenthooks-onerror) | `string`.
+Type: [`OnError`](#agenthooks-onerror).
 
 <a id="agenthooks-firstdenysupport"></a>
 
@@ -3532,13 +3481,13 @@ model FirstDenySupport {
 
   @uniqueItems
   @minItems(1)
-  on_approval?: Open<OnApproval>[];
+  on_approval?: OnApproval[];
 }
 ```
 
 #### `on_approval?`
 
-Type: ([`OnApproval`](#agenthooks-onapproval) | `string`)[].
+Type: [`OnApproval`](#agenthooks-onapproval)[].
 
 minItems: `1`; uniqueItems
 
@@ -3678,19 +3627,16 @@ Type: [`Extensions`](#agenthooks-extensions).
 The failure posture (§6.3.1).
 
 ```typespec
-enum OnError {
+union OnError {
   Deny: "deny",
   Continue: "continue",
+  string,
 }
 ```
 
-#### `Deny`
-
-Value: `"deny"`.
-
-#### `Continue`
-
-Value: `"continue"`.
+- `"deny"`
+- `"continue"`
+- `string`
 
 <a id="agenthooks-postureconfig"></a>
 
@@ -3699,7 +3645,7 @@ Value: `"continue"`.
 ```typespec
 model PostureConfig {
 
-  tool_seam_host_error?: Open<ToolSeamHostError> = ToolSeamHostError.Continue;
+  tool_seam_host_error?: ToolSeamHostError = ToolSeamHostError.Continue;
 }
 ```
 
@@ -3707,7 +3653,7 @@ model PostureConfig {
 
 §13.1. Must equal the posture the host's code implements.
 
-Type: [`ToolSeamHostError`](#agenthooks-toolseamhosterror) | `string`.
+Type: [`ToolSeamHostError`](#agenthooks-toolseamhosterror).
 
 <a id="agenthooks-profilesupport"></a>
 
@@ -3800,13 +3746,13 @@ model StrictestSupport {
 
   @uniqueItems
   @minItems(1)
-  on_transform_conflict?: Open<ConflictResolution>[];
+  on_transform_conflict?: ConflictResolution[];
 }
 ```
 
 #### `on_transform_conflict?`
 
-Type: ([`ConflictResolution`](#agenthooks-conflictresolution) | `string`)[].
+Type: [`ConflictResolution`](#agenthooks-conflictresolution)[].
 
 minItems: `1`; uniqueItems
 
@@ -3835,10 +3781,10 @@ model SurfaceBase {
   @uniqueItems
   @minItems(4)
   @maxItems(8)
-  interception_points?: Open<InterceptionPoint>[];
+  interception_points?: OpenInterceptionPoint[];
 
   @uniqueItems
-  capabilities?: Open<Capability>[];
+  capabilities?: Capability[];
 
   profiles?: ProfileSupport;
 }
@@ -3849,13 +3795,13 @@ model SurfaceBase {
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: ([`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 
 #### `capabilities?`
 
-Type: ([`Capability`](#agenthooks-capability) | `string`)[].
+Type: [`Capability`](#agenthooks-capability)[].
 
 uniqueItems
 
@@ -3911,19 +3857,16 @@ Type: [`TimeoutMs`](#agenthooks-timeoutms).
 The tool-seam posture a host implements (§13.1).
 
 ```typespec
-enum ToolSeamHostError {
+union ToolSeamHostError {
   Continue: "continue",
   Terminate: "terminate",
+  string,
 }
 ```
 
-#### `Continue`
-
-Value: `"continue"`.
-
-#### `Terminate`
-
-Value: `"terminate"`.
+- `"continue"`
+- `"terminate"`
+- `string`
 
 <a id="agenthooks-unanimoussupport"></a>
 
@@ -3934,13 +3877,13 @@ model UnanimousSupport {
 
   @uniqueItems
   @minItems(1)
-  on_disagreement?: Open<ConflictResolution>[];
+  on_disagreement?: ConflictResolution[];
 }
 ```
 
 #### `on_disagreement?`
 
-Type: ([`ConflictResolution`](#agenthooks-conflictresolution) | `string`)[].
+Type: [`ConflictResolution`](#agenthooks-conflictresolution)[].
 
 minItems: `1`; uniqueItems
 
@@ -3968,13 +3911,13 @@ model UnbufferedSurface {
 Points the host emits; always includes agent_startup, input, output and
 agent_shutdown (§3.2), and omits the model or tool points only in pairs.
 
-Type: ([`InterceptionPoint`](#agenthooks-interceptionpoint) | `string`)[].
+Type: [`OpenInterceptionPoint`](#agenthooks-openinterceptionpoint)[].
 
 minItems: `4`; maxItems: `8`; uniqueItems
 
 #### `capabilities?`
 
-Type: ([`Capability`](#agenthooks-capability) | `string`)[].
+Type: [`Capability`](#agenthooks-capability)[].
 
 uniqueItems
 
