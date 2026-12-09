@@ -204,6 +204,29 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task UnknownResponseMembersOutsideTheIJsonDomainInvalidateTheVerdict()
+    {
+        var records = new List<Draft.InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "allow",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["future"] = 9007199254740992L }),
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.Equal(HostErrors.VerdictInvalid, Assert.Single(records).Verdict.Reason);
+    }
+
+    [Fact]
     public async Task WarningsDeduplicateOnReasonAndMessageOnly()
     {
         static HookOutcome Allow(string extra) => new JsonObject
