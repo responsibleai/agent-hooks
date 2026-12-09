@@ -502,7 +502,8 @@ already has a fail-safe outcome:
 
 | Undefined selector value | Result |
 | --- | --- |
-| `verdict.decision` in a response (§5.1) or in an approval resolution's verdict (§9) | The verdict is invalid: `deny` with `host_error:verdict_invalid` (§6.3); `on_error` (§6.3.1) applies as to any invalid verdict. |
+| `verdict.decision` in an interceptor response (§5.1) | The verdict is invalid: `deny` with `host_error:verdict_invalid` (§6.3); the registration's `on_error` (§6.3.1) applies as to any invalid verdict. |
+| `verdict.decision` in an approval resolution's verdict (§9) | The resolution is invalid: `deny` with `host_error:verdict_invalid` (§9 resolution validation step 3); `on_error` does not apply to approval seam failures (§6.3.1), so the deny stands. |
 | Approval resolution `outcome` (§9) | The resolution is invalid: a failed consultation, `host_error:approval_resolver_failed`; the deny stands. |
 | Request `interception_point` | Never received by an older interceptor: a host sends a request only for a point the interceptor is bound to (§7.7.5), and a binding to an undefined point is refused at load (§7.7.6). |
 

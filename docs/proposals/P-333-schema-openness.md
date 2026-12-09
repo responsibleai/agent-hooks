@@ -134,7 +134,8 @@ and that is already the fail-safe result:
 
 | Undefined selector value | Result |
 | --- | --- |
-| `verdict.decision` (response or approval resolution's verdict) | Invalid verdict: `deny` with `host_error:verdict_invalid`; `on_error` applies |
+| `verdict.decision` (interceptor response) | Invalid verdict: `deny` with `host_error:verdict_invalid`; `on_error` applies |
+| `verdict.decision` (approval resolution's verdict) | Invalid resolution: `deny` with `host_error:verdict_invalid`; `on_error` does not apply to the approval seam, so the deny stands |
 | Approval `outcome` | Invalid resolution: `host_error:approval_resolver_failed`; the deny stands |
 | Request `interception_point` | Never reaches an older interceptor: hosts send only points an interceptor is bound to, and binding an undefined point is refused at load |
 
@@ -418,6 +419,7 @@ Rewritten and added draft vectors (`conformance/draft/vectors/`):
 | AH-CTK-185 `-verdict-unknown-decision-denies` (new) | `decision: "escalate"` (`return_invalid`: fails schema validation) → deny, `verdict_invalid`, tool not invoked |
 | AH-CTK-187 `-declaration-refusal-unknown-on-approval` (new) | `sequential/first_deny` with `on_approval: "escalate"` → refused as `declaration_error:surface_unsupported` |
 | AH-CTK-188 `-declaration-omitted-on-approval-stops` (new) | `sequential/first_deny` declared, `on_approval` omitted → loads; records stamp `composition.on_approval: "stop"` |
+| AH-CTK-189 `-on-error-continue-resolver-undefined-decision-denies` (new) | an `approve` resolution whose verdict has `decision: "escalate"`, on a binding with `on_error: continue` → deny `verdict_invalid` stands, no `substituted_for`, tool not invoked |
 | AH-CTK-186 `-transform-preserves-unknown-tool-members` (new) | pre_tool_call `args` transform keeps extra scalar and nested args and edits `url`; accepted, the tool receives exactly the replacement, and an unknown `tool_call` member is unchanged at post_tool_call |
 
 AH-CTK-171 (cross-hook transform) and AH-CTK-184 (invalid `extensions`
