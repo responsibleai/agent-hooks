@@ -399,7 +399,7 @@ public sealed class PostModelCallRequest
 
     [JsonPropertyName("usage")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ModelUsage? Usage { get; set; }
+    public TokenUsage? Usage { get; set; }
 
     [JsonPropertyName("model")]
     public required ModelInfo Model { get; set; }
@@ -417,7 +417,7 @@ public sealed class PostModelCallRequest
 /// <summary>
 /// Token usage of a model call (§4.3).
 /// </summary>
-public sealed class ModelUsage
+public sealed class TokenUsage
 {
     [JsonPropertyName("prompt_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2045,7 +2045,7 @@ public sealed class PostModelCallContext : IAgentContext
 
     [JsonPropertyName("usage")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ModelUsage? Usage { get; set; }
+    public TokenUsage? Usage { get; set; }
 
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
@@ -2373,7 +2373,7 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TraceContext? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Registration index of the interceptor whose verdict won aggregation or whose
@@ -2491,7 +2491,7 @@ public sealed class ApprovalPresence {}
 /// (§4.5, §10.3).
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TraceContext
+public sealed class HookTraceContext
 {
     [JsonPropertyName("trace_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -72,8 +72,8 @@ public sealed class GeneratedContractTests
         timeouts.InterceptorMs = 5000;
         Assert.Equal("""{"interceptor_ms":5000}""", JsonSerializer.Serialize(timeouts));
         Assert.Equal("""{"prompt_tokens":0}""",
-            JsonSerializer.Serialize(JsonSerializer.Deserialize<Draft.ModelUsage>("""{"prompt_tokens":0}""")));
-        var usage = JsonSerializer.Deserialize<Draft.ModelUsage>("{}")!;
+            JsonSerializer.Serialize(JsonSerializer.Deserialize<Draft.TokenUsage>("""{"prompt_tokens":0}""")));
+        var usage = JsonSerializer.Deserialize<Draft.TokenUsage>("{}")!;
         Assert.Null(usage.PromptTokens);
         Assert.Equal("{}", JsonSerializer.Serialize(usage));
     }
@@ -191,10 +191,10 @@ public sealed class GeneratedContractTests
         Assert.True(context.ToolCall.Args.ContainsKey("empty"));
         Assert.Null(context.ToolCall.Args["empty"]);
         Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(JsonSerializer.Serialize<Draft.IAgentContext>(context))));
-        var maxUsage = JsonSerializer.Deserialize<Draft.ModelUsage>("""{"prompt_tokens":9223372036854775807}""")!;
+        var maxUsage = JsonSerializer.Deserialize<Draft.TokenUsage>("""{"prompt_tokens":9223372036854775807}""")!;
         Assert.Equal(long.MaxValue, maxUsage.PromptTokens);
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.ModelUsage>("""{"prompt_tokens":0.5}"""));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.ModelUsage>("""{"prompt_tokens":9223372036854775808}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.TokenUsage>("""{"prompt_tokens":0.5}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.TokenUsage>("""{"prompt_tokens":9223372036854775808}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Draft.PreToolHookTransform>("""{"args":[1,2]}"""));
         Assert.Null(typeof(Draft.IAgentContext).Assembly.GetType("AgentHooks.Contracts.Draft.JsonObject"));
     }

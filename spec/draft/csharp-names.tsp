@@ -21,6 +21,6 @@ using AgentHooks.CSharp;
 @@csharpName(AgentHooks.Response, "ModelResponse");
 @@csharpName(AgentHooks.Summary, "AgentShutdownSummary");
 @@csharpName(AgentHooks.Surface, "HostSurface");
-@@csharpName(AgentHooks.Trace, "TraceContext");
-@@csharpName(AgentHooks.Usage, "ModelUsage");
+@@csharpName(AgentHooks.Trace, "HookTraceContext");
+@@csharpName(AgentHooks.Usage, "TokenUsage");
 @@csharpName(AgentHooks.Warning, "VerdictWarning");
