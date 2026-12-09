@@ -96,7 +96,12 @@
                 "context_identity",
                 "outcome"
             ],
-            "description": "unresolved: no decision; the deny stands and no verdict is carried."
+            "description": "unresolved: no decision; the deny stands and no verdict is carried.\nA `verdict` member, even null, is invalid here despite openness (§4.5).",
+            "not": {
+                "required": [
+                    "verdict"
+                ]
+            }
         },
         "AllowVerdict": {
             "type": "object",

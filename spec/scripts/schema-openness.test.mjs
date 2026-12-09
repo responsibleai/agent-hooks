@@ -105,3 +105,11 @@ test("openness never relaxes known members or discriminators", async () => {
   declaration.configuration.mode = 3;
   expectValidity("HostDeclaration", declaration, false);
 });
+
+test("unresolved resolution rejects any verdict member but keeps other unknown members", async () => {
+  const unresolved = await example("ApprovalResolution", "unresolved");
+  expectValidity("ApprovalResolution", { ...unresolved, future_member: { nested: true } }, true);
+  expectValidity("ApprovalResolution", { ...unresolved, verdict: null }, false);
+  const allow = await example("ApprovalResolution", "approve-allow");
+  expectValidity("ApprovalResolution", { ...unresolved, verdict: allow.verdict }, false);
+});

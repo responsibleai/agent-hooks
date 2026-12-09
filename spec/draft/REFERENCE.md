@@ -2588,13 +2588,17 @@ Type: `string` | `null`.
 ### `UnresolvedResolution`
 
 unresolved: no decision; the deny stands and no verdict is carried.
+A `verdict` member, even null, is invalid here despite openness (§4.5).
 
 ```typespec
+@extension("not", #{ required: #["verdict"] })
 model UnresolvedResolution {
   ...ResolutionBase;
   outcome: Outcome.Unresolved;
 }
 ```
+
+not: `{"required":["verdict"]}`
 
 #### `context_identity`
 

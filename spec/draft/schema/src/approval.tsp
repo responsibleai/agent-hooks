@@ -60,7 +60,11 @@ model RejectResolution {
 }
 
 // Example: [unresolved](../examples/ApprovalResolution/unresolved.json)
-/** unresolved: no decision; the deny stands and no verdict is carried. */
+/**
+ * unresolved: no decision; the deny stands and no verdict is carried.
+ * A `verdict` member, even null, is invalid here despite openness (§4.5).
+ */
+@extension("not", #{ required: #["verdict"] })
 model UnresolvedResolution {
   ...ResolutionBase;
   outcome: Outcome.Unresolved;

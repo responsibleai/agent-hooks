@@ -3346,6 +3346,7 @@ public sealed class RejectResolution : IApprovalResolution
 
 /// <summary>
 /// unresolved: no decision; the deny stands and no verdict is carried.
+/// A <c>verdict</c> member, even null, is invalid here despite openness (§4.5).
 /// </summary>
 public sealed class UnresolvedResolution : IApprovalResolution
 {
