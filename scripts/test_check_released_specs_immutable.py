@@ -5,7 +5,7 @@
 
 Each case builds a small git repository in a temporary directory with
 one released folder at the base commit, applies one change, and runs
-the script the way the change-class workflow does.
+the script the way the change-class CI job does.
 """
 
 import importlib.util

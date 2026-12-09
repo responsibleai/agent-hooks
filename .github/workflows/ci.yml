@@ -4,17 +4,62 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * 1"
 
 # Supply chain: least privilege — jobs only read the repo.
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The SDKs support two specification versions, the released 0.1 and the
 # draft (VERSIONING.md). Steps that cover every bundle loop over spec/*/;
 # the draft is spec/draft, named where a step reads it alone.
 
 jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    outputs:
+      schema-lint: ${{ steps.select.outputs.schema-lint }}
+      python: ${{ steps.select.outputs.python }}
+      typescript: ${{ steps.select.outputs.typescript }}
+      rust: ${{ steps.select.outputs.rust }}
+      dotnet: ${{ steps.select.outputs.dotnet }}
+      go: ${{ steps.select.outputs.go }}
+      rust-xplat: ${{ steps.select.outputs.rust-xplat }}
+      dotnet-xplat: ${{ steps.select.outputs.dotnet-xplat }}
+      draft-tests: ${{ steps.select.outputs.draft-tests }}
+      lint: ${{ steps.select.outputs.lint }}
+      cargo-deny: ${{ steps.select.outputs.cargo-deny }}
+      python-xplat: ${{ steps.select.outputs.python-xplat }}
+      typescript-xplat: ${{ steps.select.outputs.typescript-xplat }}
+      go-xplat: ${{ steps.select.outputs.go-xplat }}
+      spec-draft-generated-schema-check: ${{ steps.select.outputs.spec-draft-generated-schema-check }}
+      python-released-schema-mirror: ${{ steps.select.outputs.python-released-schema-mirror }}
+      python-ctk-vector-mirror: ${{ steps.select.outputs.python-ctk-vector-mirror }}
+      python-draft-schema-mirror: ${{ steps.select.outputs.python-draft-schema-mirror }}
+      change-class: ${{ steps.select.outputs.change-class }}
+      codeql: ${{ steps.select.outputs.codeql }}
+      site: ${{ steps.select.outputs.site }}
+      required: ${{ steps.select.outputs.required }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+      - name: Select affected checks
+        id: select
+        run: node scripts/ci-dispatch.ts
+
   schema-lint:
+    needs: dispatch
+    if: needs.dispatch.outputs.schema-lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,6 +136,8 @@ jobs:
           echo "released conformance suites validated: $validated"
 
   python:
+    needs: dispatch
+    if: needs.dispatch.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,6 +161,8 @@ jobs:
       - run: pnpm --filter @agent-hooks/sdk-python test
 
   typescript:
+    needs: dispatch
+    if: needs.dispatch.outputs.typescript == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -217,7 +266,7 @@ jobs:
             exit 1
           fi
       - run: pnpm --filter @responsibleai/agent-hooks run build:debug
-      - name: Generated-binding drift (mirrors schema-drift)
+      - name: Generated-binding drift (mirrors spec-draft-generated-schema-check)
         run: git diff --exit-code -- binding.js binding.d.ts
         working-directory: sdk/typescript
       # All test files, never an allowlist: the emitter suite shipped
@@ -226,6 +275,8 @@ jobs:
       - run: pnpm --filter @responsibleai/agent-hooks run test:released
 
   rust:
+    needs: dispatch
+    if: needs.dispatch.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -238,6 +289,8 @@ jobs:
       - run: pnpm --filter @agent-hooks/sdk-rust test
 
   dotnet:
+    needs: dispatch
+    if: needs.dispatch.outputs.dotnet == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -269,6 +322,8 @@ jobs:
         working-directory: sdk/csharp
 
   go:
+    needs: dispatch
+    if: needs.dispatch.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -292,6 +347,8 @@ jobs:
   # Advisory: not in the required-check set yet — required
   # names must be stable and always-reporting (see CONTRIBUTING.md).
   rust-xplat:
+    needs: dispatch
+    if: needs.dispatch.outputs.rust-xplat == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -306,6 +363,8 @@ jobs:
       - run: pnpm --filter @agent-hooks/sdk-rust test
 
   dotnet-xplat:
+    needs: dispatch
+    if: needs.dispatch.outputs.dotnet-xplat == 'true'
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -331,6 +390,8 @@ jobs:
   # Every step continues on error so all outcomes reach the step summary.
   # Binding tests to a draft revision is #188.
   draft-tests:
+    needs: dispatch
+    if: needs.dispatch.outputs.draft-tests == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -440,6 +501,8 @@ jobs:
   # the version surfaces are checked for agreement (VERSIONING.md).
   # Advisory: not in the required-check set yet (names must prove stable).
   lint:
+    needs: dispatch
+    if: needs.dispatch.outputs.lint == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -458,7 +521,7 @@ jobs:
       - name: Repository script regression tests
         run: python3 -m unittest discover -s scripts -p "test_*.py" -v
       - name: Released TypeSpec schema bundles match their source
-        # The draft's outputs are checked by schema-drift.yml.
+        # The draft's outputs are checked by spec-draft-generated-schema-check.
         # Legacy 0.1 schemas stay committed and are never regenerated.
         # Future TypeSpec releases must reproduce their frozen schemas. Only the
         # JSON Schema emitter runs; whether language emitters generate released
@@ -490,6 +553,8 @@ jobs:
   # all three; the vendored JCS serializer's one retained dependency
   # (ryu-js) is covered like every other node.
   cargo-deny:
+    needs: dispatch
+    if: needs.dispatch.outputs.cargo-deny == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -505,6 +570,8 @@ jobs:
           done
 
   python-xplat:
+    needs: dispatch
+    if: needs.dispatch.outputs.python-xplat == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -529,6 +596,8 @@ jobs:
           pnpm --filter @agent-hooks/sdk-python test
 
   typescript-xplat:
+    needs: dispatch
+    if: needs.dispatch.outputs.typescript-xplat == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -549,6 +618,8 @@ jobs:
           pnpm --filter @responsibleai/agent-hooks run test:released
 
   go-xplat:
+    needs: dispatch
+    if: needs.dispatch.outputs.go-xplat == 'true'
     # The Windows leg builds the ffi crate for x86_64-pc-windows-gnu:
     # cgo links with the GNU toolchain, which cannot consume the
     # msvc-built cdylib (no import library for mingw gcc). The gnu
@@ -596,3 +667,218 @@ jobs:
           CARGO_BUILD_TARGET: ${{ matrix.target }}
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release -lagent_hooks_ffi
           DYLD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release
+
+  spec-draft-generated-schema-check:
+    needs: dispatch
+    if: needs.dispatch.outputs.spec-draft-generated-schema-check == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Regenerate every draft output
+        run: pnpm generate
+      - name: Check for changed files
+        run: pnpm check-for-changed-files
+
+  python-released-schema-mirror:
+    needs: dispatch
+    if: needs.dispatch.outputs.python-released-schema-mirror == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check released Python schema mirrors
+        run: python3 sdk/python/scripts/check-released-schema-mirror.py
+
+  python-ctk-vector-mirror:
+    needs: dispatch
+    if: needs.dispatch.outputs.python-ctk-vector-mirror == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Python CTK vector mirror
+        run: python3 sdk/python/scripts/check-ctk-vector-mirror.py
+
+  python-draft-schema-mirror:
+    needs: dispatch
+    if: needs.dispatch.outputs.python-draft-schema-mirror == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Regenerate draft outputs for comparison
+        run: pnpm generate
+      - name: Report experimental draft mirror drift
+        run: python3 sdk/python/scripts/check-draft-schema-mirror.py
+
+  change-class:
+    needs: dispatch
+    if: needs.dispatch.outputs.change-class == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve the base revision
+        id: base
+        # Use the current base tip from the PR merge commit, not the
+        # potentially stale base.sha captured by the pull_request event.
+        run: |
+          set -eu
+          if ! git rev-parse --verify --quiet HEAD^2 > /dev/null; then
+            echo "::error::HEAD is not a merge commit; expected the refs/pull/<n>/merge checkout"
+            exit 1
+          fi
+          sha=$(git rev-parse --verify HEAD^1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Released specification and conformance folders are immutable
+        # Run the base revision's guard so a PR cannot relax its own check.
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          set -eu
+          guard="$RUNNER_TEMP/check-released-specs-immutable.py"
+          git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null
+          if git cat-file -e "$BASE:scripts/check-released-specs-immutable.py" 2>/dev/null; then
+            git show "$BASE:scripts/check-released-specs-immutable.py" > "$guard"
+          else
+            echo "::notice::the base revision has no released-folder guard; running the head copy"
+            cp scripts/check-released-specs-immutable.py "$guard"
+          fi
+          python3 "$guard" "$BASE" HEAD
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    needs: dispatch
+    if: needs.dispatch.outputs.codeql == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: actions,               build-mode: none }
+          - { language: csharp,                build-mode: none }
+          - { language: go,                    build-mode: manual }
+          - { language: javascript-typescript, build-mode: none }
+          - { language: python,                build-mode: none }
+          - { language: rust,                  build-mode: none }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: matrix.language == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: "1.22" }
+      - if: matrix.language == 'go'
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with: { toolchain: stable }
+      - if: matrix.language == 'go'
+        name: Build ffi cdylib (cgo dependency)
+        run: cargo build --locked -p agent-hooks-ffi --release
+        working-directory: sdk/rust
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - if: matrix.language == 'go'
+        name: Manual build for the Go extractor
+        run: |
+          cd sdk/go/agenthooks && go build ./...
+          cd ../conformance && go build ./...
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  site:
+    needs: dispatch
+    if: needs.dispatch.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Test spec publishing
+        run: pnpm --filter @agent-hooks/docs test
+      - name: Build site
+        run: pnpm --filter @agent-hooks/docs build
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs-site/dist
+
+  ci-gate:
+    name: CI gate
+    if: ${{ always() }}
+    needs:
+      - dispatch
+      - schema-lint
+      - python
+      - typescript
+      - rust
+      - dotnet
+      - go
+      - rust-xplat
+      - dotnet-xplat
+      - draft-tests
+      - lint
+      - cargo-deny
+      - python-xplat
+      - typescript-xplat
+      - go-xplat
+      - spec-draft-generated-schema-check
+      - python-released-schema-mirror
+      - python-ctk-vector-mirror
+      - python-draft-schema-mirror
+      - change-class
+      - codeql
+      - site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected blocking check to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          REQUIRED: ${{ needs.dispatch.outputs.required }}
+        run: |
+          {
+            echo "## CI gate"
+            echo
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! jq -e --argjson required "${REQUIRED:-null}" '
+            . as $results |
+            .dispatch.result == "success" and
+            ($required | type == "array" and length > 0) and
+            all($required[]; $results[.].result == "success")
+          ' <<< "$RESULTS"; then
+            echo "::error::dispatch or a selected blocking check failed, was skipped, cancelled, or did not report a result"
+            exit 1
+          fi
+
+  deploy-pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci-gate, site]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check whether Pages is enabled
+        id: enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" --silent 2>/dev/null; then
+            echo "pages=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pages=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is not enabled; skipping deploy."
+          fi
+      - name: Deploy to GitHub Pages
+        if: steps.enabled.outputs.pages == 'true'
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
