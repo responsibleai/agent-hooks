@@ -5,53 +5,85 @@
 - **Author(s):** Liam Crumm (@liamcrumm)
 - **PR:** Not yet assigned
 
+See the [proposal process](README.md) for decision authority and lifecycle.
+
 ## Abstract
 
 At `post_tool_call`, a tool has finished but the model has not yet read its
 result. [P-183](P-183-hook-specific-type-contracts.md) lets a hook replace
 [`tool_result.value`](../../spec/draft/schema/src/agent-context.tsp) with
 [`verdict.transform.value`](../../spec/draft/schema/src/hook-responses.tsp).
-Both accept any JSON. A hook cannot tell whether a string is the whole text
-the model will read, a preview, or a diagnostic.
+Because both accept any JSON, a hook cannot tell whether a string is the
+complete text the model will read, a display preview, or a diagnostic.
 
-Propose one opt-in contract, `post-tool-model-text/1`: for a success or error
-whose entire model-facing content is one plain-text string, those two slots
-carry that string and its replacement. The adapter retains the native result.
-Neither a provider-specific result object nor a path into it crosses the hook.
+This proposal defines one opt-in contract, `post-tool-model-text/1`: for a
+success or error whose entire model-facing content is one plain-text string,
+those two slots carry that string and its replacement. The adapter retains the
+native result. Neither a provider-specific result object nor a path into it
+crosses the hook.
 
 ## Specification
 
 ### Select the contract before dispatch
 
 In the first **post-0.8** spec version defining this contract, add one
-`surface.capabilities` value and one optional binding selector. Example
-declaration fragment (the document's `spec` selects that version):
+`surface.capabilities` value and one optional binding selector,
+`result_profile`. Example declaration fragment (the document's `spec` selects
+that version):
 
 ```json
 {
-  "surface": {"capabilities": ["model_calls", "tool_calls", "post-tool-model-text/1"]},
-  "bindings": [{
-    "id": "redact", "kind": "example.redact", "at": ["post_tool_call"],
-    "result_profile": "post-tool-model-text/1", "on_error": "deny"
-  }]
+  "surface": {
+    "capabilities": ["model_calls", "tool_calls", "post-tool-model-text/1"]
+  },
+  "bindings": [
+    {
+      "id": "redact",
+      "kind": "example.redact",
+      "at": ["post_tool_call"],
+      "result_profile": "post-tool-model-text/1",
+      "on_error": "deny"
+    }
+  ]
 }
 ```
 
-The capability advertises support; it does not select a representation.
-With no selector, the existing opaque-value contract applies even to a string.
-A selected binding requires the capability explicitly in the document, exactly
-the point shown, and effective `on_error: deny`. All bindings whose resolved
-`at` includes that point must agree: one emission has one context. Use a
-sequential composition or `parallel/strictest` with conflict set to `deny`;
-v1 does not turn conflicting edits into approval of the original. Refuse
-inconsistent declarations (`declaration_error:inconsistent`). Refuse an
-unsupported capability or profile as `declaration_error:surface_unsupported`.
-Pass `result_profile` to the kind resolver. It must confirm the interceptor
-accepts it or refuse the binding (`declaration_error:binding_rejected`).
-Accepting strings does not opt an old hook in. Code registration checks the same facts.
-An older loader must refuse at the spec or capability gate, not silently ignore
-the new selector ([P-193](P-193-host-declaration-spec-versioning.md),
-[P-333](P-333-schema-openness.md)). This is not a §7.2 composition profile.
+The capability advertises support and does not select a representation on its
+own. With no `result_profile`, the existing opaque-value contract applies even
+when `tool_result.value` is a string. Listing `post-tool-model-text/1` in
+`surface.capabilities` requires `tool_calls` on the surface, mirroring how
+`incremental_output` requires `model_calls` (§7.7.4).
+
+A binding carrying `result_profile: "post-tool-model-text/1"` requires
+`post-tool-model-text/1` explicitly in `surface.capabilities` in the document
+(an omitted `surface` does not satisfy this), `at: ["post_tool_call"]`
+explicitly, and effective `on_error: "deny"`. Every binding whose resolved `at`
+includes `post_tool_call` must agree on `result_profile`, because one emission
+produces one context. When `post_tool_call` bindings select
+`post-tool-model-text/1`, the resolved composition must be
+`sequential/first_deny`, `sequential/run_all`, or `parallel/strictest` with
+resolved `on_transform_conflict: "deny"`. Both `parallel/unanimous` and
+`parallel/strictest` with `on_transform_conflict: "approval"` are disallowed,
+because v1 does not let an approval over conflicting edits release the original
+text. This selector is not a §7.2 composition profile.
+
+In the §7.7.6 loading pipeline, a non-string `result_profile` fails at Step 4
+(`declaration_error:invalid_field`). Any consistency violation above (missing
+explicit capability, `post-tool-model-text/1` without `tool_calls`, wrong `at`,
+effective `on_error: "continue"`, mixed bindings at `post_tool_call`, or a
+disallowed composition) fails at Step 5 (`declaration_error:inconsistent`). An
+unknown `result_profile` string or a capability the host's code cannot honor
+fails at Step 6 (`declaration_error:surface_unsupported`). The resolved
+declaration (§7.7.3) preserves `result_profile` on bindings that set it and
+omits it otherwise. The loader passes `result_profile` in the §7.7.5 binding
+context to the kind resolver, which must confirm that the interceptor explicitly
+accepts the profile or refuse at Step 9 (`declaration_error:binding_rejected`);
+accepting arbitrary strings does not opt an older hook in. Code registration
+enforces the same invariants. Requiring both the post-0.8 `spec` version and
+the explicit `surface.capabilities` entry forces older loaders to refuse at the
+`spec` or capability gate rather than silently ignoring `result_profile` as an
+unknown binding member ([P-193](P-193-host-declaration-spec-versioning.md),
+[P-333](P-333-schema-openness.md)).
 
 ### Project, decide, then write back
 
@@ -60,63 +92,79 @@ proposed profile (not a claim that today's draft implements it):
 
 ```json
 {
-  "spec": "agent-hooks/draft", "interception_point": "post_tool_call",
+  "spec": "agent-hooks/draft",
+  "interception_point": "post_tool_call",
   "timestamp": "2026-12-10T12:00:00Z",
-  "tool_call": {"id": "c1", "name": "lookup", "args": {}},
-  "tool_result": {"value": "account: 1234", "is_error": false, "duration_ms": 8}
+  "tool_call": { "id": "c1", "name": "lookup", "args": {} },
+  "tool_result": { "value": "account: 1234", "is_error": false, "duration_ms": 8 }
 }
 ```
 
 ```json
-{"verdict":{"decision":"transform","transform":{"value":"account: [redacted]"}}}
+{
+  "verdict": {
+    "decision": "transform",
+    "transform": { "value": "account: [redacted]" }
+  }
+}
 ```
 
 1. **Read the result the model would actually get.** After native result
-   preparation and before conversation insertion, select the single string by
-   the host's typed result contract, not by guessing a key. Do not truncate,
-   normalize, stringify, concatenate parts or substitute display text. A text
-   preview alongside model-visible media is not the whole result.
-2. **Stage, don't publish.** Keep the original result bound to this tool call.
-   Apply §7 composition to the hook context, including sequential fold-through.
-   In enforce mode, only after the final permit, replace the native text with
-   the effective string. With no edit, return the original intact. The string
-   may be empty. Preserve call linkage, status, error flag, duration, ordering
-   and private metadata; never reconstruct the result from the hook response.
-   Reading the committed result as the model must yield exactly that string,
-   including on replay. A stale copy in model-visible history or an alternate
-   content channel makes the mapping unsupported.
+   preparation and before conversation insertion, select the single string from
+   the host's typed result contract, not by guessing a key in arbitrary JSON.
+   Do not truncate, normalize (including Unicode normalization), stringify,
+   concatenate parts, or substitute display text. A text preview alongside
+   model-visible media is not the whole result. Lone Unicode surrogates fail
+   closed as `host_error:context_invalid` (§4.3, §10.2) rather than being
+   replaced.
+2. **Stage before committing.** Keep the original result bound to this tool
+   call. Apply §7 composition to the hook context, including sequential
+   fold-through. In enforce mode, only after the final permit, replace the
+   native text with the effective string. On `allow`, or a `transform` whose
+   string equals the original, keep the original native result intact (the
+   record still reflects the combined verdict's decision). Both input and
+   replacement strings may be empty. Preserve call linkage, status, error flag,
+   duration, ordering, and private metadata; never reconstruct the result from
+   the hook response. Reading the committed result as the model must yield
+   exactly that string, including on replay. A stale copy in model-visible
+   history or an alternate content channel makes the mapping unsupported.
 3. **Do not incorporate on failure.** Mixed media, multipart (even two text
-   parts), structured values, streams and ambiguous mappings are unsupported.
+   parts), structured values, streams, and ambiguous mappings are unsupported.
    At a selected enforcing emission, deny before hook dispatch with
-   `host_error:context_invalid`. A malformed response (e.g. missing `value`)
-   is `host_error:verdict_invalid`. A base-valid replacement that is not a
-   string, or cannot be committed losslessly to the same call, is
+   `host_error:context_invalid`. A malformed response (such as a missing
+   `value`) is `host_error:verdict_invalid`. A base-valid replacement that is
+   not a string, or cannot be committed losslessly to the same call, is
    `host_error:transform_invalid`. These host failures are non-liftable denies:
-   no partial edit, original-result fallback or tool re-execution. A final
+   no partial edit, original-result fallback, or tool re-execution. A final
    deny discards the result (§6.1); the loop may continue with a payload-free
    error, never with the discarded text.
 
 Only `value` is writable. In the profiled transform object, `path`, `tool_call`,
-`tool_result`, `is_error` and `duration_ms` are forbidden, even alongside a
-valid `value` (`host_error:verdict_invalid`). Unknown members are ignored
-under §4.5, never treated as writes. The §10 identity projection includes
-the string, not the native result. Records carry neither.
-§8 `evaluate_only` never writes back and is not enforcement.
+`tool_result`, `is_error`, and `duration_ms` are forbidden, even alongside a
+valid `value` (`host_error:verdict_invalid`). Other unknown members are ignored
+under §4.5 and are never treated as writes. The §10 identity projection
+includes the projected string, not the native result; records carry neither.
+In §8 `evaluate_only` mode, the host still refuses to dispatch unsupported
+shapes to profiled hooks (recording `host_error:context_invalid` with `null`
+identities per §10.3 without blocking or mutating), validates profiled
+transforms on supported results, never writes back, and never presents the
+outcome as enforcement.
 
 **Optional coverage:** Before emission, a host may route a known unsupported
 result type to a separately configured opaque pipeline only if the policy
 explicitly allows unevaluated results. Report the profile as unsupported/not
-evaluated, not as an allow or redaction; do not log the result. Pass it intact
-only if the other controls permit it unchanged. Never take that route after
-a projection or writeback failure. A required policy must use enforce mode
-and block on unsupported results; zero bindings are not an implicit allow (§7).
+evaluated, not as an allow or redaction, and do not log the result. Deliver
+the original intact only if those other controls permit it. Never take that
+route after a projection or writeback failure. A required policy must use
+enforce mode and block on unsupported results; zero bindings are not an
+implicit allow (§7).
 
 ## Rationale and compatibility
 
 Passing the native object would disclose host-only state and force policies
 to learn a different edit for each runtime. Flattening several parts to one
 string has no unique inverse. A Copilot adapter instead retains the finalized
-native success or error, projects just its model-facing text and puts the
+native success or error, projects just its model-facing text, and puts the
 effective text back before appending the tool message. This does not prescribe
 its callback or model-provider wire format.
 
@@ -130,14 +178,17 @@ the next model request would contain this part in a `tool` message:
 
 The call ID and error flag come from the original call and result. Neither
 `post_model_call.response` nor the provider's `format` or `ext` is a target
-here. The profile does not depend on P-010 landing. It is additive for hosts
-that do not opt in; no change to 0.1, the 0.8 cut, or current SDK behavior.
+here. The profile does not depend on P-010 landing. Under
+[VERSIONING.md](../../VERSIONING.md), this is an additive MINOR change for
+hosts that do not opt in, leaving 0.1, the 0.8 cut, and current SDK behavior
+unchanged.
 
 ## Conformance and tests
 
-Proposed cases for the capability, not new release vectors. Check both the
-adapter's retained result and what the next model call actually receives.
-Use invented native fixtures with a private sentinel, not provider payloads.
+These cases define proposed coverage for the capability, not release vectors
+for 0.1 or 0.8. Check both the adapter's retained result and what the next
+model call actually receives. Use invented native fixtures with a private
+sentinel rather than provider payloads.
 
 | Case | Expected observation |
 | --- | --- |
@@ -145,10 +196,10 @@ Use invented native fixtures with a private sentinel, not provider payloads.
 | Transform the example; also complete another tool call out of order | Only `c1` changes. Model sees the replacement, not `1234`; all untargeted fields compare equal. |
 | Transform an error to `""` | Model sees an empty result for that call; it is still an error. |
 | Transform then deny; fail native writeback after a valid transform | Neither original nor staged text reaches conversation history; one tool invocation. Writeback failure reports `host_error:transform_invalid`. |
-| Return an object as `value`; omit `value`; return `{"value":"ok","is_error":false}` | Respectively transform-invalid, verdict-invalid, verdict-invalid. No native mutation or incorporation. |
-| Text plus image, two text parts, or structured-only result | Required: no dispatch or incorporation. Explicit optional route: no profile dispatch, unsupported reported, other controls still govern the intact result. |
-| Capability without selector; old host or hook with selector; mixed bindings | Opaque contract; load refusal; load refusal. No shape guessing or downgrade. |
-| Two sequential transforms; two conflicting parallel edits; evaluate-only transform | Next hook sees the staged text and the last edit reaches the model; conflict blocks; evaluation leaves native text unchanged. |
+| Return an object as `value`; omit `value`; return `{"value":"ok","is_error":false}` or `{"value":"ok","path":"$target"}`; return `{"value":"ok","extra":1}` | Respectively `host_error:transform_invalid`, `host_error:verdict_invalid`, `host_error:verdict_invalid` (no native mutation or incorporation), and `"ok"` applied with `extra` ignored per §4.5. |
+| Text plus image, two text parts, structured-only result, or lone Unicode surrogate | Required: no dispatch or incorporation (`host_error:context_invalid`). Explicit optional route (known unsupported shapes only, never lone surrogates): no profile dispatch, unsupported reported, other controls still govern the intact result. |
+| Capability without selector; old host or unknown profile; unopted hook; mixed bindings, `on_error: continue`, `parallel/unanimous`, or `on_transform_conflict: approval` | Opaque contract; load refusal (`spec_unsupported` or `surface_unsupported`); load refusal (`binding_rejected`); load refusal (`inconsistent`). No shape guessing or silent downgrade. |
+| Two sequential transforms; two conflicting parallel edits; evaluate-only transform | Next hook sees the staged text and the last edit reaches the model; conflict blocks; evaluation validates without writing back and leaves native text unchanged. |
 
 [AH-CTK-168](../../conformance/draft/vectors/AH-CTK-168-typed-transform-post-tool.json)
 already checks the next model input after a transform;
