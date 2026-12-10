@@ -26,11 +26,12 @@ impl InterceptorResponse {
     /// Parse a JSON value. Use [`from_json`] when duplicate-member rejection
     /// must be enforced on raw transport text.
     pub fn from_wire(raw: &Value, spec: SpecVersion) -> Result<Self, (HostError, String)> {
-        Self::decode(raw, |v| crate::verdict::from_wire(v, spec))
+        Self::decode(raw, false, |v| crate::verdict::from_wire(v, spec))
     }
 
     fn decode(
         raw: &Value,
+        allow_unknown_root: bool,
         verdict_from_wire: impl Fn(&Value) -> Result<Verdict, (HostError, String)>,
     ) -> Result<Self, (HostError, String)> {
         crate::verdict::check_json_domain(raw)?;
@@ -47,12 +48,14 @@ impl InterceptorResponse {
             });
         }
 
-        for key in obj.keys() {
-            if !matches!(key.as_str(), "verdict" | "extensions") {
-                return Err((
-                    HostError::VerdictInvalid,
-                    "interceptor response contains an unknown root member (§5.5)".into(),
-                ));
+        if !allow_unknown_root {
+            for key in obj.keys() {
+                if !matches!(key.as_str(), "verdict" | "extensions") {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "interceptor response contains an unknown root member (§5.5)".into(),
+                    ));
+                }
             }
         }
         let verdict = verdict_from_wire(&obj["verdict"])?;
@@ -161,9 +164,11 @@ impl InterceptorResponse {
 
 /// Decode a draft `PreToolHookResponse` for a Rust interceptor bound at
 /// `pre_tool_call` (draft §5.2.5). A transform replaces all arguments.
-/// The returned in-process verdict is not the draft wire representation. Extensions are
-/// validated as provider metadata and do not enter the verdict. Provider
-/// responses cannot claim a specification-reserved extension namespace.
+/// The returned in-process verdict is not the draft wire representation.
+/// Unknown members on the open draft objects are ignored (§4.5), while
+/// every non-replacement member must stay within the I-JSON domain (§4.3).
+/// Extensions are validated as provider metadata and do not enter the verdict.
+/// Provider responses cannot claim a specification-reserved extension namespace.
 ///
 /// Pass the actual, schema-validated request supplied to the interceptor.
 /// For a valid pre-tool request the sole writable member is an open JSON
@@ -194,6 +199,9 @@ pub fn draft_pre_tool_verdict_from_json(
             "integer is outside the Rust JSON integer range; encode it as a string".into(),
         ));
     }
+    // Every member of the open response except a transform verdict's
+    // replacement args must stay within the I-JSON domain (§4.3, §4.5).
+    check_draft_pre_tool_i_json(&raw)?;
     if raw
         .get("extensions")
         .and_then(Value::as_object)
@@ -208,7 +216,45 @@ pub fn draft_pre_tool_verdict_from_json(
             "reserved response extension namespace (§5.5)".into(),
         ));
     }
-    Ok(InterceptorResponse::decode(&raw, crate::verdict::from_draft_pre_tool_wire)?.verdict)
+    Ok(InterceptorResponse::decode(&raw, true, crate::verdict::from_draft_pre_tool_wire)?.verdict)
+}
+
+fn check_draft_pre_tool_i_json(raw: &Value) -> Result<(), (HostError, String)> {
+    crate::verdict::check_json_domain(raw)?;
+    let err = |_| {
+        (
+            HostError::VerdictInvalid,
+            "response integer exceeds 2^53; encode it as a string (§4.3)".into(),
+        )
+    };
+    let Some(root) = raw.as_object() else {
+        return Ok(());
+    };
+    for (key, value) in root {
+        if key != "verdict" {
+            crate::canonical::check_i_json(value, "$").map_err(err)?;
+            continue;
+        }
+        let Some(verdict) = value.as_object() else {
+            crate::canonical::check_i_json(value, "$").map_err(err)?;
+            continue;
+        };
+        let is_transform = verdict.get("decision").and_then(Value::as_str) == Some("transform");
+        for (vkey, vval) in verdict {
+            if is_transform && vkey == "transform" {
+                if let Some(transform) = vval.as_object() {
+                    for (tkey, tval) in transform {
+                        if tkey != "args" {
+                            crate::canonical::check_i_json(tval, "$").map_err(err)?;
+                        }
+                    }
+                    continue;
+                }
+            }
+            crate::canonical::check_i_json(vval, "$").map_err(err)?;
+        }
+    }
+    Ok(())
 }
 
 impl Serialize for InterceptorResponse {

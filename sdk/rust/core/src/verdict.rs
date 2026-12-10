@@ -50,6 +50,7 @@ enum WireFormat {
 }
 
 fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError, String)> {
+    let draft = matches!(format, WireFormat::DraftPreTool);
     let spec = match format {
         WireFormat::Path(spec) => spec,
         WireFormat::DraftPreTool => SpecVersion::Draft,
@@ -59,36 +60,21 @@ fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError,
         HostError::VerdictInvalid,
         "verdict must be a JSON object".into(),
     ))?;
-    // The draft response schemas distinguish omitted metadata from null.
-    // Do not descend into opaque application data (args, approval, etc.).
-    if matches!(format, WireFormat::DraftPreTool) {
-        let has_null_member = |v: &Value| {
-            v.as_object()
-                .is_some_and(|o| o.values().any(Value::is_null))
-        };
-        if obj.values().any(Value::is_null)
-            || obj.get("evidence").is_some_and(has_null_member)
-            || obj
-                .get("warnings")
-                .and_then(Value::as_array)
-                .is_some_and(|ws| ws.iter().any(has_null_member))
-        {
-            return Err((HostError::VerdictInvalid, "null verdict metadata".into()));
-        }
+    if !draft {
+        require_members(
+            obj,
+            &[
+                "decision",
+                "reason",
+                "message",
+                "warnings",
+                "approval",
+                "transform",
+                "evidence",
+                "result_labels",
+            ],
+        )?;
     }
-    require_members(
-        obj,
-        &[
-            "decision",
-            "reason",
-            "message",
-            "warnings",
-            "approval",
-            "transform",
-            "evidence",
-            "result_labels",
-        ],
-    )?;
 
     let decision = match obj.get("decision").and_then(Value::as_str) {
         Some("allow") => Decision::Allow,
@@ -103,6 +89,16 @@ fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError,
             ))
         }
     };
+
+    // The draft response schemas distinguish omitted known metadata from null
+    // while ignoring unknown members (§4.5).
+    if draft
+        && ["reason", "message", "warnings", "evidence", "result_labels"]
+            .iter()
+            .any(|k| obj.get(*k).is_some_and(Value::is_null))
+    {
+        return Err((HostError::VerdictInvalid, "null verdict metadata".into()));
+    }
 
     let reason = opt_string(obj, "reason")?;
     if let Some(r) = &reason {
@@ -121,7 +117,15 @@ fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError,
             .iter()
             .map(|w| match w {
                 Value::Object(m) => {
-                    require_members(m, &["reason", "message"])?;
+                    if draft {
+                        if m.get("reason").is_some_and(Value::is_null)
+                            || m.get("message").is_some_and(Value::is_null)
+                        {
+                            return Err((HostError::VerdictInvalid, "null verdict metadata".into()));
+                        }
+                    } else {
+                        require_members(m, &["reason", "message"])?;
+                    }
                     // Reserved for the host: host_error:* under every
                     // version, host_warning:* under the draft (§11.1).
                     let reserved = |s: &str| {
@@ -168,103 +172,163 @@ fn parse_verdict(raw: &Value, format: WireFormat) -> Result<Verdict, (HostError,
         }
     };
 
-    let approval = match obj.get("approval") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(m)) => {
-            if decision != Decision::Deny {
+    let approval = if draft && decision != Decision::Deny {
+        // Under the open draft schema, `approval` is only defined on DenyVerdict (§4.5, §5.1).
+        None
+    } else {
+        match obj.get("approval") {
+            None => None,
+            Some(Value::Null) if !draft => None,
+            Some(Value::Object(m)) => {
+                if decision != Decision::Deny {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "approval block permitted only on deny (§5.1)".into(),
+                    ));
+                }
+                Some(m.clone())
+            }
+            Some(_) => {
                 return Err((
                     HostError::VerdictInvalid,
-                    "approval block permitted only on deny (§5.1)".into(),
-                ));
+                    "verdict.approval must be an object (§5)".into(),
+                ))
             }
-            Some(m.clone())
-        }
-        Some(_) => {
-            return Err((
-                HostError::VerdictInvalid,
-                "verdict.approval must be an object (§5)".into(),
-            ))
         }
     };
 
-    let transform = match obj.get("transform") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(t)) if matches!(format, WireFormat::DraftPreTool) => {
-            require_members(t, &["args"])?;
-            let args = t.get("args").filter(|args| args.is_object()).ok_or((
-                HostError::VerdictInvalid,
-                "pre_tool_call transform requires an args object".into(),
-            ))?;
-            // The emitter's whole-target operation writes back to tool_call.args.
-            Some(Transform {
-                path: "$target".into(),
-                value: args.clone(),
-            })
-        }
-        Some(Value::Object(t)) => {
-            require_members(t, &["path", "value"])?;
-            let path = t
-                .get("path")
-                .and_then(Value::as_str)
-                .ok_or((HostError::VerdictInvalid, "transform.path missing".into()))?;
-            // §5 gate and §5.2 application MUST agree byte-for-byte
-            // on the accepted path language: validate with the same
-            // parser apply uses, mapping its error codes through
-            // unchanged.
-            if let Err(e) = crate::path::parse(path) {
-                let detail = match e {
-                    HostError::TransformTargetForbidden => {
-                        format!("transform.path must be rooted at $target (got {path:?})")
-                    }
-                    _ => format!("transform.path rejected by the §5.2 grammar (got {path:?})"),
-                };
-                return Err((e, detail));
-            }
-            // §5.2: value is any JSON value including null; an absent
-            // member is equivalent to null (the record projection and
-            // SDK marshalling drop nulls, so the two forms MUST agree).
-            let value = t.get("value").cloned().unwrap_or(Value::Null);
-            Some(Transform {
-                path: path.to_string(),
-                value,
-            })
-        }
-        Some(_) => {
-            return Err((
-                HostError::VerdictInvalid,
-                match format {
-                    WireFormat::Path(_) => "verdict.transform must be {path, value}",
-                    WireFormat::DraftPreTool => "pre_tool_call transform must be {args}",
+    let transform = if draft {
+        if decision != Decision::Transform {
+            // Under the open draft schema, `transform` is only defined on TransformVerdict (§4.5, §5.1).
+            None
+        } else {
+            match obj.get("transform") {
+                Some(Value::Object(t)) => {
+                    let args = t.get("args").filter(|args| args.is_object()).ok_or((
+                        HostError::VerdictInvalid,
+                        "pre_tool_call transform requires an args object".into(),
+                    ))?;
+                    // The emitter's whole-target operation writes back to tool_call.args.
+                    Some(Transform {
+                        path: "$target".into(),
+                        value: args.clone(),
+                    })
                 }
-                .into(),
-            ))
+                None => {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "transform body REQUIRED when decision=='transform' (§5)".into(),
+                    ))
+                }
+                Some(_) => {
+                    return Err((
+                        HostError::VerdictInvalid,
+                        "pre_tool_call transform must be {args}".into(),
+                    ))
+                }
+            }
+        }
+    } else {
+        match obj.get("transform") {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(t)) => {
+                require_members(t, &["path", "value"])?;
+                let path = t
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or((HostError::VerdictInvalid, "transform.path missing".into()))?;
+                // §5 gate and §5.2 application MUST agree byte-for-byte
+                // on the accepted path language: validate with the same
+                // parser apply uses, mapping its error codes through
+                // unchanged.
+                if let Err(e) = crate::path::parse(path) {
+                    let detail = match e {
+                        HostError::TransformTargetForbidden => {
+                            format!("transform.path must be rooted at $target (got {path:?})")
+                        }
+                        _ => format!("transform.path rejected by the §5.2 grammar (got {path:?})"),
+                    };
+                    return Err((e, detail));
+                }
+                // §5.2: value is any JSON value including null; an absent
+                // member is equivalent to null (the record projection and
+                // SDK marshalling drop nulls, so the two forms MUST agree).
+                let value = t.get("value").cloned().unwrap_or(Value::Null);
+                Some(Transform {
+                    path: path.to_string(),
+                    value,
+                })
+            }
+            Some(_) => {
+                return Err((
+                    HostError::VerdictInvalid,
+                    "verdict.transform must be {path, value}".into(),
+                ))
+            }
         }
     };
 
-    match (decision, &transform) {
-        (Decision::Transform, None) => {
-            return Err((
-                HostError::VerdictInvalid,
-                "transform body REQUIRED when decision=='transform' (§5)".into(),
-            ))
+    if !draft {
+        match (decision, &transform) {
+            (Decision::Transform, None) => {
+                return Err((
+                    HostError::VerdictInvalid,
+                    "transform body REQUIRED when decision=='transform' (§5)".into(),
+                ))
+            }
+            (d, Some(_)) if d != Decision::Transform => {
+                return Err((
+                    HostError::VerdictInvalid,
+                    "transform body FORBIDDEN when decision!='transform' (§5)".into(),
+                ))
+            }
+            _ => {}
         }
-        (d, Some(_)) if d != Decision::Transform => {
-            return Err((
-                HostError::VerdictInvalid,
-                "transform body FORBIDDEN when decision!='transform' (§5)".into(),
-            ))
-        }
-        _ => {}
     }
 
     let evidence = match obj.get("evidence") {
         None | Some(Value::Null) => None,
         Some(Value::Object(object)) => {
-            require_members(object, &["artefact", "verification_pointers"])?;
-            Some(
-                serde_json::from_value::<Evidence>(obj["evidence"].clone())
-                    .map_err(|e| (HostError::VerdictInvalid, format!("evidence: {e}")))?,
-            )
+            if draft {
+                let artefact = match object.get("artefact") {
+                    None => None,
+                    Some(Value::String(s)) => Some(s.clone()),
+                    Some(_) => {
+                        return Err((
+                            HostError::VerdictInvalid,
+                            "evidence.artefact must be a string".into(),
+                        ))
+                    }
+                };
+                let verification_pointers = match object.get("verification_pointers") {
+                    None => std::collections::BTreeMap::new(),
+                    Some(Value::Object(map)) => map
+                        .iter()
+                        .map(|(k, v)| {
+                            v.as_str().map(|s| (k.clone(), s.to_owned())).ok_or((
+                                HostError::VerdictInvalid,
+                                "evidence.verification_pointers values must be strings".into(),
+                            ))
+                        })
+                        .collect::<Result<_, _>>()?,
+                    Some(_) => {
+                        return Err((
+                            HostError::VerdictInvalid,
+                            "evidence.verification_pointers must be an object".into(),
+                        ))
+                    }
+                };
+                Some(Evidence {
+                    artefact,
+                    verification_pointers,
+                })
+            } else {
+                require_members(object, &["artefact", "verification_pointers"])?;
+                Some(
+                    serde_json::from_value::<Evidence>(obj["evidence"].clone())
+                        .map_err(|e| (HostError::VerdictInvalid, format!("evidence: {e}")))?,
+                )
+            }
         }
         Some(_) => {
             return Err((
