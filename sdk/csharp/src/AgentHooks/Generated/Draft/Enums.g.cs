@@ -229,7 +229,7 @@ internal sealed class HostWarningReasonJsonConverter : StringEnumJsonConverter<H
 }
 
 /// <summary>
-/// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
+/// The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).
 /// </summary>
 [JsonConverter(typeof(InterceptionPointJsonConverter))]
 public enum InterceptionPoint
@@ -313,8 +313,9 @@ internal sealed class InterceptionPointJsonConverter : StringEnumJsonConverter<I
 }
 
 /// <summary>
-/// The closed set of declaration_error classes a loader reports when it refuses
-/// a host declaration document (§7.7.6). A refusal is a construction error,
+/// The declaration_error classes a loader reports when it refuses a host
+/// declaration document (§7.7.6). Unknown members are ignored, never refused
+/// (§4.5), so no class names them. A refusal is a construction error,
 /// never a verdict: no emitter exists yet, so there is no record or §11 reason
 /// to carry it. Members are listed in pipeline order; a loader reports exactly
 /// one class per document, the first step that fails.
@@ -339,19 +340,19 @@ public enum DeclarationErrorCode
     /// </summary>
     SpecUnsupported,
     /// <summary>
-    /// Step 4. An unknown member at any closed level of the document.
+    /// Retained in the code set. The draft loading pipeline (§7.7.6) does not
+    /// produce it: an unknown member is ignored (§4.5), not refused.
     /// </summary>
     UnknownField,
     /// <summary>
-    /// Step 5. A member has the wrong type, a value outside its closed set, a
-    /// pattern or range violation, or breaks a required-iff rule; or an integer
+    /// Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
     /// token anywhere in the document, config values included, lies outside the
     /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
     /// not canonicalise.
     /// </summary>
     InvalidField,
     /// <summary>
-    /// Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+    /// Step 5. An internal consistency rule failed: the §3.2 floor, the omission
     /// pairs, a knob the profile does not consult, a composition outside the
     /// declared surface, incremental_output without buffered_output: false or
     /// model_calls, a binding at a point outside the surface, or a duplicate
@@ -359,22 +360,23 @@ public enum DeclarationErrorCode
     /// </summary>
     Inconsistent,
     /// <summary>
-    /// Step 7. The surface or configuration names a point, capability, profile,
+    /// Step 6. The surface or configuration names a point, capability, profile,
     /// knob value, posture, unbuffered output or numeric timeout the host's code
-    /// cannot honour.
+    /// cannot honour, including a value this version does not define where §4.5
+    /// gives it no fail-safe fallback.
     /// </summary>
     SurfaceUnsupported,
     /// <summary>
-    /// Step 8. The identity provider, approval resolver or approval redactor the
+    /// Step 7. The identity provider, approval resolver or approval redactor the
     /// document names is not registered.
     /// </summary>
     ReferenceUnresolved,
     /// <summary>
-    /// Step 9. A binding names a kind with no registered resolver.
+    /// Step 8. A binding names a kind with no registered resolver.
     /// </summary>
     KindUnknown,
     /// <summary>
-    /// Step 10. A kind resolver returned an error, raised, panicked, or returned
+    /// Step 9. A kind resolver returned an error, raised, panicked, or returned
     /// something that is not an interceptor.
     /// </summary>
     BindingRejected
@@ -456,11 +458,48 @@ internal sealed class DeclarationErrorCodeJsonConverter : StringEnumJsonConverte
 /// Who produced an input (§4.2).
 /// </summary>
 [JsonConverter(typeof(AgentInputRoleJsonConverter))]
-public enum AgentInputRole
+public readonly struct AgentInputRole : IEquatable<AgentInputRole>
 {
-    User,
-    System,
-    External
+    private readonly string? _value;
+
+    /// <summary>The <c>user</c> wire value.</summary>
+    public static AgentInputRole User { get; } = new("user");
+
+    /// <summary>The <c>system</c> wire value.</summary>
+    public static AgentInputRole System { get; } = new("system");
+
+    /// <summary>The <c>external</c> wire value.</summary>
+    public static AgentInputRole External { get; } = new("external");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public AgentInputRole(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized AgentInputRole.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "user" or "system" or "external";
+
+    /// <inheritdoc />
+    public bool Equals(AgentInputRole other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is AgentInputRole other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(AgentInputRole left, AgentInputRole right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(AgentInputRole left, AgentInputRole right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -468,68 +507,69 @@ public enum AgentInputRole
 /// </summary>
 public static class AgentInputRoleExtensions
 {
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="AgentInputRole" /> value.</exception>
-    public static string ToWire(this AgentInputRole value) =>
-        value switch
-        {
-            AgentInputRole.User => "user",
-            AgentInputRole.System => "system",
-            AgentInputRole.External => "external",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="AgentInputRole" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="AgentInputRole" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out AgentInputRole value)
-    {
-        AgentInputRole? parsed = wire switch
-        {
-            "user" => AgentInputRole.User,
-            "system" => AgentInputRole.System,
-            "external" => AgentInputRole.External,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this AgentInputRole value) => value.Value;
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="AgentInputRole" /> values using their specification wire strings.
+/// JSON converter that reads any JSON string as <see cref="AgentInputRole" /> and writes its exact wire string.
 /// </summary>
-internal sealed class AgentInputRoleJsonConverter : StringEnumJsonConverter<AgentInputRole>
+internal sealed class AgentInputRoleJsonConverter : ExtensibleStringJsonConverter<AgentInputRole>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentInputRoleJsonConverter" /> class.
     /// </summary>
-    public AgentInputRoleJsonConverter() : base(
-        AgentInputRoleExtensions.ToWire,
-        AgentInputRoleExtensions.TryParseWire
-    ) {}
+    public AgentInputRoleJsonConverter() : base(static wire => new AgentInputRole(wire), static value => value.Value) {}
 }
 
 /// <summary>
 /// Why the agent stopped (§4.2).
 /// </summary>
 [JsonConverter(typeof(SummaryReasonJsonConverter))]
-public enum SummaryReason
+public readonly struct SummaryReason : IEquatable<SummaryReason>
 {
-    Completed,
-    Error,
-    Cancelled
+    private readonly string? _value;
+
+    /// <summary>The <c>completed</c> wire value.</summary>
+    public static SummaryReason Completed { get; } = new("completed");
+
+    /// <summary>The <c>error</c> wire value.</summary>
+    public static SummaryReason Error { get; } = new("error");
+
+    /// <summary>The <c>cancelled</c> wire value.</summary>
+    public static SummaryReason Cancelled { get; } = new("cancelled");
+
+    /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+    /// <param name="value">The wire string.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    public SummaryReason(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+
+    /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+    /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+    public string Value => _value ?? throw new InvalidOperationException("Uninitialized SummaryReason.");
+
+    /// <summary>Gets whether the value is one this version defines.</summary>
+    public bool IsKnown => _value is "completed" or "error" or "cancelled";
+
+    /// <inheritdoc />
+    public bool Equals(SummaryReason other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is SummaryReason other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+    /// <inheritdoc />
+    public override string ToString() => _value ?? string.Empty;
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator ==(SummaryReason left, SummaryReason right) => left.Equals(right);
+
+    /// <summary>Compares two values by their wire strings.</summary>
+    public static bool operator !=(SummaryReason left, SummaryReason right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -537,6 +577,38 @@ public enum SummaryReason
 /// </summary>
 public static class SummaryReasonExtensions
 {
+    /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+    /// <param name="value">The value to convert.</param>
+    /// <returns>The exact wire string.</returns>
+    public static string ToWire(this SummaryReason value) => value.Value;
+}
+
+/// <summary>
+/// JSON converter that reads any JSON string as <see cref="SummaryReason" /> and writes its exact wire string.
+/// </summary>
+internal sealed class SummaryReasonJsonConverter : ExtensibleStringJsonConverter<SummaryReason>
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SummaryReasonJsonConverter" /> class.
+    /// </summary>
+    public SummaryReasonJsonConverter() : base(static wire => new SummaryReason(wire), static value => value.Value) {}
+}
+
+/// <summary>
+/// Enforcement modes (§8).
+/// </summary>
+[JsonConverter(typeof(EnforcementModeJsonConverter))]
+public enum EnforcementMode
+{
+    Enforce,
+    EvaluateOnly
+}
+
+/// <summary>
+/// Wire-format conversion helpers for <see cref="EnforcementMode" />.
+/// </summary>
+public static class EnforcementModeExtensions
+{
     /// <summary>
     /// Returns the specification wire string for <paramref name="value" />.
     /// </summary>
@@ -544,31 +616,29 @@ public static class SummaryReasonExtensions
     /// <returns>
     /// The wire string representation of <paramref name="value" />.
     /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="SummaryReason" /> value.</exception>
-    public static string ToWire(this SummaryReason value) =>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="EnforcementMode" /> value.</exception>
+    public static string ToWire(this EnforcementMode value) =>
         value switch
         {
-            SummaryReason.Completed => "completed",
-            SummaryReason.Error => "error",
-            SummaryReason.Cancelled => "cancelled",
+            EnforcementMode.Enforce => "enforce",
+            EnforcementMode.EvaluateOnly => "evaluate_only",
             _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
         };
 
     /// <summary>
-    /// Attempts to parse a wire string as <see cref="SummaryReason" />.
+    /// Attempts to parse a wire string as <see cref="EnforcementMode" />.
     /// </summary>
     /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="SummaryReason" /> value; otherwise, the default value.</param>
+    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="EnforcementMode" /> value; otherwise, the default value.</param>
     /// <returns>
     /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
     /// </returns>
-    public static bool TryParseWire(string? wire, out SummaryReason value)
+    public static bool TryParseWire(string? wire, out EnforcementMode value)
     {
-        SummaryReason? parsed = wire switch
+        EnforcementMode? parsed = wire switch
         {
-            "completed" => SummaryReason.Completed,
-            "error" => SummaryReason.Error,
-            "cancelled" => SummaryReason.Cancelled,
+            "enforce" => EnforcementMode.Enforce,
+            "evaluate_only" => EnforcementMode.EvaluateOnly,
             _ => null,
         };
         value = parsed ?? default;
@@ -577,14 +647,17 @@ public static class SummaryReasonExtensions
 }
 
 /// <summary>
-/// JSON converter that serializes <see cref="SummaryReason" /> values using their specification wire strings.
+/// JSON converter that serializes <see cref="EnforcementMode" /> values using their specification wire strings.
 /// </summary>
-internal sealed class SummaryReasonJsonConverter : StringEnumJsonConverter<SummaryReason>
+internal sealed class EnforcementModeJsonConverter : StringEnumJsonConverter<EnforcementMode>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="SummaryReasonJsonConverter" /> class.
+    /// Initializes a new instance of the <see cref="EnforcementModeJsonConverter" /> class.
     /// </summary>
-    public SummaryReasonJsonConverter() : base(SummaryReasonExtensions.ToWire, SummaryReasonExtensions.TryParseWire) {}
+    public EnforcementModeJsonConverter() : base(
+        EnforcementModeExtensions.ToWire,
+        EnforcementModeExtensions.TryParseWire
+    ) {}
 }
 
 /// <summary>
@@ -653,72 +726,6 @@ internal sealed class VerdictDecisionJsonConverter : StringEnumJsonConverter<Ver
     public VerdictDecisionJsonConverter() : base(
         VerdictDecisionExtensions.ToWire,
         VerdictDecisionExtensions.TryParseWire
-    ) {}
-}
-
-/// <summary>
-/// Enforcement modes (§8).
-/// </summary>
-[JsonConverter(typeof(EnforcementModeJsonConverter))]
-public enum EnforcementMode
-{
-    Enforce,
-    EvaluateOnly
-}
-
-/// <summary>
-/// Wire-format conversion helpers for <see cref="EnforcementMode" />.
-/// </summary>
-public static class EnforcementModeExtensions
-{
-    /// <summary>
-    /// Returns the specification wire string for <paramref name="value" />.
-    /// </summary>
-    /// <param name="value">The enum value to convert.</param>
-    /// <returns>
-    /// The wire string representation of <paramref name="value" />.
-    /// </returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value" /> is not a defined <see cref="EnforcementMode" /> value.</exception>
-    public static string ToWire(this EnforcementMode value) =>
-        value switch
-        {
-            EnforcementMode.Enforce => "enforce",
-            EnforcementMode.EvaluateOnly => "evaluate_only",
-            _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
-        };
-
-    /// <summary>
-    /// Attempts to parse a wire string as <see cref="EnforcementMode" />.
-    /// </summary>
-    /// <param name="wire">The wire string to parse.</param>
-    /// <param name="value">When this method returns <see langword="true" />, contains the parsed <see cref="EnforcementMode" /> value; otherwise, the default value.</param>
-    /// <returns>
-    /// <see langword="true" /> if <paramref name="wire" /> matched a defined value; otherwise, <see langword="false" />.
-    /// </returns>
-    public static bool TryParseWire(string? wire, out EnforcementMode value)
-    {
-        EnforcementMode? parsed = wire switch
-        {
-            "enforce" => EnforcementMode.Enforce,
-            "evaluate_only" => EnforcementMode.EvaluateOnly,
-            _ => null,
-        };
-        value = parsed ?? default;
-        return parsed.HasValue;
-    }
-}
-
-/// <summary>
-/// JSON converter that serializes <see cref="EnforcementMode" /> values using their specification wire strings.
-/// </summary>
-internal sealed class EnforcementModeJsonConverter : StringEnumJsonConverter<EnforcementMode>
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EnforcementModeJsonConverter" /> class.
-    /// </summary>
-    public EnforcementModeJsonConverter() : base(
-        EnforcementModeExtensions.ToWire,
-        EnforcementModeExtensions.TryParseWire
     ) {}
 }
 

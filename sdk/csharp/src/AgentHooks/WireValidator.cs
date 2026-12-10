@@ -14,7 +14,7 @@ namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
 /// Validates wire JSON against the generated draft contracts: member names, requiredness, value types, enums,
-/// unions, and closed objects come from the C# declarations; the remaining TypeSpec constraints come from the
+/// and unions come from the C# declarations; the remaining TypeSpec constraints come from the
 /// <c>Wire*</c> attributes the emitter places on them. Walks the <see cref="JsonElement"/> directly so every
 /// violation is reported and no contract instance is allocated.
 /// </summary>
@@ -27,10 +27,10 @@ internal static class WireValidator
     private sealed record Shape(Kind Kind, Type Type, Shape? Element = null, object? Converter = null);
 
     private sealed record Member(
-        string Name, Shape Shape, bool Required, bool Nullable, bool Closed, object? Const,
+        string Name, Shape Shape, bool Required, bool Nullable, object? Const,
         WireLengthAttribute? Length, Regex? Pattern, WireRangeAttribute? Range, WireItemsAttribute? Items);
 
-    private sealed record Contract(IReadOnlyList<Member> Members, bool Closed, Regex? KeyPattern, Shape? Values);
+    private sealed record Contract(IReadOnlyList<Member> Members, string? ForbiddenMember, Regex? KeyPattern, Shape? Values);
 
     private static readonly ConcurrentDictionary<Type, Contract> Contracts = new();
     private static readonly ConcurrentDictionary<string, Regex> Patterns = new(StringComparer.Ordinal);
@@ -39,9 +39,9 @@ internal static class WireValidator
         RegexOptions.CultureInvariant);
 
     internal static void Validate(JsonElement value, Type type, List<Error> errors) =>
-        Check(value, ShapeOf(type), "", closed: false, errors);
+        Check(value, ShapeOf(type), "", errors);
 
-    private static void Check(JsonElement value, Shape shape, string path, bool closed, List<Error> errors)
+    private static void Check(JsonElement value, Shape shape, string path, List<Error> errors)
     {
         switch (shape.Kind)
         {
@@ -77,13 +77,13 @@ internal static class WireValidator
             case Kind.Array:
                 var index = 0;
                 foreach (var item in value.EnumerateArray())
-                    Check(item, shape.Element!, $"{path}/{index++}", closed, errors);
+                    Check(item, shape.Element!, $"{path}/{index++}", errors);
                 return;
             case Kind.Union:
                 CheckUnion(value, (IDiscriminatedUnionConverter)shape.Converter!, path, errors);
                 return;
             case Kind.Model or Kind.Map:
-                CheckObject(value, shape.Type, path, closed, errors);
+                CheckObject(value, shape.Type, path, errors);
                 return;
         }
     }
@@ -109,10 +109,10 @@ internal static class WireValidator
                 return;
             }
         }
-        CheckObject(value, variant, path, closed: false, errors);
+        CheckObject(value, variant, path, errors);
     }
 
-    private static void CheckObject(JsonElement value, Type type, string path, bool closed, List<Error> errors)
+    private static void CheckObject(JsonElement value, Type type, string path, List<Error> errors)
     {
         var contract = Contracts.GetOrAdd(type, Describe);
         if (contract.Values is { } values)
@@ -121,7 +121,7 @@ internal static class WireValidator
             foreach (var property in value.EnumerateObject())
             {
                 badKey |= contract.KeyPattern is { } keys && !keys.IsMatch(property.Name);
-                Check(property.Value, values, Child(path, property.Name), closed: false, errors);
+                Check(property.Value, values, Child(path, property.Name), errors);
             }
             // Never echo the key: extension names are request-controlled.
             if (badKey) errors.Add(new(path, "propertyNames", "Property name does not match the required pattern."));
@@ -135,14 +135,8 @@ internal static class WireValidator
             if (value.TryGetProperty(member.Name, out var memberValue))
                 CheckMember(memberValue, member, Child(path, member.Name), errors);
         }
-        if (closed || contract.Closed)
-        {
-            foreach (var property in value.EnumerateObject())
-            {
-                if (!contract.Members.Any(m => m.Name == property.Name))
-                    errors.Add(new(Child(path, property.Name), "not", "Unexpected property."));
-            }
-        }
+        if (contract.ForbiddenMember is { } forbidden && value.TryGetProperty(forbidden, out _))
+            errors.Add(new(Child(path, forbidden), "not", "Unexpected property."));
         if (type == typeof(InterceptionRecord)) CheckRecordRules(value, path, errors);
     }
 
@@ -158,7 +152,7 @@ internal static class WireValidator
             return;
         }
         var before = errors.Count;
-        Check(value, member.Shape, path, member.Closed, errors);
+        Check(value, member.Shape, path, errors);
         var valid = errors.Count == before;
         switch (value.ValueKind)
         {
@@ -218,7 +212,7 @@ internal static class WireValidator
         for (var current = type; current is not null; current = current.BaseType)
         {
             if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(Dictionary<,>))
-                return new([], false, keyPattern, ShapeOf(current.GetGenericArguments()[1]));
+                return new([], null, keyPattern, ShapeOf(current.GetGenericArguments()[1]));
         }
         var members = type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .Where(p => p.GetCustomAttribute<JsonPropertyNameAttribute>() is not null
@@ -226,39 +220,38 @@ internal static class WireValidator
                 && p.GetCustomAttribute<JsonIgnoreAttribute>() is not { Condition: JsonIgnoreCondition.Always })
             .Select(p => new Member(
                 p.GetCustomAttribute<JsonPropertyNameAttribute>()!.Name,
-                ShapeOf(p.PropertyType),
+                ShapeOf(p.PropertyType, p.IsDefined(typeof(WireOpenStringAttribute))),
                 p.GetCustomAttribute<RequiredMemberAttribute>() is not null || p.GetCustomAttribute<JsonRequiredAttribute>() is not null,
                 p.GetCustomAttribute<WireNullableAttribute>() is not null,
-                p.GetCustomAttribute<WireClosedAttribute>() is not null,
                 p.GetCustomAttribute<WireConstAttribute>()?.Value,
                 p.GetCustomAttribute<WireLengthAttribute>(),
                 p.GetCustomAttribute<WirePatternAttribute>() is { } pattern ? Pattern(pattern.Pattern) : null,
                 p.GetCustomAttribute<WireRangeAttribute>(),
                 p.GetCustomAttribute<WireItemsAttribute>()))
             .ToList();
-        var closed = type.GetCustomAttribute<JsonUnmappedMemberHandlingAttribute>()?.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow;
-        return new(members, closed, keyPattern, null);
+        return new(members, type.GetCustomAttribute<WireForbiddenMemberAttribute>()?.Name, keyPattern, null);
     }
 
-    private static Shape ShapeOf(Type type)
+    private static Shape ShapeOf(Type type, bool openString = false)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Optional<>))
-            return ShapeOf(type.GetGenericArguments()[0]);
+            return ShapeOf(type.GetGenericArguments()[0], openString);
+        if (type.IsArray) return new(Kind.Array, type, ShapeOf(type.GetElementType()!, openString));
+        if (openString || type == typeof(string)) return new(Kind.String, type);
         if (type == typeof(JsonElement) || type == typeof(object)) return new(Kind.Any, type);
         if (type == typeof(JsonObject)) return new(Kind.Object, type);
-        if (type == typeof(string)) return new(Kind.String, type);
         if (type == typeof(long) || type == typeof(int)) return new(Kind.Integer, type);
         if (type == typeof(double)) return new(Kind.Number, type);
         if (type == typeof(bool)) return new(Kind.Boolean, type);
         if (type == typeof(DateTimeOffset) || type == typeof(WireTimestamp)) return new(Kind.Timestamp, type);
-        if (type.IsArray) return new(Kind.Array, type, ShapeOf(type.GetElementType()!));
         var converter = type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { } converterType
             ? Activator.CreateInstance(converterType)
             : null;
         return converter switch
         {
             IWireEnumConverter => new(Kind.Enum, type, Converter: converter),
+            IWireStringConverter => new(Kind.String, type),
             IDiscriminatedUnionConverter => new(Kind.Union, type, Converter: converter),
             _ when type.IsClass && !type.IsAbstract => new(typeof(System.Collections.IDictionary).IsAssignableFrom(type) ? Kind.Map : Kind.Model, type),
             _ => throw new InvalidOperationException($"No wire shape for {type}."),

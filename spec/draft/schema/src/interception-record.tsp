@@ -5,12 +5,10 @@ namespace AgentHooks;
 
 /** Presence only; members are stripped by the projection. */
 model ApprovalPresence {
-  ...Record<never>;
 }
 
 /** Warning metadata retained in a payload-free record projection. */
 model WarningProjection {
-  ...Record<never>;
   reason?: string;
   message?: string;
 }
@@ -22,7 +20,6 @@ model WarningProjection {
  * warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
  */
 model VerdictProjection {
-  ...Record<never>;
   decision: Decision;
   /**
    * Known host-synthesized values are listed by HostErrorReason (§11);
@@ -41,21 +38,20 @@ model VerdictProjection {
  * (§4.5, §10.3).
  */
 model Trace {
-  ...Record<never>;
   trace_id?: string;
   span_id?: string;
 }
 
 /** The host_error reasons a continue posture may substitute for (§6.3.1). */
-enum SubstitutedFor {
+union SubstitutedFor {
   InterceptorFailed: "host_error:interceptor_failed",
   InterceptorTimeout: "host_error:interceptor_timeout",
   VerdictInvalid: "host_error:verdict_invalid",
+  string,
 }
 
 /** Payload-free summary of one interceptor's verdict (§10.3). */
 model VerdictSlot {
-  ...Record<never>;
 
   @minValue(0)
   index: safeint;
@@ -75,9 +71,10 @@ model VerdictSlot {
 }
 
 /** Consultation outcomes a record names (§7.6). */
-enum ResolvedBy {
+union ResolvedBy {
   Approval: "approval",
   Rejection: "rejection",
+  string,
 }
 
 // Example: [allow](../examples/InterceptionRecord/allow.json)
@@ -132,8 +129,7 @@ enum ResolvedBy {
 )
 @jsonSchema
 model InterceptionRecord {
-  ...Record<never>;
-  interception_point: InterceptionPoint;
+  interception_point: OpenInterceptionPoint;
   mode: Mode;
   verdict: VerdictProjection;
 
@@ -173,7 +169,6 @@ model InterceptionRecord {
 
   /** The composition profile and knobs in effect for this emission (§7.1). */
   composition: {
-    ...Record<never>;
     profile: CompositionProfile;
     on_approval?: OnApproval;
     on_disagreement?: ConflictResolution;

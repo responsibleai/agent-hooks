@@ -54,7 +54,7 @@ test("unmarked scripted returns must match each hook's response schema", () => {
     expectValidity(validate, { ...valid, return_invalid: false }, true, `${at}: valid, false marker`);
     expectValidity(validate, { ...valid, return_invalid: true }, true, `${at}: marker does not require an invalid response`);
     expectValidity(validate, invalid, false, `${at}: unmarked invalid response`);
-    expectValidity(validate, { at, return: { verdict: { decision: "allow" }, extra: true } }, false, `${at}: unmarked unknown envelope member`);
+    expectValidity(validate, { at, return: { verdict: { decision: "allow" }, extra: true } }, true, `${at}: unmarked unknown envelope member (§4.5)`);
     expectValidity(validate, { at, return: {} }, false, `${at}: unmarked response without verdict`);
     expectValidity(validate, { ...invalid, return_invalid: false }, false, `${at}: invalid, false marker`);
     expectValidity(validate, { ...invalid, return_invalid: true }, true, `${at}: invalid, true marker`);
@@ -111,7 +111,7 @@ test("unmarked approval verdicts must be allow or deny", () => {
     verdict: { decision: "transform", transform: { args: {} } },
   };
   expectValidity(validate, { resolve }, false, "unmarked transform verdict");
-  expectValidity(validate, { resolve: { outcome: "approve", verdict: { decision: "allow", extra: true } } }, false, "unmarked unknown verdict member");
+  expectValidity(validate, { resolve: { outcome: "approve", verdict: { decision: "allow", extra: true } } }, true, "unmarked unknown verdict member (§4.5)");
   expectValidity(validate, { resolve: { ...resolve, verdict_invalid: false } }, false, "false marker");
   expectValidity(validate, { resolve: { ...resolve, verdict_invalid: true } }, true, "marked transform verdict");
   expectValidity(validate, { resolve: { outcome: "unresolved", verdict_invalid: true } }, false, "missing verdict");

@@ -27,7 +27,7 @@ they differ.
 The C# emitter also carries the TypeSpec constraints that C# types cannot express
 onto the generated contracts as internal attributes (`[WirePattern]`,
 `[WireLength]`, `[WireRange]`, `[WireItems]`, `[WireConst]`, `[WireNullable]`,
-`[WireClosed]`, `[WireKeyPattern]`). The SDK's `WireValidator` reads them with
+`[WireOpenString]`, `[WireForbiddenMember]`, `[WireKeyPattern]`). The SDK's `WireValidator` reads them with
 the contract shape itself to validate wire JSON. The `InterceptionRecord` `allOf`
 cross-member rules are checked by hand in `WireValidator`. Any other constraint
 or extension fails generation rather than being silently ignored.

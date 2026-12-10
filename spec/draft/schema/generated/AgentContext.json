@@ -603,11 +603,22 @@
             "description": "Conditional payload of agent_shutdown (§4.2)."
         },
         "InputRole": {
-            "type": "string",
-            "enum": [
-                "user",
-                "system",
-                "external"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "user"
+                },
+                {
+                    "type": "string",
+                    "const": "system"
+                },
+                {
+                    "type": "string",
+                    "const": "external"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Who produced an input (§4.2)."
         },
@@ -637,11 +648,22 @@
             "description": "One tool call the model asked for (§4.2)."
         },
         "SummaryReason": {
-            "type": "string",
-            "enum": [
-                "completed",
-                "error",
-                "cancelled"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "completed"
+                },
+                {
+                    "type": "string",
+                    "const": "error"
+                },
+                {
+                    "type": "string",
+                    "const": "cancelled"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Why the agent stopped (§4.2)."
         }

@@ -3,7 +3,7 @@
 using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
-/** The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3). */
+/** The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3). */
 @summary("Agent Hooks — interception point")
 @jsonSchema
 enum InterceptionPoint {
@@ -15,4 +15,13 @@ enum InterceptionPoint {
   PostToolCall: "post_tool_call",
   Output: "output",
   AgentShutdown: "agent_shutdown",
+}
+
+/**
+ * An interception point in a value position (§4.5): any string validates.
+ * Request and record discriminators use the closed InterceptionPoint.
+ */
+union OpenInterceptionPoint {
+  InterceptionPoint,
+  string,
 }

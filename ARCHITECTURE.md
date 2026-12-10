@@ -31,7 +31,7 @@ the engine as wire JSON (`JsonObject`); the generated records, interfaces and
 request types are the typed edge (`HookEmitterBuilder.OnPreToolCall(...)`,
 `HookEmitter.EmitAsync<TRequest>`). Request, response, approval and declaration
 validation walk the wire JSON against the generated contracts (`WireValidator`):
-names, requiredness, types, enums, unions and closed objects come from the C#
+names, requiredness, types, enums and unions come from the C#
 declarations, and the remaining TypeSpec constraints from internal `Wire*`
 attributes the C# emitter adds to them. The embedded JSON Schemas remain only for
 structural walks (such as trusted diagnostic paths); there is no runtime JSON

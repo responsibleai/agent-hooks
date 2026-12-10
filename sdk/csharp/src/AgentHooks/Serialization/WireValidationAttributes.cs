@@ -4,7 +4,7 @@ namespace ResponsibleAI.AgentHooks;
 
 // Wire constraints the C# property types cannot express, emitted from the TypeSpec
 // decorators onto the generated contracts. Everything else (names, requiredness,
-// value types, enums, unions, closed objects) is read from the contracts themselves.
+// value types, enums, unions) is read from the contracts themselves.
 
 /// <summary>String length bounds in Unicode scalar values (TypeSpec <c>@minLength</c> / <c>@maxLength</c>).</summary>
 [AttributeUsage(AttributeTargets.Property)]
@@ -53,9 +53,16 @@ internal sealed class WireConstAttribute(object value) : Attribute
 [AttributeUsage(AttributeTargets.Property)]
 internal sealed class WireNullableAttribute : Attribute;
 
-/// <summary>The member's object (or each array item) is closed here, though its contract is shared with open uses.</summary>
+/// <summary>The wire value (or each array item) is an open string set, even if its CLR type is a closed enum.</summary>
 [AttributeUsage(AttributeTargets.Property)]
-internal sealed class WireClosedAttribute : Attribute;
+internal sealed class WireOpenStringAttribute : Attribute;
+
+/// <summary>A known member that must be absent despite the object being open.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+internal sealed class WireForbiddenMemberAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
 
 /// <summary>An ECMA-262 pattern every member name must match (JSON Schema <c>propertyNames</c>).</summary>
 [AttributeUsage(AttributeTargets.Class)]

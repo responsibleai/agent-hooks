@@ -179,6 +179,31 @@ internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryPa
     }
 }
 
+internal interface IWireStringConverter;
+
+internal abstract class ExtensibleStringJsonConverter<T>(Func<string, T> create, Func<T, string> toWire) : JsonConverter<T>, IWireStringConverter
+    where T : struct
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+            throw new JsonException($"{typeof(T).Name} must be a JSON string.");
+        return create(reader.GetString()!);
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        try
+        {
+            writer.WriteStringValue(toWire(value));
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new JsonException($"Uninitialized {typeof(T).Name} value.", e);
+        }
+    }
+}
+
 internal abstract class DiscriminatedUnionJsonConverter<T>(
     string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>, IDiscriminatedUnionConverter
     where T : class

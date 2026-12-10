@@ -69,20 +69,33 @@ public sealed class SchemasTests
     }
 
     [Fact]
-    public void ClosedMembersRejectUnknownPropertiesWithPointer()
+    public void UnknownMembersAreAcceptedButKnownMembersStayTyped()
     {
         var request = ValidPreToolCallRequest();
         request["tool_call"]!.AsObject()["unexpected"] = true;
-        Assert.False(Schemas.IsValid(request, nameof(PreToolCallRequest)));
-        Assert.Contains(Schemas.Errors(request, nameof(PreToolCallRequest)), e => e.Pointer == "/tool_call/unexpected");
+        Assert.True(Schemas.IsValid(request, nameof(PreToolCallRequest)));
 
         var response = new JsonObject
         {
-            ["verdict"] = new JsonObject { ["decision"] = "allow" },
+            ["verdict"] = new JsonObject { ["decision"] = "allow", ["unexpected"] = "x" },
             ["unexpected"] = 1,
         };
-        Assert.False(Schemas.IsValid(response, nameof(PreToolHookResponse)));
-        Assert.Contains(Schemas.Errors(response, nameof(PreToolHookResponse)), e => e.Pointer == "/unexpected");
+        Assert.True(Schemas.IsValid(response, nameof(PreToolHookResponse)));
+
+        request["tool_call"]!.AsObject()["name"] = 7;
+        Assert.False(Schemas.IsValid(request, nameof(PreToolCallRequest)));
+        Assert.Contains(Schemas.Errors(request, nameof(PreToolCallRequest)), e => e.Pointer == "/tool_call/name");
+    }
+
+    [Fact]
+    public void UnresolvedResolutionRejectsAnExplicitNullVerdict()
+    {
+        var resolution = JsonNode.Parse(File.ReadAllText(HookEmitterTests.Example("ApprovalResolution/unresolved.json")))!.AsObject();
+        Assert.True(Schemas.IsValid(resolution, "ApprovalResolution"));
+
+        resolution["verdict"] = null;
+        Assert.Contains(Schemas.DetailedErrors(resolution, "ApprovalResolution"),
+            e => e.Pointer == "/verdict" && e.Keyword == "not");
     }
 
     [Fact]
@@ -108,7 +121,7 @@ public sealed class SchemasTests
         Assert.Empty(Schemas.Errors(valid, nameof(ApprovalRequest)));
 
         var invalidPoint = (JsonObject)valid.DeepClone();
-        invalidPoint["interception_point"] = "not_a_point";
+        invalidPoint["interception_point"] = 7;
         Assert.False(Schemas.IsValid(invalidPoint, nameof(ApprovalRequest)));
         Assert.Contains(Schemas.Errors(invalidPoint, nameof(ApprovalRequest)), e => e.Pointer == "/interception_point");
 

@@ -57,6 +57,15 @@ internal static class Verdicts
         try
         {
             UnicodeValidation.CheckObjectGraph(response);
+            // Every other member, including unknown ones (§4.5), must be in the I-JSON domain before composition
+            // (§4.3); only a transform verdict's replacement value is checked as the replacement context at
+            // finalize (§10.2, context_invalid).
+            var metadata = (JsonObject)response.DeepClone();
+            if (Decision(verdict) == "transform"
+                && metadata["verdict"]?["transform"] is JsonObject replacement
+                && Points.TransformTarget(point) is var (member, _))
+                replacement.Remove(member);
+            JsonCanonicalizer.Canonicalize(metadata);
             if (verdict["evidence"] is { } evidence && JsonCanonicalizer.CanonicalSize(evidence) > 10240)
                 return "evidence canonical size exceeds 10240 bytes (see spec §5.3)";
             if (response["extensions"] is JsonObject extensions && JsonCanonicalizer.CanonicalSize(extensions) > 65536)
@@ -74,7 +83,7 @@ internal static class Verdicts
     {
         var result = (JsonObject)combined.DeepClone();
         var sources = pool.ToList();
-        var warnings = Distinct(sources.SelectMany(v => v["warnings"] as JsonArray ?? []));
+        var warnings = Distinct(sources.SelectMany(v => v["warnings"] as JsonArray ?? []), WarningKey);
         if (warnings.Count > 0) result["warnings"] = warnings;
         result.Remove("result_labels");
         if (Permits(result))
@@ -107,22 +116,46 @@ internal static class Verdicts
         return new HookVerdict(decision, reason, message, warnings, labels, evidence, IsLiftable(verdict), HookSerializer.Element(verdict));
     }
 
-    /// <summary>The §10.3 record projection: messages truncated, approval presence only, transform body dropped.</summary>
+    /// <summary>
+    /// The §10.3 record projection, built from defined members only: messages truncated, approval presence only,
+    /// transform body and every unknown member (§4.5) dropped, so nothing undefined reaches the payload-free record.
+    /// </summary>
     internal static JsonObject Project(JsonObject verdict)
     {
-        var projected = (JsonObject)verdict.DeepClone();
-        projected.Remove("transform");
-        if (projected["approval"] is not null) projected["approval"] = new JsonObject();
-        Truncate(projected);
-        foreach (var warning in projected["warnings"] as JsonArray ?? [])
-            if (warning is JsonObject w) Truncate(w);
+        var projected = new JsonObject();
+        foreach (var (key, value) in verdict)
+        {
+            switch (key)
+            {
+                case "decision" or "reason" or "result_labels":
+                    projected[key] = value?.DeepClone();
+                    break;
+                case "message":
+                    projected[key] = Truncated(value);
+                    break;
+                case "approval" when value is not null:
+                    projected[key] = new JsonObject();
+                    break;
+                case "warnings" when value is JsonArray warnings:
+                    projected[key] = new JsonArray(warnings.Select(w => w is JsonObject warning ? Pick(warning, "reason", "message") : w?.DeepClone()).ToArray());
+                    break;
+                case "evidence" when value is JsonObject evidence:
+                    projected[key] = Pick(evidence, "artefact", "verification_pointers");
+                    break;
+            }
+        }
         return projected;
 
-        static void Truncate(JsonObject target)
+        static JsonNode Pick(JsonObject source, params string[] members)
         {
-            if (target["message"] is JsonValue m && m.TryGetValue(out string? message))
-                target["message"] = JsonCanonicalizer.Truncate(message);
+            var picked = new JsonObject();
+            foreach (var (key, value) in source)
+                if (members.Contains(key)) picked[key] = key == "message" ? Truncated(value) : value?.DeepClone();
+            return picked;
         }
+
+        static JsonNode? Truncated(JsonNode? value) =>
+            value is JsonValue m && m.TryGetValue(out string? message) ? JsonCanonicalizer.Truncate(message) : value?.DeepClone();
     }
 
     /// <summary>The verdict slot recorded for interceptor <paramref name="index"/> (§10.3).</summary>
@@ -138,9 +171,15 @@ internal static class Verdicts
     /// <summary>A UTF-8 label of 1–128 bytes, as control-failure notices require.</summary>
     internal static bool IsLabel(string value) => value.Length > 0 && Encoding.UTF8.GetByteCount(value) <= 128;
 
-    private static JsonArray Distinct(IEnumerable<JsonNode?> items)
+    private static JsonArray Distinct(IEnumerable<JsonNode?> items, Func<JsonNode?, string>? key = null)
     {
+        key ??= item => JsonCanonicalizer.Canonicalize(item);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return new JsonArray(items.Where(item => seen.Add(JsonCanonicalizer.Canonicalize(item))).Select(item => item?.DeepClone()).ToArray());
+        return new JsonArray(items.Where(item => seen.Add(key(item))).Select(item => item?.DeepClone()).ToArray());
     }
+
+    /// <summary>§7.3: two warnings are equal iff their <c>reason</c> and <c>message</c> are equal; other members do not count.</summary>
+    private static string WarningKey(JsonNode? item) => item is JsonObject warning
+        ? JsonCanonicalizer.Canonicalize(new JsonArray(warning["reason"]?.DeepClone(), warning["message"]?.DeepClone()))
+        : JsonCanonicalizer.Canonicalize(item);
 }
