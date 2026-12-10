@@ -59,8 +59,8 @@ function writeSpec(root: string, stage: string, version: string, date: string): 
     const text = file === name ? releasedText(original, version, date) : original;
     const updated = text.replace(/spec\/draft\/(?!package\.json)/g, `spec/${version}/`)
       .replaceAll("AGENT-HOOKS-DRAFT.md", name)
+      .replaceAll("conformance/draft/schema/generated/vectors.schema.json", `conformance/${version}/vectors.schema.json`)
       .replaceAll("conformance/draft/", `conformance/${version}/`)
-      .replaceAll("conformance/schema/generated/vectors.schema.json", `conformance/${version}/vectors.schema.json`)
       .replaceAll(project + "draft/", project + `v${version}/`)
       .replaceAll(draftWire, `agent-hooks/${version}`);
     if (updated !== original) writeFileSync(p, updated);
@@ -70,7 +70,7 @@ function writeSpec(root: string, stage: string, version: string, date: string): 
 function writeSuite(root: string, stage: string, version: string): void {
   const suite = join(root, "conformance");
   const dest = join(stage, "conformance", version);
-  const grammars = ["draft/vectors.schema.json", "schema/generated/vectors.schema.json"]
+  const grammars = ["draft/vectors.schema.json", "draft/schema/generated/vectors.schema.json"]
     .map(p => join(suite, p)).filter(p => info(p)?.isFile());
   if (grammars.length !== 1) throw new Error("expected exactly one draft vector grammar");
   const grammar = json(grammars[0]);

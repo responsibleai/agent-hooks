@@ -135,6 +135,20 @@ internal static class UnicodeValidation
                 continue;
             }
 
+            if (IsExtensibleString(type))
+            {
+                try
+                {
+                    if (type.GetProperty("Value")?.GetValue(current) is string wire)
+                        CheckString(wire);
+                }
+                catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException inner)
+                {
+                    throw new JsonException(inner.Message, inner);
+                }
+                continue;
+            }
+
             if (depth + 1 > maxDepth)
                 throw new JsonException($"nesting depth exceeds {maxDepth} levels");
 
@@ -160,8 +174,41 @@ internal static class UnicodeValidation
             {
                 if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
                 if (property.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition == JsonIgnoreCondition.Always) continue;
-                stack.Push((property.GetValue(current), depth + 1));
+                object? propertyValue;
+                try
+                {
+                    propertyValue = property.GetValue(current);
+                }
+                catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException inner)
+                {
+                    throw new JsonException(inner.Message, inner);
+                }
+
+                if (property.IsDefined(typeof(JsonExtensionDataAttribute), inherit: false) && propertyValue is IDictionary extensionData)
+                {
+                    if (!visited.Add(extensionData)) continue;
+                    foreach (DictionaryEntry item in extensionData)
+                    {
+                        stack.Push((item.Key, depth + 1));
+                        stack.Push((item.Value, depth + 1));
+                    }
+                    continue;
+                }
+
+                stack.Push((propertyValue, depth + 1));
             }
         }
+    }
+
+    private static bool IsExtensibleString(Type type)
+    {
+        if (!type.IsValueType) return false;
+        var converterType = type.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType;
+        for (var t = converterType?.BaseType; t is not null; t = t.BaseType)
+        {
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(ExtensibleStringJsonConverter<>))
+                return true;
+        }
+        return false;
     }
 }

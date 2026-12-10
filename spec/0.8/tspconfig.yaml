@@ -1,7 +1,8 @@
 # Copyright (c) Microsoft. All rights reserved.
 
-# Every output generated from the frozen 0.8 TypeSpec source; no SDK emitter.
-# Each emitter-output-dir holds only that emitter's generated files.
+# JSON Schema output generated from this bundle's TypeSpec source.
+# C# contracts are generated for the edition pinned in sdk/csharp/Directory.Build.props
+# via `pnpm generate` (or `pnpm --filter @agent-hooks/sdk-csharp run generate`).
 emit:
   - "@typespec/json-schema"
 options:

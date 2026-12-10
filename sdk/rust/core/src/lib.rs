@@ -62,6 +62,8 @@
 mod builder;
 mod canonical;
 pub mod composition;
+#[cfg(feature = "unstable-draft-contracts")]
+pub mod contracts;
 pub mod declaration;
 mod emitter;
 mod enforce;

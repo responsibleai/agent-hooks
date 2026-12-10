@@ -472,7 +472,7 @@ jobs:
           dotnet restore
           dotnet pack src/AgentHooks --no-restore -c Release -o dist
         working-directory: sdk/csharp
-      - name: Assert the single NuGet package contains only AgentHooks.dll, README, and XML docs
+      - name: Assert the single NuGet package contains only ResponsibleAI.AgentHooks.dll, README, and XML docs
         shell: bash
         run: |
           test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
@@ -481,13 +481,13 @@ jobs:
             echo "::error::unexpected native runtime in $pkg"
             exit 1
           fi
-          for required in README.md lib/net8.0/AgentHooks.xml; do
+          for required in README.md lib/net8.0/ResponsibleAI.AgentHooks.xml; do
             unzip -Z1 "$pkg" | grep -qx "$required" ||
               { echo "::error::$pkg is missing $required"; exit 1; }
           done
           dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
-          test "$dlls" = "lib/net8.0/AgentHooks.dll" ||
-            { echo "::error::$pkg must contain only lib/net8.0/AgentHooks.dll (found: $dlls)"; exit 1; }
+          test "$dlls" = "lib/net8.0/ResponsibleAI.AgentHooks.dll" ||
+            { echo "::error::$pkg must contain only lib/net8.0/ResponsibleAI.AgentHooks.dll (found: $dlls)"; exit 1; }
           unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
             { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
         working-directory: sdk/csharp
