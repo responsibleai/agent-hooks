@@ -6,14 +6,16 @@ import { code, createNamePolicy, For, List, type Children } from "@alloy-js/core
 import * as cs from "@alloy-js/csharp";
 import {
   type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
-  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, isTemplateDeclaration,
+  type Union, createTypeSpecLibrary, getAutoDecoratorTargets, getFormat, getMaxItems, getMaxLength, getMaxValueAsNumeric,
+  getMaxValueExclusiveAsNumeric, getMinItems, getMinLength, getMinValueAsNumeric, getMinValueExclusiveAsNumeric,
+  getPattern, isTemplateDeclaration,
 } from "@typespec/compiler";
 import {
   Experimental_ComponentOverrides, Experimental_ComponentOverridesConfig, Output, useTsp, writeOutput,
 } from "@typespec/emitter-framework";
 import * as ef from "@typespec/emitter-framework/csharp";
 import { $ as typekit } from "@typespec/compiler/typekit";
-import { getJsonSchema } from "@typespec/json-schema";
+import { getExtensions, getJsonSchema, getUniqueItems } from "@typespec/json-schema";
 import { EnumContract, enumExtensionsName, ExtensibleStringContract } from "./enum-contract.js";
 import { DictionaryInitializer, JsonConverterAttribute, JsonConverterDeclaration } from "./json-components.js";
 import {
@@ -98,6 +100,118 @@ function openEnumMember(program: Program, type: Type): { enum: Enum; name: strin
  * string-backed types that keep the exact wire string instead.
  */
 const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set(["InputRole", "SummaryReason"]);
+
+function arrayElement(type: Type): Type | undefined {
+  return type.kind === "Model" && type.name === "Array" && type.indexer ? unwrap(type.indexer.value) : undefined;
+}
+
+function scalarChain(type: Type): Type[] {
+  const scalars: Type[] = [];
+  for (let current: Type | undefined = nullableInner(unwrap(type)) ?? unwrap(type);
+    current?.kind === "Scalar"; current = current.baseScalar) {
+    scalars.push(current);
+  }
+  return scalars;
+}
+
+/** C# verbatim string, so ECMA-262 pattern escapes survive unchanged. */
+function verbatim(value: string): string {
+  return `@"${value.replaceAll('"', '""')}"`;
+}
+
+/** A constraint on the property, else on the scalar it is typed as (through nullability and `extends`). */
+function constraint<T>(program: Program, property: ModelProperty, get: (program: Program, type: Type) => T | undefined): T | undefined {
+  const own = get(program, property);
+  if (own !== undefined) return own;
+  for (let type: Type | undefined = nullableInner(unwrap(property.type)) ?? unwrap(property.type);
+    type?.kind === "Scalar"; type = type.baseScalar) {
+    const inherited = get(program, type);
+    if (inherited !== undefined) return inherited;
+  }
+  return undefined;
+}
+
+/**
+ * Wire constraints the C# property type cannot carry, as attributes the SDK's
+ * validator reads. Fails generation for constraints the validator does not handle.
+ */
+function validationAttributes(program: Program, property: ModelProperty): Children[] {
+  const type = unwrap(property.type);
+  const inner = nullableInner(type) ?? type;
+  const element = arrayElement(inner);
+  const where = `${property.model?.name ?? ""}.${property.name}`;
+  const scalarAnnotations = scalarChain(inner);
+  const itemScalars = element ? scalarChain(element) : [];
+  const unsupported = constraint(program, property, getMinValueExclusiveAsNumeric) !== undefined
+    || constraint(program, property, getMaxValueExclusiveAsNumeric) !== undefined
+    || constraint(program, property, getFormat) !== undefined
+    || scalarAnnotations.some((scalar) => getExtensions(program, scalar).length > 0);
+  if (unsupported || getExtensions(program, property).length > 0) {
+    throw new Error(`Unsupported wire constraint on ${where}.`);
+  }
+  if (itemScalars.some((scalar) =>
+    getPattern(program, scalar) !== undefined
+    || getMinLength(program, scalar) !== undefined
+    || getMaxLength(program, scalar) !== undefined
+    || getMinValueAsNumeric(program, scalar) !== undefined
+    || getMaxValueAsNumeric(program, scalar) !== undefined
+    || getMinValueExclusiveAsNumeric(program, scalar) !== undefined
+    || getMaxValueExclusiveAsNumeric(program, scalar) !== undefined
+    || getFormat(program, scalar) !== undefined
+    || getExtensions(program, scalar).length > 0)) {
+    throw new Error(`Unsupported array item constraint on ${where}.`);
+  }
+  const attributes: Children[] = [];
+  const flag = (name: string) => attributes.push(<cs.Attribute name={name} />);
+  const named = (name: string, args: (string | undefined)[]) => {
+    const present = args.filter((arg): arg is string => arg !== undefined);
+    if (present.length > 0) attributes.push(<cs.Attribute name={name} args={present} />);
+  };
+  const value = literal(type);
+  if (value !== undefined) named("WireConst", [typeof value === "string" ? JSON.stringify(value) : String(value)]);
+  if (nullableInner(type)) flag("WireNullable");
+  const wireType = element ?? inner;
+  const openString = openEnum(program, nullableInner(wireType) ?? wireType) !== undefined;
+  if (openString) flag("WireOpenString");
+  const pattern = constraint(program, property, getPattern);
+  if (pattern !== undefined) named("WirePattern", [verbatim(pattern)]);
+  const arg = (name: string, value: { toString(): string } | undefined) => value === undefined ? undefined : `${name} = ${value}`;
+  named("WireLength", [arg("Min", constraint(program, property, getMinLength)), arg("Max", constraint(program, property, getMaxLength))]);
+  named("WireRange", [arg("Min", constraint(program, property, getMinValueAsNumeric)),
+    arg("Max", constraint(program, property, getMaxValueAsNumeric))]);
+  const unique = getUniqueItems(program, property);
+  if (unique && !(openString || element?.kind === "Enum" || (element?.kind === "Scalar" && element.name === "string"))) {
+    throw new Error(`uniqueItems is only supported on string and enum arrays: ${where}.`);
+  }
+  named("WireItems", [arg("Min", getMinItems(program, property)), arg("Max", getMaxItems(program, property)),
+    unique ? "Unique = true" : undefined]);
+  return attributes;
+}
+
+/** Model-level raw JSON Schema extensions the validator supports. */
+function isDictionaryModel(type: Model): boolean {
+  return type.properties.size === 0;
+}
+
+function modelValidationAttributes(program: Program, type: Model): Children[] {
+  const attributes: Children[] = [];
+  const dictionary = isDictionaryModel(type);
+  for (const extension of getExtensions(program, type)) {
+    const value = extension.value as Record<string, unknown> | null;
+    if (extension.key === "propertyNames" && dictionary && value &&
+      Object.keys(value).length === 1 && typeof value.pattern === "string") {
+      attributes.push(<cs.Attribute name="WireKeyPattern" args={[verbatim(value.pattern)]} />);
+    } else if (extension.key === "not" && !dictionary && value && Object.keys(value).length === 1 &&
+      Array.isArray(value.required) && value.required.length === 1 && typeof value.required[0] === "string") {
+      attributes.push(<cs.Attribute name="WireForbiddenMember" args={[JSON.stringify(value.required[0])]} />);
+    } else if (extension.key === "allOf" && type.name === "InterceptionRecord") {
+      // The record's two cross-member rules are checked by hand in WireValidator.CheckRecordRules.
+    } else {
+      throw new Error(`Unsupported validation extension ${extension.key} on ${type.name}.`);
+    }
+  }
+  return attributes;
+}
 
 function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
@@ -246,7 +360,8 @@ function xmlDocComments(type: Type): Children | undefined {
 }
 
 function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type | undefined }): Children {
-  const { $ } = useTsp();
+  const { $, program } = useTsp();
+  const validation = validationAttributes(program, props.type);
   const property = props.type;
   const type = unwrap(property.type);
   const value = literal(type);
@@ -280,7 +395,7 @@ function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type |
             doc={xmlDocComments(property)} />
           <hbr />
           <cs.Property internal name={serializedName} type="WireTimestamp"
-            attributes={[...attributes, <cs.Attribute name="JsonInclude" />, <cs.Attribute name="JsonRequired" />]}
+            attributes={[...attributes, <cs.Attribute name="JsonInclude" />, <cs.Attribute name="JsonRequired" />, ...validation]}
             get set />
         </>;
       }
@@ -327,7 +442,7 @@ function ContractProperty(props: { type: ModelProperty; payloadTimestamp: Type |
       get={optionalConstant ? code`return ${backingField};`
         : constant ? code`return ${initializer};` : true}
       set={setter}
-      attributes={attributes}
+      attributes={[...attributes, ...validation]}
       doc={doc}
     />
   </>;
@@ -370,15 +485,17 @@ function UnionContract(props: { type: Union; baseName: string; info: UnionContra
 }
 
 function ModelContract(props: { type: Model; name: string; unions: UnionContractInfo[]; partial?: boolean }): Children {
+  const { program } = useTsp();
+  const validation = modelValidationAttributes(program, props.type);
   const interfaces = props.unions.filter((union) => union.models.includes(props.type))
     .map((union) => <cs.Reference refkey={ef.efRefkey(union.type)} />);
   // Every object is open (§4.5): unknown members are captured in an
   // extension-data bag so they are ignored on read and re-emitted on write.
   // Alloy supplies dictionaries and extension data, which the C# framework
   // does not yet expose.
-  const dictionary = props.type.properties.size === 0;
+  const dictionary = isDictionaryModel(props.type);
   return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
-    interfaceTypes={interfaces}
+    interfaceTypes={interfaces} attributes={validation.length > 0 ? validation : undefined}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}
     doc={xmlDocComments(props.type)}>
     <For each={[...props.type.properties.values()]} doubleHardline>

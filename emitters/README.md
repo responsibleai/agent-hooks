@@ -23,3 +23,12 @@ options:
 
 Run `pnpm generate` and commit the output with the source change. CI fails if
 they differ.
+
+The C# emitter also carries the TypeSpec constraints that C# types cannot express
+onto the generated contracts as internal attributes (`[WirePattern]`,
+`[WireLength]`, `[WireRange]`, `[WireItems]`, `[WireConst]`, `[WireNullable]`,
+`[WireOpenString]`, `[WireForbiddenMember]`, `[WireKeyPattern]`). The SDK's `WireValidator` reads them with
+the contract shape itself to validate wire JSON. The `InterceptionRecord` `allOf`
+cross-member rules are the one exception: they are checked by hand in
+`WireValidator`, so those rules must be kept in sync with their TypeSpec source.
+Other unsupported constraints and extensions fail generation.
