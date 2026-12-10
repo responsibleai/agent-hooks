@@ -5,5 +5,8 @@
     "build": "node scripts/generate.mjs && dotnet build",
     "generate": "node scripts/generate.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"
+  },
+  "devDependencies": {
+    "@agent-hooks/emitter-csharp": "workspace:*"
   }
 }

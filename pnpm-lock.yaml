@@ -362,7 +362,11 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  sdk/csharp: {}
+  sdk/csharp:
+    devDependencies:
+      '@agent-hooks/emitter-csharp':
+        specifier: workspace:*
+        version: link:../../emitters/csharp
 
   sdk/go:
     devDependencies:
