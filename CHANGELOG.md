@@ -6,6 +6,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Rust: `draft_pre_tool_verdict_from_json` decodes the draft's
+  `PreToolHookResponse` envelope for an in-process interceptor. A transform
+  replaces the complete arguments object. The 0.1 wire format is unchanged.
+
 - C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
   payloads against the generated contracts, using constraint attributes emitted
   from the draft TypeSpec.
@@ -102,6 +106,7 @@ version is refused as before.
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain
   serialized with `Z`.
+
 - Breaking SDK API change: the context builder requires the spec
   version; hosts pass `agent-hooks/0.1` or `agent-hooks/draft`. The
   emitter takes the same required first argument, or runs the version
