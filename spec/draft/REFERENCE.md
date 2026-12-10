@@ -650,8 +650,7 @@ model ContextMetadata {
   timestamp: payloadTimestamp;
 
   trace?: {
-    trace_id?: string;
-    span_id?: string;
+    ...Trace;
   };
 }
 ```

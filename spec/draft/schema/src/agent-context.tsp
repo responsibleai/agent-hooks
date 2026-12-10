@@ -134,8 +134,7 @@ model ContextMetadata {
 
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
-    trace_id?: string;
-    span_id?: string;
+    ...Trace;
   };
 }
 

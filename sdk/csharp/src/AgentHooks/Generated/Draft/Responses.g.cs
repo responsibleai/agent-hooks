@@ -108,7 +108,7 @@ public sealed partial class InputHookResponse
     public static InputHookResponse TransformInput(AgentInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return new() { Verdict = new TransformVerdictInputHookTransform { Transform = new() { Input = input } } };
+        return new() { Verdict = new InputTransformVerdict { Transform = new() { Input = input } } };
     }
 }
 
@@ -164,7 +164,7 @@ public sealed partial class PreModelHookResponse
     public static PreModelHookResponse TransformMessages(ModelMessage[] messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        return new() { Verdict = new TransformVerdictPreModelHookTransform { Transform = new() { Messages = messages } } };
+        return new() { Verdict = new PreModelTransformVerdict { Transform = new() { Messages = messages } } };
     }
 }
 
@@ -220,7 +220,7 @@ public sealed partial class PostModelHookResponse
     public static PostModelHookResponse TransformResponse(ModelResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        return new() { Verdict = new TransformVerdictPostModelHookTransform { Transform = new() { Response = response } } };
+        return new() { Verdict = new PostModelTransformVerdict { Transform = new() { Response = response } } };
     }
 }
 
@@ -276,7 +276,7 @@ public sealed partial class PreToolHookResponse
     public static PreToolHookResponse TransformArgs(JsonObject args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        return new() { Verdict = new TransformVerdictPreToolHookTransform { Transform = new() { Args = args } } };
+        return new() { Verdict = new PreToolTransformVerdict { Transform = new() { Args = args } } };
     }
 }
 
@@ -329,7 +329,7 @@ public sealed partial class PostToolHookResponse
     /// A new <see cref="PostToolHookResponse" /> carrying a transform verdict.
     /// </returns>
     public static PostToolHookResponse TransformValue(JsonElement value) =>
-        new() { Verdict = new TransformVerdictPostToolHookTransform { Transform = new() { Value = value.Clone() } } };
+        new() { Verdict = new PostToolTransformVerdict { Transform = new() { Value = value.Clone() } } };
 }
 
 public sealed partial class OutputHookResponse
@@ -384,7 +384,7 @@ public sealed partial class OutputHookResponse
     public static OutputHookResponse TransformOutput(AgentOutput output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        return new() { Verdict = new TransformVerdictOutputHookTransform { Transform = new() { Output = output } } };
+        return new() { Verdict = new OutputTransformVerdict { Transform = new() { Output = output } } };
     }
 }
 

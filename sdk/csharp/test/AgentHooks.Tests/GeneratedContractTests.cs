@@ -33,12 +33,12 @@ public sealed class GeneratedContractTests
         if (json["decision"]!.GetValue<string>() != "transform") return typeof(INonTransformVerdict);
         return json["transform"]!.AsObject().Single().Key switch
         {
-            "input" => typeof(TransformVerdictInputHookTransform),
-            "messages" => typeof(TransformVerdictPreModelHookTransform),
-            "response" => typeof(TransformVerdictPostModelHookTransform),
-            "args" => typeof(TransformVerdictPreToolHookTransform),
-            "value" => typeof(TransformVerdictPostToolHookTransform),
-            "output" => typeof(TransformVerdictOutputHookTransform),
+            "input" => typeof(InputTransformVerdict),
+            "messages" => typeof(PreModelTransformVerdict),
+            "response" => typeof(PostModelTransformVerdict),
+            "args" => typeof(PreToolTransformVerdict),
+            "value" => typeof(PostToolTransformVerdict),
+            "output" => typeof(OutputTransformVerdict),
             var key => throw new InvalidOperationException($"Unexpected transform example: {key}"),
         };
     }
@@ -139,7 +139,7 @@ public sealed class GeneratedContractTests
     {
         var response = JsonSerializer.Deserialize<InputHookResponse>(
             """{"verdict":{"decision":"transform","transform":{"input":{"role":"user","content":["redacted"]}}}}""")!;
-        var transform = Assert.IsType<TransformVerdictInputHookTransform>(response.Verdict);
+        var transform = Assert.IsType<InputTransformVerdict>(response.Verdict);
         Assert.Equal(AgentInputRole.User, transform.Transform.Input.Role);
         Assert.Equal("redacted", transform.Transform.Input.Content[0].GetString());
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentStartupHookResponse>(
@@ -197,7 +197,7 @@ public sealed class GeneratedContractTests
         const string bigInteger = "1844674407370955161600001";
         json["trace"] = new JsonObject { ["extra"] = new JsonObject { ["nested"] = JsonNode.Parse(bigInteger) } };
         json["tool_call"]!["args"] = new JsonObject { ["n"] = JsonNode.Parse(bigInteger), ["empty"] = null };
-        var context = Assert.IsType<PreToolCallContext>(
+        var context = Assert.IsType<PreToolCallRequest>(
             JsonSerializer.Deserialize<IAgentContext>(json.ToJsonString()));
         Assert.NotNull(context.Trace);
         Assert.Equal(bigInteger, context.Trace.AdditionalProperties["extra"].GetProperty("nested").GetRawText());

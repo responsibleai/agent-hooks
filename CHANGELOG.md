@@ -6,6 +6,13 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): remove duplicate generated contracts. Use `HookTraceContext`
+  instead of `ContextMetadataTrace`, and the eight `*Request` types instead of
+  the `*Context` types (`PreToolCallContext` → `PreToolCallRequest`); the
+  request types now implement `IAgentContext`. Rename the transform verdicts
+  `TransformVerdict<Point>HookTransform` → `<Point>TransformVerdict` (for
+  example, `PreToolTransformVerdict`). JSON names and schema names are unchanged.
+
 - C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
   payloads against the generated contracts, using constraint attributes emitted
   from the draft TypeSpec.

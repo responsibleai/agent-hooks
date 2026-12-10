@@ -142,7 +142,7 @@ public sealed class JsonCanonicalizerTests
         var typed = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new ContextMetadataTrace { TraceId = "\uD800" },
+            Trace = new HookTraceContext { TraceId = "\uD800" },
             ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(typed));
@@ -176,7 +176,7 @@ public sealed class JsonCanonicalizerTests
         Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badCharValue)).Reason);
 
         var badFromJson = new JsonObject { ["trace_id"] = "\uD800" };
-        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<ContextMetadataTrace>(badFromJson));
+        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<HookTraceContext>(badFromJson));
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class JsonCanonicalizerTests
         var request = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new ContextMetadataTrace { TraceId = "ignored" },
+            Trace = new HookTraceContext { TraceId = "ignored" },
             ToolCall = new ToolCall
             {
                 Id = "tc",
