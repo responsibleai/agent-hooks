@@ -290,16 +290,17 @@ json_serde!(AgentShutdownContext);
 pub struct AgentShutdownHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: NonTransformVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl AgentShutdownHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -309,19 +310,23 @@ impl Wire for AgentShutdownHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
 
 json_serde!(AgentShutdownHookResponse);
 
-/// Candidate request at agent_shutdown, with a closed required payload.
+/// Candidate request at agent_shutdown; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct AgentShutdownRequest {
     pub extensions: Option<Extensions>,
@@ -329,7 +334,7 @@ pub struct AgentShutdownRequest {
     /// This version's wire string (§4.1). A released version's contexts
     /// carry that version's own string, agent-hooks/<major>.<minor>.
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
-    pub summary: AgentShutdownRequestSummary,
+    pub summary: Summary,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
     pub trace: Option<AgentStartupContextTrace>,
@@ -391,51 +396,6 @@ impl Wire for AgentShutdownRequest {
 }
 
 json_serde!(AgentShutdownRequest);
-
-#[derive(Clone, Debug)]
-pub struct AgentShutdownRequestSummary {
-    pub duration_seconds: Option<f64>,
-    pub errors: Option<Integer>,
-    pub reason: SummaryReason,
-    pub tool_calls: Option<Integer>,
-}
-
-impl AgentShutdownRequestSummary {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            duration_seconds: object.optional("duration_seconds")?,
-            errors: object.optional("errors")?,
-            reason: object.required("reason")?,
-            tool_calls: object.optional("tool_calls")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for AgentShutdownRequestSummary {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        if let Some(value) = &self.duration_seconds {
-            map.serialize_entry("duration_seconds", &Checked(value, budget))?;
-        }
-        if let Some(value) = &self.errors {
-            map.serialize_entry("errors", &Checked(value, budget))?;
-        }
-        map.serialize_entry("reason", &Checked(&self.reason, budget))?;
-        if let Some(value) = &self.tool_calls {
-            map.serialize_entry("tool_calls", &Checked(value, budget))?;
-        }
-        map.end()
-    }
-}
-
-json_serde!(AgentShutdownRequestSummary);
 
 /// The request at agent_startup: agent_init is required (§4.2).
 #[derive(Clone, Debug)]
@@ -555,16 +515,17 @@ json_serde!(AgentStartupContextTrace);
 pub struct AgentStartupHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: NonTransformVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl AgentStartupHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -574,22 +535,26 @@ impl Wire for AgentStartupHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
 
 json_serde!(AgentStartupHookResponse);
 
-/// Candidate request at agent_startup, with a closed required payload.
+/// Candidate request at agent_startup; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct AgentStartupRequest {
-    pub agent_init: AgentStartupRequestAgentInit,
+    pub agent_init: AgentInit,
     pub extensions: Option<Extensions>,
     pub interception_point: LiteralAgentStartup,
     /// This version's wire string (§4.1). A released version's contexts
@@ -657,36 +622,6 @@ impl Wire for AgentStartupRequest {
 
 json_serde!(AgentStartupRequest);
 
-#[derive(Clone, Debug)]
-pub struct AgentStartupRequestAgentInit {
-    pub tools_registered: Vec<String>,
-}
-
-impl AgentStartupRequestAgentInit {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            tools_registered: object.required("tools_registered")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for AgentStartupRequestAgentInit {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("tools_registered", &Checked(&self.tools_registered, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(AgentStartupRequestAgentInit);
-
 /// allow: proceed. Absorbs warn through warnings[] (§5.1).
 #[derive(Clone, Debug)]
 pub struct AllowVerdict {
@@ -704,20 +639,21 @@ pub struct AllowVerdict {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl AllowVerdict {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
             reason: object.optional("reason")?,
             result_labels: object.optional("result_labels")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -727,6 +663,17 @@ impl Wire for AllowVerdict {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -745,6 +692,9 @@ impl Wire for AllowVerdict {
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -758,16 +708,17 @@ pub struct ApprovalConfig {
     /// §9. A registered approval resolver by reference, or null: liftable denies
     /// stay denies.
     pub resolver: Option<Option<String>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl ApprovalConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             redactor: object.optional("redactor")?,
             resolver: object.optional("resolver")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -777,6 +728,7 @@ impl Wire for ApprovalConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["redactor", "resolver"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.redactor {
@@ -784,6 +736,9 @@ impl Wire for ApprovalConfig {
         }
         if let Some(value) = &self.resolver {
             map.serialize_entry("resolver", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -793,12 +748,16 @@ json_serde!(ApprovalConfig);
 
 /// Presence only; members are stripped by the projection.
 #[derive(Clone, Debug)]
-pub struct ApprovalPresence {}
+pub struct ApprovalPresence {
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
+}
 
 impl ApprovalPresence {
     fn from_object(object: Object) -> WireResult<Self> {
-        object.closed()?;
-        Ok(Self {})
+        Ok(Self {
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -808,8 +767,11 @@ impl Wire for ApprovalPresence {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        enter_container::<S::Error>(budget)?;
-        let map = serializer.serialize_map(None)?;
+        let budget = enter_container::<S::Error>(budget)?;
+        let mut map = serializer.serialize_map(None)?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -822,20 +784,21 @@ pub struct ApprovalRequest {
     /// The AgentContext as presented to the resolver. MAY be redacted per host policy.
     pub context: Option<AgentContext>,
     pub context_identity: Option<String>,
-    pub interception_point: InterceptionPoint,
+    pub interception_point: OpenInterceptionPoint,
     pub verdict: LiftableDeny,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl ApprovalRequest {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             context: object.optional("context")?,
             context_identity: object.required("context_identity")?,
             interception_point: object.required("interception_point")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -845,6 +808,15 @@ impl Wire for ApprovalRequest {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "context",
+                "context_identity",
+                "interception_point",
+                "verdict",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.context {
@@ -856,6 +828,9 @@ impl Wire for ApprovalRequest {
             &Checked(&self.interception_point, budget),
         )?;
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -924,17 +899,18 @@ pub struct ApproveResolution {
     pub context_identity: Option<String>,
     pub outcome: LiteralApprove,
     pub verdict: AllowVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl ApproveResolution {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             context_identity: object.required("context_identity")?,
             outcome: object.required("outcome")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -944,11 +920,18 @@ impl Wire for ApproveResolution {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["context_identity", "outcome", "verdict"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
         map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -960,7 +943,7 @@ json_serde!(ApproveResolution);
 pub struct Binding {
     /// Points this binding runs at, each in the surface. Default: every surface
     /// point.
-    pub at: Option<Vec<InterceptionPoint>>,
+    pub at: Option<Vec<OpenInterceptionPoint>>,
     /// Kind-specific; handed to the kind resolver unchanged. The loader interprets
     /// none of it; its one check here is the document-wide integer bound of §7.7.6
     /// (no integer token above 2^53 - 1, so the resolved form canonicalises).
@@ -979,20 +962,21 @@ pub struct Binding {
     pub on_error: Option<OnError>,
     /// Per-binding bound. Default: configuration.timeouts.interceptor_ms; null is unbounded.
     pub timeout_ms: Option<TimeoutMs>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Binding {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             at: object.optional("at")?,
             config: object.optional("config")?,
             id: object.required("id")?,
             kind: object.required("kind")?,
             on_error: object.optional("on_error")?,
             timeout_ms: object.optional("timeout_ms")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1002,6 +986,10 @@ impl Wire for Binding {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["at", "config", "id", "kind", "on_error", "timeout_ms"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.at {
@@ -1017,6 +1005,9 @@ impl Wire for Binding {
         }
         if let Some(value) = &self.timeout_ms {
             map.serialize_entry("timeout_ms", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1040,7 +1031,8 @@ impl Wire for BoundedTimeoutMs {
 json_serde!(BoundedTimeoutMs);
 
 /// The surface of a host that buffers output (§12.1a), the default:
-/// exposure_bound is absent.
+/// exposure_bound is absent. An exposure_bound member is invalid here despite
+/// openness (§4.5, §7.7.4).
 #[derive(Clone, Debug)]
 pub struct BufferedSurface {
     /// §12.1a. false must be declared explicitly and requires exposure_bound.
@@ -1048,20 +1040,22 @@ pub struct BufferedSurface {
     pub capabilities: Option<Vec<Capability>>,
     /// Points the host emits; always includes agent_startup, input, output and
     /// agent_shutdown (§3.2), and omits the model or tool points only in pairs.
-    pub interception_points: Option<Vec<InterceptionPoint>>,
+    pub interception_points: Option<Vec<OpenInterceptionPoint>>,
     pub profiles: Option<ProfileSupport>,
+    /// Additional wire members, excluding the model's declared and prohibited keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl BufferedSurface {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        object.check_additional(Some(&["exposure_bound"]))?;
+        Ok(Self {
             buffered_output: object.optional("buffered_output")?,
             capabilities: object.optional("capabilities")?,
             interception_points: object.optional("interception_points")?,
             profiles: object.optional("profiles")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1071,6 +1065,16 @@ impl Wire for BufferedSurface {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "buffered_output",
+                "capabilities",
+                "interception_points",
+                "profiles",
+                "exposure_bound",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.buffered_output {
@@ -1085,6 +1089,9 @@ impl Wire for BufferedSurface {
         if let Some(value) = &self.profiles {
             map.serialize_entry("profiles", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -1094,7 +1101,7 @@ json_serde!(BufferedSurface);
 /// The conformance capability vocabulary (§13.1, conformance/schema/generated/vectors.schema.json)
 /// less buffered_output, which is the boolean surface member, plus
 /// host_declaration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Capability {
     BigintJson,
     HostDeclaration,
@@ -1105,11 +1112,14 @@ pub enum Capability {
     ParallelToolCalls,
     Streaming,
     ToolCalls,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for Capability {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "bigint_json" => Ok(Self::BigintJson),
             "host_declaration" => Ok(Self::HostDeclaration),
             "incremental_output" => Ok(Self::IncrementalOutput),
@@ -1119,7 +1129,7 @@ impl Wire for Capability {
             "parallel_tool_calls" => Ok(Self::ParallelToolCalls),
             "streaming" => Ok(Self::Streaming),
             "tool_calls" => Ok(Self::ToolCalls),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -1134,6 +1144,7 @@ impl Wire for Capability {
             Self::ParallelToolCalls => "parallel_tool_calls",
             Self::Streaming => "streaming",
             Self::ToolCalls => "tool_calls",
+            Self::Other(value) => value,
         })
     }
 }
@@ -1151,18 +1162,19 @@ pub struct CompositionConfig {
     /// Consulted by parallel/strictest only.
     pub on_transform_conflict: Option<ConflictResolution>,
     pub profile: Option<CompositionProfile>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl CompositionConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_approval: object.optional("on_approval")?,
             on_disagreement: object.optional("on_disagreement")?,
             on_transform_conflict: object.optional("on_transform_conflict")?,
             profile: object.optional("profile")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1172,6 +1184,15 @@ impl Wire for CompositionConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "on_approval",
+                "on_disagreement",
+                "on_transform_conflict",
+                "profile",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
@@ -1186,6 +1207,9 @@ impl Wire for CompositionConfig {
         if let Some(value) = &self.profile {
             map.serialize_entry("profile", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -1193,22 +1217,25 @@ impl Wire for CompositionConfig {
 json_serde!(CompositionConfig);
 
 /// Composition profiles (§7.1), in §7.2 table order.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CompositionProfile {
     ParallelStrictest,
     ParallelUnanimous,
     SequentialFirstDeny,
     SequentialRunAll,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for CompositionProfile {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "parallel/strictest" => Ok(Self::ParallelStrictest),
             "parallel/unanimous" => Ok(Self::ParallelUnanimous),
             "sequential/first_deny" => Ok(Self::SequentialFirstDeny),
             "sequential/run_all" => Ok(Self::SequentialRunAll),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -1218,6 +1245,7 @@ impl Wire for CompositionProfile {
             Self::ParallelUnanimous => "parallel/unanimous",
             Self::SequentialFirstDeny => "sequential/first_deny",
             Self::SequentialRunAll => "sequential/run_all",
+            Self::Other(value) => value,
         })
     }
 }
@@ -1239,11 +1267,13 @@ pub struct Configuration {
     pub posture: Option<PostureConfig>,
     pub records: Option<RecordsConfig>,
     pub timeouts: Option<TimeoutsConfig>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Configuration {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             approval: object.optional("approval")?,
             composition: object.optional("composition")?,
             failure: object.optional("failure")?,
@@ -1252,9 +1282,8 @@ impl Configuration {
             posture: object.optional("posture")?,
             records: object.optional("records")?,
             timeouts: object.optional("timeouts")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1264,6 +1293,19 @@ impl Wire for Configuration {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "approval",
+                "composition",
+                "failure",
+                "identity_provider",
+                "mode",
+                "posture",
+                "records",
+                "timeouts",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
@@ -1290,6 +1332,9 @@ impl Wire for Configuration {
         if let Some(value) = &self.timeouts {
             map.serialize_entry("timeouts", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -1297,18 +1342,21 @@ impl Wire for Configuration {
 json_serde!(Configuration);
 
 /// Values of the on_disagreement and on_transform_conflict knobs (§7.2).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConflictResolution {
     Approval,
     Deny,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for ConflictResolution {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "approval" => Ok(Self::Approval),
             "deny" => Ok(Self::Deny),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -1316,6 +1364,7 @@ impl Wire for ConflictResolution {
         serializer.serialize_str(match self {
             Self::Approval => "approval",
             Self::Deny => "deny",
+            Self::Other(value) => value,
         })
     }
 }
@@ -1323,20 +1372,23 @@ impl Wire for ConflictResolution {
 json_serde!(ConflictResolution);
 
 /// The three decisions (§5).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Decision {
     Allow,
     Deny,
     Transform,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for Decision {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "allow" => Ok(Self::Allow),
             "deny" => Ok(Self::Deny),
             "transform" => Ok(Self::Transform),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -1345,51 +1397,54 @@ impl Wire for Decision {
             Self::Allow => "allow",
             Self::Deny => "deny",
             Self::Transform => "transform",
+            Self::Other(value) => value,
         })
     }
 }
 
 json_serde!(Decision);
 
-/// The closed set of declaration_error classes a loader reports when it refuses
-/// a host declaration document (§7.7.6). A refusal is a construction error,
+/// The declaration_error classes a loader reports when it refuses a host
+/// declaration document (§7.7.6). Unknown members are ignored, never refused
+/// (§4.5), so no class names them. A refusal is a construction error,
 /// never a verdict: no emitter exists yet, so there is no record or §11 reason
 /// to carry it. Members are listed in pipeline order; a loader reports exactly
 /// one class per document, the first step that fails.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DeclarationErrorCode {
-    /// Step 10. A kind resolver returned an error, raised, panicked, or returned
+    /// Step 9. A kind resolver returned an error, raised, panicked, or returned
     /// something that is not an interceptor.
     BindingRejected,
-    /// Step 6. An internal consistency rule failed: the §3.2 floor, the omission
+    /// Step 5. An internal consistency rule failed: the §3.2 floor, the omission
     /// pairs, a knob the profile does not consult, a composition outside the
     /// declared surface, incremental_output without buffered_output: false or
     /// model_calls, a binding at a point outside the surface, or a duplicate
     /// binding id.
     Inconsistent,
-    /// Step 5. A member has the wrong type, a value outside its closed set, a
-    /// pattern or range violation, or breaks a required-iff rule; or an integer
+    /// Step 4. A known member has the wrong type, a pattern or range violation, or breaks a required-iff rule; or an integer
     /// token anywhere in the document, config values included, lies outside the
     /// I-JSON safe range (magnitude above 2^53 - 1), so the resolved form could
     /// not canonicalise.
     InvalidField,
-    /// Step 9. A binding names a kind with no registered resolver.
+    /// Step 8. A binding names a kind with no registered resolver.
     KindUnknown,
     /// Step 2. The text is not one JSON object, holds a duplicate key, nests
     /// deeper than 32 levels, exceeds 1 MiB, or (value path) carries a non-finite
     /// number.
     Malformed,
-    /// Step 8. The identity provider, approval resolver or approval redactor the
+    /// Step 7. The identity provider, approval resolver or approval redactor the
     /// document names is not registered.
     ReferenceUnresolved,
     /// Step 3. spec is missing, names no specification version the loader
     /// supports, or is a malformed value. The error names the supported set.
     SpecUnsupported,
-    /// Step 7. The surface or configuration names a point, capability, profile,
+    /// Step 6. The surface or configuration names a point, capability, profile,
     /// knob value, posture, unbuffered output or numeric timeout the host's code
-    /// cannot honour.
+    /// cannot honour, including a value this version does not define where §4.5
+    /// gives it no fail-safe fallback.
     SurfaceUnsupported,
-    /// Step 4. An unknown member at any closed level of the document.
+    /// Retained in the code set. The draft loading pipeline (§7.7.6) does not
+    /// produce it: an unknown member is ignored (§4.5), not refused.
     UnknownField,
     /// Step 1. The path is not a regular file, exceeds 1 MiB, is not strict UTF-8,
     /// starts with a byte-order mark, or an I/O error occurred.
@@ -1451,11 +1506,13 @@ pub struct DenyVerdict {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl DenyVerdict {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             approval: object.optional("approval")?,
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
@@ -1463,9 +1520,8 @@ impl DenyVerdict {
             reason: object.optional("reason")?,
             result_labels: object.optional("result_labels")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1475,6 +1531,18 @@ impl Wire for DenyVerdict {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "approval",
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
@@ -1496,6 +1564,9 @@ impl Wire for DenyVerdict {
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -1508,16 +1579,17 @@ pub struct Evidence {
     /// Content address (sha256:<hex>) or URI of an offline-verifiable proof.
     pub artefact: Option<String>,
     pub verification_pointers: Option<VerificationPointers>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Evidence {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             artefact: object.optional("artefact")?,
             verification_pointers: object.optional("verification_pointers")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1527,6 +1599,7 @@ impl Wire for Evidence {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["artefact", "verification_pointers"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.artefact {
@@ -1534,6 +1607,9 @@ impl Wire for Evidence {
         }
         if let Some(value) = &self.verification_pointers {
             map.serialize_entry("verification_pointers", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1564,15 +1640,16 @@ pub struct FailureConfig {
     /// the §6.3 substituted deny; continue substitutes an allow carrying
     /// host_warning:control_failed and records the cause in substituted_for.
     pub on_error: Option<OnError>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl FailureConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_error: object.optional("on_error")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1582,10 +1659,14 @@ impl Wire for FailureConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["on_error"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_error {
             map.serialize_entry("on_error", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1596,15 +1677,16 @@ json_serde!(FailureConfig);
 #[derive(Clone, Debug)]
 pub struct FirstDenySupport {
     pub on_approval: Option<Vec<OnApproval>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl FirstDenySupport {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_approval: object.optional("on_approval")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1614,10 +1696,14 @@ impl Wire for FirstDenySupport {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["on_approval"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
             map.serialize_entry("on_approval", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1631,16 +1717,17 @@ pub struct Host {
     /// Lowercase host identifier, 1 to 64 characters.
     pub name: String,
     pub version: Option<String>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Host {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             name: object.required("name")?,
             version: object.optional("version")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1650,11 +1737,15 @@ impl Wire for Host {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["name", "version"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("name", &Checked(&self.name, budget))?;
         if let Some(value) = &self.version {
             map.serialize_entry("version", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1666,7 +1757,9 @@ json_serde!(Host);
 /// fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
 /// (§13.1) and its interceptor bindings. The document's spec member selects
 /// its format and behavior; this file describes agent-hooks/draft. Every object is
-/// closed except bindings[].config and the values under extensions. This schema
+/// open: a loader ignores members this version does not define (§4.5), and they
+/// never enter the resolved form. Value sets are open too; §4.5 gives each
+/// unknown value its fail-safe meaning. This schema
 /// is self-contained so a settings validator can use it alone. Rules it cannot
 /// express (knob consistency, the §3.2 floor, surface against the host's code,
 /// registered names) live in the loader (§7.7.6).
@@ -1695,11 +1788,13 @@ pub struct HostDeclaration {
     /// host's code reports; a document a conformance claim cites carries this block
     /// explicitly.
     pub surface: Option<Surface>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl HostDeclaration {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             schema: object.optional("$schema")?,
             bindings: object.required("bindings")?,
             configuration: object.optional("configuration")?,
@@ -1708,9 +1803,8 @@ impl HostDeclaration {
             id: object.optional("id")?,
             spec: object.required("spec")?,
             surface: object.optional("surface")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1720,6 +1814,19 @@ impl Wire for HostDeclaration {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "$schema",
+                "bindings",
+                "configuration",
+                "extensions",
+                "host",
+                "id",
+                "spec",
+                "surface",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.schema {
@@ -1741,6 +1848,9 @@ impl Wire for HostDeclaration {
         map.serialize_entry("spec", &Checked(&self.spec, budget))?;
         if let Some(value) = &self.surface {
             map.serialize_entry("surface", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -1970,16 +2080,17 @@ json_serde!(InputContext);
 pub struct InputHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: InputHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl InputHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -1989,12 +2100,16 @@ impl Wire for InputHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -2056,15 +2171,16 @@ json_serde!(InputHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct InputHookTransform {
     pub input: Input,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl InputHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             input: object.required("input")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -2074,20 +2190,24 @@ impl Wire for InputHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["input"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("input", &Checked(&self.input, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
 
 json_serde!(InputHookTransform);
 
-/// Candidate request at input, with a closed required payload.
+/// Candidate request at input; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct InputRequest {
     pub extensions: Option<Extensions>,
-    pub input: InputRequestInput,
+    pub input: Input,
     pub interception_point: LiteralInput,
     /// This version's wire string (§4.1). A released version's contexts
     /// carry that version's own string, agent-hooks/<major>.<minor>.
@@ -2154,54 +2274,24 @@ impl Wire for InputRequest {
 
 json_serde!(InputRequest);
 
-#[derive(Clone, Debug)]
-pub struct InputRequestInput {
-    pub content: Json,
-    pub role: InputRole,
-}
-
-impl InputRequestInput {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            content: object.required("content")?,
-            role: object.required("role")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for InputRequestInput {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content, budget))?;
-        map.serialize_entry("role", &Checked(&self.role, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(InputRequestInput);
-
 /// Who produced an input (§4.2).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum InputRole {
     External,
     System,
     User,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for InputRole {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "external" => Ok(Self::External),
             "system" => Ok(Self::System),
             "user" => Ok(Self::User),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -2210,13 +2300,14 @@ impl Wire for InputRole {
             Self::External => "external",
             Self::System => "system",
             Self::User => "user",
+            Self::Other(value) => value,
         })
     }
 }
 
 json_serde!(InputRole);
 
-/// The closed set of agent lifecycle interception points (AGENT-HOOKS-0.1 §3).
+/// The agent lifecycle interception points this version defines (AGENT-HOOKS-0.1 §3).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InterceptionPoint {
     AgentShutdown,
@@ -2289,7 +2380,7 @@ pub struct InterceptionRecord {
     pub identity_provider: Option<String>,
     /// Identity provider output on the context before dispatch; null iff identity_provider is null.
     pub input_identity: Option<String>,
-    pub interception_point: InterceptionPoint,
+    pub interception_point: OpenInterceptionPoint,
     /// Number of interceptors registered at emission time (§10.3).
     pub interceptors_registered: Integer,
     pub mode: Mode,
@@ -2308,11 +2399,13 @@ pub struct InterceptionRecord {
     /// (sequential/run_all, parallel/*) and whenever any slot carries
     /// substituted_for (§6.3.1); otherwise OPTIONAL in sequential/first_deny.
     pub verdicts: Option<Vec<VerdictSlot>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl InterceptionRecord {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             composition: object.required("composition")?,
             decided_by: object.optional("decided_by")?,
             enforced_identity: object.required("enforced_identity")?,
@@ -2327,9 +2420,8 @@ impl InterceptionRecord {
             trace: object.optional("trace")?,
             verdict: object.required("verdict")?,
             verdicts: object.optional("verdicts")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -2339,6 +2431,25 @@ impl Wire for InterceptionRecord {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "composition",
+                "decided_by",
+                "enforced_identity",
+                "fold_truncated",
+                "identity_provider",
+                "input_identity",
+                "interception_point",
+                "interceptors_registered",
+                "mode",
+                "resolved_by",
+                "timestamp",
+                "trace",
+                "verdict",
+                "verdicts",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("composition", &Checked(&self.composition, budget))?;
@@ -2379,6 +2490,9 @@ impl Wire for InterceptionRecord {
         if let Some(value) = &self.verdicts {
             map.serialize_entry("verdicts", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -2391,18 +2505,19 @@ pub struct InterceptionRecordComposition {
     pub on_disagreement: Option<ConflictResolution>,
     pub on_transform_conflict: Option<ConflictResolution>,
     pub profile: CompositionProfile,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl InterceptionRecordComposition {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_approval: object.optional("on_approval")?,
             on_disagreement: object.optional("on_disagreement")?,
             on_transform_conflict: object.optional("on_transform_conflict")?,
             profile: object.required("profile")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -2412,6 +2527,15 @@ impl Wire for InterceptionRecordComposition {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "on_approval",
+                "on_disagreement",
+                "on_transform_conflict",
+                "profile",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_approval {
@@ -2424,6 +2548,9 @@ impl Wire for InterceptionRecordComposition {
             map.serialize_entry("on_transform_conflict", &Checked(value, budget))?;
         }
         map.serialize_entry("profile", &Checked(&self.profile, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -2526,18 +2653,21 @@ impl Wire for Message {
 json_serde!(Message);
 
 /// Enforcement modes (§8).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Mode {
     Enforce,
     EvaluateOnly,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for Mode {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "enforce" => Ok(Self::Enforce),
             "evaluate_only" => Ok(Self::EvaluateOnly),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -2545,6 +2675,7 @@ impl Wire for Mode {
         serializer.serialize_str(match self {
             Self::Enforce => "enforce",
             Self::EvaluateOnly => "evaluate_only",
+            Self::Other(value) => value,
         })
     }
 }
@@ -2639,18 +2770,21 @@ impl Wire for NonTransformVerdict {
 json_serde!(NonTransformVerdict);
 
 /// Values of the on_approval knob (§7.2).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OnApproval {
     Resume,
     Stop,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for OnApproval {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "resume" => Ok(Self::Resume),
             "stop" => Ok(Self::Stop),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -2658,6 +2792,7 @@ impl Wire for OnApproval {
         serializer.serialize_str(match self {
             Self::Resume => "resume",
             Self::Stop => "stop",
+            Self::Other(value) => value,
         })
     }
 }
@@ -2665,18 +2800,21 @@ impl Wire for OnApproval {
 json_serde!(OnApproval);
 
 /// The failure posture (§6.3.1).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OnError {
     Continue,
     Deny,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for OnError {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "continue" => Ok(Self::Continue),
             "deny" => Ok(Self::Deny),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -2684,11 +2822,61 @@ impl Wire for OnError {
         serializer.serialize_str(match self {
             Self::Continue => "continue",
             Self::Deny => "deny",
+            Self::Other(value) => value,
         })
     }
 }
 
 json_serde!(OnError);
+
+/// An interception point in a value position (§4.5): any string validates.
+/// Request and record discriminators use the closed InterceptionPoint.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpenInterceptionPoint {
+    AgentShutdown,
+    AgentStartup,
+    Input,
+    Output,
+    PostModelCall,
+    PostToolCall,
+    PreModelCall,
+    PreToolCall,
+    /// An unrecognized wire value.
+    Other(String),
+}
+
+impl Wire for OpenInterceptionPoint {
+    fn decode(raw: &RawValue) -> WireResult<Self> {
+        let value = String::decode(raw)?;
+        match value.as_str() {
+            "agent_shutdown" => Ok(Self::AgentShutdown),
+            "agent_startup" => Ok(Self::AgentStartup),
+            "input" => Ok(Self::Input),
+            "output" => Ok(Self::Output),
+            "post_model_call" => Ok(Self::PostModelCall),
+            "post_tool_call" => Ok(Self::PostToolCall),
+            "pre_model_call" => Ok(Self::PreModelCall),
+            "pre_tool_call" => Ok(Self::PreToolCall),
+            _ => Ok(Self::Other(value)),
+        }
+    }
+
+    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(match self {
+            Self::AgentShutdown => "agent_shutdown",
+            Self::AgentStartup => "agent_startup",
+            Self::Input => "input",
+            Self::Output => "output",
+            Self::PostModelCall => "post_model_call",
+            Self::PostToolCall => "post_tool_call",
+            Self::PreModelCall => "pre_model_call",
+            Self::PreToolCall => "pre_tool_call",
+            Self::Other(value) => value,
+        })
+    }
+}
+
+json_serde!(OpenInterceptionPoint);
 
 /// Conditional payload of output (§4.2).
 #[derive(Clone, Debug)]
@@ -2802,16 +2990,17 @@ json_serde!(OutputContext);
 pub struct OutputHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: OutputHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl OutputHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -2821,12 +3010,16 @@ impl Wire for OutputHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -2888,15 +3081,16 @@ json_serde!(OutputHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct OutputHookTransform {
     pub output: Output,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl OutputHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             output: object.required("output")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -2906,21 +3100,25 @@ impl Wire for OutputHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["output"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("output", &Checked(&self.output, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
 
 json_serde!(OutputHookTransform);
 
-/// Candidate request at output, with a closed required payload.
+/// Candidate request at output; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct OutputRequest {
     pub extensions: Option<Extensions>,
     pub interception_point: LiteralOutput,
-    pub output: OutputRequestOutput,
+    pub output: Output,
     /// This version's wire string (§4.1). A released version's contexts
     /// carry that version's own string, agent-hooks/<major>.<minor>.
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
@@ -2985,36 +3183,6 @@ impl Wire for OutputRequest {
 }
 
 json_serde!(OutputRequest);
-
-#[derive(Clone, Debug)]
-pub struct OutputRequestOutput {
-    pub content: Json,
-}
-
-impl OutputRequestOutput {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            content: object.required("content")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for OutputRequestOutput {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(OutputRequestOutput);
 
 /// The request at post_model_call: model and response are required (§4.2).
 #[derive(Clone, Debug)]
@@ -3103,14 +3271,14 @@ impl Wire for PostModelCallContext {
 
 json_serde!(PostModelCallContext);
 
-/// Candidate request at post_model_call, with closed required object payloads.
+/// Candidate request at post_model_call; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct PostModelCallRequest {
     pub extensions: Option<Extensions>,
     pub interception_point: LiteralPostModelCall,
-    pub model: PostModelCallRequestModel,
+    pub model: Model,
     pub request_id: Option<String>,
-    pub response: PostModelCallRequestResponse,
+    pub response: Response,
     /// This version's wire string (§4.1). A released version's contexts
     /// carry that version's own string, agent-hooks/<major>.<minor>.
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
@@ -3190,97 +3358,22 @@ impl Wire for PostModelCallRequest {
 
 json_serde!(PostModelCallRequest);
 
-#[derive(Clone, Debug)]
-pub struct PostModelCallRequestModel {
-    pub id: String,
-    pub params: Option<JsonObject>,
-    pub vendor: Option<String>,
-}
-
-impl PostModelCallRequestModel {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            id: object.required("id")?,
-            params: object.optional("params")?,
-            vendor: object.optional("vendor")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PostModelCallRequestModel {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &Checked(&self.id, budget))?;
-        if let Some(value) = &self.params {
-            map.serialize_entry("params", &Checked(value, budget))?;
-        }
-        if let Some(value) = &self.vendor {
-            map.serialize_entry("vendor", &Checked(value, budget))?;
-        }
-        map.end()
-    }
-}
-
-json_serde!(PostModelCallRequestModel);
-
-#[derive(Clone, Debug)]
-pub struct PostModelCallRequestResponse {
-    pub content: Json,
-    pub finish_reason: String,
-    pub tool_calls: Vec<ToolCallRequest>,
-}
-
-impl PostModelCallRequestResponse {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            content: object.required("content")?,
-            finish_reason: object.required("finish_reason")?,
-            tool_calls: object.required("tool_calls")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PostModelCallRequestResponse {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("content", &Checked(&self.content, budget))?;
-        map.serialize_entry("finish_reason", &Checked(&self.finish_reason, budget))?;
-        map.serialize_entry("tool_calls", &Checked(&self.tool_calls, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(PostModelCallRequestResponse);
-
 /// post_model_call response.
 #[derive(Clone, Debug)]
 pub struct PostModelHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: PostModelHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PostModelHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -3290,12 +3383,16 @@ impl Wire for PostModelHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -3357,15 +3454,16 @@ json_serde!(PostModelHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct PostModelHookTransform {
     pub response: Response,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PostModelHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             response: object.required("response")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -3375,9 +3473,13 @@ impl Wire for PostModelHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["response"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("response", &Checked(&self.response, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -3459,7 +3561,7 @@ impl Wire for PostToolCallContext {
 
 json_serde!(PostToolCallContext);
 
-/// Candidate request at post_tool_call, with closed required object payloads.
+/// Candidate request at post_tool_call; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct PostToolCallRequest {
     pub extensions: Option<Extensions>,
@@ -3468,8 +3570,8 @@ pub struct PostToolCallRequest {
     /// carry that version's own string, agent-hooks/<major>.<minor>.
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
-    pub tool_call: PostToolCallRequestToolCall,
-    pub tool_result: PostToolCallRequestToolResult,
+    pub tool_call: ToolCall,
+    pub tool_result: ToolResult,
     /// Correlation identifiers; not authentication or authorization evidence.
     pub trace: Option<AgentStartupContextTrace>,
     /// Additional wire members, excluding the model's declared keys.
@@ -3534,100 +3636,22 @@ impl Wire for PostToolCallRequest {
 
 json_serde!(PostToolCallRequest);
 
-#[derive(Clone, Debug)]
-pub struct PostToolCallRequestToolCall {
-    pub args: JsonObject,
-    pub content_hash: Option<String>,
-    pub id: String,
-    pub name: String,
-}
-
-impl PostToolCallRequestToolCall {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            args: object.required("args")?,
-            content_hash: object.optional("content_hash")?,
-            id: object.required("id")?,
-            name: object.required("name")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PostToolCallRequestToolCall {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args, budget))?;
-        if let Some(value) = &self.content_hash {
-            map.serialize_entry("content_hash", &Checked(value, budget))?;
-        }
-        map.serialize_entry("id", &Checked(&self.id, budget))?;
-        map.serialize_entry("name", &Checked(&self.name, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(PostToolCallRequestToolCall);
-
-#[derive(Clone, Debug)]
-pub struct PostToolCallRequestToolResult {
-    pub duration_ms: Option<f64>,
-    pub is_error: bool,
-    pub value: Json,
-}
-
-impl PostToolCallRequestToolResult {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            duration_ms: object.optional("duration_ms")?,
-            is_error: object.required("is_error")?,
-            value: object.required("value")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PostToolCallRequestToolResult {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        if let Some(value) = &self.duration_ms {
-            map.serialize_entry("duration_ms", &Checked(value, budget))?;
-        }
-        map.serialize_entry("is_error", &Checked(&self.is_error, budget))?;
-        map.serialize_entry("value", &Checked(&self.value, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(PostToolCallRequestToolResult);
-
 /// post_tool_call response.
 #[derive(Clone, Debug)]
 pub struct PostToolHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: PostToolHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PostToolHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -3637,12 +3661,16 @@ impl Wire for PostToolHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -3704,15 +3732,16 @@ json_serde!(PostToolHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct PostToolHookTransform {
     pub value: Json,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PostToolHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             value: object.required("value")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -3722,9 +3751,13 @@ impl Wire for PostToolHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["value"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("value", &Checked(&self.value, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -3735,15 +3768,16 @@ json_serde!(PostToolHookTransform);
 pub struct PostureConfig {
     /// §13.1. Must equal the posture the host's code implements.
     pub tool_seam_host_error: Option<ToolSeamHostError>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PostureConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             tool_seam_host_error: object.optional("tool_seam_host_error")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -3753,10 +3787,14 @@ impl Wire for PostureConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["tool_seam_host_error"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.tool_seam_host_error {
             map.serialize_entry("tool_seam_host_error", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -3851,13 +3889,13 @@ impl Wire for PreModelCallContext {
 
 json_serde!(PreModelCallContext);
 
-/// Candidate request at pre_model_call, with a closed required model payload.
+/// Candidate request at pre_model_call; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct PreModelCallRequest {
     pub extensions: Option<Extensions>,
     pub interception_point: LiteralPreModelCall,
     pub messages: Vec<Message>,
-    pub model: PreModelCallRequestModel,
+    pub model: Model,
     pub request_id: Option<String>,
     /// This version's wire string (§4.1). A released version's contexts
     /// carry that version's own string, agent-hooks/<major>.<minor>.
@@ -3938,61 +3976,22 @@ impl Wire for PreModelCallRequest {
 
 json_serde!(PreModelCallRequest);
 
-#[derive(Clone, Debug)]
-pub struct PreModelCallRequestModel {
-    pub id: String,
-    pub params: Option<JsonObject>,
-    pub vendor: Option<String>,
-}
-
-impl PreModelCallRequestModel {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            id: object.required("id")?,
-            params: object.optional("params")?,
-            vendor: object.optional("vendor")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PreModelCallRequestModel {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &Checked(&self.id, budget))?;
-        if let Some(value) = &self.params {
-            map.serialize_entry("params", &Checked(value, budget))?;
-        }
-        if let Some(value) = &self.vendor {
-            map.serialize_entry("vendor", &Checked(value, budget))?;
-        }
-        map.end()
-    }
-}
-
-json_serde!(PreModelCallRequestModel);
-
 /// pre_model_call response.
 #[derive(Clone, Debug)]
 pub struct PreModelHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: PreModelHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PreModelHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4002,12 +4001,16 @@ impl Wire for PreModelHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4069,15 +4072,16 @@ json_serde!(PreModelHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct PreModelHookTransform {
     pub messages: Vec<Message>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PreModelHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             messages: object.required("messages")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4087,9 +4091,13 @@ impl Wire for PreModelHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["messages"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("messages", &Checked(&self.messages, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4167,7 +4175,7 @@ impl Wire for PreToolCallContext {
 
 json_serde!(PreToolCallContext);
 
-/// Candidate request at pre_tool_call, with a closed required payload.
+/// Candidate request at pre_tool_call; unknown members are ignored (§4.5).
 #[derive(Clone, Debug)]
 pub struct PreToolCallRequest {
     pub extensions: Option<Extensions>,
@@ -4176,7 +4184,7 @@ pub struct PreToolCallRequest {
     /// carry that version's own string, agent-hooks/<major>.<minor>.
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
-    pub tool_call: PreToolCallRequestToolCall,
+    pub tool_call: ToolCall,
     /// Correlation identifiers; not authentication or authorization evidence.
     pub trace: Option<AgentStartupContextTrace>,
     /// Additional wire members, excluding the model's declared keys.
@@ -4238,62 +4246,22 @@ impl Wire for PreToolCallRequest {
 
 json_serde!(PreToolCallRequest);
 
-#[derive(Clone, Debug)]
-pub struct PreToolCallRequestToolCall {
-    pub args: JsonObject,
-    pub content_hash: Option<String>,
-    pub id: String,
-    pub name: String,
-}
-
-impl PreToolCallRequestToolCall {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
-            args: object.required("args")?,
-            content_hash: object.optional("content_hash")?,
-            id: object.required("id")?,
-            name: object.required("name")?,
-        };
-        object.closed()?;
-        Ok(value)
-    }
-}
-
-impl Wire for PreToolCallRequestToolCall {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("args", &Checked(&self.args, budget))?;
-        if let Some(value) = &self.content_hash {
-            map.serialize_entry("content_hash", &Checked(value, budget))?;
-        }
-        map.serialize_entry("id", &Checked(&self.id, budget))?;
-        map.serialize_entry("name", &Checked(&self.name, budget))?;
-        map.end()
-    }
-}
-
-json_serde!(PreToolCallRequestToolCall);
-
 /// pre_tool_call response.
 #[derive(Clone, Debug)]
 pub struct PreToolHookResponse {
     pub extensions: Option<Extensions>,
     pub verdict: PreToolHookResponseVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PreToolHookResponse {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             extensions: object.optional("extensions")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4303,12 +4271,16 @@ impl Wire for PreToolHookResponse {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["extensions", "verdict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.extensions {
             map.serialize_entry("extensions", &Checked(value, budget))?;
         }
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4370,15 +4342,16 @@ json_serde!(PreToolHookResponseVerdict);
 #[derive(Clone, Debug)]
 pub struct PreToolHookTransform {
     pub args: JsonObject,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl PreToolHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             args: object.required("args")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4388,9 +4361,13 @@ impl Wire for PreToolHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["args"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("args", &Checked(&self.args, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4406,18 +4383,19 @@ pub struct ProfileSupport {
     pub parallel_unanimous: Option<UnanimousSupport>,
     pub sequential_first_deny: Option<FirstDenySupport>,
     pub sequential_run_all: Option<RunAllSupport>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl ProfileSupport {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             parallel_strictest: object.optional("parallel/strictest")?,
             parallel_unanimous: object.optional("parallel/unanimous")?,
             sequential_first_deny: object.optional("sequential/first_deny")?,
             sequential_run_all: object.optional("sequential/run_all")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4427,6 +4405,15 @@ impl Wire for ProfileSupport {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "parallel/strictest",
+                "parallel/unanimous",
+                "sequential/first_deny",
+                "sequential/run_all",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.parallel_strictest {
@@ -4441,6 +4428,9 @@ impl Wire for ProfileSupport {
         if let Some(value) = &self.sequential_run_all {
             map.serialize_entry("sequential/run_all", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4452,15 +4442,16 @@ pub struct RecordsConfig {
     /// In-memory record buffer bound; null (the default) is unbounded. The maximum
     /// is 2^53 - 1 so the resolved document always canonicalises (§4.4).
     pub max_buffered: Option<Option<Integer>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl RecordsConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             max_buffered: object.optional("max_buffered")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4470,10 +4461,14 @@ impl Wire for RecordsConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["max_buffered"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.max_buffered {
             map.serialize_entry("max_buffered", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4505,17 +4500,18 @@ pub struct RejectResolution {
     pub context_identity: Option<String>,
     pub outcome: LiteralReject,
     pub verdict: DenyVerdict,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl RejectResolution {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             context_identity: object.required("context_identity")?,
             outcome: object.required("outcome")?,
             verdict: object.required("verdict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4525,11 +4521,18 @@ impl Wire for RejectResolution {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["context_identity", "outcome", "verdict"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
         map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
         map.serialize_entry("verdict", &Checked(&self.verdict, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4537,18 +4540,21 @@ impl Wire for RejectResolution {
 json_serde!(RejectResolution);
 
 /// Consultation outcomes a record names (§7.6).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ResolvedBy {
     Approval,
     Rejection,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for ResolvedBy {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "approval" => Ok(Self::Approval),
             "rejection" => Ok(Self::Rejection),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -4556,6 +4562,7 @@ impl Wire for ResolvedBy {
         serializer.serialize_str(match self {
             Self::Approval => "approval",
             Self::Rejection => "rejection",
+            Self::Other(value) => value,
         })
     }
 }
@@ -4608,12 +4615,16 @@ impl Wire for Response {
 json_serde!(Response);
 
 #[derive(Clone, Debug)]
-pub struct RunAllSupport {}
+pub struct RunAllSupport {
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
+}
 
 impl RunAllSupport {
     fn from_object(object: Object) -> WireResult<Self> {
-        object.closed()?;
-        Ok(Self {})
+        Ok(Self {
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4623,8 +4634,11 @@ impl Wire for RunAllSupport {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        enter_container::<S::Error>(budget)?;
-        let map = serializer.serialize_map(None)?;
+        let budget = enter_container::<S::Error>(budget)?;
+        let mut map = serializer.serialize_map(None)?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -4634,15 +4648,16 @@ json_serde!(RunAllSupport);
 #[derive(Clone, Debug)]
 pub struct StrictestSupport {
     pub on_transform_conflict: Option<Vec<ConflictResolution>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl StrictestSupport {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_transform_conflict: object.optional("on_transform_conflict")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4652,10 +4667,14 @@ impl Wire for StrictestSupport {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["on_transform_conflict"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_transform_conflict {
             map.serialize_entry("on_transform_conflict", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -4664,20 +4683,23 @@ impl Wire for StrictestSupport {
 json_serde!(StrictestSupport);
 
 /// The host_error reasons a continue posture may substitute for (§6.3.1).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SubstitutedFor {
     InterceptorFailed,
     InterceptorTimeout,
     VerdictInvalid,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for SubstitutedFor {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "host_error:interceptor_failed" => Ok(Self::InterceptorFailed),
             "host_error:interceptor_timeout" => Ok(Self::InterceptorTimeout),
             "host_error:verdict_invalid" => Ok(Self::VerdictInvalid),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -4686,6 +4708,7 @@ impl Wire for SubstitutedFor {
             Self::InterceptorFailed => "host_error:interceptor_failed",
             Self::InterceptorTimeout => "host_error:interceptor_timeout",
             Self::VerdictInvalid => "host_error:verdict_invalid",
+            Self::Other(value) => value,
         })
     }
 }
@@ -4747,20 +4770,23 @@ impl Wire for Summary {
 json_serde!(Summary);
 
 /// Why the agent stopped (§4.2).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SummaryReason {
     Cancelled,
     Completed,
     Error,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for SummaryReason {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "cancelled" => Ok(Self::Cancelled),
             "completed" => Ok(Self::Completed),
             "error" => Ok(Self::Error),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -4769,6 +4795,7 @@ impl Wire for SummaryReason {
             Self::Cancelled => "cancelled",
             Self::Completed => "completed",
             Self::Error => "error",
+            Self::Other(value) => value,
         })
     }
 }
@@ -4837,16 +4864,17 @@ pub struct TimeoutsConfig {
     pub approval_resolver_ms: Option<TimeoutMs>,
     /// §7 interceptor bound; default 5000. null means unbounded and must be written out.
     pub interceptor_ms: Option<TimeoutMs>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TimeoutsConfig {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             approval_resolver_ms: object.optional("approval_resolver_ms")?,
             interceptor_ms: object.optional("interceptor_ms")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -4856,6 +4884,10 @@ impl Wire for TimeoutsConfig {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["approval_resolver_ms", "interceptor_ms"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval_resolver_ms {
@@ -4863,6 +4895,9 @@ impl Wire for TimeoutsConfig {
         }
         if let Some(value) = &self.interceptor_ms {
             map.serialize_entry("interceptor_ms", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5052,18 +5087,21 @@ impl Wire for ToolResult {
 json_serde!(ToolResult);
 
 /// The tool-seam posture a host implements (§13.1).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ToolSeamHostError {
     Continue,
     Terminate,
+    /// An unrecognized wire value.
+    Other(String),
 }
 
 impl Wire for ToolSeamHostError {
     fn decode(raw: &RawValue) -> WireResult<Self> {
-        match String::decode(raw)?.as_str() {
+        let value = String::decode(raw)?;
+        match value.as_str() {
             "continue" => Ok(Self::Continue),
             "terminate" => Ok(Self::Terminate),
-            _ => Err(WireError("unknown draft contract enum value")),
+            _ => Ok(Self::Other(value)),
         }
     }
 
@@ -5071,6 +5109,7 @@ impl Wire for ToolSeamHostError {
         serializer.serialize_str(match self {
             Self::Continue => "continue",
             Self::Terminate => "terminate",
+            Self::Other(value) => value,
         })
     }
 }
@@ -5083,16 +5122,17 @@ json_serde!(ToolSeamHostError);
 pub struct Trace {
     pub span_id: Option<String>,
     pub trace_id: Option<String>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Trace {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             span_id: object.optional("span_id")?,
             trace_id: object.optional("trace_id")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5102,6 +5142,7 @@ impl Wire for Trace {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["span_id", "trace_id"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.span_id {
@@ -5109,6 +5150,9 @@ impl Wire for Trace {
         }
         if let Some(value) = &self.trace_id {
             map.serialize_entry("trace_id", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5134,11 +5178,13 @@ pub struct TransformVerdictInputHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictInputHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5146,9 +5192,8 @@ impl TransformVerdictInputHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5158,6 +5203,18 @@ impl Wire for TransformVerdictInputHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5176,6 +5233,9 @@ impl Wire for TransformVerdictInputHookTransform {
         map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5201,11 +5261,13 @@ pub struct TransformVerdictOutputHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictOutputHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5213,9 +5275,8 @@ impl TransformVerdictOutputHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5225,6 +5286,18 @@ impl Wire for TransformVerdictOutputHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5243,6 +5316,9 @@ impl Wire for TransformVerdictOutputHookTransform {
         map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5268,11 +5344,13 @@ pub struct TransformVerdictPostModelHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictPostModelHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5280,9 +5358,8 @@ impl TransformVerdictPostModelHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5292,6 +5369,18 @@ impl Wire for TransformVerdictPostModelHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5310,6 +5399,9 @@ impl Wire for TransformVerdictPostModelHookTransform {
         map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5335,11 +5427,13 @@ pub struct TransformVerdictPostToolHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictPostToolHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5347,9 +5441,8 @@ impl TransformVerdictPostToolHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5359,6 +5452,18 @@ impl Wire for TransformVerdictPostToolHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5377,6 +5482,9 @@ impl Wire for TransformVerdictPostToolHookTransform {
         map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5402,11 +5510,13 @@ pub struct TransformVerdictPreModelHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictPreModelHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5414,9 +5524,8 @@ impl TransformVerdictPreModelHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5426,6 +5535,18 @@ impl Wire for TransformVerdictPreModelHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5444,6 +5565,9 @@ impl Wire for TransformVerdictPreModelHookTransform {
         map.serialize_entry("transform", &Checked(&self.transform, budget))?;
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5469,11 +5593,13 @@ pub struct TransformVerdictPreToolHookTransform {
     /// decision; unioned across an emission's verdicts (§7.3). Reasons starting with
     /// host_warning: are reserved for the host (§11.1).
     pub warnings: Option<Vec<Warning>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl TransformVerdictPreToolHookTransform {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
             message: object.optional("message")?,
@@ -5481,9 +5607,8 @@ impl TransformVerdictPreToolHookTransform {
             result_labels: object.optional("result_labels")?,
             transform: object.required("transform")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5493,6 +5618,18 @@ impl Wire for TransformVerdictPreToolHookTransform {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "transform",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5512,6 +5649,9 @@ impl Wire for TransformVerdictPreToolHookTransform {
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -5521,15 +5661,16 @@ json_serde!(TransformVerdictPreToolHookTransform);
 #[derive(Clone, Debug)]
 pub struct UnanimousSupport {
     pub on_disagreement: Option<Vec<ConflictResolution>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl UnanimousSupport {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             on_disagreement: object.optional("on_disagreement")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5539,10 +5680,14 @@ impl Wire for UnanimousSupport {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["on_disagreement"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.on_disagreement {
             map.serialize_entry("on_disagreement", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5561,21 +5706,22 @@ pub struct UnbufferedSurface {
     pub exposure_bound: String,
     /// Points the host emits; always includes agent_startup, input, output and
     /// agent_shutdown (§3.2), and omits the model or tool points only in pairs.
-    pub interception_points: Option<Vec<InterceptionPoint>>,
+    pub interception_points: Option<Vec<OpenInterceptionPoint>>,
     pub profiles: Option<ProfileSupport>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl UnbufferedSurface {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             buffered_output: object.required("buffered_output")?,
             capabilities: object.optional("capabilities")?,
             exposure_bound: object.required("exposure_bound")?,
             interception_points: object.optional("interception_points")?,
             profiles: object.optional("profiles")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5585,6 +5731,16 @@ impl Wire for UnbufferedSurface {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "buffered_output",
+                "capabilities",
+                "exposure_bound",
+                "interception_points",
+                "profiles",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("buffered_output", &Checked(&self.buffered_output, budget))?;
@@ -5598,6 +5754,9 @@ impl Wire for UnbufferedSurface {
         if let Some(value) = &self.profiles {
             map.serialize_entry("profiles", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -5605,22 +5764,25 @@ impl Wire for UnbufferedSurface {
 json_serde!(UnbufferedSurface);
 
 /// unresolved: no decision; the deny stands and no verdict is carried.
+/// A `verdict` member, even null, is invalid here despite openness (§4.5).
 #[derive(Clone, Debug)]
 pub struct UnresolvedResolution {
     /// MUST equal the request's context_identity byte for byte (echo rule, §9);
     /// null echoes as null.
     pub context_identity: Option<String>,
     pub outcome: LiteralUnresolved,
+    /// Additional wire members, excluding the model's declared and prohibited keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl UnresolvedResolution {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        object.check_additional(Some(&["verdict"]))?;
+        Ok(Self {
             context_identity: object.required("context_identity")?,
             outcome: object.required("outcome")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5630,10 +5792,17 @@ impl Wire for UnresolvedResolution {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["context_identity", "outcome", "verdict"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("context_identity", &Checked(&self.context_identity, budget))?;
         map.serialize_entry("outcome", &Checked(&self.outcome, budget))?;
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -5698,11 +5867,13 @@ pub struct VerdictProjection {
     pub reason: Option<String>,
     pub result_labels: Option<Vec<String>>,
     pub warnings: Option<Vec<WarningProjection>>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl VerdictProjection {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             approval: object.optional("approval")?,
             decision: object.required("decision")?,
             evidence: object.optional("evidence")?,
@@ -5710,9 +5881,8 @@ impl VerdictProjection {
             reason: object.optional("reason")?,
             result_labels: object.optional("result_labels")?,
             warnings: object.optional("warnings")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5722,6 +5892,18 @@ impl Wire for VerdictProjection {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &[
+                "approval",
+                "decision",
+                "evidence",
+                "message",
+                "reason",
+                "result_labels",
+                "warnings",
+            ],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.approval {
@@ -5743,6 +5925,9 @@ impl Wire for VerdictProjection {
         if let Some(value) = &self.warnings {
             map.serialize_entry("warnings", &Checked(value, budget))?;
         }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
+        }
         map.end()
     }
 }
@@ -5761,19 +5946,20 @@ pub struct VerdictSlot {
     /// on_error: continue (§6.3.1): the host_error reason the §6.3 deny would have
     /// carried. The entry's decision is allow and reason is absent.
     pub substituted_for: Option<SubstitutedFor>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl VerdictSlot {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             decision: object.required("decision")?,
             index: object.required("index")?,
             name: object.optional("name")?,
             reason: object.optional("reason")?,
             substituted_for: object.optional("substituted_for")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5783,6 +5969,10 @@ impl Wire for VerdictSlot {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(
+            &self.additional,
+            &["decision", "index", "name", "reason", "substituted_for"],
+        )?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("decision", &Checked(&self.decision, budget))?;
@@ -5795,6 +5985,9 @@ impl Wire for VerdictSlot {
         }
         if let Some(value) = &self.substituted_for {
             map.serialize_entry("substituted_for", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5827,16 +6020,17 @@ pub struct Warning {
     /// warnings (§11.1); an interceptor warning with either prefix fails §5
     /// validation.
     pub reason: Option<String>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl Warning {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             message: object.optional("message")?,
             reason: object.optional("reason")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5846,6 +6040,7 @@ impl Wire for Warning {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["message", "reason"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.message {
@@ -5853,6 +6048,9 @@ impl Wire for Warning {
         }
         if let Some(value) = &self.reason {
             map.serialize_entry("reason", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }
@@ -5865,16 +6063,17 @@ json_serde!(Warning);
 pub struct WarningProjection {
     pub message: Option<String>,
     pub reason: Option<String>,
+    /// Additional wire members, excluding the model's declared keys.
+    pub additional: BTreeMap<String, Json>,
 }
 
 impl WarningProjection {
     fn from_object(mut object: Object) -> WireResult<Self> {
-        let value = Self {
+        Ok(Self {
             message: object.optional("message")?,
             reason: object.optional("reason")?,
-        };
-        object.closed()?;
-        Ok(value)
+            additional: object.additional()?,
+        })
     }
 }
 
@@ -5884,6 +6083,7 @@ impl Wire for WarningProjection {
     }
 
     fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
+        reject_collisions(&self.additional, &["message", "reason"])?;
         let budget = enter_container::<S::Error>(budget)?;
         let mut map = serializer.serialize_map(None)?;
         if let Some(value) = &self.message {
@@ -5891,6 +6091,9 @@ impl Wire for WarningProjection {
         }
         if let Some(value) = &self.reason {
             map.serialize_entry("reason", &Checked(value, budget))?;
+        }
+        for (key, value) in &self.additional {
+            map.serialize_entry(key, &Checked(value, budget))?;
         }
         map.end()
     }

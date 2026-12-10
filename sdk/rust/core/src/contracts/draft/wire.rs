@@ -441,11 +441,13 @@ impl Object {
             .transpose()
     }
 
-    fn closed(self) -> WireResult<()> {
-        if self.0.is_empty() {
-            Ok(())
-        } else {
-            Err(WireError("unexpected draft contract field"))
+    fn check_additional(&self, allow_except: Option<&[&str]>) -> WireResult<()> {
+        match allow_except {
+            None if !self.0.is_empty() => Err(WireError("unexpected draft contract field")),
+            Some(keys) if keys.iter().any(|key| self.0.contains_key(*key)) => {
+                Err(WireError("prohibited draft contract field"))
+            }
+            _ => Ok(()),
         }
     }
 

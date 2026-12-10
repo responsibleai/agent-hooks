@@ -36,8 +36,8 @@ interface Named {
 }
 
 export type Declaration = Named & (
-  | { kind: "model"; fields: readonly Field[]; additional: WireType | null }
-  | { kind: "enum"; members: readonly EnumMember[] }
+  | { kind: "model"; fields: readonly Field[]; additional: WireType | null; prohibitedKeys: readonly string[] }
+  | { kind: "enum"; members: readonly EnumMember[]; open: boolean }
   | { kind: "alias"; type: WireType }
   | { kind: "union"; variants: readonly WireType[]; tag: ObjectTag }
 );

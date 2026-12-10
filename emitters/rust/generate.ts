@@ -6,7 +6,10 @@ import { inspectDraftContracts } from "./inspect.js";
 import { renderDraftContracts } from "./render.js";
 
 export async function generateDraftContracts(root: string): Promise<string> {
-  const program = await compile(NodeHost, join(root, "spec", "draft", "main.tsp"), { noEmit: true });
+  const program = await compile(NodeHost, join(root, "spec", "draft", "schema", "src", "main.tsp"), {
+    noEmit: true,
+    additionalImports: ["@typespec/json-schema"],
+  });
   if (program.hasError()) {
     const diagnostics = program.diagnostics.map((diagnostic) => formatDiagnostic(diagnostic));
     throw new Error(`Cannot compile the Agent Hooks draft TypeSpec:\n${diagnostics.join("\n")}`);

@@ -18,6 +18,7 @@ test("Alloy preserves non-empty struct layout and Serde uses the exact wire keys
       { wireName: "retryCount", type: { kind: "integer" }, optional: true },
     ],
     additional: { kind: "json" },
+    prohibitedKeys: [],
   }));
   assert.match(source, /\/\/\/ A hook request\.\n\/\/\/ }\n\/\/\/ pub struct NotCode;/);
   const start = source.indexOf("pub struct HookRequest");
@@ -37,7 +38,9 @@ test("Alloy preserves non-empty struct layout and Serde uses the exact wire keys
 
 test("Alloy keeps a long empty model braced so its codec can construct it", () => {
   const name = `Empty${"x".repeat(110)}`;
-  const source = renderDraftContracts(graph({ kind: "model", name, fields: [], additional: null }));
+  const source = renderDraftContracts(graph({
+    kind: "model", name, fields: [], additional: null, prohibitedKeys: [],
+  }));
   assert.ok(source.includes(`pub struct ${name} {}`));
   assert.ok(source.includes("Ok(Self {})"));
 });
@@ -47,9 +50,16 @@ test("colliding Rust identifiers are rejected before code is generated", () => {
     name: "HookRequest",
     kind: "model",
     additional: null,
+    prohibitedKeys: [],
     fields: ["retry_count", "retryCount"].map((wireName) => ({
       wireName, type: { kind: "integer" }, optional: true,
     })),
   };
   assert.throws(() => renderDraftContracts(graph(model)), /colliding Rust field identifier/);
+});
+
+test("open value sets reject a member that would collide with the fallback variant", () => {
+  assert.throws(() => renderDraftContracts(graph({
+    kind: "enum", name: "Role", open: true, members: [{ name: "Other", value: "known" }],
+  })), /colliding Rust enum member/);
 });

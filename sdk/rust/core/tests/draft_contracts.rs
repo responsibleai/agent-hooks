@@ -18,7 +18,7 @@ fn reject<T: DeserializeOwned>(json: &str) {
 }
 
 #[test]
-fn contracts_codec_schema_roots_and_paired_hook_traits() {
+fn draft_only_codec_schema_roots_and_paired_hook_traits() {
     fn wire<T: DeserializeOwned + Serialize>() {}
     macro_rules! roots {
         ($($root:ident),+ $(,)?) => {{
@@ -116,7 +116,7 @@ fn contracts_codec_schema_roots_and_paired_hook_traits() {
 }
 
 #[test]
-fn contracts_codec_surface_uses_exact_optional_boolean_tag() {
+fn draft_only_codec_surface_uses_exact_optional_boolean_tag() {
     fn declaration(surface: &str) -> String {
         format!(r#"{{"spec":"agent-hooks/draft","bindings":[],"surface":{surface}}}"#)
     }
@@ -124,9 +124,10 @@ fn contracts_codec_surface_uses_exact_optional_boolean_tag() {
         (r#"{"capabilities":[]}"#, false),
         (r#"{"capabilities":[],"buffered_output":true}"#, true),
         (
-            r#"{"exposure_bound":"one chunk","buffered_output":false}"#,
+            r#"{"exposure_bound":"one chunk","buffered_output":false,"extra":true}"#,
             true,
         ),
+        (r#"{"extra":true}"#, false),
     ] {
         let output = round_trip::<HostDeclaration>(&declaration(wire));
         assert_eq!(output["surface"], from_str::<Value>(wire).unwrap());
@@ -135,21 +136,24 @@ fn contracts_codec_surface_uses_exact_optional_boolean_tag() {
     for wire in [
         r#"{"buffered_output":true,"exposure_bound":"one chunk"}"#,
         r#"{"exposure_bound":"one chunk"}"#,
+        r#"{"exposure_bound":null}"#,
         r#"{"buffered_output":false}"#,
         r#"{"buffered_output":null}"#,
         r#"{"buffered_output":"true"}"#,
         r#"{"buffered_output":0}"#,
-        r#"{"extra":true}"#,
-        r#"{"extra":true,"buffered_output":true}"#,
-        r#"{"exposure_bound":"one chunk","extra":true,"buffered_output":false}"#,
         r#"{"buffered_output":true,"\u0062uffered_output":true}"#,
     ] {
         reject::<HostDeclaration>(&declaration(wire));
     }
+    let mut buffered: BufferedSurface = from_str(r#"{"buffered_output":true}"#).unwrap();
+    buffered
+        .additional
+        .insert("exposure_bound".into(), "null".parse().unwrap());
+    assert!(to_string(&buffered).is_err());
 }
 
 #[test]
-fn contracts_codec_required_nullable_identity_and_host_liftable_deny() {
+fn draft_only_codec_required_nullable_identity_and_host_liftable_deny() {
     for identity in ["null", r#""opaque:identity""#] {
         let request = format!(
             r#"{{"context_identity":{identity},"interception_point":"pre_tool_call",
@@ -181,12 +185,20 @@ fn contracts_codec_required_nullable_identity_and_host_liftable_deny() {
     reject::<ApprovalRequest>(
         r#"{"context_identity":false,"interception_point":"pre_tool_call","verdict":{"decision":"deny"}}"#,
     );
+    let unresolved = r#"{"context_identity":null,"outcome":"unresolved","extra":true}"#;
+    assert_eq!(round_trip::<ApprovalResolution>(unresolved)["extra"], true);
+    let mut resolution: UnresolvedResolution = from_str(unresolved).unwrap();
+    resolution
+        .additional
+        .insert("verdict".into(), "null".parse().unwrap());
+    assert!(to_string(&resolution).is_err());
     for wire in [
         r#"{"outcome":"unresolved"}"#,
         r#"{"context_identity":null}"#,
         r#"{"context_identity":null,"outcome":null}"#,
         r#"{"context_identity":null,"outcome":"Unresolved"}"#,
         r#"{"context_identity":null,"outcome":"unresolved","outcome":"unresolved"}"#,
+        r#"{"context_identity":null,"outcome":"unresolved","verdict":null}"#,
         r#"{"context_identity":null,"outcome":"unresolved","verdict":{"decision":"deny"}}"#,
         r#"{"context_identity":null,"outcome":"approve","verdict":{"decision":"deny"}}"#,
     ] {
@@ -195,7 +207,7 @@ fn contracts_codec_required_nullable_identity_and_host_liftable_deny() {
 }
 
 #[test]
-fn contracts_codec_presence_distinguishes_empty_false_zero_and_null() {
+fn draft_only_codec_presence_distinguishes_empty_false_zero_and_null() {
     let absent = round_trip::<DenyVerdict>(r#"{"decision":"deny","message":""}"#);
     assert_eq!(absent["message"], "");
     assert!(absent.get("approval").is_none());
@@ -235,7 +247,7 @@ fn contracts_codec_presence_distinguishes_empty_false_zero_and_null() {
 }
 
 #[test]
-fn draft_only_pre_tool_fixture_has_open_context_and_closed_request() {
+fn draft_only_pre_tool_fixture_preserves_open_members_and_validates_the_selector() {
     let pre_tool = common::spec_file(
         agent_hooks::SpecVersion::Draft,
         "schema/examples/AgentContext/pre-tool-call.json",
@@ -252,7 +264,17 @@ fn draft_only_pre_tool_fixture_has_open_context_and_closed_request() {
     assert!(to_string(&open)
         .unwrap()
         .contains(r#""tool_extra":9007199254740993"#));
-    reject::<PreToolCallRequest>(&extended);
+    let request: PreToolCallRequest = from_str(&extended).unwrap();
+    assert_eq!(
+        request.tool_call.additional["tool_extra"].as_str(),
+        "9007199254740993"
+    );
+    assert!(to_string(&request)
+        .unwrap()
+        .contains(r#""tool_extra":9007199254740993"#));
+    let unknown_point = pre_tool.replace(r#""pre_tool_call""#, r#""future_point""#);
+    reject::<AgentContext>(&unknown_point);
+    reject::<PreToolCallRequest>(&unknown_point);
     let timestamp = r#""timestamp": "2026-10-30T16:00:04Z","#;
     let original_spelling = "2026-10-30T17:00:04+01:00";
     let offset = pre_tool.replace(
@@ -274,7 +296,7 @@ fn draft_only_pre_tool_fixture_has_open_context_and_closed_request() {
 }
 
 #[test]
-fn contracts_codec_closed_projections_and_open_payloads() {
+fn draft_only_codec_open_models_preserve_transform_members() {
     let mut open: ToolCall = from_str(r#"{"id":"call","name":"read","args":{}}"#).unwrap();
     open.additional
         .insert("content_hash".into(), "true".parse().unwrap());
@@ -284,16 +306,36 @@ fn contracts_codec_closed_projections_and_open_payloads() {
     );
     reject::<ToolCall>(r#"{"id":"call","name":"read","args":{"x":1,"\u0078":2}}"#);
     reject::<ToolCall>(r#"{"id":"call","name":"read","args":{},"unknown":0,"unknown":1}"#);
-    let response = round_trip::<InputHookResponse>(
-        r#"{"verdict":{"transform":{"input":{"role":"user","content":null,"extra":false}},
-           "decision":"transform"}}"#,
+    let response = r#"{"envelope_extra":true,"verdict":{"decision":"transform","verdict_extra":null,
+        "transform":{"wrapper_extra":0,"input":{"role":"future_role","content":null,"extra":false}}}}"#;
+    assert_eq!(
+        round_trip::<InputHookResponse>(response),
+        from_str::<Value>(response).unwrap()
     );
-    assert_eq!(response["verdict"]["transform"]["input"]["extra"], false);
     reject::<Input>(r#"{"role":"user"}"#);
 }
 
 #[test]
-fn contracts_codec_hook_specific_verdicts_and_exact_wire_strings() {
+fn draft_only_codec_open_value_sets_preserve_unknown_strings() {
+    assert_eq!(from_str::<InputRole>(r#""user""#).unwrap(), InputRole::User);
+    let role = from_str::<InputRole>(r#""future_role""#).unwrap();
+    assert_eq!(role, InputRole::Other("future_role".into()));
+    assert_eq!(to_string(&role).unwrap(), r#""future_role""#);
+
+    assert_eq!(
+        from_str::<OpenInterceptionPoint>(r#""pre_tool_call""#).unwrap(),
+        OpenInterceptionPoint::PreToolCall
+    );
+    let point = from_str::<OpenInterceptionPoint>(r#""future_point""#).unwrap();
+    assert_eq!(point, OpenInterceptionPoint::Other("future_point".into()));
+    assert_eq!(to_string(&point).unwrap(), r#""future_point""#);
+    reject::<InterceptionPoint>(r#""future_point""#);
+    reject::<InputRole>("1");
+    reject::<OpenInterceptionPoint>("null");
+}
+
+#[test]
+fn draft_only_codec_hook_specific_verdicts_and_exact_wire_strings() {
     let transform = r#"{"verdict":{"transform":{"args":{}},"decision":"transform"}}"#;
     assert_eq!(
         round_trip::<PreToolHookResponse>(transform)["verdict"]["decision"],
@@ -302,14 +344,11 @@ fn contracts_codec_hook_specific_verdicts_and_exact_wire_strings() {
     reject::<AgentStartupHookResponse>(transform);
     reject::<AgentShutdownHookResponse>(transform);
     for wire in [
-        r#"{"verdict":{"decision":"allow","extra":null}}"#,
-        r#"{"verdict":{"decision":"deny","extra":null}}"#,
-        r#"{"verdict":{"decision":"transform","transform":{"args":{}},"extra":null}}"#,
         r#"{"verdict":{"decision":"transform"}}"#,
         r#"{"verdict":{"decision":"allow","\u0064ecision":"deny"}}"#,
         r#"{"verdict":{"decision":false}}"#,
         r#"{"verdict":{"decision":"Allow"}}"#,
-        r#"{"verdict":{"decision":"allow"},"extra":true}"#,
+        r#"{"verdict":{"decision":"future_decision"}}"#,
     ] {
         reject::<PreToolHookResponse>(wire);
     }
@@ -322,7 +361,7 @@ fn contracts_codec_hook_specific_verdicts_and_exact_wire_strings() {
 }
 
 #[test]
-fn contracts_codec_integer_precision_fractional_exponents() {
+fn draft_only_codec_integer_precision_fractional_exponents() {
     for token in [
         "0",
         "9007199254740993",
@@ -372,7 +411,7 @@ fn contracts_codec_integer_precision_fractional_exponents() {
 }
 
 #[test]
-fn contracts_codec_raw_json_strings_depth_and_finite_floats() {
+fn draft_only_codec_raw_json_strings_depth_and_finite_floats() {
     let raw = r#"{"nested":["\uD83D\uDE00",18446744073709551616,"\\uD800"]}"#;
     assert_eq!(raw.parse::<Json>().unwrap().as_str(), raw);
     let text = format!(r#"{{"value":{raw},"is_error":false,"duration_ms":0.5}}"#);
@@ -413,7 +452,7 @@ fn nested_json_array(depth: usize) -> String {
 }
 
 #[test]
-fn contracts_codec_counts_opaque_json_depth_in_the_whole_response() {
+fn draft_only_codec_counts_opaque_json_depth_in_the_whole_response() {
     let mut response: PreToolHookResponse =
         from_str(r#"{"verdict":{"decision":"allow"}}"#).unwrap();
     let at_limit = nested_json_array(125);
@@ -446,7 +485,7 @@ fn contracts_codec_counts_opaque_json_depth_in_the_whole_response() {
 }
 
 #[test]
-fn contracts_codec_counts_array_depth_but_not_the_flattened_map() {
+fn draft_only_codec_counts_array_depth_but_not_the_flattened_map() {
     let mut request: PreModelCallRequest = from_str(concat!(
         r#"{"spec":"agent-hooks/draft","interception_point":"pre_model_call","#,
         r#""timestamp":"2026-10-30T16:00:04Z","model":{"id":"sample"},"messages":[{"role":"user","content":null}]}"#
@@ -469,7 +508,7 @@ fn contracts_codec_counts_array_depth_but_not_the_flattened_map() {
 }
 
 #[test]
-fn contracts_codec_requires_unique_keys_in_opaque_json() {
+fn draft_only_codec_requires_unique_keys_in_opaque_json() {
     let duplicate = r#"{"items":[{"count":1,"\u0063ount":2}]}"#;
     assert_eq!(
         duplicate.parse::<Json>().unwrap_err().to_string(),

@@ -188,6 +188,8 @@ class Renderer {
       const type = this.#type(field.type);
       return { id, key, type, optional: field.optional, doc: field.doc };
     });
+    const prohibited = ordered(model.prohibitedKeys, (key) => key).map((key) =>
+      rustString(claim(keys, key, "duplicate or declared prohibited model wire key")));
     const additional = model.additional === null ? null : this.#type(model.additional);
     const members = fields.map((field) => (
       <Field
@@ -203,7 +205,9 @@ class Renderer {
           name="additional"
           type={`BTreeMap<String, ${additional}>`}
           pub
-          doc="Additional wire members, excluding the model's declared keys."
+          doc={prohibited.length === 0
+            ? "Additional wire members, excluding the model's declared keys."
+            : "Additional wire members, excluding the model's declared and prohibited keys."}
         />,
       );
     }
@@ -224,9 +228,12 @@ class Renderer {
         </RustDeclaration>;
     const object = fields.length === 0 ? "object" : "mut object";
     const result = [`impl ${name} {`, `    fn from_object(${object}: Object) -> WireResult<Self> {`];
+    if (prohibited.length !== 0) {
+      result.push(list("        object.check_additional(Some(&[", prohibited, "]))?;"));
+    }
     if (additional === null) {
       if (fields.length === 0) {
-        result.push("        object.closed()?;", "        Ok(Self {})");
+        result.push("        object.check_additional(None)?;", "        Ok(Self {})");
       } else {
         result.push("        let value = Self {");
       }
@@ -242,7 +249,7 @@ class Renderer {
     if (additional !== null) {
       result.push("            additional: object.additional()?,", "        })");
     } else if (fields.length !== 0) {
-      result.push("        };", "        object.closed()?;", "        Ok(value)");
+      result.push("        };", "        object.check_additional(None)?;", "        Ok(value)");
     }
     result.push(
       "    }", "}", "",
@@ -252,15 +259,16 @@ class Renderer {
       "    }", "",
       "    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {",
     );
-    if (additional !== null && fields.length !== 0) {
-      const args = ["&self.additional", `&[${fields.map((field) => field.key).join(", ")}]`];
-      if (args.join(", ").length <= 60 && fields.map((field) => field.key).join(", ").length <= 60) {
+    const reservedKeys = [...fields.map((field) => field.key), ...prohibited];
+    if (additional !== null && reservedKeys.length !== 0) {
+      const args = ["&self.additional", `&[${reservedKeys.join(", ")}]`];
+      if (args.join(", ").length <= 60) {
         result.push(`        reject_collisions(${args.join(", ")})?;`);
       } else {
         result.push(
           "        reject_collisions(",
           "            &self.additional,",
-          list("            &[", fields.map((field) => field.key), "],"),
+          list("            &[", reservedKeys, "],"),
           "        )?;",
         );
       }
@@ -295,7 +303,7 @@ class Renderer {
   }
 
   #enum(declaration: Extract<Declaration, { kind: "enum" }>, name: string): Children {
-    const names = new Set<string>();
+    const names = new Set<string>(declaration.open ? ["Other"] : []);
     const values = new Set<string>();
     const members = ordered(declaration.members, (member) => member.name).map((member) => ({
       ...member,
@@ -303,22 +311,32 @@ class Renderer {
       text: rustString(claim(values, member.value, "duplicate enum wire value")),
     }));
     if (members.length === 0) fail("empty enum");
+    const variants = members.map((member) => <EnumVariant name={member.id} doc={doc(member.doc)} />);
+    if (declaration.open) {
+      variants.push(<EnumVariant name="Other" tuple={["String"]} doc="An unrecognized wire value." />);
+    }
+    const traits = declaration.open ? ["Clone", "Debug", "Eq", "PartialEq"] : ["Clone", "Copy", "Debug", "Eq", "PartialEq"];
     const definition = (
-      <EnumDeclaration name={name} doc={doc(declaration.doc)} pub derives={["Clone", "Copy", "Debug", "Eq", "PartialEq"]}>
-        {commaLines(members.map((member) => <EnumVariant name={member.id} doc={doc(member.doc)} />))}
+      <EnumDeclaration name={name} doc={doc(declaration.doc)} pub derives={traits}>
+        {commaLines(variants)}
       </EnumDeclaration>
     );
     return sections(definition, [
       `impl Wire for ${name} {`,
       "    fn decode(raw: &RawValue) -> WireResult<Self> {",
-      "        match String::decode(raw)?.as_str() {",
+      ...(declaration.open
+        ? ["        let value = String::decode(raw)?;", "        match value.as_str() {"]
+        : ["        match String::decode(raw)?.as_str() {"]),
       ...members.map((member) => `            ${member.text} => Ok(Self::${member.id}),`),
-      '            _ => Err(WireError("unknown draft contract enum value")),',
+      declaration.open
+        ? "            _ => Ok(Self::Other(value)),"
+        : '            _ => Err(WireError("unknown draft contract enum value")),',
       "        }",
       "    }", "",
       "    fn encode<S: Serializer>(&self, serializer: S, _budget: usize) -> Result<S::Ok, S::Error> {",
       "        serializer.serialize_str(match self {",
       ...members.map((member) => `            Self::${member.id} => ${member.text},`),
+      ...(declaration.open ? ["            Self::Other(value) => value,"] : []),
       "        })",
       "    }", "}", "",
       `json_serde!(${name});`,

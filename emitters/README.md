@@ -35,7 +35,8 @@ Other unsupported constraints and extensions fail generation.
 
 ## Standalone Rust Alloy preview
 
-[`rust`](./rust) compiles [`spec/draft`](../spec/draft) and uses
+[`rust`](./rust) compiles the [shared draft TypeSpec schema](../spec/draft/schema/src/main.tsp)
+with the JSON Schema library, without loading other SDK emitters. It uses
 `@alloy-js/rust` to generate the [typed Rust draft contract](../sdk/rust/core/src/contracts/draft/mod.rs).
 Alloy renders its structs, enums, and hook traits; the generator supplies the
 spec-specific Serde implementations. Fixed JSON wire helpers live in the

@@ -4,16 +4,18 @@ import {
   getDoc,
   isNeverType,
   isTemplateDeclaration,
+  type Enum,
   type Model,
   type ModelProperty,
   type Program,
   type Scalar,
   type Type,
 } from "@typespec/compiler";
-import { getJsonSchema } from "@typespec/json-schema";
+import { getExtensions, getJsonSchema } from "@typespec/json-schema";
 import type {
   ContractGraph,
   Declaration,
+  EnumMember,
   Field,
   HookInterface,
   ObjectTag,
@@ -119,10 +121,34 @@ function tagFor(name: string, variants: readonly WireType[], declarations: Reado
 export function inspectDraftContracts(program: Program): ContractGraph {
   const namespace = program.getGlobalNamespaceType().namespaces.get("AgentHooks");
   if (!namespace) return fail("global namespace", "AgentHooks namespace is missing");
+  const stringType = program.checker.getStdType("string");
   const roots: string[] = [];
   const names = new Map<Type, string>();
   const reservedNames = new Set<string>();
   const declarations = new Map<string, Declaration>();
+
+  function enumMembers(type: Enum, location: string): EnumMember[] {
+    return [...type.members.values()].map((member) => {
+      const value = member.value ?? member.name;
+      if (typeof value !== "string") return fail(location, "numeric enum member");
+      return { name: member.name, value, doc: getDoc(program, member) };
+    });
+  }
+
+  function prohibitedKeys(type: Model, location: string): string[] {
+    const exclusions = getExtensions(program, type).filter(({ key }) => key === "not");
+    if (exclusions.length === 0) return [];
+    const { value } = exclusions[0];
+    // `not: { required: [key] }` forbids the presence of that member, even if null.
+    if (exclusions.length !== 1 || typeof value !== "object" || value === null ||
+        !("required" in value) || Object.keys(value).length !== 1 ||
+        !Array.isArray(value.required) || value.required.length !== 1) {
+      return fail(location, "unsupported JSON Schema member prohibition");
+    }
+    const key: unknown = value.required[0];
+    if (typeof key !== "string") return fail(location, "invalid prohibited JSON Schema member name");
+    return [key];
+  }
 
   function reference(
     type: Type,
@@ -164,16 +190,9 @@ export function inspectDraftContracts(program: Program): ContractGraph {
       }
       case "Enum": {
         const name = type.name;
-        return reference(type, name, () => {
-          const seen = new Set<string>();
-          const members = [...type.members.values()].map((member) => {
-            const value = member.value ?? member.name;
-            if (typeof value !== "string" || seen.has(value)) return fail(name, "non-string or duplicate enum wire value");
-            seen.add(value);
-            return { name: member.name, value, doc: getDoc(program, member) };
-          });
-          return { kind: "enum", name, doc: getDoc(program, type), members };
-        });
+        return reference(type, name, () => ({
+          kind: "enum", name, doc: getDoc(program, type), members: enumMembers(type, name), open: false,
+        }));
       }
       case "Model": {
         if (type.indexer && (type.name === "Array" || type.name === "Record") && type.namespace !== namespace) {
@@ -191,20 +210,24 @@ export function inspectDraftContracts(program: Program): ContractGraph {
           const indexer = type.indexer;
           const additional = !indexer ? unknown : isNeverType(indexer.value)
             ? null : wire(indexer.value, `${name}Value`);
+          const prohibited = prohibitedKeys(type, name);
           const properties: Field[] = fields(type).map((field) => ({
             wireName: field.name,
             optional: field.optional,
             type: wire(field.type, `${name}${suffix(field.name)}`),
             doc: getDoc(program, field),
           }));
-          if (properties.length === 0 && additional !== null && indexer) {
+          if (properties.length === 0 && additional !== null && indexer && prohibited.length === 0) {
             return { kind: "alias", name, doc, type: { kind: "record", value: additional } };
           }
-          return { kind: "model", name, doc, fields: properties, additional };
+          return { kind: "model", name, doc, fields: properties, additional, prohibitedKeys: prohibited };
         });
       }
       case "Union": {
-        const choices = [...type.variants.values()].map((variant) => unwrap(variant.type));
+        const variants = [...type.variants.values()].map((variant) => ({
+          variant, type: unwrap(variant.type),
+        }));
+        const choices = variants.map((variant) => variant.type);
         const nonNull = choices.filter((choice) => choice.kind !== "Intrinsic" || choice.name !== "null");
         const name = type.name || location;
         if (nonNull.length === 1 && choices.length === 2) {
@@ -214,8 +237,25 @@ export function inspectDraftContracts(program: Program): ContractGraph {
             : nullable();
         }
         return reference(type, name, () => {
-          const variants = choices.map((choice, index) => wire(choice, `${name}Variant${index + 1}`));
-          return { kind: "union", name, doc: getDoc(program, type), variants, tag: tagFor(name, variants, declarations) };
+          const doc = getDoc(program, type);
+          if (choices.includes(stringType)) {
+            const known = variants.filter((variant) => variant.type !== stringType);
+            if (known.length === 0 || known.length !== choices.length - 1) {
+              return fail(name, "expected known members and a single open string alternative");
+            }
+            const first = known[0].type;
+            const members = known.length === 1 && first.kind === "Enum"
+              ? enumMembers(first, name)
+              : known.map(({ variant, type: member }) => {
+                if (typeof variant.name !== "string" || member.kind !== "String") {
+                  return fail(name, "expected named string literals in an open value set");
+                }
+                return { name: variant.name, value: member.value, doc: getDoc(program, variant) };
+              });
+            return { kind: "enum", name, doc, members, open: true };
+          }
+          const branches = choices.map((choice, index) => wire(choice, `${name}Variant${index + 1}`));
+          return { kind: "union", name, doc, variants: branches, tag: tagFor(name, branches, declarations) };
         });
       }
       default:
