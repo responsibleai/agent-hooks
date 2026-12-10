@@ -34,7 +34,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Fact]
-    [Trait("Category", "draft")]
     public void DistinctCloseDecimalsProduceDistinctIdentities()
     {
         static PreToolCallRequest Make(double n) => new()
@@ -54,7 +53,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Theory]
-    [Trait("Category", "draft")]
     [InlineData("2026-01-01T00:00:00.000Z")]
     [InlineData("2026-01-01T00:00:00.000+00:00")]
     [InlineData("2026-01-01T05:30:00.000+05:30")]
@@ -142,7 +140,7 @@ public sealed class JsonCanonicalizerTests
         var typed = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new ContextMetadataTrace { TraceId = "\uD800" },
+            Trace = new HookTraceContext { TraceId = "\uD800" },
             ToolCall = new ToolCall { Id = "tc", Name = "t", Args = new JsonObject() },
         };
         Assert.Throws<JsonException>(() => HookSerializer.Serialize(typed));
@@ -176,11 +174,10 @@ public sealed class JsonCanonicalizerTests
         Assert.Equal(HostErrors.ContextInvalid, Assert.Throws<HookException>(() => JsonCanonicalizer.Canonicalize(badCharValue)).Reason);
 
         var badFromJson = new JsonObject { ["trace_id"] = "\uD800" };
-        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<ContextMetadataTrace>(badFromJson));
+        Assert.Throws<JsonException>(() => HookSerializer.Deserialize<HookTraceContext>(badFromJson));
     }
 
     [Fact]
-    [Trait("Category", "draft")]
     public void InvalidEnvelopesFailClosedInContextIdentity()
     {
         static JsonObject ValidBase() => HookSerializer.Serialize(new PreToolCallRequest
@@ -229,13 +226,12 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Fact]
-    [Trait("Category", "draft")]
     public void IdentityBindsOnlyTheRequiredProjection()
     {
         var request = new PreToolCallRequest
         {
             Timestamp = DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture),
-            Trace = new ContextMetadataTrace { TraceId = "ignored" },
+            Trace = new HookTraceContext { TraceId = "ignored" },
             ToolCall = new ToolCall
             {
                 Id = "tc",
@@ -256,6 +252,8 @@ public sealed class JsonCanonicalizerTests
         var expected = "sha256:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(preimage))).ToLowerInvariant();
         if (HookEmitter.SpecVersion == "agent-hooks/draft")
             Assert.Equal("sha256:e74bf9336de0ea7cda02f755f5530f5a461a1aa98a3a94052f7f41aa001a6c7a", expected);
+        if (HookEmitter.SpecVersion == "agent-hooks/0.8")
+            Assert.Equal("sha256:c8f168c6e7cb70ad8c7ca8fb172d066d7b37a1292660dfa9e16e33afaba0c041", expected);
         Assert.Equal(expected, JsonCanonicalizer.ContextIdentity(withoutAgent));
         Assert.Equal(JsonCanonicalizer.ContextIdentity(withoutAgent), JsonCanonicalizer.ContextIdentity(legacyAgent));
     }

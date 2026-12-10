@@ -26,6 +26,8 @@ internal static class TestBundle
         var edition = typeof(HookEmitter).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .SingleOrDefault(a => a.Key == "AgentHooksSpecVersion")?.Value;
-        return string.IsNullOrEmpty(edition) ? "draft" : edition;
+        return string.IsNullOrEmpty(edition)
+            ? throw new InvalidOperationException("The SDK assembly must declare AgentHooksSpecVersion.")
+            : edition;
     }
 }

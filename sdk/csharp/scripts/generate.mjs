@@ -127,7 +127,7 @@ export function generateCSharpContracts({ repoRoot = resolve(import.meta.dirname
   }
 
   const emitterDir = resolve(repoRoot, "emitters/csharp");
-  const outputDir = resolve(repoRoot, "sdk/csharp/src/AgentHooks/Generated/Draft");
+  const outputDir = resolve(repoRoot, "sdk/csharp/src/AgentHooks/Generated");
   const tspdCli = resolveCliEntry(emitterDir, "@typespec/tspd", "tspd");
   const tscCli = resolveCliEntry(emitterDir, "typescript", "tsc");
   const babelCli = resolveCliEntry(emitterDir, "@babel/cli", "babel");

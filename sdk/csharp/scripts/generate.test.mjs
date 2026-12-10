@@ -6,7 +6,7 @@ import {
   cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import {
   generateCSharpContracts, readPinnedSpecVersion, resolveCliEntry, runNodeCli,
@@ -103,7 +103,7 @@ test("runNodeCli always invokes process.execPath with shell:false and preserves 
     "compile",
     "C:\\Users\\Build Agent\\agent hooks (1)\\spec\\0.8",
     "--option",
-    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\Generated\\Draft",
+    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\Generated",
   ];
   const cwd = "C:\\Users\\Build Agent\\agent hooks (1)";
   runNodeCli(cli, fakeArgs, cwd, (command, args, options) => {
@@ -128,7 +128,7 @@ test("runNodeCli always invokes process.execPath with shell:false and preserves 
   );
   const expectedArgs = [
     "--option",
-    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "Generated", "Draft")}`,
+    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "Generated")}`,
     "value with spaces & ampersand ^ caret %TEMP% (parens)",
   ];
   runNodeCli(script, [outFile, ...expectedArgs], spacedDir);
@@ -141,7 +141,7 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   mkdirSync(join(spacedRepo, "spec"), { recursive: true });
   mkdirSync(join(spacedRepo, "emitters/csharp"), { recursive: true });
   mkdirSync(join(spacedRepo, "sdk/csharp/scripts"), { recursive: true });
-  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft"), { recursive: true });
+  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated"), { recursive: true });
 
   cpSync(join(REPO_ROOT, "package.json"), join(spacedRepo, "package.json"));
   const repoNodeModules = join(REPO_ROOT, "node_modules");
@@ -168,41 +168,20 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   const propsPath = join(spacedRepo, "sdk/csharp/Directory.Build.props");
   writeFileSync(
     propsPath,
-    readFileSync(propsPath, "utf8").replace("<AgentHooksSpecVersion>draft</AgentHooksSpecVersion>", "<AgentHooksSpecVersion>0.8</AgentHooksSpecVersion>"),
+    readFileSync(propsPath, "utf8").replace(/<AgentHooksSpecVersion>[^<]+<\/AgentHooksSpecVersion>/, "<AgentHooksSpecVersion>0.8</AgentHooksSpecVersion>"),
     "utf8",
   );
 
   const specDest = join(spacedRepo, "spec/0.8");
-  cpSync(join(REPO_ROOT, "spec/draft/main.tsp"), join(specDest, "main.tsp"));
-  cpSync(join(REPO_ROOT, "spec/draft/csharp-names.tsp"), join(specDest, "csharp-names.tsp"));
-  cpSync(join(REPO_ROOT, "spec/draft/schema/src"), join(specDest, "schema/src"), { recursive: true });
-  cpSync(join(REPO_ROOT, "spec/draft/tspconfig.yaml"), join(specDest, "tspconfig.yaml"));
-  for (const entry of readdirSync(join(specDest, "schema/src"), { recursive: true, encoding: "utf8" })) {
-    if (extname(entry) !== ".tsp") continue;
-    const file = join(specDest, "schema/src", entry);
-    const updated = readFileSync(file, "utf8")
-      .replaceAll("https://responsibleai.github.io/agent-hooks/schema/draft/", "https://responsibleai.github.io/agent-hooks/schema/v0.8/")
-      .replaceAll("agent-hooks/draft", "agent-hooks/0.8");
-    writeFileSync(file, updated, "utf8");
-  }
+  cpSync(join(REPO_ROOT, "spec/0.8"), specDest, { recursive: true });
+  const snapshotSpec = () => readdirSync(specDest, { recursive: true })
+    .filter((entry) => statSync(join(specDest, entry)).isFile())
+    .map((entry) => [entry, readFileSync(join(specDest, entry), "base64")]);
+  const frozenSpec = snapshotSpec();
   const tspCli = resolveCliEntry(spacedRepo, "@typespec/compiler", "tsp");
-  runNodeCli(
-    tspCli,
-    [
-      "compile",
-      specDest,
-      "--emit",
-      "@typespec/json-schema",
-      "--option",
-      `@typespec/json-schema.emitter-output-dir=${join(specDest, "schema/generated")}`,
-      "--option",
-      "@typespec/json-schema.file-type=json",
-    ],
-    spacedRepo,
-  );
 
   // Guard check: an unowned file in the output directory must be preserved and refuse generation.
-  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft");
+  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated");
   const sentinel = join(trackedDir, "keep.txt");
   writeFileSync(sentinel, "keep-me\n", "utf8");
   assert.throws(() => generateCSharpContracts({ repoRoot: spacedRepo }));
@@ -263,4 +242,5 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   );
   assert.equal(cliRes.status, 0, `CLI invocation failed: ${cliRes.stderr}`);
   assert.ok(cliRes.stdout.includes("Generated C# contracts from spec/0.8 ->"));
+  assert.deepEqual(snapshotSpec(), frozenSpec, "C# generation must not modify the released spec bundle");
 });

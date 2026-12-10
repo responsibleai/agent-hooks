@@ -362,11 +362,7 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  sdk/csharp:
-    devDependencies:
-      '@agent-hooks/spec-draft':
-        specifier: workspace:*
-        version: link:../../spec/draft
+  sdk/csharp: {}
 
   sdk/go:
     devDependencies:
