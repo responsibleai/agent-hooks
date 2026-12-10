@@ -262,40 +262,28 @@ function canonicalModel(type: Type, aliases: ReadonlyMap<Model, Model>): Type {
   return aliases.get(named ?? type) ?? named ?? type;
 }
 
-/** TypeSpec template in `verdict.tsp` whose instances are named by `TRANSFORM_VERDICT_NAMES`. */
+/** TypeSpec names `transformVerdictName` depends on (`verdict.tsp`, `hook-responses.tsp`). */
 const TRANSFORM_VERDICT = "TransformVerdict";
-
-/** `TransformVerdict<Payload>` (payloads in `hook-responses.tsp`) → generated C# name. */
-const TRANSFORM_VERDICT_NAMES: ReadonlyMap<string, string> = new Map([
-  ["InputHookTransform", "InputTransformVerdict"],
-  ["PreModelHookTransform", "PreModelTransformVerdict"],
-  ["PostModelHookTransform", "PostModelTransformVerdict"],
-  ["PreToolHookTransform", "PreToolTransformVerdict"],
-  ["PostToolHookTransform", "PostToolTransformVerdict"],
-  ["OutputHookTransform", "OutputTransformVerdict"],
-]);
+const HOOK_TRANSFORM_SUFFIX = "HookTransform";
 
 /**
- * C# name for a `TransformVerdict<Payload>` instance, e.g. `PreToolTransformVerdict` instead of the
- * default template-plus-argument name, `TransformVerdictPreToolHookTransform`. Records the payload in
- * `seen` so `contracts()` can reject stale entries.
+ * Names `TransformVerdict<PreToolHookTransform>` `PreToolTransformVerdict` rather than the default
+ * template-plus-argument name, `TransformVerdictPreToolHookTransform`.
  *
- * `@@csharpName` cannot target template instances and `@friendlyName` cannot drop `Hook`, so the
- * names are listed explicitly. Renaming, adding or removing a payload fails generation; update
- * `TRANSFORM_VERDICT_NAMES` and the C# tests that use these names.
+ * `@@csharpName` cannot target template instances, so the rule lives here. Callers match instances
+ * by the template declaration, not by name. If `TransformVerdict` or a `*HookTransform` model is
+ * renamed, generation fails here; update the constants above and the C# tests that use these names.
  */
-function transformVerdictName(args: readonly object[], seen: Set<string>): string {
+function transformVerdictName(args: readonly object[]): string {
   const [argument] = args;
   const name = argument && "name" in argument && typeof argument.name === "string" ? argument.name : "";
-  const csharpName = args.length === 1 ? TRANSFORM_VERDICT_NAMES.get(name) : undefined;
-  if (!csharpName) {
+  if (args.length !== 1 || !name.endsWith(HOOK_TRANSFORM_SUFFIX)) {
     throw new Error(
-      `No C# name for ${TRANSFORM_VERDICT}<${name || "?"}>. ` +
-      "Add it to TRANSFORM_VERDICT_NAMES in emitters/csharp/src/emitter.tsx.",
+      `${TRANSFORM_VERDICT}<${name || "?"}> needs one *${HOOK_TRANSFORM_SUFFIX} argument. ` +
+      "Rename the argument model or update transformVerdictName in emitters/csharp/src/emitter.tsx.",
     );
   }
-  seen.add(name);
-  return csharpName;
+  return `${name.slice(0, -HOOK_TRANSFORM_SUFFIX.length)}${TRANSFORM_VERDICT}`;
 }
 
 /**
@@ -321,7 +309,6 @@ function contracts(program: Program) {
     );
   }
   const transformVerdictNode = transformVerdict.node;
-  const transformVerdictPayloads = new Set<string>();
   function visit(source: Type, hint: string): void {
     const original = unwrap(source);
     const type = canonicalModel(original, aliases);
@@ -356,7 +343,7 @@ function contracts(program: Program) {
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
       templateArguments && type.node === transformVerdictNode
-        ? transformVerdictName(templateArguments, transformVerdictPayloads)
+        ? transformVerdictName(templateArguments)
         : templateArguments && sourceName
           ? `${sourceName}${templateArguments.map((arg) => {
             if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
@@ -401,13 +388,6 @@ function contracts(program: Program) {
     return type.namespace === namespace && !renamed.has(type) ? [type.name] : [];
   });
   if (unusedRenames.length) throw new Error(`Unused C# name overrides: ${unusedRenames.join(", ")}`);
-  const unusedVerdicts = [...TRANSFORM_VERDICT_NAMES.keys()].filter((name) => !transformVerdictPayloads.has(name));
-  if (unusedVerdicts.length) {
-    throw new Error(
-      `Unused ${TRANSFORM_VERDICT} names: ${unusedVerdicts.join(", ")}. ` +
-      "Update TRANSFORM_VERDICT_NAMES in emitters/csharp/src/emitter.tsx.",
-    );
-  }
   const handlers = new Map<string, { iface: Interface; operations: [Operation, string][] }>();
   for (const iface of namespace.interfaces.values()) {
     const interfaceName = `I${policy.getName(iface.name, "class")}`;
