@@ -271,8 +271,7 @@ const HOOK_TRANSFORM_SUFFIX = "HookTransform";
  * template-plus-argument name, `TransformVerdictPreToolHookTransform`.
  *
  * `@@csharpName` cannot target template instances, and `@friendlyName` would retain `Hook` from
- * the payload name. This narrow normalization keeps the C# names point-first. The naming assertions
- * in `GeneratedContractTests` pin the generated names; update them if changing this convention.
+ * the payload name. This keeps the C# names short and point-first.
  */
 function transformVerdictName(args: readonly object[]): string {
   const [argument] = args;

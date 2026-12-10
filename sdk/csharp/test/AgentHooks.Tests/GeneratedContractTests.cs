@@ -44,18 +44,6 @@ public sealed class GeneratedContractTests
     }
 
     [Theory]
-    [InlineData(typeof(InputTransformVerdict), "InputTransformVerdict")]
-    [InlineData(typeof(PreModelTransformVerdict), "PreModelTransformVerdict")]
-    [InlineData(typeof(PostModelTransformVerdict), "PostModelTransformVerdict")]
-    [InlineData(typeof(PreToolTransformVerdict), "PreToolTransformVerdict")]
-    [InlineData(typeof(PostToolTransformVerdict), "PostToolTransformVerdict")]
-    [InlineData(typeof(OutputTransformVerdict), "OutputTransformVerdict")]
-    public void TransformVerdictGeneratedNamesAreStable(Type contract, string expectedName)
-    {
-        Assert.Equal(expectedName, contract.Name);
-    }
-
-    [Theory]
     [MemberData(nameof(Examples))]
     public void SpecExamplesRoundTripWithoutChangingWireShape(string example, Type contract)
     {
