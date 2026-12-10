@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -85,12 +85,7 @@ export function checkCut(version: string, root: string): void {
   if (!files.length) throw new Error(`no schemas in ${generated}`);
   const schemas = files.map((f) => register(path.join(generated, f), base, ajv));
   const suite = path.join(root, "conformance", version);
-  const generatedGrammar = path.join(suite, "schema", "generated", "vectors.schema.json");
-  const grammar = register(
-    existsSync(generatedGrammar) ? generatedGrammar : path.join(suite, "vectors.schema.json"),
-    base,
-    ajv,
-  );
+  const grammar = register(path.join(suite, "vectors.schema.json"), base, ajv);
   if (grammar.$id !== base + "conformance/vectors.schema.json") {
     throw new Error(`unexpected vector grammar $id: ${grammar.$id}`);
   }
