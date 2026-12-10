@@ -270,27 +270,23 @@ jobs:
         # Excludes Category=draft tests (advisory, for next-spec work).
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
+      - name: Read C# package version metadata
+        id: csharp-meta
+        run: python3 scripts/check-version-consistency.py --github-output "$GITHUB_OUTPUT"
       - name: Verify NuGet package shape
         shell: bash
+        env:
+          VERSION: ${{ steps.csharp-meta.outputs.csharp_version }}
+          EDITION: ${{ steps.csharp-meta.outputs.csharp_spec_version }}
         run: |
-          dotnet pack src/AgentHooks --no-restore -c Release -o dist -warnaserror
-          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
-          pkg=$(find dist -name '*.nupkg')
-          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
-            echo "::error::unexpected native runtime in $pkg"
-            exit 1
-          fi
-          for required in README.md lib/net8.0/ResponsibleAI.AgentHooks.xml; do
-            unzip -Z1 "$pkg" | grep -qx "$required" ||
-              { echo "::error::$pkg is missing $required"; exit 1; }
-          done
-          dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
-          test "$dlls" = "lib/net8.0/ResponsibleAI.AgentHooks.dll" ||
-            { echo "::error::$pkg must contain only lib/net8.0/ResponsibleAI.AgentHooks.dll (found: $dlls)"; exit 1; }
-          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
-            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
-          rm -rf dist
-        working-directory: sdk/csharp
+          rm -rf sdk/csharp/dist
+          dotnet pack sdk/csharp/src/AgentHooks --no-restore -c Release -o sdk/csharp/dist -warnaserror
+          python3 scripts/verify_csharp_package.py \
+            --nupkg "sdk/csharp/dist/ResponsibleAI.AgentHooks.${VERSION}.nupkg" \
+            --expected-version "$VERSION" \
+            --expected-spec "$EDITION" \
+            --expected-commit "$(git rev-parse HEAD)"
+          rm -rf sdk/csharp/dist
 
   go:
     runs-on: ubuntu-latest
