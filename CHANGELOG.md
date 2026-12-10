@@ -186,7 +186,7 @@ version is refused as before.
 
 ## Specification 0.8 — 2026-12-10
 
-- The 0.8 bundle freezes the draft, with wire string
+- The 0.8 bundle with wire string
   `agent-hooks/0.8`, its own JSON Schema IDs under `schema/v0.8/`, and
   117 vectors in [`conformance/0.8/`](conformance/0.8/). This release
   changes no SDK or SDK test target. Released 0.1 is unchanged.
