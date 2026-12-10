@@ -104,7 +104,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    pnpm --filter @agent-hooks/docs build
    mapfile -t refs < <(find spec/draft/schema/generated -name '*.json' | sed 's/^/-r=/')
    pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-     -s conformance/schema/generated/vectors.schema.json "${refs[@]}" \
+     -s conformance/draft/schema/generated/vectors.schema.json "${refs[@]}" \
      -d "conformance/draft/vectors/*.json"
    node spec/scripts/check-schema-examples.mjs
    git add spec/X.Y && rm -rf spec/X.Y/schema/generated && pnpm exec tsp compile spec/X.Y --emit @typespec/json-schema && git diff --exit-code spec/X.Y && test -z "$(git ls-files --others --exclude-standard spec/X.Y)"

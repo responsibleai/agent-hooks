@@ -174,9 +174,8 @@ public static class Runner
             {
                 // A failed alternative can report "type" for a representable value (e.g. an out-of-range
                 // long in integer|null). Do not grant the exception on ambiguous or value-only findings.
-                var keywords = Schemas.DetailedErrors(JsonNode.Parse(text), nameof(HostDeclaration)).Select(f => f.Keyword);
-                var leaves = keywords.Where(k => k is not ("properties" or "items" or "anyOf" or "allOf" or "oneOf" or "$ref")).ToList();
-                if (leaves.Count == 0 || !leaves.All(k => k is "enum" or "const" or "type" or "required")) return false;
+                var keywords = Schemas.DetailedErrors(JsonNode.Parse(text), nameof(HostDeclaration)).Select(f => f.Keyword).ToList();
+                if (keywords.Count == 0 || !keywords.All(k => k is "enum" or "const" or "type" or "required")) return false;
             }
             // §4.5: the typed contract keeps enums closed, so it cannot represent a value this
             // version does not define; the raw paths either take its fail-safe value or refuse it.

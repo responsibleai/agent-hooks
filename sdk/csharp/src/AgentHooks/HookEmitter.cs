@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Globalization;
 using static ResponsibleAI.AgentHooks.CompositionProfileExtensions;
 using static ResponsibleAI.AgentHooks.ConflictResolutionExtensions;
 using static ResponsibleAI.AgentHooks.EnforcementModeExtensions;
@@ -33,13 +32,8 @@ namespace ResponsibleAI.AgentHooks;
 /// </remarks>
 public sealed partial class HookEmitter
 {
-    /// <summary>The specification wire version string emitted and accepted by this SDK (<c>agent-hooks/draft</c>).</summary>
-    public static string SpecVersion { get; } = "agent-hooks/draft";
-
-    private static readonly HashSet<string> ContainerKeywords = new(StringComparer.Ordinal)
-    {
-        "allOf", "anyOf", "oneOf", "properties", "items", "prefixItems", "additionalProperties", "unevaluatedProperties",
-    };
+    /// <summary>The specification wire version string emitted and accepted by this SDK, derived from the compiled specification bundle.</summary>
+    public static string SpecVersion { get; } = new HostDeclaration { Bindings = [] }.Spec;
 
     private sealed record Binding(
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<InterceptionPoint>? Points, TimeSpan Timeout, OnError OnError);
@@ -197,19 +191,13 @@ public sealed partial class HookEmitter
         try { UnicodeValidation.CheckObjectGraph(request); }
         catch (JsonException) { return "$: contains a lone UTF-16 surrogate (see spec §4.4)"; }
         var schema = Points.RequestSchema(point);
-        if (Schemas.IsValid(request, schema))
-            return IntegerFieldProblem(request);
         var errors = Schemas.DetailedErrors(request, schema);
-        var primary = errors.FirstOrDefault(e => e.Pointer.Length > 0 && !ContainerKeywords.Contains(e.Keyword));
-        if (primary.Message is null) primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
-        if (primary.Message is null) primary = errors.FirstOrDefault(e => !ContainerKeywords.Contains(e.Keyword));
-        if (primary.Message is null && errors.Count > 0) primary = errors[0];
-        var rawPointer = primary.Pointer ?? "";
-        var pointer = Schemas.SanitizePointer(rawPointer, schema);
-        var detail = primary.Message is { Length: > 0 }
-            ? SanitizeSchemaError(primary.Keyword, primary.Message, rawPointer.Length > 0)
-            : $"does not satisfy the {schema} request schema";
-        return JsonCanonicalizer.Truncate($"${pointer.Replace('/', '.')}: {detail} (see spec §4)");
+        if (errors.Count == 0)
+            return IntegerFieldProblem(request);
+        var primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
+        if (primary.Message is null) primary = errors[0];
+        var pointer = Schemas.SanitizePointer(primary.Pointer, schema);
+        return JsonCanonicalizer.Truncate($"${pointer.Replace('/', '.')}: {primary.Message} (see spec §4)");
     }
 
     private static string? IntegerFieldProblem(JsonObject request)
@@ -257,26 +245,6 @@ public sealed partial class HookEmitter
         }
     }
 
-    private static string SanitizeSchemaError(string keyword, string message, bool hasPointer)
-    {
-        switch (keyword)
-        {
-            case "minimum" or "maximum" or "exclusiveMinimum" or "exclusiveMaximum" or "multipleOf":
-                var shouldBe = message.IndexOf(" should be ", StringComparison.Ordinal);
-                return shouldBe >= 0 ? "Value" + message[shouldBe..] : $"violates {keyword} constraint";
-            case "format":
-                var colon = message.IndexOf(": ", StringComparison.Ordinal);
-                return colon >= 0 ? message[..colon] : message;
-            case "not" or "false":
-                return hasPointer ? "unexpected property" : "value is not allowed";
-            case "additionalProperties" or "unevaluatedProperties" or "propertyNames" or "patternProperties":
-                var listColon = message.IndexOf(": ", StringComparison.Ordinal);
-                return listColon >= 0 ? message[..listColon] : message;
-            default:
-                return message;
-        }
-    }
-
     private (JsonObject Verdict, InterceptionRecord Record) Finalize(
         JsonObject request, InterceptionPoint? point, bool valid, Outcome outcome, string? inputIdentity, int registered)
     {
@@ -313,8 +281,7 @@ public sealed partial class HookEmitter
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,
         };
-        if (SafeString(request["timestamp"]) is { } timestamp
-            && DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        if (SafeString(request["timestamp"]) is { } timestamp && DateTimeJsonConverter.TryParse(timestamp, out _))
             record["timestamp"] = timestamp;
         if (request["trace"] is JsonObject trace)
         {

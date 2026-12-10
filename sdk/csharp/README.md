@@ -1,7 +1,9 @@
 # agent-hooks (.NET SDK)
 
 A managed .NET 8 host SDK for the
-[agent-hooks draft specification](https://github.com/responsibleai/agent-hooks/blob/main/spec/draft/AGENT-HOOKS-DRAFT.md):
+[agent-hooks specification](https://github.com/responsibleai/agent-hooks/tree/main/spec)
+(targeting the specification bundle pinned by `AgentHooksSpecVersion` in
+`Directory.Build.props`, `draft` by default):
 typed interception points, all four composition profiles, evaluation mode,
 timeouts and failure posture, the approval seam, RFC 8785 context identity,
 payload-free audit records, and host declarations. No native libraries or
@@ -20,11 +22,12 @@ platform-specific assets.
 ## Package contents
 
 The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, containing a
-single managed assembly, `AgentHooks.dll`. It combines the runtime with all
-contracts generated from `spec/draft` TypeSpec. Every public type is in the
+single managed assembly, `ResponsibleAI.AgentHooks.dll`. It combines the runtime
+with all contracts generated from the compiled specification bundle's TypeSpec
+(`spec/draft` by default, or `spec/<MAJOR.MINOR>`). Every public type is in the
 `ResponsibleAI.AgentHooks` namespace.
 
-`AgentHooks.Conformance`, the draft CTK runner and reference harness, lives in
+`AgentHooks.Conformance`, the CTK runner and reference harness, lives in
 the repository and is not packaged.
 
 ## Emitting
@@ -56,8 +59,10 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   typed in-process `HookVerdict` (`Decision`, `Reason`, untruncated `Message`,
   `Warnings`, `ResultLabels`, `Evidence`, `IsLiftable`, and `Raw`), and the
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
-  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes
-  `"agent-hooks/draft"`.
+  flow at the wire JSON level. `HookEmitter.SpecVersion` exposes the wire
+  version of the compiled specification bundle (for example,
+  `"agent-hooks/draft"` for draft builds or `"agent-hooks/<MAJOR.MINOR>"` for
+  numbered-bundle builds).
 - When you read a typed request from JSON and write it back, the SDK keeps
   the original `timestamp` text so the request identity stays the same.
   If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
@@ -182,6 +187,13 @@ async factory overloads), a custom `HostSurface`, `AddIdentityProvider`,
 refused document throws `DeclarationException` with `Code`
 (`declaration_error:<class>`) and RFC 6901 JSON-pointer `Findings`.
 
+When a draft declaration omits `surface`, the SDK uses the host's output
+posture. An unbuffered host registers `SurfaceCapability.Streaming` and
+sets `HostSurface.ExposureBound` to the bound its code enforces. Incremental
+mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
+`surface` keeps its own rules: `buffered_output` defaults to `true`, and
+`false` requires an explicit `exposure_bound`.
+
 ## Development
 
 ```bash
@@ -190,6 +202,11 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
 ```
 
-`src/AgentHooks/Generated/` and the embedded JSON Schemas are produced
-by `pnpm generate` from `spec/draft` (emitter in `emitters/csharp/`); never edit
-them by hand. CI checks drift with `git diff --exit-code` after generating.
+`src/AgentHooks/Generated/Draft/` is produced by `pnpm generate`
+(and `pnpm build`) from the specification bundle selected by
+`<AgentHooksSpecVersion>` in `sdk/csharp/Directory.Build.props` (`draft` by
+default, or a cut `spec/<MAJOR.MINOR>` bundle); never edit generated files by
+hand. After changing `<AgentHooksSpecVersion>` or `emitters/csharp/`, run
+`pnpm generate` and commit the regenerated output. CI checks drift with
+`git diff --exit-code`, and standard release packaging rebuilds cleanly via
+`dotnet pack src/AgentHooks -c Release` (without `--no-build`).

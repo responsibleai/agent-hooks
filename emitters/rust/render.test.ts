@@ -1,0 +1,65 @@
+// Copyright (c) Microsoft. All rights reserved.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ContractGraph, Declaration } from "./contract.js";
+import { renderDraftContracts } from "./render.js";
+
+const graph = (...declarations: readonly Declaration[]): ContractGraph =>
+  ({ roots: declarations.map(({ name }) => name), declarations, interfaces: [] });
+
+test("Alloy preserves non-empty struct layout and Serde uses the exact wire keys", () => {
+  const source = renderDraftContracts(graph({
+    kind: "model",
+    name: "HookRequest",
+    doc: "A hook request.\r\n}\u2028pub struct NotCode;",
+    fields: [
+      { wireName: "type", type: { kind: "string" }, optional: false, doc: "The hook type." },
+      { wireName: "retryCount", type: { kind: "integer" }, optional: true },
+    ],
+    additional: { kind: "json" },
+    prohibitedKeys: [],
+  }));
+  assert.match(source, /\/\/\/ A hook request\.\n\/\/\/ }\n\/\/\/ pub struct NotCode;/);
+  const start = source.indexOf("pub struct HookRequest");
+  assert.notEqual(start, -1);
+  assert.equal(source.slice(start, source.indexOf("\n}", start) + 2), [
+    "pub struct HookRequest {",
+    "    pub retry_count: Option<Integer>,",
+    "    /// The hook type.",
+    "    pub type_: String,",
+    "    /// Additional wire members, excluding the model's declared keys.",
+    "    pub additional: BTreeMap<String, Json>,",
+    "}",
+  ].join("\n"));
+  assert.match(source, /type_: object\.required\("type"\)\?/);
+  assert.match(source, /retry_count: object\.optional\("retryCount"\)\?/);
+});
+
+test("Alloy keeps a long empty model braced so its codec can construct it", () => {
+  const name = `Empty${"x".repeat(110)}`;
+  const source = renderDraftContracts(graph({
+    kind: "model", name, fields: [], additional: null, prohibitedKeys: [],
+  }));
+  assert.ok(source.includes(`pub struct ${name} {}`));
+  assert.ok(source.includes("Ok(Self {})"));
+});
+
+test("colliding Rust identifiers are rejected before code is generated", () => {
+  const model: Declaration = {
+    name: "HookRequest",
+    kind: "model",
+    additional: null,
+    prohibitedKeys: [],
+    fields: ["retry_count", "retryCount"].map((wireName) => ({
+      wireName, type: { kind: "integer" }, optional: true,
+    })),
+  };
+  assert.throws(() => renderDraftContracts(graph(model)), /colliding Rust field identifier/);
+});
+
+test("open value sets reject a member that would collide with the fallback variant", () => {
+  assert.throws(() => renderDraftContracts(graph({
+    kind: "enum", name: "Role", open: true, members: [{ name: "Other", value: "known" }],
+  })), /colliding Rust enum member/);
+});
