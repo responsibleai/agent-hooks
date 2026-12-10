@@ -625,3 +625,5 @@ throws `DeclarationException` with `Code` set to `declaration_error:<class>`
 (`unreadable`, `malformed`, `spec_unsupported`, `invalid_field`,
 `inconsistent`, `surface_unsupported`, `reference_unresolved`,
 `kind_unknown`, or `binding_rejected`) and payload-free `Findings` carrying RFC 6901 JSON pointers.
+If an explicit `surface` omits `capabilities`, consistency findings on
+`/surface/capabilities` say that the list was inherited from the host.

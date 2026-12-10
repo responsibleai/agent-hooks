@@ -192,7 +192,9 @@ posture. An unbuffered host registers `SurfaceCapability.Streaming` and
 sets `HostSurface.ExposureBound` to the bound its code enforces. Incremental
 mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
 `surface` keeps its own rules: `buffered_output` defaults to `true`, and
-`false` requires an explicit `exposure_bound`.
+`false` requires an explicit `exposure_bound`. If that surface omits
+`capabilities`, consistency findings on `/surface/capabilities` say that
+the list was inherited from the host.
 
 ## Development
 
