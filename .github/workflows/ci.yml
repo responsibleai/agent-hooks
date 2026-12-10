@@ -37,7 +37,9 @@ jobs:
             fi
             version=$(basename "$spec_dir")
             if [ "$version" != draft ]; then
-              schemas+=("conformance/$version/vectors.schema.json")
+              grammar="conformance/$version/schema/generated/vectors.schema.json"
+              [ -f "$grammar" ] || grammar="conformance/$version/vectors.schema.json"
+              schemas+=("$grammar")
             fi
             echo "Validating ${#schemas[@]} schemas under $root"
             for f in "${schemas[@]}"; do
@@ -72,7 +74,9 @@ jobs:
             root="${spec_dir}schema/generated"
             [ -d "$root" ] || root="${spec_dir}schema"
             [ -d "$root" ] || continue
-            if [ ! -f "$suite/vectors.schema.json" ] || [ ! -d "$suite/vectors" ]; then
+            grammar="$suite/schema/generated/vectors.schema.json"
+            [ -f "$grammar" ] || grammar="$suite/vectors.schema.json"
+            if [ ! -f "$grammar" ] || [ ! -d "$suite/vectors" ]; then
               echo "::error::missing released suite at $suite"
               exit 1
             fi
@@ -84,7 +88,7 @@ jobs:
             mapfile -t refs < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort | sed 's/^/-r=/')
             echo "Validating $suite/vectors against $root"
             pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-              -s "$suite/vectors.schema.json" "${refs[@]}" \
+              -s "$grammar" "${refs[@]}" \
               -d "$suite/vectors/*.json"
             validated=$((validated + 1))
           done

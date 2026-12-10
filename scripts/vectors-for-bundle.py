@@ -54,6 +54,11 @@ def grammar_path(root: Path, bundle: str) -> Path:
             / "generated"
             / "vectors.schema.json"
         )
+    generated = (
+        root / "conformance" / bundle / "schema" / "generated" / "vectors.schema.json"
+    )
+    if generated.is_file():
+        return generated
     return root / "conformance" / bundle / "vectors.schema.json"
 
 

@@ -1,6 +1,6 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://responsibleai.github.io/agent-hooks/schema/draft/conformance/vectors.schema.json",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/v0.8/conformance/vectors.schema.json",
     "type": "object",
     "properties": {
         "id": {
@@ -12,7 +12,7 @@
         },
         "spec_clause": {
             "type": "string",
-            "description": "Section of AGENT-HOOKS-DRAFT this vector verifies."
+            "description": "Section of AGENT-HOOKS-0.8 this vector verifies."
         },
         "introduced_in": {
             "$ref": "#/$defs/IntroducedIn",
@@ -131,7 +131,7 @@
     "unevaluatedProperties": {
         "not": {}
     },
-    "description": "Language-agnostic conformance test case for the draft specification (AGENT-HOOKS-DRAFT §13.2). Scripted interceptors return the complete per-hook response envelope {verdict, extensions?} (§5), validated against the <Hook>HookResponse schema selected by the rule's interception point; recorded requests are validated against the matching <Hook>Request schema. Verdicts use the three-decision vocabulary (§5.1): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).",
+    "description": "Language-agnostic conformance test case for the draft specification (AGENT-HOOKS-0.8 §13.2). Scripted interceptors return the complete per-hook response envelope {verdict, extensions?} (§5), validated against the <Hook>HookResponse schema selected by the rule's interception point; recorded requests are validated against the matching <Hook>Request schema. Verdicts use the three-decision vocabulary (§5.1): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).",
     "title": "Agent Hooks — CTK vector",
     "allOf": [
         {
@@ -153,7 +153,7 @@
             "then": {
                 "properties": {
                     "host_declaration": {
-                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/HostDeclaration.json",
+                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/HostDeclaration.json",
                         "description": "Draft declarations select the schema with `spec` alone (§7.7.3, §7.7.6)."
                     }
                 }
@@ -177,7 +177,7 @@
             "type": "string",
             "enum": [
                 "0.1",
-                "draft"
+                "0.8"
             ],
             "description": "Specification versions a vector may name in introduced_in; extend when a version is released."
         },
@@ -384,7 +384,7 @@
                         "type": "object",
                         "properties": {
                             "interception_point": {
-                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InterceptionPoint.json"
                             },
                             "context": {
                                 "$ref": "#/$defs/RecordUnknown",
@@ -422,7 +422,7 @@
                 "interceptions_absent": {
                     "type": "array",
                     "items": {
-                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                        "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InterceptionPoint.json"
                     }
                 },
                 "tool_invocations": {
@@ -517,7 +517,7 @@
                             "$ref": "#/$defs/LoadOutcome"
                         },
                         "class": {
-                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/DeclarationErrorCode.json",
+                            "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/DeclarationErrorCode.json",
                             "description": "The refusal class the loader MUST report (§7.7.6); meaningful with outcome refused."
                         },
                         "paths_equivalent": {
@@ -539,7 +539,7 @@
                         "type": "object",
                         "properties": {
                             "interception_point": {
-                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                                "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InterceptionPoint.json"
                             },
                             "assert": {
                                 "$ref": "#/$defs/RecordUnknown",
@@ -701,7 +701,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentStartupHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/AgentStartupHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -752,7 +752,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InputHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InputHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -803,7 +803,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreModelHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PreModelHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -854,7 +854,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostModelHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PostModelHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -905,7 +905,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PreToolHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PreToolHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -956,7 +956,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/PostToolHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PostToolHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -1007,7 +1007,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/OutputHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/OutputHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -1058,7 +1058,7 @@
                     "description": "Fault injection: 'raise' makes the scripted interceptor raise/throw natively (exercises §6.3 host_error:interceptor_failed); 'malformed_verdict' returns a response that fails its per-hook response schema ({\"verdict\": {\"decision\": \"transform\"}}, a transform with no replacement; exercises host_error:verdict_invalid); 'mutate' makes the wrapper mutate the received context in-place and return allow (exercises §7 copy isolation, TM-05); 'hang' makes the scripted interceptor not return before the binding's timeout (exercises §6.3 host_error:interceptor_timeout; the vector sets a small timeout_ms on the binding; under kind ctk.scripted the emitter's own timer must fire, and the wrapper returns allow once the timeout plus a grace period has passed so a host that does not bound execution fails the vector instead of hanging it; under kind ctk.managed the interceptor waits out the bound it was handed, cleans up and reports the typed timeout outcome of §7); 'cancel' is defined only for kind ctk.managed: the managed scripted interceptor reports the typed cancelled outcome at the matched point (exercises the rule that cancellation is deny host_error:interceptor_failed and never continues, §6.3.1). Mutually exclusive with 'return'."
                 },
                 "return": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/AgentShutdownHookResponse.json",
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/AgentShutdownHookResponse.json",
                     "description": "The complete hook response (§5): {verdict, extensions?}. Transforms replace a whole member ({input}, {messages}, {response}, {args}, {value}, {output}); agent_startup and agent_shutdown admit no transform. The scripted interceptor returns this value verbatim, including extensions."
                 },
                 "return_invalid": {
@@ -1097,7 +1097,7 @@
             "type": "object",
             "properties": {
                 "at": {
-                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/draft/InterceptionPoint.json"
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InterceptionPoint.json"
                 },
                 "match": {
                     "$ref": "#/$defs/RecordUnknown",

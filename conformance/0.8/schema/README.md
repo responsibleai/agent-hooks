@@ -7,8 +7,8 @@ pnpm exec tsp compile conformance/0.8 --output-dir <scratch>
 ```
 
 The emitter writes `<scratch>/conformance-0.8/vectors.schema.json`, never a shared
-generated folder. Serialized with two-space indentation, it equals the committed
-`conformance/0.8/vectors.schema.json` byte for byte. Do not edit either file;
+generated folder. It equals the committed
+`conformance/0.8/schema/generated/vectors.schema.json` byte for byte. Do not edit either file;
 change the draft instead.
 
 `conformance/0.8/main.tsp` and `tspconfig.yaml` use the same native
@@ -42,5 +42,5 @@ The markers only exempt a value from validation; the schema does not check that
 a marked value is actually invalid.
 
 CI's `schema-lint` job validates every vector in `conformance/0.8/vectors/`
-against the committed `conformance/0.8/vectors.schema.json`. The schema rule
+against the committed `conformance/0.8/schema/generated/vectors.schema.json`. The schema rule
 tests in `conformance/scripts/vector-schema.test.mjs` cover the draft schema.

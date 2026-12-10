@@ -525,7 +525,7 @@
                     "type": "string"
                 }
             ],
-            "description": "The conformance capability vocabulary (§13.1, conformance/0.8/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
+            "description": "The conformance capability vocabulary (§13.1, conformance/0.8/schema/generated/vectors.schema.json)\nless buffered_output, which is the boolean surface member, plus\nhost_declaration."
         },
         "ProfileSupport": {
             "type": "object",
