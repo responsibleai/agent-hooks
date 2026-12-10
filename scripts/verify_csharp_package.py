@@ -10,6 +10,7 @@ import filecmp
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -20,6 +21,10 @@ from zipfile import BadZipFile, ZipFile
 
 PACKAGE = "ResponsibleAI.AgentHooks"
 NUSPEC = f"{PACKAGE}.nuspec"
+CONSUMER_DIR = (
+    Path(__file__).resolve().parent.parent / "sdk/csharp/test/PackageConsumer"
+)
+CONSUMER_FILES = ("PackageConsumer.csproj", "Program.cs")
 REQUIRED = {
     NUSPEC,
     "README.md",
@@ -90,71 +95,15 @@ def verify_package(nupkg: Path, version: str, edition: str, commit: str | None) 
             raise ValueError(f"nuspec description must identify only (spec {edition})")
 
 
-PROGRAM = r"""
-using System.Reflection;
-using System.Text.Json;
-using ResponsibleAI.AgentHooks;
-
-static void Require(bool ok, string message)
-{
-    if (!ok) throw new InvalidOperationException(message);
-}
-
-var edition = args[0];
-var wire = $"agent-hooks/{edition}";
-var assembly = typeof(HookEmitter).Assembly;
-Require(assembly.GetName().Name == "ResponsibleAI.AgentHooks", "Wrong assembly");
-var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-    .Single(a => a.Key == "AgentHooksSpecVersion");
-Require(metadata.Value == edition && HookEmitter.SpecVersion == wire, "Wrong compiled edition");
-
-const string prefix = "AgentHooks.Schemas.";
-var embedded = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal));
-var schemas = Directory.GetFiles(args[1], "*.json");
-var expected = schemas.Select(p => prefix + Path.GetFileName(p));
-Require(schemas.Length > 0 && embedded.Order(StringComparer.Ordinal).SequenceEqual(expected.Order(StringComparer.Ordinal)),
-    "Embedded schema names differ from the selected bundle");
-foreach (var path in schemas)
-{
-    using var resource = assembly.GetManifestResourceStream(prefix + Path.GetFileName(path))!;
-    using var bytes = new MemoryStream();
-    resource.CopyTo(bytes);
-    Require(bytes.ToArray().SequenceEqual(File.ReadAllBytes(path)), $"Embedded schema differs: {path}");
-}
-
-static string Declaration(string spec) => JsonSerializer.Serialize(new { spec, bindings = Array.Empty<object>() });
-var registry = new HostRegistry();
-HookEmitter.ValidateDeclaration(Declaration(wire), registry);
-try
-{
-    HookEmitter.ValidateDeclaration(Declaration(edition == "draft" ? "agent-hooks/0.8" : "agent-hooks/draft"), registry);
-    throw new InvalidOperationException("Accepted an unsupported declaration");
-}
-catch (DeclarationException e) when (e.Code == "declaration_error:spec_unsupported") { }
-
-var calls = 0;
-var emitter = HookEmitter.CreateBuilder().OnPreToolCall((request, _) =>
-{
-    calls++;
-    Require(request.ToolCall.Name == "lookup", "Wrong request");
-    return Task.FromResult(PreToolHookResponse.Allow());
-}).Build();
-var result = await emitter.EmitAsync(new PreToolCallRequest
-{
-    Timestamp = DateTimeOffset.UtcNow,
-    ToolCall = new() { Id = "t-1", Name = "lookup", Args = new() },
-});
-Require(calls == 1 && result.Proceeds && result.Verdict.Decision == VerdictDecision.Allow, "Pre-tool call failed");
-Console.WriteLine($"Verified package consumer: {wire}, {schemas.Length} embedded schemas");
-"""
-
-
 def consumer_smoke(
     nupkg: Path, version: str, edition: str, spec_root: Path, work_dir: Path | None
 ) -> None:
     schemas = (spec_root / "schema/generated").resolve()
     if spec_root.name != edition or not schemas.is_dir():
         raise ValueError(f"--spec-root must be the spec/{edition} bundle")
+    for name in CONSUMER_FILES:
+        if not (CONSUMER_DIR / name).is_file():
+            raise ValueError(f"missing consumer fixture: {CONSUMER_DIR / name}")
     with tempfile.TemporaryDirectory(
         prefix="csharp-consumer-", dir=work_dir
     ) as directory:
@@ -188,19 +137,15 @@ def consumer_smoke(
             "</packageSources><fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>",
             encoding="utf-8",
         )
-        (root / "Consumer.csproj").write_text(
-            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework>'
-            "<OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>"
-            f'<ItemGroup><PackageReference Include="{PACKAGE}" Version={quoteattr(f"[{version}]")} /></ItemGroup></Project>',
-            encoding="utf-8",
-        )
-        (root / "Program.cs").write_text(PROGRAM, encoding="utf-8")
+        for name in CONSUMER_FILES:
+            shutil.copy2(CONSUMER_DIR / name, root / name)
         subprocess.run(
             [
                 "dotnet",
                 "restore",
                 "--configfile",
                 "NuGet.Config",
+                f"-p:AgentHooksPackageVersion={version}",
                 "-p:NuGetAudit=false",
             ],
             cwd=root,
@@ -217,6 +162,7 @@ def consumer_smoke(
                 "--no-restore",
                 "-c",
                 "Release",
+                f"-p:AgentHooksPackageVersion={version}",
                 "--",
                 edition,
                 str(schemas),
