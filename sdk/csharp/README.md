@@ -202,7 +202,7 @@ dotnet test sdk/csharp                              # everything
 dotnet test sdk/csharp --filter Category=contract   # pinned CTK vectors + contract examples
 ```
 
-`src/AgentHooks/Generated/Draft/` (the historical output directory name) is
+`src/AgentHooks/Generated/` is
 produced by `pnpm --filter @agent-hooks/sdk-csharp run generate` from the
 specification bundle selected by `<AgentHooksSpecVersion>` in
 `sdk/csharp/Directory.Build.props` (currently `spec/0.8`); never edit generated files by

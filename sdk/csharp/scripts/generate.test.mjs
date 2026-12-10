@@ -103,7 +103,7 @@ test("runNodeCli always invokes process.execPath with shell:false and preserves 
     "compile",
     "C:\\Users\\Build Agent\\agent hooks (1)\\spec\\0.8",
     "--option",
-    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\Generated\\Draft",
+    "@agent-hooks/emitter-csharp.emitter-output-dir=C:\\Users\\Build Agent\\agent hooks (1)\\Generated",
   ];
   const cwd = "C:\\Users\\Build Agent\\agent hooks (1)";
   runNodeCli(cli, fakeArgs, cwd, (command, args, options) => {
@@ -128,7 +128,7 @@ test("runNodeCli always invokes process.execPath with shell:false and preserves 
   );
   const expectedArgs = [
     "--option",
-    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "Generated", "Draft")}`,
+    `@agent-hooks/emitter-csharp.emitter-output-dir=${join(spacedDir, "Generated")}`,
     "value with spaces & ampersand ^ caret %TEMP% (parens)",
   ];
   runNodeCli(script, [outFile, ...expectedArgs], spacedDir);
@@ -141,7 +141,7 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   mkdirSync(join(spacedRepo, "spec"), { recursive: true });
   mkdirSync(join(spacedRepo, "emitters/csharp"), { recursive: true });
   mkdirSync(join(spacedRepo, "sdk/csharp/scripts"), { recursive: true });
-  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft"), { recursive: true });
+  mkdirSync(join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated"), { recursive: true });
 
   cpSync(join(REPO_ROOT, "package.json"), join(spacedRepo, "package.json"));
   const repoNodeModules = join(REPO_ROOT, "node_modules");
@@ -181,7 +181,7 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   const tspCli = resolveCliEntry(spacedRepo, "@typespec/compiler", "tsp");
 
   // Guard check: an unowned file in the output directory must be preserved and refuse generation.
-  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated/Draft");
+  const trackedDir = join(spacedRepo, "sdk/csharp/src/AgentHooks/Generated");
   const sentinel = join(trackedDir, "keep.txt");
   writeFileSync(sentinel, "keep-me\n", "utf8");
   assert.throws(() => generateCSharpContracts({ repoRoot: spacedRepo }));

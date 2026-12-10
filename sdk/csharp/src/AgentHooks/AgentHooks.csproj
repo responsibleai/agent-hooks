@@ -16,10 +16,10 @@
   </ItemGroup>
   <PropertyGroup>
     <_SpecPropsPath>$(MSBuildThisFileDirectory)../../Directory.Build.props</_SpecPropsPath>
-    <_GeneratedModelsPath>$(MSBuildThisFileDirectory)Generated/Draft/Models.g.cs</_GeneratedModelsPath>
+    <_GeneratedModelsPath>$(MSBuildThisFileDirectory)Generated/Models.g.cs</_GeneratedModelsPath>
   </PropertyGroup>
   <ItemGroup>
-    <_GeneratedContractFiles Include="$(MSBuildThisFileDirectory)Generated/Draft/*.g.cs" />
+    <_GeneratedContractFiles Include="$(MSBuildThisFileDirectory)Generated/*.g.cs" />
   </ItemGroup>
   <Target Name="CheckSpecBundle" BeforeTargets="CoreCompile;AssignTargetPaths;GenerateNuspec">
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AgentHooksSpecVersion)', '^(draft|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'))"
@@ -30,7 +30,7 @@
       <_GeneratedModelsText Condition="Exists('$(_GeneratedModelsPath)')">$([System.IO.File]::ReadAllText('$(_GeneratedModelsPath)'))</_GeneratedModelsText>
     </PropertyGroup>
     <Error Condition="!Exists('$(_GeneratedModelsPath)') or !$(_GeneratedModelsText.Contains('// Generated from spec/$(AgentHooksSpecVersion)/schema/src/. Do not edit by hand.')) or !$(_GeneratedModelsText.Contains('get { return &quot;agent-hooks/$(AgentHooksSpecVersion)&quot;; }'))"
-           Text="Tracked contracts in Generated/Draft/ do not match AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Run 'pnpm --filter @agent-hooks/sdk-csharp run generate' from the repository root." />
+           Text="Tracked contracts in Generated/ do not match AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Run 'pnpm --filter @agent-hooks/sdk-csharp run generate' from the repository root." />
   </Target>
   <Target Name="CheckNoBuildPackFreshness"
           BeforeTargets="GenerateNuspec"
@@ -38,6 +38,6 @@
           DependsOnTargets="CheckSpecBundle"
           Inputs="$(_SpecPropsPath);@(_GeneratedContractFiles);@(EmbeddedResource)"
           Outputs="$(TargetPath)">
-    <Error Text="Cannot pack with --no-build: built assembly in '$(OutDir)' is missing or older than Directory.Build.props, Generated/Draft/*.g.cs, or spec/$(AgentHooksSpecVersion) schemas. Run 'dotnet pack' without --no-build so the package rebuilds." />
+    <Error Text="Cannot pack with --no-build: built assembly in '$(OutDir)' is missing or older than Directory.Build.props, Generated/*.g.cs, or spec/$(AgentHooksSpecVersion) schemas. Run 'dotnet pack' without --no-build so the package rebuilds." />
   </Target>
 </Project>

@@ -100,8 +100,8 @@ drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-sourc
 
 `spec/draft/main.tsp` imports this source and drives the experimental,
 Rust-independent contracts in `sdk/csharp/src/AgentHooks/Generated/`. From the repository root, run
-`pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
-`Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
+`pnpm generate` and commit the generated `Generated/Enums.g.cs`, `Generated/Models.g.cs`,
+`Generated/Hooks.g.cs`, and `Generated/Points.g.cs` alongside source changes. The emitter clears its output directory
 before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
 and untracked generated files. Do not edit the generated C# by hand.
 This targets the draft only, not the frozen 0.1 bundle; the managed .NET SDK in `sdk/csharp` builds on these contracts.
