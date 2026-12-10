@@ -6,17 +6,6 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
-- Breaking (C#): remove duplicate generated contracts. Use `HookTraceContext`
-  instead of `ContextMetadataTrace`, and the eight `*Request` types instead of
-  the `*Context` types (`PreToolCallContext` → `PreToolCallRequest`); the
-  request types now implement `IAgentContext`. Rename the transform verdicts
-  `TransformVerdict<Point>HookTransform` → `<Point>TransformVerdict` (for
-  example, `PreToolTransformVerdict`). JSON names and schema names are unchanged.
-
-- Breaking (Rust): the context `trace` field is now the shared `Trace` type;
-  `AgentStartupContextTrace` is removed. Draft schemas reference `Trace` via
-  `$ref` instead of inlining it; accepted JSON is unchanged.
-
 - C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
   payloads against the generated contracts, using constraint attributes emitted
   from the draft TypeSpec.
@@ -200,6 +189,15 @@ version is refused as before.
 - The 0.8 bundle with wire string
   `agent-hooks/0.8`, its own JSON Schema IDs under `schema/v0.8/`, and
   117 vectors in [`conformance/0.8/`](conformance/0.8/).
+- Breaking (C#): remove duplicate generated contracts. Use `HookTraceContext`
+  instead of `ContextMetadataTrace`, and the eight `*Request` types instead of
+  the `*Context` types (`PreToolCallContext` → `PreToolCallRequest`); the
+  request types now implement `IAgentContext`. Rename the transform verdicts
+  `TransformVerdict<Point>HookTransform` → `<Point>TransformVerdict` (for
+  example, `PreToolTransformVerdict`). JSON names and schema names are unchanged.
+- Breaking (Rust): the context `trace` field is now the shared `Trace` type;
+  `AgentStartupContextTrace` is removed. Draft schemas reference `Trace` via
+  `$ref` instead of inlining it; accepted JSON is unchanged.
 - Required-context reduction
   ([P-270](docs/proposals/P-270-hooks-required-context.md)): the
   context requires only `spec`, `timestamp`, and
