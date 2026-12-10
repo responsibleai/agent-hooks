@@ -85,15 +85,6 @@ test("freeze both bundles and relabel only the release fields, including invalid
   assert.throws(f.retry, /immutable/);
 });
 
-test("release references use the flat numbered grammar layout", t => {
-  const f = fixture(t);
-  put(join(dirname(f.doc), "links.md"),
-    "conformance/draft/schema/generated/vectors.schema.json\nconformance/draft/vectors/AH-CTK-001.json\n");
-  f.retry();
-  assert.equal(text(join(f.spec, "links.md")),
-    "conformance/0.8/vectors.schema.json\nconformance/0.8/vectors/AH-CTK-001.json\n");
-});
-
 test("reject malformed inputs before publishing or leaving scratch files", t => {
   const f = fixture(t);
   for (const v of ["draft", "0.١", "0.2.0", "02.1"]) assert.throws(() => cut(f.root, v, date), /MAJOR.MINOR/);

@@ -46,7 +46,14 @@ def vectors_of(root: Path, bundle: str) -> list[Path]:
 def grammar_path(root: Path, bundle: str) -> Path:
     """Where the bundle's vector grammar is committed."""
     if bundle == DRAFT:
-        return root / "conformance" / "draft" / "schema" / "generated" / "vectors.schema.json"
+        return (
+            root
+            / "conformance"
+            / "draft"
+            / "schema"
+            / "generated"
+            / "vectors.schema.json"
+        )
     return root / "conformance" / bundle / "vectors.schema.json"
 
 
