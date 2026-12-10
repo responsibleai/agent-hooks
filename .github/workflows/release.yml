@@ -504,7 +504,7 @@ jobs:
         working-directory: sdk/typescript
 
   # Branch rehearsals must not enter the tag-restricted release environment.
-  dotnet-candidate:
+  csharp-candidate:
     if: needs.spec-gate.outputs.track == 'csharp'
     needs: spec-gate
     runs-on: ubuntu-latest
@@ -549,8 +549,8 @@ jobs:
           artifact-name: sbom-dotnet.spdx.json
           upload-release-assets: false
 
-  dotnet:
-    needs: [spec-gate, dotnet-candidate]
+  csharp-publish:
+    needs: [spec-gate, csharp-candidate]
     if: needs.spec-gate.outputs.track == 'csharp' && needs.spec-gate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: release
@@ -570,7 +570,7 @@ jobs:
       - name: Match the candidate job's digest before attesting or publishing
         working-directory: dist
         env:
-          DIGEST: ${{ needs.dotnet-candidate.outputs.digest }}
+          DIGEST: ${{ needs.csharp-candidate.outputs.digest }}
         run: |
           printf '%s  %s\n' "$DIGEST" "$PACKAGE" | cmp - SHA256SUMS.txt
           sha256sum --strict -c SHA256SUMS.txt

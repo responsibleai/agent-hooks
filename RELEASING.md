@@ -386,7 +386,7 @@ Then update the supported-versions table in
    gh run list --workflow release.yml --event push --commit "$SHA"
    ```
 
-   The tag run tests and packs its own candidate. The `dotnet` job in the
+   The tag run tests and packs its own candidate. The `csharp-publish` job in the
    `release` environment downloads that candidate, verifies its SHA-256,
    attests those bytes, then uses NuGet OIDC to push that one `.nupkg`.
    A duplicate version is an error. On a timeout or conflict, **do not

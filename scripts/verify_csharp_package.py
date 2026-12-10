@@ -177,7 +177,11 @@ def consumer_smoke(
             '{"sdk":{"version":"8.0.100","rollForward":"latestFeature","allowPrerelease":false}}'
         )
         # Stop MSBuild's upward search when --work-dir is inside another project.
-        for name in ("Directory.Build.props", "Directory.Packages.props"):
+        for name in (
+            "Directory.Build.props",
+            "Directory.Build.targets",
+            "Directory.Packages.props",
+        ):
             (root / name).write_text("<Project />\n", encoding="utf-8")
         (root / "NuGet.Config").write_text(
             f'<configuration><packageSources><clear/><add key="candidate" value={quoteattr(str(nupkg.resolve().parent))}/>'
