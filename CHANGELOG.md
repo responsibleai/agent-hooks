@@ -6,18 +6,71 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
+- Breaking (C#): all public SDK types now live in the single
+  `ResponsibleAI.AgentHooks` namespace, and generated contracts are compiled
+  into `AgentHooks.dll` instead of a separate `AgentHooks.Contracts.dll`.
+  Replace prior `using AgentHooks;` and contracts imports with
+  `using ResponsibleAI.AgentHooks;`, remove `Draft.` prefixes, and recompile.
+  If a host type still conflicts with an application import, use a `using`
+  alias or qualify it (for example,
+  `using AgentHost = global::ResponsibleAI.AgentHooks.HostInfo;`).
+- Breaking (C#): give generic generated types domain-specific names. Agent
+  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
+  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
+  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
+  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
+  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
+  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
+  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
+  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
+  schema names are unchanged.
+- Breaking (C#): rename generated types whose names collided with common .NET
+  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
+  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
+  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
+  references and recompile; JSON names and schema names are unchanged. These
+  names avoid conflicts with common framework imports; for any remaining name
+  conflict, use a `using` alias or a `global::ResponsibleAI.AgentHooks.TypeName`
+  reference.
+- Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
+  to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
+  Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
+  `HostErrors` is now internal; use generated `HostErrorReason` /
+  `HostWarningReason` values and `ToWire()` for string reasons. Update callers
+  and recompile; wire values and behavior are unchanged.
+- Breaking (C#): generated union interfaces now use the `I` prefix:
+  `IAgentContext`, `ISurface`, `IApprovalResolution`, `INonTransformVerdict`,
+  and the six `I*HookResponseVerdict` interfaces. Update type references and
+  recompile; JSON names, discriminators, and schema names are unchanged.
+- Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
+  each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
+  `JsonElement` snapshot instead of a mutable `JsonObject`.
+- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
+  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
+  methods themselves are synchronous, so the `Async` suffix was misleading.
+- Breaking (C#): the draft context no longer carries `sequence`, `session`,
+  or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
+  `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
+  `sessionId` and `sequence` parameters, and records no longer carry them.
+- Breaking (C#, binary only): `HookEmitter.SpecVersion` and
+  `Jcs.ProviderName` are now static read-only properties instead of
+  `const` fields, so assemblies compiled against one SDK version no longer
+  inline a stale value. Recompile dependents; source is unchanged unless the
+  value was used where a constant is required (`case`, attribute argument,
+  default parameter value).
+
 - C#: hook authoring at all eight points generated from the spec. Each
   generated response type has `Allow()`, `Deny(reason, message?)` and, where
   the point transforms, a whole-target `Transform<Member>` factory, e.g.
-  `Draft.PreToolHookResponse.TransformArgs(args)`. `Draft.IInterceptor` now
-  composes generated per-point interfaces (`Draft.IPreToolCallHook`, …), and
+  `PreToolHookResponse.TransformArgs(args)`. `IInterceptor` now composes
+  generated per-point interfaces (`IPreToolCallHook`, …), and
   `HookEmitterBuilder.AddHook(hook, options)` binds each one a class
   implements. Adapted from #202 with `Task<T>` handlers and constructible
   generated requests instead of public test factories.
 
-- Breaking (C#): the .NET SDK is rebuilt as a draft-only, managed SDK on the
-  generated `AgentHooks.Contracts` assembly, shipped inside the single
-  `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
+- Breaking (C#): the .NET SDK is rebuilt as a draft-only managed SDK with
+  generated contracts compiled into the `AgentHooks` assembly, shipped inside
+  the single `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
   `HookEmitter.CreateBuilder()` binds typed per-point handlers
   (`OnPreToolCall`, ...) or `IHookInterceptor`s with per-binding
   `BindingOptions` (name, `on_error`, timeout); `HookEmitter.FromDeclaration`
@@ -40,6 +93,10 @@ the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
+- Breaking C# API change: TypeSpec date-time scalars now generate as
+  `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
+  is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain
+  serialized with `Z`.
 - Breaking SDK API change: the context builder requires the spec
   version; hosts pass `agent-hooks/0.1` or `agent-hooks/draft`. The
   emitter takes the same required first argument, or runs the version
@@ -122,6 +179,14 @@ version is refused as before.
 
 ## Unreleased specification
 
+- Proposed required-context reduction
+  ([P-270](docs/proposals/P-270-hooks-required-context.md), Draft): the
+  draft context requires only `spec`, `timestamp`, and
+  `interception_point`. It removes `sequence`, `session.*`, `agent.*`,
+  `tenant.*`, `actor.*`, and `budgets.*`; records drop
+  `session_id` and `sequence`, so draft `jcs-sha256` context identities
+  change. Authenticated identity comes from verified tokens outside hook
+  context. Released 0.1 is unchanged.
 - Proposed host declaration redesign
   ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md),
   Draft): the draft uses `spec` as its

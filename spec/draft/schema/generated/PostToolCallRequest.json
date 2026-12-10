@@ -9,55 +9,7 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "type": "string",
-            "format": "date-time"
-        },
-        "sequence": {
-            "type": "integer",
-            "minimum": 0
-        },
-        "agent": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "minLength": 1
-                },
-                "framework": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9_-]+$"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "version": {
-                    "type": "string"
-                }
-            },
-            "required": [
-                "id",
-                "framework"
-            ]
-        },
-        "session": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "minLength": 1
-                },
-                "started_at": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "turn": {
-                    "type": "integer",
-                    "minimum": 0
-                }
-            },
-            "required": [
-                "id"
-            ]
+            "$ref": "#/$defs/payloadTimestamp"
         },
         "trace": {
             "type": "object",
@@ -68,46 +20,8 @@
                 "span_id": {
                     "type": "string"
                 }
-            }
-        },
-        "tenant": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "actor": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "kind": {
-                    "$ref": "#/$defs/ActorKind"
-                }
-            }
-        },
-        "budgets": {
-            "type": "object",
-            "properties": {
-                "tool_call_count": {
-                    "type": "number"
-                },
-                "token_count": {
-                    "type": "number"
-                },
-                "elapsed_seconds": {
-                    "type": "number"
-                },
-                "cost_usd": {
-                    "type": "number"
-                }
-            }
+            },
+            "description": "Correlation identifiers; not authentication or authorization evidence."
         },
         "interception_point": {
             "type": "string",
@@ -117,6 +31,37 @@
             "$ref": "#/$defs/Extensions"
         },
         "tool_call": {
+            "$ref": "#/$defs/ToolCall"
+        },
+        "tool_result": {
+            "$ref": "#/$defs/ToolResult"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "tool_call",
+        "tool_result"
+    ],
+    "description": "Candidate request at post_tool_call; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks post_tool_call request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "ToolCall": {
             "type": "object",
             "properties": {
                 "id": {
@@ -140,11 +85,9 @@
                 "name",
                 "args"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
+            "description": "Conditional payload of pre_tool_call and post_tool_call (§4.2)."
         },
-        "tool_result": {
+        "ToolResult": {
             "type": "object",
             "properties": {
                 "value": {},
@@ -160,41 +103,7 @@
                 "value",
                 "is_error"
             ],
-            "unevaluatedProperties": {
-                "not": {}
-            }
-        }
-    },
-    "required": [
-        "spec",
-        "timestamp",
-        "sequence",
-        "agent",
-        "session",
-        "interception_point",
-        "tool_call",
-        "tool_result"
-    ],
-    "description": "Candidate request at post_tool_call, with closed required object payloads.",
-    "title": "Agent Hooks post_tool_call request",
-    "$defs": {
-        "ActorKind": {
-            "type": "string",
-            "enum": [
-                "human",
-                "service",
-                "agent"
-            ],
-            "description": "Who acts (§4.5)."
-        },
-        "Extensions": {
-            "type": "object",
-            "properties": {},
-            "unevaluatedProperties": {},
-            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
-            "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*$"
-            }
+            "description": "Conditional payload of post_tool_call (§4.2)."
         },
         "JsonObject": {
             "type": "object",

@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Validates wire JSON against the embedded schemas generated from the draft TypeSpec.</summary>
 internal static class Schemas
@@ -30,7 +30,7 @@ internal static class Schemas
             .ToDictionary(n => n, n => JsonNode.Parse(ReadText(n))!.AsObject(), StringComparer.Ordinal));
 
     /// <summary>True when <paramref name="value"/> satisfies the schema generated for the TypeSpec model <paramref name="schema"/>.</summary>
-    internal static bool IsValid(JsonNode? value, string schema) => IsValid(ContractSerializer.Element(value), schema);
+    internal static bool IsValid(JsonNode? value, string schema) => IsValid(HookSerializer.Element(value), schema);
 
     /// <summary>True when <paramref name="value"/> satisfies the schema generated for the TypeSpec model <paramref name="schema"/>.</summary>
     internal static bool IsValid(JsonElement value, string schema) =>
@@ -38,7 +38,7 @@ internal static class Schemas
 
     /// <summary>The failing instance locations and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Message)> Errors(JsonNode? value, string schema) =>
-        Errors(ContractSerializer.Element(value), schema);
+        Errors(HookSerializer.Element(value), schema);
 
     /// <summary>The failing instance locations and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Message)> Errors(JsonElement value, string schema) =>
@@ -46,7 +46,7 @@ internal static class Schemas
 
     /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonNode? value, string schema) =>
-        DetailedErrors(ContractSerializer.Element(value), schema);
+        DetailedErrors(HookSerializer.Element(value), schema);
 
     /// <summary>The failing instance locations, schema keywords, and messages of <paramref name="value"/>.</summary>
     internal static IReadOnlyList<(string Pointer, string Keyword, string Message)> DetailedErrors(JsonElement value, string schema)

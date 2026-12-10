@@ -2,14 +2,6 @@
   "spec": "agent-hooks/draft",
   "interception_point": "post_model_call",
   "timestamp": "2026-10-30T16:00:03Z",
-  "sequence": 3,
-  "agent": {
-    "id": "policy-assistant",
-    "framework": "example_host"
-  },
-  "session": {
-    "id": "policy-search-001"
-  },
   "model": {
     "id": "example-model",
     "vendor": "example",

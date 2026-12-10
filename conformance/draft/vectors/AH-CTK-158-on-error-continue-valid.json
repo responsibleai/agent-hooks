@@ -2,6 +2,7 @@
   "id": "AH-CTK-158",
   "title": "§6.3.1: on_error is valid in a draft declaration selected by spec",
   "spec_clause": "7.7.3, 7.7.5, 7.7.6",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration"
@@ -40,7 +41,9 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow"
+          "verdict": {
+            "decision": "allow"
+          }
         }
       }
     ]
@@ -49,7 +52,13 @@
     "load": {
       "outcome": "accepted"
     },
-    "interceptions": [],
+    "sequence_strict": false,
+    "interceptions": [
+      { "interception_point": "agent_startup" },
+      { "interception_point": "input" },
+      { "interception_point": "output" },
+      { "interception_point": "agent_shutdown" }
+    ],
     "run_outcome": "completed",
     "final_output": "done"
   }

@@ -2,6 +2,7 @@
   "id": "AH-CTK-011",
   "title": "deny at input blocks the turn entirely",
   "spec_clause": "6",
+  "introduced_in": "draft",
   "capabilities": [],
   "scenario": {
     "input": {
@@ -22,8 +23,10 @@
     {
       "at": "input",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:input_blocked"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:input_blocked"
+        }
       }
     }
   ],
@@ -37,10 +40,7 @@
         "interception_point": "input"
       },
       {
-        "interception_point": "agent_shutdown",
-        "context": {
-          "summary.reason": "error"
-        }
+        "interception_point": "agent_shutdown"
       }
     ],
     "interceptions_absent": [

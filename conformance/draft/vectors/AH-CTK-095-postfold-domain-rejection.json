@@ -2,9 +2,9 @@
   "id": "AH-CTK-095",
   "title": "a transform that pushes the context outside the I-JSON domain fails closed at finalize (deny context_invalid, null enforced identity)",
   "spec_clause": "10.2, 10.3",
+  "introduced_in": "draft",
   "part": "identity_provider",
   "capabilities": [
-    "model_calls",
     "tool_calls",
     "int64_json"
   ],
@@ -52,11 +52,14 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "transform",
-        "reason": "ctk:inject-bigint",
-        "transform": {
-          "path": "$target.amount",
-          "value": 9007199254740993
+        "verdict": {
+          "decision": "transform",
+          "reason": "ctk:inject-bigint",
+          "transform": {
+            "args": {
+              "amount": 9007199254740993
+            }
+          }
         }
       }
     }

@@ -39,55 +39,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -98,46 +50,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -153,9 +67,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "agent_init"
             ],
@@ -170,55 +81,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -229,46 +92,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -284,9 +109,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "input"
             ],
@@ -301,55 +123,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -360,46 +134,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -430,9 +166,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "model",
                 "messages"
@@ -448,55 +181,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -507,46 +192,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -571,9 +218,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "model",
                 "response"
@@ -589,55 +233,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -648,46 +244,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -703,9 +261,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "tool_call"
             ],
@@ -720,55 +275,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -779,46 +286,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -837,9 +306,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "tool_call",
                 "tool_result"
@@ -855,55 +321,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -914,46 +332,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -969,9 +349,6 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "output"
             ],
@@ -986,55 +363,7 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "type": "string",
-                    "format": "date-time"
-                },
-                "sequence": {
-                    "type": "integer",
-                    "minimum": 0
-                },
-                "agent": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "framework": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9_-]+$"
-                        },
-                        "name": {
-                            "type": "string"
-                        },
-                        "version": {
-                            "type": "string"
-                        }
-                    },
-                    "required": [
-                        "id",
-                        "framework"
-                    ]
-                },
-                "session": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string",
-                            "minLength": 1
-                        },
-                        "started_at": {
-                            "type": "string",
-                            "format": "date-time"
-                        },
-                        "turn": {
-                            "type": "integer",
-                            "minimum": 0
-                        }
-                    },
-                    "required": [
-                        "id"
-                    ]
+                    "$ref": "#/$defs/payloadTimestamp"
                 },
                 "trace": {
                     "type": "object",
@@ -1045,46 +374,8 @@
                         "span_id": {
                             "type": "string"
                         }
-                    }
-                },
-                "tenant": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "actor": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "string"
-                        },
-                        "kind": {
-                            "$ref": "#/$defs/ActorKind"
-                        }
-                    }
-                },
-                "budgets": {
-                    "type": "object",
-                    "properties": {
-                        "tool_call_count": {
-                            "type": "number"
-                        },
-                        "token_count": {
-                            "type": "number"
-                        },
-                        "elapsed_seconds": {
-                            "type": "number"
-                        },
-                        "cost_usd": {
-                            "type": "number"
-                        }
-                    }
+                    },
+                    "description": "Correlation identifiers; not authentication or authorization evidence."
                 },
                 "interception_point": {
                     "type": "string",
@@ -1100,22 +391,15 @@
             "required": [
                 "spec",
                 "timestamp",
-                "sequence",
-                "agent",
-                "session",
                 "interception_point",
                 "summary"
             ],
             "description": "The request at agent_shutdown: summary is required (§4.2)."
         },
-        "ActorKind": {
+        "payloadTimestamp": {
             "type": "string",
-            "enum": [
-                "human",
-                "service",
-                "agent"
-            ],
-            "description": "Who acts (§4.5)."
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
         },
         "Extensions": {
             "type": "object",
@@ -1319,11 +603,22 @@
             "description": "Conditional payload of agent_shutdown (§4.2)."
         },
         "InputRole": {
-            "type": "string",
-            "enum": [
-                "user",
-                "system",
-                "external"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "user"
+                },
+                {
+                    "type": "string",
+                    "const": "system"
+                },
+                {
+                    "type": "string",
+                    "const": "external"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Who produced an input (§4.2)."
         },
@@ -1353,11 +648,22 @@
             "description": "One tool call the model asked for (§4.2)."
         },
         "SummaryReason": {
-            "type": "string",
-            "enum": [
-                "completed",
-                "error",
-                "cancelled"
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "completed"
+                },
+                {
+                    "type": "string",
+                    "const": "error"
+                },
+                {
+                    "type": "string",
+                    "const": "cancelled"
+                },
+                {
+                    "type": "string"
+                }
             ],
             "description": "Why the agent stopped (§4.2)."
         }

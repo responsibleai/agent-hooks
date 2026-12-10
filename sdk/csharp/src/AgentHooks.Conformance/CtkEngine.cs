@@ -4,11 +4,12 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
-namespace AgentHooks.Conformance;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The CTK assertion engine (conformance/RUNNER.md): checks a run against a vector's <c>expect</c>.</summary>
-internal static class CtkEngine
+internal static partial class CtkEngine
 {
     private const string Ip = "interception_point";
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -20,7 +21,7 @@ internal static class CtkEngine
         return missing.Count == 0 ? null : $"missing capabilities: {string.Join(", ", missing)}";
     }
 
-    /// <summary>True when every <c>path: value</c> predicate holds; <c>target.*</c> paths use the legacy alias.</summary>
+    /// <summary>True when every <c>path: value</c> predicate holds.</summary>
     public static bool Matches(JsonNode? root, JsonNode? predicates) =>
         predicates is not JsonObject obj || obj.All(p => Lookup(root, p.Key, out var got) && Equal(got, p.Value));
 
@@ -36,9 +37,6 @@ internal static class CtkEngine
         foreach (var needle in Strings(expect?["host_messages_must_contain"]))
             if (!messages.Any(m => m.Contains(needle, StringComparison.Ordinal)))
                 failures.Add($"no host message contains {Quote(needle)} (messages: {Json(run["host_messages"])})");
-        var sequence = recorded.Select(c => Integer(c["sequence"])).OfType<long>().ToList();
-        if (sequence.Count != recorded.Count || !sequence.SequenceEqual(sequence.Distinct().Order()))
-            failures.Add($"sequence not strictly increasing: [{string.Join(", ", sequence)}]");
         AssertIdentities(expect, run, failures);
         return failures;
     }
@@ -217,16 +215,28 @@ internal static class CtkEngine
     }
 
     /// <summary>Resolves a <c>a.b[0].c</c> path.</summary>
-    private static bool Lookup(JsonNode? root, string path, out JsonNode? value)
+    private static bool Lookup(JsonNode? root, string path, out JsonNode? value) =>
+        Walk(root, path, out value);
+
+    [GeneratedRegex(@"\A[a-z_]+(?:\.[A-Za-z0-9_-]+|\[[0-9]+\])*\z")]
+    private static partial Regex RequestPath();
+
+    public static bool Redact(JsonObject root, string path) =>
+        RequestPath().IsMatch(path) && Walk(root, path, out _, redact: true);
+
+    private static bool Walk(JsonNode? root, string path, out JsonNode? value, bool redact = false)
     {
-        path = LegacyTarget.Resolve(root, path);
         value = root;
         var start = 0;
         for (var i = 0; i <= path.Length; i++)
         {
             var ch = i < path.Length ? path[i] : '.';
             if (ch is not ('.' or '[')) continue;
-            if (i > start && (value is not JsonObject obj || !obj.TryGetPropertyValue(path[start..i], out value))) return false;
+            if (i > start)
+            {
+                if (value is not JsonObject obj || !obj.TryGetPropertyValue(path[start..i], out value)) return false;
+                if (redact && i == path.Length) obj[path[start..i]] = "[redacted]";
+            }
             if (ch == '[')
             {
                 var end = path.IndexOf(']', i);
@@ -234,6 +244,7 @@ internal static class CtkEngine
                     || value is not JsonArray array || index >= array.Count)
                     return false;
                 value = array[index];
+                if (redact && end == path.Length - 1) array[index] = "[redacted]";
                 i = end;
             }
             start = i + 1;
@@ -257,10 +268,6 @@ internal static class CtkEngine
     }
 
     private static bool IsFloat(string number) => number.IndexOfAny(['.', 'e', 'E']) >= 0;
-
-    private static long? Integer(JsonNode? node) =>
-        node?.GetValueKind() == JsonValueKind.Number && Json(node) is var raw && !IsFloat(raw)
-        && long.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
 
     private static JsonArray Array(JsonNode? node) => node as JsonArray ?? [];
 

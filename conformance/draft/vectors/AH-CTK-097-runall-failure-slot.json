@@ -2,9 +2,9 @@
   "id": "AH-CTK-097",
   "title": "run_all: per-interceptor §6.3 substitution — a failing interceptor denies its slot, others compose normally (reserved-reason detail is SDK-pinned)",
   "spec_clause": "6.3, 7.4, 10.3",
+  "introduced_in": "draft",
   "part": "composition/sequential_run_all",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
@@ -92,8 +92,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "reason": "ctk:second-ran"
+          "verdict": {
+            "decision": "allow",
+            "reason": "ctk:second-ran"
+          }
         }
       }
     ]

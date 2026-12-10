@@ -2,9 +2,9 @@
   "id": "AH-CTK-032",
   "title": "liftable deny with no registered resolver stands as a plain deny — conformant, not an error",
   "spec_clause": "5.1, 9",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
@@ -51,9 +51,11 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:requires_approval",
-        "approval": {}
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:requires_approval",
+          "approval": {}
+        }
       }
     }
   ],

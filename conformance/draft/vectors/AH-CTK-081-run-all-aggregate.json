@@ -2,9 +2,9 @@
   "id": "AH-CTK-081",
   "title": "run_all: every interceptor runs past a plain deny; severity-max aggregate carries the unions",
   "spec_clause": "7.4, 7.3, 10.3",
+  "introduced_in": "draft",
   "part": "composition/sequential_run_all",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
@@ -55,10 +55,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "scrubbed"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "scrubbed"
+              }
+            }
           }
         }
       }
@@ -67,8 +70,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:blocked"
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:blocked"
+          }
         }
       }
     ],
@@ -76,12 +81,14 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:advisory"
-            }
-          ]
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:advisory"
+              }
+            ]
+          }
         }
       }
     ]

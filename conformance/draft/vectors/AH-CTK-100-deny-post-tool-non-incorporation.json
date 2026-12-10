@@ -2,6 +2,7 @@
   "id": "AH-CTK-100",
   "title": "deny at post_tool_call: the tool result is discarded, not incorporated into agent state; the deny surfaces to the model in some form, transcript shape unprescribed (§6.1)",
   "spec_clause": "6.1, 6.2",
+  "introduced_in": "draft",
   "part": "enforcement/post_action_deny",
   "capabilities": [
     "model_calls",
@@ -54,8 +55,10 @@
         "tool_result.value": "SECRET-RESULT"
       },
       "return": {
-        "decision": "deny",
-        "reason": "ctk:tainted-result"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:tainted-result"
+        }
       }
     }
   ],

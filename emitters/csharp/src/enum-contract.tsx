@@ -10,6 +10,88 @@ export function enumExtensionsName(name: string): string {
   return `${name}Extensions`;
 }
 
+/**
+ * A string-backed extensible value: known values are static properties, and
+ * any other JSON string is kept verbatim so it reaches the hook and
+ * round-trips unchanged.
+ */
+export function ExtensibleStringContract(props: { type: Enum; name: string; doc?: Children }): Children {
+  const name = props.name;
+  const converterName = `${name}JsonConverter`;
+  const extensionsName = enumExtensionsName(name);
+  const policy = cs.useCSharpNamePolicy();
+  const members = [...props.type.members.values()].map((member) => ({
+    name: policy.getName(member.name, "enum-member"),
+    wire: String(member.value ?? member.name),
+  }));
+  return (
+    <List doubleHardline>
+      <cs.StructDeclaration public readonly name={name} refkey={ef.efRefkey(props.type)}
+        attributes={[<JsonConverterAttribute name={converterName} />]}
+        interfaceTypes={[`IEquatable<${name}>`]} doc={props.doc}>
+        <List doubleHardline>
+          {"private readonly string? _value;"}
+          <For each={members} doubleHardline>
+            {(member) => code`
+              /// <summary>The <c>${member.wire}</c> wire value.</summary>
+              public static ${name} ${member.name} { get; } = new(${JSON.stringify(member.wire)});
+            `}
+          </For>
+          {code`
+            /// <summary>Initializes a value from its wire string; any string is accepted.</summary>
+            /// <param name="value">The wire string.</param>
+            /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+            public ${name}(string value) => _value = value ?? throw new ArgumentNullException(nameof(value));
+          `}
+          {code`
+            /// <summary>Gets the exact wire string, including values this version does not define.</summary>
+            /// <exception cref="InvalidOperationException">The value is the uninitialized default.</exception>
+            public string Value => _value ?? throw new InvalidOperationException(${JSON.stringify(`Uninitialized ${name}.`)});
+          `}
+          {code`
+            /// <summary>Gets whether the value is one this version defines.</summary>
+            public bool IsKnown => _value is ${members.map((member) => JSON.stringify(member.wire)).join(" or ")};
+          `}
+          {code`
+            /// <inheritdoc />
+            public bool Equals(${name} other) => string.Equals(_value, other._value, StringComparison.Ordinal);
+
+            /// <inheritdoc />
+            public override bool Equals(object? obj) => obj is ${name} other && Equals(other);
+
+            /// <inheritdoc />
+            public override int GetHashCode() => _value is null ? 0 : StringComparer.Ordinal.GetHashCode(_value);
+
+            /// <inheritdoc />
+            public override string ToString() => _value ?? string.Empty;
+
+            /// <summary>Compares two values by their wire strings.</summary>
+            public static bool operator ==(${name} left, ${name} right) => left.Equals(right);
+
+            /// <summary>Compares two values by their wire strings.</summary>
+            public static bool operator !=(${name} left, ${name} right) => !left.Equals(right);
+          `}
+        </List>
+      </cs.StructDeclaration>
+      <cs.ClassDeclaration public static name={extensionsName}
+        doc={<cs.DocSummary>{code`Wire-format conversion helpers for <see cref="${name}" />.`}</cs.DocSummary>}>
+        {code`
+          /// <summary>Returns the wire string for <paramref name="value" />.</summary>
+          /// <param name="value">The value to convert.</param>
+          /// <returns>The exact wire string.</returns>
+          public static string ToWire(this ${name} value) => value.Value;
+        `}
+      </cs.ClassDeclaration>
+      <JsonConverterDeclaration
+        name={converterName}
+        baseType={code`ExtensibleStringJsonConverter<${name}>`}
+        baseArguments={[`static wire => new ${name}(wire)`, `static value => value.Value`]}
+        doc={<cs.DocSummary>{code`JSON converter that reads any JSON string as <see cref="${name}" /> and writes its exact wire string.`}</cs.DocSummary>}
+      />
+    </List>
+  );
+}
+
 export function EnumContract(props: { type: Enum; name: string }): Children {
   const reference = <ef.TypeExpression type={props.type} />;
   const extensionsName = enumExtensionsName(props.name);
@@ -25,6 +107,7 @@ export function EnumContract(props: { type: Enum; name: string }): Children {
       <ef.EnumDeclaration
         public
         type={props.type}
+        name={props.name}
         attributes={[<JsonConverterAttribute name={converterName} />]}
       />
       <cs.ClassDeclaration

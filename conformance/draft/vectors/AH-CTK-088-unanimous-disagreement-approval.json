@@ -2,9 +2,9 @@
   "id": "AH-CTK-088",
   "title": "parallel/unanimous with on_disagreement=approval: arbitration permits; unions survive the substitution",
   "spec_clause": "7.3, 7.5, 7.6",
+  "introduced_in": "draft",
   "part": "composition/parallel_unanimous",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
@@ -56,12 +56,14 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "allow",
-          "warnings": [
-            {
-              "reason": "ctk:note"
-            }
-          ]
+          "verdict": {
+            "decision": "allow",
+            "warnings": [
+              {
+                "reason": "ctk:note"
+              }
+            ]
+          }
         }
       }
     ],
@@ -69,8 +71,10 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:disagrees"
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:disagrees"
+          }
         }
       }
     ]

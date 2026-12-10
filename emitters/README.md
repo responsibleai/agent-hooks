@@ -1,9 +1,11 @@
 # TypeSpec emitters
 
-Each folder is a TypeSpec emitter that generates one language's contracts from
-`spec/draft`.
+This directory contains TypeSpec emitters for SDK contracts and the draft
+schema reference. The docs-only emitter in `reference-docs/` is invoked by
+`pnpm run generate:reference` and does not participate in schema or SDK
+generation.
 
-An emitter in `emitters/<lang>/`:
+An SDK emitter in `emitters/<lang>/`:
 
 - is a private package named `@agent-hooks/emitter-<lang>` with a `build` script;
 - is a `workspace:*` devDependency of `spec/draft/package.json`;

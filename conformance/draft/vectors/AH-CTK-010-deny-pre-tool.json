@@ -2,6 +2,7 @@
   "id": "AH-CTK-010",
   "title": "deny at pre_tool_call halts tool invocation; post_tool_call not emitted",
   "spec_clause": "6, 6.2",
+  "introduced_in": "draft",
   "capabilities": [
     "model_calls",
     "tool_calls"
@@ -56,8 +57,10 @@
         "tool_call.name": "delete_files"
       },
       "return": {
-        "decision": "deny",
-        "reason": "ctk:dangerous_tool"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:dangerous_tool"
+        }
       }
     }
   ],

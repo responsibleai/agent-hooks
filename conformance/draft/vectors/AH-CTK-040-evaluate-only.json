@@ -2,9 +2,9 @@
   "id": "AH-CTK-040",
   "title": "evaluate_only mode records deny verdict but action proceeds",
   "spec_clause": "8",
+  "introduced_in": "draft",
   "mode": "evaluate_only",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "scenario": {
@@ -51,8 +51,10 @@
     {
       "at": "pre_tool_call",
       "return": {
-        "decision": "deny",
-        "reason": "ctk:would_block"
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:would_block"
+        }
       }
     }
   ],

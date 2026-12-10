@@ -2,6 +2,7 @@
   "id": "AH-CTK-122",
   "title": "§7.7: a declaration selecting evaluate_only validates a transform without applying it and stamps the mode and contract",
   "spec_clause": "7.7.3, 8, 10.3",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
@@ -68,10 +69,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "https://safe"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "https://safe"
+              }
+            }
           }
         }
       }
@@ -99,11 +103,10 @@
         "assert": {
           "mode": "evaluate_only",
           "verdict.decision": "transform",
-          "verdict.transform.path": "$target.url",
           "verdicts[0].name": "rewrite"
         },
         "absent": [
-          "verdict.transform.value"
+          "verdict.transform"
         ]
       }
     ],

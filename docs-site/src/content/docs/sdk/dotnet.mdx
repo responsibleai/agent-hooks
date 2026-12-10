@@ -11,7 +11,7 @@ enforce policies, transform payloads, request approval, and emit audit records.
 No native libraries are required.
 
 <CardGrid>
-  <LinkCard title="Start here" description="Use the SDK from source and run your first policy." href="/agent-hooks/quickstart/dotnet/" />
+  <LinkCard title="Start here" description="Run your first policy with the current source SDK." href="/agent-hooks/quickstart/dotnet/" />
   <LinkCard title="Write hooks" description="Recipes for all eight points, reusable policies, and tests." href="/agent-hooks/sdk/dotnet/hooks/" />
   <LinkCard title="Configure execution" description="Composition, evaluation mode, timeouts, and failures." href="/agent-hooks/sdk/dotnet/execution/" />
   <LinkCard title="Request approval" description="Resolvers, redaction, and context identity." href="/agent-hooks/sdk/dotnet/approval/" />
@@ -27,16 +27,16 @@ See the [trust model](../../spec/draft/#14-trust-model-and-non-goals).
 
 ## Packages and namespaces
 
-The managed draft SDK is not yet published on NuGet.org. Follow the
-[quickstart](../quickstart/dotnet.mdx) to reference the current source instead.
+Install the current prerelease from NuGet.org with
+`dotnet add package ResponsibleAI.AgentHooks --prerelease`. See the
+[quickstart](../quickstart/dotnet.mdx) for a runnable example.
 
-The managed SDK consists of two assemblies; the source quickstart references
-both projects, while the managed NuGet package bundles them together:
+The managed SDK and generated draft contracts ship in one assembly and use one
+namespace:
 
-| Namespace | Use |
-| --- | --- |
-| `AgentHooks` | Runtime: `HookEmitter`, builder, binding options, registry, and JSON-level interfaces. |
-| `AgentHooks.Contracts.Draft` | Generated requests, responses, verdicts, records, declarations, and typed hook interfaces. |
+| Assembly | Namespace | Use |
+| --- | --- | --- |
+| `AgentHooks.dll` | `ResponsibleAI.AgentHooks` | Runtime, generated requests, responses, verdicts, records, declarations, and typed hook interfaces. |
 
 Use this prelude for the C# snippets throughout these guides:
 
@@ -44,14 +44,13 @@ Use this prelude for the C# snippets throughout these guides:
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AgentHooks;
-using Draft = AgentHooks.Contracts.Draft;
+using ResponsibleAI.AgentHooks;
 ```
 
-`Draft.JsonObject` is a dictionary of `JsonElement` values used in contracts;
-`System.Text.Json.Nodes.JsonObject` is the mutable wire-JSON representation.
-The alias keeps them distinct. The repository's `AgentHooks.Conformance`
-runner is not part of the NuGet package.
+`JsonObject` is `System.Text.Json.Nodes.JsonObject`, used for structured
+arguments and mutable wire JSON. `ExtensionData` carries namespaced extension
+values. The repository's `AgentHooks.Conformance` runner is not part of the
+package.
 
 ## Integrate with your host
 
@@ -68,12 +67,11 @@ This adapter function accepts your framework's tool executor. It checks the
 pre-call policy before invoking the tool, then checks the result before
 releasing it to the agent:
 
-```csharp title="ToolAdapter.cs" {8-10,12-14,28-29,31-32}
-static async Task<Draft.ToolResult> InvokeToolAsync(
+```csharp title="ToolAdapter.cs" {7-9,11-13,25-26,28-29}
+static async Task<ToolResult> InvokeToolAsync(
     HookEmitter emitter,
-    Draft.PreToolCallRequest request,
-    Func<Draft.ToolCall, CancellationToken, Task<Draft.ToolResult>> execute,
-    Func<long> nextSequence,
+    PreToolCallRequest request,
+    Func<ToolCall, CancellationToken, Task<ToolResult>> execute,
     CancellationToken ct)
 {
     var before = await emitter.EmitAsync(request, ct);
@@ -82,16 +80,10 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
 
     ct.ThrowIfCancellationRequested();
     var toolResult = await execute(before.Request.ToolCall, ct);
-    var after = await emitter.EmitAsync(new Draft.PostToolCallRequest
+    var after = await emitter.EmitAsync(new PostToolCallRequest
     {
-        Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-        Sequence = nextSequence(),
-        Agent = before.Request.Agent,
-        Session = before.Request.Session,
+        Timestamp = DateTimeOffset.UtcNow,
         Trace = before.Request.Trace,
-        Tenant = before.Request.Tenant,
-        Actor = before.Request.Actor,
-        Budgets = before.Request.Budgets,
         Extensions = before.Request.Extensions,
         ToolCall = before.Request.ToolCall,
         ToolResult = toolResult,
@@ -105,12 +97,12 @@ static async Task<Draft.ToolResult> InvokeToolAsync(
 ```
 
 The exceptions here are an adapter choice, not SDK behavior. Map blocked
-results to your framework's error path. `nextSequence` must allocate from the
-same per-session counter used for every other point.
-The `execute` callback should represent tool failures as a `ToolResult` with
+results to your framework's error path. The `execute` callback should represent
+tool failures as a `ToolResult` with
 `IsError = true` so they also pass through the post-call check.
-Carry applicable context into the post-call request, refreshing fields such as
-budgets or trace state when the host changes them.
+Carry applicable `Trace` and `Extensions` into the post-call request, updating
+them if the host changes their values. Preserve the tool call's id so the two
+records can be correlated.
 
 </TabItem>
 <TabItem label="Model calls">
@@ -119,13 +111,10 @@ Pass the effective request to your model, then check its response before
 dispatching any tool calls:
 
 ```csharp
-static Draft.PreModelCallRequest CreateModelRequest(Func<long> nextSequence) => new()
+static PreModelCallRequest CreateModelRequest(string requestId) => new()
 {
-    Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-    Sequence = nextSequence(),
-    Agent = new() { Id = "support-agent", Framework = "my-host" },
-    Session = new() { Id = "s-001" },
-    RequestId = Guid.NewGuid().ToString("N"),
+    Timestamp = DateTimeOffset.UtcNow,
+    RequestId = requestId,
     Model = new() { Id = "my-model" },
     Messages =
     [
@@ -133,11 +122,10 @@ static Draft.PreModelCallRequest CreateModelRequest(Func<long> nextSequence) => 
     ],
 };
 
-static async Task<Draft.Response> InvokeModelAsync(
+static async Task<ModelResponse> InvokeModelAsync(
     HookEmitter emitter,
-    Draft.PreModelCallRequest request,
-    Func<Draft.PreModelCallRequest, CancellationToken, Task<Draft.Response>> execute,
-    Func<long> nextSequence,
+    PreModelCallRequest request,
+    Func<PreModelCallRequest, CancellationToken, Task<ModelResponse>> execute,
     CancellationToken ct)
 {
     var before = await emitter.EmitAsync(request, ct);
@@ -146,16 +134,10 @@ static async Task<Draft.Response> InvokeModelAsync(
 
     ct.ThrowIfCancellationRequested();
     var response = await execute(before.Request, ct);
-    var after = await emitter.EmitAsync(new Draft.PostModelCallRequest
+    var after = await emitter.EmitAsync(new PostModelCallRequest
     {
-        Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-        Sequence = nextSequence(),
-        Agent = before.Request.Agent,
-        Session = before.Request.Session,
+        Timestamp = DateTimeOffset.UtcNow,
         Trace = before.Request.Trace,
-        Tenant = before.Request.Tenant,
-        Actor = before.Request.Actor,
-        Budgets = before.Request.Budgets,
         Extensions = before.Request.Extensions,
         RequestId = before.Request.RequestId,
         Model = before.Request.Model,
@@ -172,8 +154,8 @@ static async Task<Draft.Response> InvokeModelAsync(
 The initial request needs `Model` and `Messages`; a response needs `Content`,
 `ToolCalls`, and `FinishReason`. Use the returned response's effective
 `ToolCalls`, not the original model response. Keep `RequestId` consistent
-across the pair to correlate concurrent model calls, and refresh context fields
-that changed during execution.
+across the pair to correlate concurrent model calls. Carry forward applicable
+`Trace` and `Extensions`, updating them if the host changes their values.
 
 </TabItem>
 <TabItem label="Wire JSON">
@@ -182,7 +164,7 @@ If your adapter already holds a wire request, use the non-generic overload.
 Here `request` is a generated request from the quickstart:
 
 ```csharp
-JsonObject wire = ContractSerializer.Serialize(request);
+JsonObject wire = HookSerializer.Serialize(request);
 EmitResult result = await emitter.EmitAsync(wire);
 
 if (!result.Proceeds)
@@ -191,12 +173,12 @@ if (!result.Proceeds)
     return;
 }
 
-Draft.PreToolCallRequest effective =
-    ContractSerializer.Deserialize<Draft.PreToolCallRequest>(result.Request);
+PreToolCallRequest effective =
+    HookSerializer.Deserialize<PreToolCallRequest>(result.Request);
 Console.WriteLine(effective.ToolCall.Args["body"]);
 ```
 
-`ContractSerializer` performs strict wire serialization, not full schema
+`HookSerializer` performs strict wire serialization, not full schema
 validation; `EmitAsync` validates the request and hook responses.
 
 </TabItem>
@@ -211,30 +193,34 @@ Likewise, buffer output until its output hook permits delivery.
 
 ### Choose the right request
 
-Every request needs `Timestamp` (RFC 3339), an increasing per-session
-`Sequence`, `Agent` (`Id`, `Framework`), and `Session` (`Id`). The generated
-types supply `Spec` and `InterceptionPoint` automatically.
+Every request needs a `Timestamp` (`DateTimeOffset`). The generated types
+supply `Spec` and `InterceptionPoint`; each point has its own required payload.
+Optional `Trace` and namespaced `Extensions` carry host context and metadata.
+When deserializing and reserializing a typed request, the SDK preserves the
+original timestamp text; assigning a new `Timestamp` uses the SDK's standard
+format.
 `HookEmitter.SpecVersion` exposes the wire version (`agent-hooks/draft`).
 
 | When to emit | Request | Additional required payload |
 | --- | --- | --- |
-| Before first input | `Draft.AgentStartupRequest` | `AgentInit.ToolsRegistered` |
-| Each external input | `Draft.InputRequest` | `Input.Content`, `Input.Role` |
-| Before each model request | `Draft.PreModelCallRequest` | `Messages`, `Model.Id` |
-| After each model response | `Draft.PostModelCallRequest` | `Model.Id`, `Response.Content`, `Response.ToolCalls`, `Response.FinishReason` |
-| Before each tool invocation | `Draft.PreToolCallRequest` | `ToolCall.Id`, `ToolCall.Name`, `ToolCall.Args` |
-| After each tool result | `Draft.PostToolCallRequest` | `ToolCall`, `ToolResult.Value`, `ToolResult.IsError` |
-| Before returning output | `Draft.OutputRequest` | `Output.Content` |
-| At session end | `Draft.AgentShutdownRequest` | `Summary.Reason` |
+| Before first input | `AgentStartupRequest` | `AgentInit.ToolsRegistered` |
+| Each external input | `AgentInputRequest` | `Input.Content`, `Input.Role` |
+| Before each model request | `PreModelCallRequest` | `Messages`, `Model.Id` |
+| After each model response | `PostModelCallRequest` | `Model.Id`, `Response.Content`, `Response.ToolCalls`, `Response.FinishReason` |
+| Before each tool invocation | `PreToolCallRequest` | `ToolCall.Id`, `ToolCall.Name`, `ToolCall.Args` |
+| After each tool result | `PostToolCallRequest` | `ToolCall`, `ToolResult.Value`, `ToolResult.IsError` |
+| Before returning output | `AgentOutputRequest` | `Output.Content` |
+| At session end | `AgentShutdownRequest` | `Summary.Reason` |
 
 Pair pre/post calls only when the action ran; preserve the tool call's ID and
-effective arguments in its post request. Emit startup first and shutdown last.
-The SDK validates each emission but does not manage session ordering or allocate
-sequence numbers for you. Register hooks for **every point your host emits**:
-an unbound point denies with `HostErrors.NoInterceptor`.
+effective arguments in its post request, and keep `RequestId` consistent for
+each model-call pair. Emit startup first and shutdown last. The SDK validates
+each emission but does not manage session ordering. Register hooks for **every
+point your host emits**:
+an unbound point denies with `HostErrorReason.NoInterceptor`.
 
 If startup denies, do not process input; still emit shutdown with
-`Summary.Reason = Draft.SummaryReason.Error` to close the audit trail.
+`Summary.Reason = SummaryReason.Error` to close the audit trail.
 
 ## Read results and audit records
 
@@ -258,9 +244,9 @@ enforced. The adapter examples omit your application's label storage.
 
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
-    .OnPreToolCall((_, _) => Task.FromResult(Draft.PreToolHookResponse.Allow()))
+    .OnPreToolCall((_, _) => Task.FromResult(PreToolHookResponse.Allow()))
     .WithRecordSink(record =>
-        Console.WriteLine(ContractSerializer.Serialize(record).ToJsonString()))
+        Console.WriteLine(HookSerializer.Serialize(record).ToJsonString()))
     .Build();
 ```
 
@@ -283,12 +269,10 @@ If an adapter cannot construct or serialize a request, call
 
 ```csharp
 emitter.RecordHostFailure(
-    Draft.InterceptionPoint.PreToolCall,
+    InterceptionPoint.PreToolCall,
     detail: "tool arguments could not be serialized",
-    sessionId: "s-001",
-    sequence: 4,
     timestamp: DateTimeOffset.UtcNow.ToString("O"));
 ```
 
-This records a `HostErrors.ContextInvalid` deny with null identities; it does
+This records a `HostErrorReason.ContextInvalid` deny with null identities; it does
 not stop your adapter from executing the tool.

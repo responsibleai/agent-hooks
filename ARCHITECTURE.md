@@ -24,14 +24,14 @@ Rust-native hosts these live in the core crate itself
 behind the `ctk` feature); the other languages implement them over the
 FFI, except C#, whose callbacks and primitives are all managed.
 
-The C# SDK is draft-only and built on `AgentHooks.Contracts` (bundled in the
-single `ResponsibleAI.AgentHooks` package), generated from
+The C# SDK is draft-only and built on contracts (in the single
+`ResponsibleAI.AgentHooks` package) generated from
 TypeSpec using emitter-framework and Alloy. Requests and verdicts flow through
 the engine as wire JSON (`JsonObject`); the generated records, interfaces and
 request types are the typed edge (`HookEmitterBuilder.OnPreToolCall(...)`,
 `HookEmitter.EmitAsync<TRequest>`). Request, response, approval and declaration
 validation use the embedded generated JSON Schemas with JsonSchema.Net;
-RFC 8785/identity (`Jcs`), composition (`HookEmitter.Dispatch`), verdict
+RFC 8785/identity (`JsonCanonicalizer`), composition (`HookEmitter.Dispatch`), verdict
 checks (`Verdicts`) and declaration staging (`Declarations`) are handwritten.
 No Rust bridge remains.
 

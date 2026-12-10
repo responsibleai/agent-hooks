@@ -2,7 +2,8 @@ name: schema-drift
 
 # Checks:
 # - spec-draft-generated-schema-check: regenerate every draft output (pnpm generate: the
-#   JSON Schemas and every language emitter's output), then fail on drift.
+#   spec JSON Schemas, language emitter output, and conformance vector schema),
+#   then fail on drift.
 # - python-released-schema-mirror: refresh released Python schema mirrors, then fail on drift.
 # - python-ctk-vector-mirror: refresh the Python CTK vector mirror, then fail on drift.
 # - python-draft-schema-mirror: report experimental draft mirror drift as a warning.

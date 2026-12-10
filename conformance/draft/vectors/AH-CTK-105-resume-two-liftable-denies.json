@@ -2,9 +2,9 @@
   "id": "AH-CTK-105",
   "title": "on_approval=resume: every subsequently encountered liftable deny MUST be consulted in turn (§7.4)",
   "spec_clause": "7.4, 7.6",
+  "introduced_in": "draft",
   "part": "composition/sequential_first_deny",
   "capabilities": [
-    "model_calls",
     "tool_calls"
   ],
   "composition": {
@@ -56,9 +56,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:gate-a",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:gate-a",
+            "approval": {}
+          }
         }
       }
     ],
@@ -66,9 +68,11 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "deny",
-          "reason": "ctk:gate-b",
-          "approval": {}
+          "verdict": {
+            "decision": "deny",
+            "reason": "ctk:gate-b",
+            "approval": {}
+          }
         }
       }
     ],
@@ -76,10 +80,13 @@
       {
         "at": "pre_tool_call",
         "return": {
-          "decision": "transform",
-          "transform": {
-            "path": "$target.url",
-            "value": "twice-resumed"
+          "verdict": {
+            "decision": "transform",
+            "transform": {
+              "args": {
+                "url": "twice-resumed"
+              }
+            }
           }
         }
       }

@@ -7,56 +7,44 @@ import { Steps, LinkCard } from '@astrojs/starlight/components';
 
 Use **.NET 8 or later**. The managed SDK targets the **draft** specification.
 
-:::note[Draft SDK availability]
-The latest [NuGet.org package](https://www.nuget.org/packages/ResponsibleAI.AgentHooks)
-(`0.1.0-beta.3`) uses the older native-backed API. The managed draft SDK is not
-published there yet, so use the source projects below.
-:::
+The SDK is a fully managed .NET 8 package. Install the latest prerelease:
 
 <Steps>
 
-1. **Create a console app.**
+1. **Create a console app and install the SDK.**
 
    ```sh
-   git clone https://github.com/responsibleai/agent-hooks.git
    dotnet new console -n HookDemo --framework net8.0
-   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks/AgentHooks.csproj
-   dotnet add HookDemo/HookDemo.csproj reference agent-hooks/sdk/csharp/src/AgentHooks.Contracts/AgentHooks.Contracts.csproj
    cd HookDemo
+   dotnet add package ResponsibleAI.AgentHooks --prerelease
    ```
-
-   Both project references are needed when using the source SDK.
 
 2. **Replace `Program.cs`.**
 
    This host registers a tool policy and a payload-free audit sink:
 
-   ```csharp title="Program.cs" {30-38}
+   ```csharp title="Program.cs"
    using System.Text.Json;
-   using AgentHooks;
-   using Draft = AgentHooks.Contracts.Draft;
+   using ResponsibleAI.AgentHooks;
 
    var emitter = HookEmitter.CreateBuilder()
        .OnPreToolCall((call, _) => Task.FromResult(
            call.ToolCall.Name == "send_email"
-               ? Draft.PreToolHookResponse.Deny("egress_blocked")
-               : Draft.PreToolHookResponse.Allow()),
+               ? PreToolHookResponse.Deny("egress_blocked")
+               : PreToolHookResponse.Allow()),
            new BindingOptions { Name = "egress-guard" })
        .WithRecordSink(record =>
            Console.WriteLine($"{record.InterceptionPoint}: {record.Verdict.Decision}"))
        .Build();
 
-   var request = new Draft.PreToolCallRequest
+   var request = new PreToolCallRequest
    {
-       Timestamp = DateTimeOffset.UtcNow.ToString("O"),
-       Sequence = 0,
-       Agent = new() { Id = "support-agent", Framework = "quickstart" },
-       Session = new() { Id = "s-001" },
+       Timestamp = DateTimeOffset.UtcNow,
        ToolCall = new()
        {
            Id = "t-1",
            Name = "send_email",
-           Args = new() { ["body"] = JsonSerializer.SerializeToElement("hi") },
+           Args = new() { ["body"] = "hi" },
        },
    };
 

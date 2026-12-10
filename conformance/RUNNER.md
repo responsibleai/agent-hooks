@@ -8,7 +8,7 @@ The shared logical surface has four functions:
 | Function | Purpose |
 | --- | --- |
 | `ctk_should_skip(vector, caps)` | Capability check; returns `null` or a skip-reason string |
-| `ctk_scripted_intercept(rules, ctx)` | Evaluate `interceptor_script` against a context; returns a verdict |
+| `ctk_scripted_intercept(rules, ctx)` | Evaluate `interceptor_script` against a context; returns a verdict (released suite) or the complete per-hook response `{verdict, extensions?}` (draft suite) |
 | `ctk_scripted_resolve(rules, ctx, identity)` | Evaluate `approval_script`; returns `{outcome, context_identity, verdict?}` |
 | `ctk_assert(vector, recorded, run_record)` | Run all `expect` assertions; returns `{id, title, part, status, failures}` |
 
@@ -31,6 +31,14 @@ version; binding tests to a draft revision is #188.
 
 The runner selects the suite for `harness.spec`; required SDK checks use
 the released 0.1 suite, while the advisory job separately selects draft.
+
+Under the draft suite the runner must follow the typed hook contract
+(HARNESS.md, "Typed hook contract"): a scripted `return` is the whole
+`<Hook>HookResponse` envelope and is handed to the host unchanged, a rule
+with `return_invalid: true` yields `host_error:verdict_invalid` under the
+binding's error posture, and `context_must_validate` checks each recorded
+request against the `<Hook>Request` schema for its interception point.
+Draft vectors and runners still need migration to this contract.
 
 ```
 for each vector file in conformance/{bundle_for(harness.spec)}/vectors/*.json:
@@ -88,10 +96,12 @@ capability such as `int64_json` is honest surface, not a failure).
 
 Each SDK runner currently loads the released 0.1 suite from
 `conformance/0.1/vectors/` (or its packaged mirror). The separate
-`conformance/draft/` suite is validated by repository CI. The advisory
-`draft-tests` job runs every vector in `conformance/draft/` under the
-draft, including IDs also present in the released suite, and does not
-block the required 0.1 SDK checks.
+`conformance/draft/` suite is validated by repository CI. The
+`draft-tests` job enforces draft vector schema validation, so an invalid
+vector fails the job, and so does a failing .NET draft suite. Its SDK
+steps run every vector in
+`conformance/draft/` under the draft, including IDs also present in the
+released suite, and do not block the required 0.1 SDK checks.
 Each runner has the grouping as a function that takes the
 specification version the claim names and the results:
 `conformance_report(spec, results)` in Rust and Python,

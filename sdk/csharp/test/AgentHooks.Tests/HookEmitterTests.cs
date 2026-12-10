@@ -3,27 +3,26 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
-using Draft = AgentHooks.Contracts.Draft;
-using static AgentHooks.Contracts.Draft.SubstitutedForExtensions;
+using static ResponsibleAI.AgentHooks.SubstitutedForExtensions;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed class HookEmitterTests
 {
-    private static readonly BindingOptions Continue = new() { Name = "guard", OnError = Draft.OnError.Continue };
+    private static readonly BindingOptions Continue = new() { Name = "guard", OnError = OnError.Continue };
 
     [Fact]
     public async Task TypedTransformIsEnforcedOnTheReturnedRequestAndProjectedOutOfTheRecord()
     {
-        var records = new List<Draft.InterceptionRecord>();
+        var records = new List<InterceptionRecord>();
         var emitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((request, _) => Task.FromResult(new Draft.PreToolHookResponse
+            .OnPreToolCall((request, _) => Task.FromResult(new PreToolHookResponse
             {
-                Verdict = new Draft.TransformVerdictPreToolHookTransform
+                Verdict = new TransformVerdictPreToolHookTransform
                 {
-                    Transform = new Draft.PreToolHookTransform
+                    Transform = new PreToolHookTransform
                     {
-                        Args = new Draft.JsonObject { ["query"] = JsonSerializer.SerializeToElement("redacted") },
+                        Args = new JsonObject { ["query"] = "redacted" },
                     },
                 },
             }))
@@ -33,14 +32,14 @@ public sealed class HookEmitterTests
         var result = await emitter.EmitAsync(PreToolCall());
 
         Assert.True(result.Proceeds);
-        Assert.Equal("redacted", result.Request.ToolCall.Args["query"].GetString());
+        Assert.Equal("redacted", result.Request.ToolCall.Args["query"]?.GetValue<string>());
         Assert.False(result.Request.ToolCall.Args.ContainsKey("collection"));
         Assert.Same(result.Record, Assert.Single(records));
-        Assert.Equal(Draft.Decision.Transform, result.Record.Verdict.Decision);
-        Assert.Null(ContractSerializer.Serialize(result.Record)["verdict"]!["transform"]);
+        Assert.Equal(VerdictDecision.Transform, result.Record.Verdict.Decision);
+        Assert.Null(HookSerializer.Serialize(result.Record)["verdict"]!["transform"]);
         Assert.Equal(0, result.Record.DecidedBy.Value);
         Assert.NotEqual(result.Record.InputIdentity, result.Record.EnforcedIdentity);
-        Assert.Equal(Jcs.ContextIdentity(ContractSerializer.Serialize(result.Request)), result.Record.EnforcedIdentity);
+        Assert.Equal(JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(result.Request)), result.Record.EnforcedIdentity);
     }
 
     [Fact]
@@ -48,14 +47,14 @@ public sealed class HookEmitterTests
     {
         var calls = 0;
         var emitter = HookEmitter.CreateBuilder()
-            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); }, null, Draft.InterceptionPoint.Input)
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); }, null, InterceptionPoint.Input)
             .Build();
 
         var unbound = await emitter.EmitAsync(PreToolCall());
         Assert.False(unbound.Proceeds);
         Assert.Equal(HostErrors.NoInterceptor, unbound.Verdict.Reason);
 
-        var invalid = ContractSerializer.Serialize(PreToolCall());
+        var invalid = HookSerializer.Serialize(PreToolCall());
         invalid["interception_point"] = "input";
         var refused = await emitter.EmitAsync(invalid);
         Assert.False(refused.Proceeds);
@@ -106,11 +105,11 @@ public sealed class HookEmitterTests
     }
 
     [Theory]
-    [InlineData(true, true, Draft.ResolvedBy.Approval)]
-    [InlineData(false, false, Draft.ResolvedBy.Rejection)]
-    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, Draft.ResolvedBy resolvedBy)
+    [InlineData(true, true, ResolvedBy.Approval)]
+    [InlineData(false, false, ResolvedBy.Rejection)]
+    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, ResolvedBy resolvedBy)
     {
-        Draft.ApprovalRequest? seen = null;
+        ApprovalRequest? seen = null;
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
             {
@@ -120,10 +119,10 @@ public sealed class HookEmitterTests
             .WithApprovalResolver((request, _) =>
             {
                 seen = request;
-                return Task.FromResult<Draft.ApprovalResolution>(new Draft.ApproveResolution
+                return Task.FromResult<IApprovalResolution>(new ApproveResolution
                 {
                     ContextIdentity = echo ? request.ContextIdentity : "sha256:other",
-                    Verdict = new Draft.AllowVerdict(),
+                    Verdict = new AllowVerdict(),
                 });
             })
             .Build();
@@ -132,7 +131,7 @@ public sealed class HookEmitterTests
 
         Assert.Equal(proceeds, result.Proceeds);
         Assert.Equal(resolvedBy, result.Record.ResolvedBy);
-        Assert.Empty(ContractSerializer.Serialize(seen!)["context"]!["tool_call"]!["args"]!.AsObject());
+        Assert.Empty(HookSerializer.Serialize(seen!)["context"]!["tool_call"]!["args"]!.AsObject());
         if (!echo) Assert.Equal(HostErrors.ApprovalIdentityMismatch, result.Verdict.Reason);
     }
 
@@ -145,7 +144,7 @@ public sealed class HookEmitterTests
                 ["verdict"] = new JsonObject { ["decision"] = "transform", ["transform"] = new JsonObject { ["args"] = new JsonObject { ["query"] = query } } },
             });
         var emitter = HookEmitter.CreateBuilder()
-            .WithComposition(Draft.CompositionProfile.ParallelStrictest)
+            .WithComposition(CompositionProfile.ParallelStrictest)
             .Use(Rewrite("a"))
             .Use(Rewrite("b"))
             .Build();
@@ -177,13 +176,116 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task RecordsCarryOnlyDefinedVerdictMembers()
+    {
+        var records = new List<InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "deny",
+                    ["reason"] = "r",
+                    ["private_payload"] = "secret",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["private_payload"] = "secret" }),
+                    ["evidence"] = new JsonObject { ["artefact"] = "sha256:00", ["private_payload"] = "secret" },
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        var recorded = HookSerializer.Serialize(Assert.Single(records))["verdict"]!.ToJsonString();
+        Assert.DoesNotContain("secret", recorded, StringComparison.Ordinal);
+        Assert.Contains("sha256:00", recorded, StringComparison.Ordinal);
+        Assert.Equal("w", Assert.Single(result.Record.Verdict.Warnings!).Reason);
+    }
+
+    [Fact]
+    public async Task UnknownResponseMembersOutsideTheIJsonDomainInvalidateTheVerdict()
+    {
+        var records = new List<InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = new JsonObject
+                {
+                    ["decision"] = "allow",
+                    ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["future"] = 9007199254740992L }),
+                },
+            }))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.Equal(HostErrors.VerdictInvalid, Assert.Single(records).Verdict.Reason);
+    }
+
+    [Theory]
+    [InlineData("""{ "decision": "allow", "transform": { "args": { "n": 9007199254740992 } } }""")]
+    [InlineData("""{ "decision": "transform", "transform": { "args": {}, "future": 9007199254740992 } }""")]
+    public async Task OnlyTheTransformReplacementIsDeferredFromTheEarlyIJsonCheck(string verdict)
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject { ["verdict"] = JsonNode.Parse(verdict) }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task AnOutOfDomainTransformReplacementIsAContextFailureAtFinalize()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
+            {
+                ["verdict"] = JsonNode.Parse("""{ "decision": "transform", "transform": { "args": { "n": 9007199254740992 } } }"""),
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+    }
+
+    [Fact]
+    public async Task WarningsDeduplicateOnReasonAndMessageOnly()
+    {
+        static HookOutcome Allow(string extra) => new JsonObject
+        {
+            ["verdict"] = new JsonObject
+            {
+                ["decision"] = "allow",
+                ["warnings"] = new JsonArray(new JsonObject { ["reason"] = "w", ["message"] = "m", ["future"] = extra }),
+            },
+        };
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult(Allow("a")))
+            .Use((_, _) => Task.FromResult(Allow("b")))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("w", Assert.Single(result.Verdict.Warnings).Reason);
+    }
+
+    [Fact]
     public void HostFailuresAreRecordedWithoutIdentities()
     {
         var record = HookEmitter.CreateBuilder().Build()
-            .RecordHostFailure(Draft.InterceptionPoint.Output, "adapter failed", sessionId: "s", sequence: 3);
+            .RecordHostFailure(InterceptionPoint.Output, "adapter failed", timestamp: "2026-01-01T00:00:00Z");
 
-        Assert.Equal((Draft.Decision.Deny, HostErrors.ContextInvalid), (record.Verdict.Decision, record.Verdict.Reason!));
-        Assert.Equal(("s", 3), (record.SessionId, (int)record.Sequence));
+        Assert.Equal((VerdictDecision.Deny, HostErrors.ContextInvalid), (record.Verdict.Decision, record.Verdict.Reason!));
+        Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), record.Timestamp);
         Assert.Null(record.InputIdentity);
     }
 
@@ -191,7 +293,7 @@ public sealed class HookEmitterTests
     public async Task TypedEmissionsTolerateIntegersOutsideTheCanonicalDomain()
     {
         var request = PreToolCall();
-        request.Extensions = new Draft.Extensions { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
+        request.Extensions = new ExtensionData { ["acme"] = JsonSerializer.SerializeToElement(9007199254740993L) };
 
         var result = await HookEmitter.CreateBuilder().Build().EmitAsync(request);
 
@@ -263,6 +365,27 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
+    public async Task AResolutionOutsideTheIJsonDomainDoesNotLiftTheDenyUnderContinue()
+    {
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(LiftableDeny()), Continue)
+            .OnControlFailure(_ => { })
+            .WithApprovalResolver(new Resolver(request => new JsonObject
+            {
+                ["context_identity"] = request["context_identity"]!.DeepClone(),
+                ["outcome"] = "approve",
+                ["verdict"] = new JsonObject { ["decision"] = "allow", ["future"] = 9007199254740992L },
+            }))
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.VerdictInvalid, result.Verdict.Reason);
+        Assert.All(result.Record.Verdicts!, v => Assert.Null(v.SubstitutedFor));
+    }
+
+    [Fact]
     public async Task ARejectionKeepsTheResolverWarningsAlongsideThePool()
     {
         var emitter = HookEmitter.CreateBuilder()
@@ -286,7 +409,7 @@ public sealed class HookEmitterTests
 
         var result = await emitter.EmitAsync(PreToolCall());
 
-        Assert.Equal(Draft.ResolvedBy.Rejection, result.Record.ResolvedBy);
+        Assert.Equal(ResolvedBy.Rejection, result.Record.ResolvedBy);
         Assert.Equal(["w0", "w1"], result.Verdict.Warnings.Select(w => w.Reason));
     }
 
@@ -299,11 +422,11 @@ public sealed class HookEmitterTests
         var provider = new IdentityProvider("acme", request =>
             ++calls == failingCall ? throw new InvalidOperationException() : IdentityProvider.JcsSha256.Compute(request));
         var emitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((_, _) => Task.FromResult(new Draft.PreToolHookResponse
+            .OnPreToolCall((_, _) => Task.FromResult(new PreToolHookResponse
             {
-                Verdict = new Draft.TransformVerdictPreToolHookTransform
+                Verdict = new TransformVerdictPreToolHookTransform
                 {
-                    Transform = new Draft.PreToolHookTransform { Args = new Draft.JsonObject() },
+                    Transform = new PreToolHookTransform { Args = new JsonObject() },
                 },
             }))
             .WithIdentityProvider(provider)
@@ -313,7 +436,7 @@ public sealed class HookEmitterTests
 
         Assert.False(result.Proceeds);
         Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
-        Assert.Null(ContractSerializer.Serialize(result.Record)["decided_by"]);
+        Assert.Null(HookSerializer.Serialize(result.Record)["decided_by"]);
         Assert.Null(result.Record.EnforcedIdentity);
         Assert.Equal(expectedCalls, calls);
     }
@@ -322,8 +445,7 @@ public sealed class HookEmitterTests
     public async Task LoneSurrogatesInRawRequestsResponsesAndResolutionsFailClosed()
     {
         var calls = 0;
-        var rawRequest = ContractSerializer.Serialize(PreToolCall());
-        rawRequest["session"]!["id"] = "sess-\uD800";
+        var rawRequest = HookSerializer.Serialize(PreToolCall());
         rawRequest["timestamp"] = "2026-01-01T00:00:00Z\uD800";
         rawRequest["trace"] = new JsonObject { ["trace_id"] = "t-\uD800", ["span_id"] = "s-\uD800" };
         var requestEmitter = HookEmitter.CreateBuilder()
@@ -333,7 +455,8 @@ public sealed class HookEmitterTests
         var badRequest = await requestEmitter.EmitAsync(rawRequest);
         Assert.False(badRequest.Proceeds);
         Assert.Equal(HostErrors.ContextInvalid, badRequest.Verdict.Reason);
-        Assert.Equal("", badRequest.Record.SessionId);
+        Assert.Null(badRequest.Record.Timestamp);
+        Assert.Null(badRequest.Record.Trace);
         Assert.Null(badRequest.Record.InputIdentity);
         Assert.Equal(0, calls);
 
@@ -408,24 +531,52 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
-    public async Task RawWireEnvelopeHandlesNonObjectSessionAndIntSequence()
+    public async Task RawWireEnvelopePreservesRemovedAgentMetadataAndRejectsNonObjectTrace()
     {
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(Allow()))
             .Build();
 
-        var validIntSeq = ContractSerializer.Serialize(PreToolCall());
-        validIntSeq["sequence"] = 7;
-        var ok = await emitter.EmitAsync(validIntSeq);
-        Assert.True(ok.Proceeds);
-        Assert.Equal(7, (int)ok.Record.Sequence);
+        var legacyAgent = HookSerializer.Serialize(PreToolCall());
+        legacyAgent["agent"] = new JsonObject { ["version"] = 1 };
+        var emitted = await emitter.EmitAsync(legacyAgent);
+        Assert.True(emitted.Proceeds);
+        Assert.Equal(1, emitted.Request["agent"]!["version"]!.GetValue<int>());
 
-        var badSession = ContractSerializer.Serialize(PreToolCall());
-        badSession["session"] = "not-an-object";
-        var bad = await emitter.EmitAsync(badSession);
-        Assert.False(bad.Proceeds);
-        Assert.Equal(HostErrors.ContextInvalid, bad.Verdict.Reason);
-        Assert.Equal("", bad.Record.SessionId);
+        var badTrace = HookSerializer.Serialize(PreToolCall());
+        badTrace["trace"] = "not-an-object";
+        var untraced = await emitter.EmitAsync(badTrace);
+        Assert.False(untraced.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, untraced.Verdict.Reason);
+        Assert.Null(untraced.Record.Trace);
+    }
+
+    [Theory]
+    [InlineData("9223372036854775808", true)]
+    [InlineData("9223372036854775808", false)]
+    [InlineData("1.0", true)]
+    [InlineData("1.0", false)]
+    public async Task RawWireIntegerOverflowOrFractionalTokenFailsClosedWithoutThrowing(string token, bool useDefaultIdentity)
+    {
+        var calls = 0;
+        var records = new List<InterceptionRecord>();
+        var builder = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .WithRecordSink(records.Add);
+        if (!useDefaultIdentity)
+            builder.WithIdentityProvider(null);
+        var emitter = builder.Build();
+
+        var raw = JsonNode.Parse(File.ReadAllText(Example("AgentContext/post-model-call-with-usage.json")))!.AsObject();
+        raw["usage"]!["prompt_tokens"] = JsonNode.Parse(token);
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Equal(0, calls);
+        var record = Assert.Single(records);
+        Assert.Same(result.Record, record);
+        Assert.Null(record.InputIdentity);
     }
 
     [Fact]
@@ -438,7 +589,7 @@ public sealed class HookEmitterTests
             .Build();
         var ok = await okEmitter.EmitAsync(PreToolCall());
         Assert.True(ok.Proceeds);
-        Assert.Equal(Draft.Decision.Allow, ok.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Allow, ok.Verdict.Decision);
         Assert.Equal(["checked"], ok.Verdict.ResultLabels);
 
         var denyEmitter = HookEmitter.CreateBuilder()
@@ -446,7 +597,7 @@ public sealed class HookEmitterTests
             .Build();
         var denied = await denyEmitter.EmitAsync(PreToolCall());
         Assert.False(denied.Proceeds);
-        Assert.Equal(Draft.Decision.Deny, denied.Verdict.Decision);
+        Assert.Equal(VerdictDecision.Deny, denied.Verdict.Decision);
         Assert.Equal("http_denied", denied.Verdict.Reason);
         Assert.Equal("Blocked remotely", denied.Verdict.Message);
 
@@ -486,9 +637,6 @@ public sealed class HookEmitterTests
             ["spec"] = HookEmitter.SpecVersion,
             ["interception_point"] = "post_model_call",
             ["timestamp"] = "2026-01-01T00:00:00Z",
-            ["sequence"] = 0,
-            ["agent"] = new JsonObject { ["id"] = "a", ["framework"] = "test" },
-            ["session"] = new JsonObject { ["id"] = "s" },
             ["model"] = new JsonObject { ["id"] = "gpt-5" },
             ["response"] = new JsonObject { ["content"] = "hi" },
         };
@@ -499,38 +647,48 @@ public sealed class HookEmitterTests
         Assert.Contains("tool_calls", missingFields.Verdict.Message);
         Assert.Contains("finish_reason", missingFields.Verdict.Message);
 
-        var badFormatAndNumber = ContractSerializer.Serialize(PreToolCall());
+        var badFormatAndNumber = HookSerializer.Serialize(PreToolCall());
         badFormatAndNumber["timestamp"] = "secret-token-value";
         var badTimestamp = await emitter.EmitAsync(badFormatAndNumber);
         Assert.False(badTimestamp.Proceeds);
         Assert.Contains("$.timestamp:", badTimestamp.Verdict.Message);
         Assert.DoesNotContain("secret-token-value", badTimestamp.Verdict.Message);
 
-        var negativeSeq = ContractSerializer.Serialize(PreToolCall());
-        negativeSeq["sequence"] = -42;
-        var badSeq = await emitter.EmitAsync(negativeSeq);
-        Assert.False(badSeq.Proceeds);
-        Assert.Contains("$.sequence:", badSeq.Verdict.Message);
-        Assert.DoesNotContain("-42", badSeq.Verdict.Message);
+        var negativeDuration = new JsonObject
+        {
+            ["spec"] = HookEmitter.SpecVersion,
+            ["interception_point"] = "post_tool_call",
+            ["timestamp"] = "2026-01-01T00:00:00Z",
+            ["tool_call"] = new JsonObject { ["id"] = "tc", ["name"] = "t", ["args"] = new JsonObject() },
+            ["tool_result"] = new JsonObject { ["value"] = null, ["is_error"] = false, ["duration_ms"] = -42 },
+        };
+        var badDuration = await emitter.EmitAsync(negativeDuration);
+        Assert.False(badDuration.Proceeds);
+        Assert.Contains("$.tool_result.duration_ms:", badDuration.Verdict.Message);
+        Assert.DoesNotContain("-42", badDuration.Verdict.Message);
 
-        var extraKey = ContractSerializer.Serialize(PreToolCall());
-        extraKey["tool_call"]!.AsObject()["secret-token"] = "x";
-        var unexpectedProp = await emitter.EmitAsync(extraKey);
-        Assert.False(unexpectedProp.Proceeds);
-        Assert.Contains("$.tool_call:", unexpectedProp.Verdict.Message);
-        Assert.DoesNotContain("secret-token", unexpectedProp.Verdict.Message);
+        var wrongType = HookSerializer.Serialize(PreToolCall());
+        wrongType["tool_call"]!.AsObject()["id"] = new JsonArray("secret-token");
+        var badId = await emitter.EmitAsync(wrongType);
+        Assert.False(badId.Proceeds);
+        Assert.Contains("$.tool_call", badId.Verdict.Message);
+        Assert.DoesNotContain("secret-token", badId.Verdict.Message);
+
+        var extraKey = HookSerializer.Serialize(PreToolCall());
+        extraKey["tool_call"]!.AsObject()["ctk_unknown"] = "x";
+        Assert.True((await emitter.EmitAsync(extraKey)).Proceeds);
     }
 
     [Theory]
-    [InlineData("agent-startup", Draft.InterceptionPoint.AgentStartup)]
-    [InlineData("input", Draft.InterceptionPoint.Input)]
-    [InlineData("pre-model-call", Draft.InterceptionPoint.PreModelCall)]
-    [InlineData("post-model-call", Draft.InterceptionPoint.PostModelCall)]
-    [InlineData("pre-tool-call", Draft.InterceptionPoint.PreToolCall)]
-    [InlineData("post-tool-call", Draft.InterceptionPoint.PostToolCall)]
-    [InlineData("output", Draft.InterceptionPoint.Output)]
-    [InlineData("agent-shutdown", Draft.InterceptionPoint.AgentShutdown)]
-    public void HookCallTryGetTargetResolvesAllEightPoints(string example, Draft.InterceptionPoint point)
+    [InlineData("agent-startup", InterceptionPoint.AgentStartup)]
+    [InlineData("input", InterceptionPoint.Input)]
+    [InlineData("pre-model-call", InterceptionPoint.PreModelCall)]
+    [InlineData("post-model-call", InterceptionPoint.PostModelCall)]
+    [InlineData("pre-tool-call", InterceptionPoint.PreToolCall)]
+    [InlineData("post-tool-call", InterceptionPoint.PostToolCall)]
+    [InlineData("output", InterceptionPoint.Output)]
+    [InlineData("agent-shutdown", InterceptionPoint.AgentShutdown)]
+    public void HookCallTryGetTargetResolvesAllEightPoints(string example, InterceptionPoint point)
     {
         var request = JsonNode.Parse(File.ReadAllText(Example($"AgentContext/{example}.json")))!.AsObject();
         var call = new HookCall(point, request, TimeSpan.FromSeconds(5));
@@ -543,17 +701,17 @@ public sealed class HookEmitterTests
     public void HookCallTryGetTargetDistinguishesExplicitNullFromMissing()
     {
         var withNull = new JsonObject { ["tool_result"] = new JsonObject { ["value"] = null } };
-        var nullCall = new HookCall(Draft.InterceptionPoint.PostToolCall, withNull, TimeSpan.FromSeconds(5));
+        var nullCall = new HookCall(InterceptionPoint.PostToolCall, withNull, TimeSpan.FromSeconds(5));
         Assert.True(nullCall.TryGetTarget(out var nullTarget));
         Assert.Null(nullTarget);
 
         var missing = new JsonObject { ["tool_result"] = new JsonObject() };
-        var missingCall = new HookCall(Draft.InterceptionPoint.PostToolCall, missing, TimeSpan.FromSeconds(5));
+        var missingCall = new HookCall(InterceptionPoint.PostToolCall, missing, TimeSpan.FromSeconds(5));
         Assert.False(missingCall.TryGetTarget(out _));
     }
 
-    internal static Draft.PreToolCallRequest PreToolCall() =>
-        ContractSerializer.Deserialize<Draft.PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
+    internal static PreToolCallRequest PreToolCall() =>
+        HookSerializer.Deserialize<PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 
     internal static string Example(string path, [System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples", path));

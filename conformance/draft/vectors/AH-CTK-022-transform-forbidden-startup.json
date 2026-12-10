@@ -1,7 +1,8 @@
 {
   "id": "AH-CTK-022",
-  "title": "transform at agent_startup is rejected with host_error:transform_target_forbidden",
+  "title": "transform at agent_startup fails AgentStartupHookResponse and is treated as host_error:verdict_invalid",
   "spec_clause": "4.3, 11",
+  "introduced_in": "draft",
   "capabilities": [],
   "scenario": {
     "input": {
@@ -22,12 +23,16 @@
     {
       "at": "agent_startup",
       "return": {
-        "decision": "transform",
-        "transform": {
-          "path": "$target.tools_registered",
-          "value": []
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "agent_init": {
+              "tools_registered": []
+            }
+          }
         }
-      }
+      },
+      "return_invalid": true
     }
   ],
   "expect": {

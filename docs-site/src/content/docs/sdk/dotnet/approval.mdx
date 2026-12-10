@@ -5,7 +5,7 @@ description: Request operator approval, redact context, and bind resolutions to 
 
 import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-An approval request starts as a **liftable deny**: a `Draft.DenyVerdict` with
+An approval request starts as a **liftable deny**: a `DenyVerdict` with
 a non-null `Approval` object. Without a resolver it remains a deny. Examples
 use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
 
@@ -19,13 +19,13 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
    var builder = HookEmitter.CreateBuilder()
        .OnPreToolCall((request, _) => Task.FromResult(
            request.ToolCall.Name == "wire_transfer"
-               ? Draft.PreToolHookResponse.Escalate(
+               ? PreToolHookResponse.Escalate(
                    "transfer_requires_approval",
-                   approval: new Draft.JsonObject
+                   approval: new JsonObject
                    {
-                       ["queue"] = JsonSerializer.SerializeToElement("finance"),
+                       ["queue"] = "finance",
                    })
-               : Draft.PreToolHookResponse.Allow()));
+               : PreToolHookResponse.Allow()));
    ```
 
 2. **Register your approval workflow.**
@@ -37,7 +37,7 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
    ```csharp
    static HookEmitter BuildWithApproval(
        HookEmitterBuilder builder,
-       Func<Draft.ApprovalRequest, CancellationToken, Task<bool?>> askOperator) =>
+       Func<ApprovalRequest, CancellationToken, Task<bool?>> askOperator) =>
        builder
            .WithTimeouts(TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(2))
            .WithApprovalResolver(async (request, ct) =>
@@ -55,15 +55,15 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
 
    Invoke `BuildWithApproval(builder, yourApprovalCallback)` with the builder
    from step 1. This is an integration seam, not an auto-approving resolver.
-   The typed `request.Context` is an `AgentContext` union: for a tool call, match
-   `Draft.PreToolCallContext` (not `PreToolCallRequest`) to inspect the
+   The typed `request.Context` is an `IAgentContext` union: for a tool call, match
+   `PreToolCallContext` (not `PreToolCallRequest`) to inspect the
    potentially redacted `ToolCall`. When present, the escalation reason is a
    `JsonElement` in `request.Verdict.AdditionalProperties`; use
    `TryGetValue("reason", out var reason)` to read it.
 
 3. **Honor the normal emission result.**
 
-   Emit a `Draft.PreToolCallRequest` as in the
+   Emit a `PreToolCallRequest` as in the
    [quickstart](../../quickstart/dotnet.mdx). Only execute the tool when
    `result.Proceeds` is true. The record's `ResolvedBy` distinguishes approval
    from rejection. Resolver failures and unresolved decisions also record
@@ -76,20 +76,20 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
 `request.Approve`, `Reject`, and `Unresolved` echo `ContextIdentity`
 automatically, **including null**. Manually constructed and raw resolutions
 must echo it exactly. A mismatch fails closed with
-`HostErrors.ApprovalIdentityMismatch`; unresolved decisions fail with
-`HostErrors.ApprovalUnresolved`. A resolver timeout or malformed outcome fails
-with `HostErrors.ApprovalResolverFailed`, while an invalid carried verdict
-fails with `HostErrors.VerdictInvalid`.
+`HostErrorReason.ApprovalIdentityMismatch`; unresolved decisions fail with
+`HostErrorReason.ApprovalUnresolved`. A resolver timeout or malformed outcome fails
+with `HostErrorReason.ApprovalResolverFailed`, while an invalid carried verdict
+fails with `HostErrorReason.VerdictInvalid`.
 :::
 
-Approval runs only in `Draft.Mode.Enforce`, never at `AgentShutdown`.
+Approval runs only in `EnforcementMode.Enforce`, never at `AgentShutdown`.
 Under `SequentialFirstDeny`, approval stops the fold by default; use
-[`onApproval: Draft.OnApproval.Resume`](execution.mdx#compose-policies) when
+[`onApproval: OnApproval.Resume`](execution.mdx#compose-policies) when
 later policies must still run.
 
-For a reusable typed resolver, implement `Draft.IApprovalResolver` and pass
+For a reusable typed resolver, implement `IApprovalResolver` and pass
 the instance to `WithApprovalResolver`. JSON-level resolvers implement
-`AgentHooks.IRawApprovalResolver.ResolveAsync(JsonObject, CancellationToken)`.
+`IRawApprovalResolver.ResolveAsync(JsonObject, CancellationToken)`.
 
 ## Redact what the approver sees
 
@@ -116,10 +116,10 @@ closed.
 ## Choose context identity
 
 The default `IdentityProvider.JcsSha256` hashes RFC 8785 canonical JSON over
-the specification's required context fields. Records carry both
+the required fields for that interception point. Records carry both
 `InputIdentity` and `EnforcedIdentity`, allowing transforms to be attributed.
-Optional envelope fields such as actor, tenant, trace, and extensions are not
-hashed. Values removed by the approval redactor are also absent from the
+Optional `Trace` and `Extensions` are not hashed. Values removed by the
+approval redactor are also absent from the
 approval identity, though they may affect record identities. Correlate each
 decision with its host operation; use a custom provider or separate binding for
 other decision-critical fields. During approval, even a custom provider can
@@ -136,12 +136,12 @@ No configuration is necessary for this default. To compute the same identity
 outside an emitter:
 
 ```csharp
-string identity = Jcs.ContextIdentity(ContractSerializer.Serialize(request));
+string identity = JsonCanonicalizer.ContextIdentity(HookSerializer.Serialize(request));
 ```
 
 Here `request` is a generated request, such as the quickstart's pre-tool call.
-`Jcs.Parse` strictly parses untrusted JSON text, and
-`Jcs.Canonicalize(JsonNode?)` produces standalone canonical JSON.
+`JsonCanonicalizer.Parse` strictly parses untrusted JSON text, and
+`JsonCanonicalizer.Canonicalize(JsonNode?)` produces standalone canonical JSON.
 
 </TabItem>
 <TabItem label="Custom">
@@ -159,9 +159,9 @@ static HookEmitterBuilder WithHostIdentity(
 Custom names match `^[a-z][a-z0-9_-]*$` and must not start with `jcs`.
 Before dispatch or after a permitting verdict, `HookException` produces a
 deny with its `Reason` and `Detail`; other exceptions map to
-`HostErrors.ContextInvalid`. If post-dispatch identity computation fails after
+`HostErrorReason.ContextInvalid`. If post-dispatch identity computation fails after
 a deny, the original deny remains and `EnforcedIdentity` is null. During
-approval consultation, other exceptions map to `HostErrors.ApprovalResolverFailed`.
+approval consultation, other exceptions map to `HostErrorReason.ApprovalResolverFailed`.
 
 </TabItem>
 <TabItem label="Identity-unbound">

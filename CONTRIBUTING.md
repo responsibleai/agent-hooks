@@ -59,7 +59,8 @@
 ## Node.js tooling
 
 Use Node.js 22 or later and pnpm at the version pinned in the root
-`package.json` (`npm install --global pnpm@12.21.0` if needed). From
+`package.json`; mise installs that version from its `packageManager`
+field (see [Local toolchain setup](#local-toolchain-setup)). From
 the repository root, run `pnpm install` once for the workspace. Commit
 dependency updates in the root `pnpm-lock.yaml`. CI uses `.github/actions/setup`
 to configure Node.js 26.13.1, the pinned pnpm version, and caching, then
@@ -77,6 +78,29 @@ The specification pages and schema URLs come straight from `spec/` and
 `pnpm --filter @agent-hooks/docs test` after changing it. To preview the
 same build GitHub Pages deploys, run `pnpm --filter @agent-hooks/docs build`
 and then `pnpm --filter @agent-hooks/docs preview`. The artifact is `docs-site/dist/`.
+
+The draft [schema reference](spec/draft/REFERENCE.md) is generated from the
+same TypeSpec source as the JSON Schemas. After editing declarations or their
+documentation, run `pnpm run generate:reference` and commit the Markdown file.
+`pnpm run check:reference` rejects stale output; `pnpm run test:reference`
+exercises the emitter. The Pages workflow runs both before building the site.
+The loader publishes this file directly, without a separate staging copy.
+Assign each schema declaration to an ordered section in the docs-only entrypoint
+`spec/scripts/reference.tsp` with
+`@@category(AgentHooks.MyType, Categories.<member>)`, including generic templates
+(use `MyType`, not `MyType<T>`). Reference compilation validates every named
+project model, enum, union, and scalar, even unreferenced declarations, and reports
+missing categories at their declarations. Anonymous shapes, concrete template
+instances, and imported library types are excluded. Keep documentation metadata
+out of the schema sources; schema compilation does not import the docs library.
+JSON Schemas remain normative; the reference does not change validation.
+The emitter pins Alloy's published dev builds for inline code, safe code fences,
+and heading references.
+Source excerpts opt in to API-relevant decorators: length, value and item bounds,
+patterns, formats, encodings, unique items, one-of unions and schema extensions.
+Other decorators, including `@jsonSchema` and documentation metadata, are omitted
+from excerpts, including on nested members; descriptions and examples appear
+separately.
 
 ## Schema source
 
@@ -103,13 +127,18 @@ differs from the generated text.
   `@typespec/json-schema` emits Draft 2020-12 directly. It is a dependency
   of `spec/draft/package.json` and, for the released bundles, of the
   repository root. Use Node.js 22 or later for this tooling.
-- Use `integer` for integer fields and `float64` for fractional values,
-  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@format`,
-  `@minLength`, `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems`
-  for other constraints. Optional properties use `?`; nullable values
-  explicitly include `| null`. Close individual models with
-  `...Record<never>`, not global object sealing. Use `Record<unknown>` for
-  explicitly open objects.
+- Use `safeint` for integer fields (matching the I-JSON `±(2^53 − 1)` domain),
+  `float64` for fractional values, and native TypeSpec scalars such as
+  `utcDateTime` instead of `@format` on `string` where one exists. Use
+  `@minValue`/`@maxValue` for numeric bounds, and `@pattern`, `@minLength`,
+  `@maxLength`, `@minItems`, `@maxItems` and `@uniqueItems` for other
+  constraints; reserve `@format` for formats without a native scalar.
+  Optional properties use `?`; nullable values
+  explicitly include `| null`. Draft objects are open (§4.5): never seal a
+  model with `...Record<never>`, and declare extensible value sets as named
+  unions of known literals plus `string` (`union Mode { Enforce: "enforce",
+  ..., string, }`). Discriminators reference a named variant and stay closed.
+  Use `Record<unknown>` for arbitrary-member maps.
 - A rule one member decides is a discriminated union: verdicts by
   `decision`, agent contexts by `interception_point`, approval
   resolutions by `outcome`, the declared surface by `buffered_output`.
@@ -127,16 +156,14 @@ differs from the generated text.
   Public roots, titles and the schema base URI live in TypeSpec source.
   Output is unmodified native `generated/<Type>.json`, including
   `ApprovalRequest.json` and `ApprovalResolution.json`, not approval fragments.
-  Per-hook `*Request.json` models explicitly close required object payloads;
-  the `AgentContext` union, request metadata, array elements and response
-  replacements retain their open shapes. Identity hashing still uses its
-  separate required-field projection, not schema-driven object sealing.
+  Every object and value set is open (§4.5). Identity hashing uses its
+  separate required-field projection, so unknown members never enter it.
   There is no legacy TypeScript generator; 0.1 schemas remain committed and immutable.
 
 ```bash
 pnpm install
-pnpm build                    # build every workspace package in dependency order (needs Rust for sdk/typescript)
-pnpm generate                 # only emitters/* and spec/draft: regenerate every draft output
+pnpm build                    # build everything, including every SDK, in dependency order
+pnpm generate                 # emitters/*, spec/draft, and conformance/draft (see conformance/draft/schema/README.md)
 pnpm check-for-changed-files  # fail if the working tree has changes, as CI does after generating
 pnpm run check:schema:equivalence --old origin/main   # differential validation against another revision
 ```
@@ -178,11 +205,19 @@ With [mise](https://mise.jdx.dev/) installed, run from the repository root:
 ```bash
 mise trust
 mise install
+pnpm install
+pnpm build
 ```
 
 Activate mise in your shell, or prefix commands with `mise exec --`.
+`pnpm build` builds every package and SDK: each SDK folder has a private
+`package.json` whose `build` script runs its native toolchain, and pnpm
+orders them by their workspace dependencies (the draft generation before
+.NET, the Rust FFI library before Go). The Go build links the FFI
+library through `CGO_LDFLAGS` from `mise.toml`.
 The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
-releases within the versions used by CI, plus `uv`. Rust matches
+releases within the versions used by CI, plus `uv`; pnpm comes from the
+root `package.json`. Rust matches
 `sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
 pins together. These tools do not replace the per-SDK dependency
 installation steps below or a native C/C++ toolchain for FFI and cgo.

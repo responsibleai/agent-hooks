@@ -40,15 +40,14 @@ export function OperationHandler(props: { type: Operation; name: string }): Chil
     <cs.DocParam name="cancellationToken">A token that signals the operation should be canceled.</cs.DocParam>,
   );
   const returnsDoc = getReturnsDoc($.program, props.type);
-  const returnTypeName = "name" in props.type.returnType && typeof props.type.returnType.name === "string" && props.type.returnType.name
-    ? cs.createCSharpNamePolicy().getName(props.type.returnType.name, "class")
-    : undefined;
+  const hasNamedReturnType = "name" in props.type.returnType
+    && typeof props.type.returnType.name === "string" && props.type.returnType.name;
   docElements.push(
     <cs.DocReturns>
       {returnsDoc
         ? <cs.DocFromMarkdown markdown={escapeXmlDoc(returnsDoc)} />
-        : returnTypeName
-          ? code`A task that resolves to the <see cref="${returnTypeName}" />.`
+        : hasNamedReturnType
+          ? code`A task that resolves to the <see cref="${<TypeExpression type={props.type.returnType} />}" />.`
           : "A task that resolves to the operation response."}
     </cs.DocReturns>,
   );

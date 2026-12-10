@@ -11,7 +11,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 
 const ID_BASE = "https://responsibleai.github.io/agent-hooks/schema/";
 
@@ -35,7 +35,8 @@ export interface SpecPage {
 
 /**
  * One page per released version, the newest again at the stable `spec` URL,
- * and the draft. The H1 becomes the page title so Starlight renders it once.
+ * and the draft with its generated reference. The H1 becomes the page
+ * title so Starlight renders it once.
  */
 export function specPages(root: string): SpecPage[] {
   const read = (bundle: string) =>
@@ -48,23 +49,33 @@ export function specPages(root: string): SpecPage[] {
     if (!match) throw new Error(`${id}: the specification text must start with an H1`);
     return { id, title: match[1], body: match[2] };
   };
+  const releasePage = (id: string, version: string): SpecPage => {
+    const grammar = posix.relative(id, `schema/v${version}/path-grammar.abnf`);
+    return page(id, read(version).replaceAll("](schema/path-grammar.abnf)", `](${grammar})`));
+  };
   const versions = releasedVersions(root);
   if (versions.length === 0) throw new Error("spec/ has no released MAJOR.MINOR folder");
   // The draft links to source files beside it; point them at the published pages.
   const draft = read("draft")
     .replace(/\]\(\.\.\/(\d+\.\d+)\/AGENT-HOOKS-\1\.md\)/g, "](../$1/)")
+    .replaceAll("](REFERENCE.md)", "](reference/)")
     .replaceAll("](schema/path-grammar.abnf)", "](../../schema/draft/path-grammar.abnf)");
   return [
-    page("spec", read(versions[0])),
-    ...versions.map((version) => page(`spec/${version}`, read(version))),
+    releasePage("spec", versions[0]),
+    ...versions.map((version) => releasePage(`spec/${version}`, version)),
     page("spec/draft", draft),
+    page(
+      "spec/draft/reference",
+      readFileSync(join(root, "spec/draft/REFERENCE.md"), "utf8"),
+    ),
   ];
 }
 
 /**
  * Maps each published path under /schema/ to its source file: every JSON
  * document with an $id in a bundle (outside src/, examples/ and installed
- * node_modules/), each conformance/<bundle>/vectors.schema.json, and the
+ * node_modules/), each released conformance/<bundle>/vectors.schema.json, the
+ * draft's conformance/schema/generated/vectors.schema.json, and the
  * bundle's path grammar.
  */
 export function schemaFiles(root: string): Map<string, string> {
@@ -112,7 +123,11 @@ export function schemaFiles(root: string): Map<string, string> {
     const [prefix] = prefixes;
     const grammar = join(folder, "schema", "path-grammar.abnf");
     if (existsSync(grammar)) publish(`${prefix}/path-grammar.abnf`, grammar);
-    publishById(join(root, "conformance", bundle, "vectors.schema.json"));
+    publishById(
+      bundle === "draft"
+        ? join(root, "conformance", "schema", "generated", "vectors.schema.json")
+        : join(root, "conformance", bundle, "vectors.schema.json"),
+    );
   }
   return published;
 }

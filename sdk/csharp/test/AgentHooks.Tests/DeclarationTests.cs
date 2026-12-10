@@ -2,9 +2,8 @@
 
 using System.Text.Json.Nodes;
 using Xunit;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks.Tests;
+namespace ResponsibleAI.AgentHooks;
 
 public sealed class DeclarationTests
 {
@@ -23,22 +22,21 @@ public sealed class DeclarationTests
     {
         var configs = new List<JsonNode?>();
         var fromJson = HookEmitter.FromDeclaration(Document, Registry(configs));
-        var fromType = HookEmitter.FromDeclaration(ContractSerializer.Deserialize<Draft.HostDeclaration>(JsonNode.Parse(Document)), Registry());
+        var fromType = HookEmitter.FromDeclaration(HookSerializer.Deserialize<HostDeclaration>(JsonNode.Parse(Document)), Registry());
 
         Assert.Equal("public", (string?)configs.Single()!["permitted_collection"]);
         foreach (var emitter in new[] { fromJson, fromType })
         {
             var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
             Assert.True(result.Proceeds);
-            Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
+            Assert.Equal(ResolvedBy.Approval, result.Record.ResolvedBy);
             Assert.Null(result.Record.IdentityProvider);
-            Assert.Equal(Draft.OnApproval.Resume, result.Record.Composition.OnApproval);
+            Assert.Equal(OnApproval.Resume, result.Record.Composition.OnApproval);
         }
     }
 
     [Theory]
     [InlineData("spec", "\"agent-hooks/0.1\"", "declaration_error:spec_unsupported", "/spec")]
-    [InlineData("surprise", "true", "declaration_error:unknown_field", "/surprise")]
     [InlineData("bindings", "{}", "declaration_error:invalid_field", "/bindings")]
     public void MalformedDeclarationsAreRefusedWithPointers(string member, string value, string code, string pointer)
     {
@@ -49,6 +47,148 @@ public sealed class DeclarationTests
 
         Assert.Equal(code, error.Code);
         Assert.Contains(error.Findings, f => f.Pointer == pointer);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    public void ExposureBoundIsRefusedUnlessOutputIsUnbuffered(bool? buffered, bool refused)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var surface = document["surface"]!.AsObject();
+        surface.Remove("buffered_output");
+        if (buffered is { } value) surface["buffered_output"] = value;
+        surface["exposure_bound"] = "one chunk";
+        surface["future_member"] = true;
+
+        var error = Record.Exception(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        // An unbuffered surface passes step 4; this host has no streaming capability, so step 6 refuses it instead.
+        var expected = refused ? "declaration_error:invalid_field" : "declaration_error:surface_unsupported";
+        Assert.Equal(expected, Assert.IsType<DeclarationException>(error).Code);
+    }
+
+    [Theory]
+    [InlineData("/configuration/composition/profile")]
+    [InlineData("/configuration/composition/on_approval")]
+    [InlineData("/configuration/posture/tool_seam_host_error")]
+    [InlineData("/surface/capabilities/3")]
+    [InlineData("/bindings/0/at/0")]
+    public void RefusalsOfUnknownValuesStayBoundedAndDoNotEchoThem(string pointer)
+    {
+        var value = new string('x', 4096);
+        var document = JsonNode.Parse(Document)!.AsObject();
+        switch (pointer)
+        {
+            case "/surface/capabilities/3": document["surface"]!["capabilities"]!.AsArray().Add(value); break;
+            case "/bindings/0/at/0": document["bindings"]![0]!["at"] = new JsonArray(value); break;
+            case "/configuration/posture/tool_seam_host_error": document["configuration"]!["posture"] = new JsonObject { ["tool_seam_host_error"] = value }; break;
+            default: document["configuration"]!["composition"]![pointer.Split('/')[^1]] = value; break;
+        }
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        var finding = Assert.Single(error.Findings, f => f.Pointer == pointer);
+        Assert.True(finding.Detail.Length <= 512);
+        Assert.DoesNotContain("xxxx", finding.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnknownSupportListValuesAreRefusedAsSurfaceUnsupported()
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var support = document["surface"]!["profiles"]!["sequential/first_deny"]!.AsObject();
+        support["on_approval"] = new JsonArray("resume", "a_future_value");
+
+        // §7.7.6 step 6: the surface names a value the host's code cannot honour and §4.5 gives it no fallback.
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(document.ToJsonString(), Registry()));
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        var finding = Assert.Single(error.Findings);
+        Assert.Equal("/surface/profiles/sequential~1first_deny/on_approval/1", finding.Pointer);
+        Assert.DoesNotContain("a_future_value", finding.Detail);
+    }
+
+    [Fact]
+    public void AnUnknownProfileDoesNotSkipProfileIndependentConsistencyChecks()
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        document["configuration"]!["composition"]!["profile"] = "a_future/profile";
+        var bindings = document["bindings"]!.AsArray();
+        bindings.Add(bindings[0]!.DeepClone());
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:inconsistent", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer == "/bindings/1/id");
+    }
+
+    [Fact]
+    public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
+    {
+        var baseline = JsonNode.Parse(Document)!.AsObject();
+        baseline["host"] = new JsonObject { ["name"] = "example-host" };
+        var document = baseline.DeepClone().AsObject();
+        document["surprise"] = true;
+        document["configuration"]!.AsObject()["surprise"] = new JsonObject { ["nested"] = 1 };
+        document["bindings"]![0]!.AsObject()["surprise"] = "x";
+        document["host"]!.AsObject()["future"] = "x";
+        var profiles = document["surface"]!["profiles"]!.AsObject();
+        profiles["sequential/first_deny"]!.AsObject()["future_knob"] = new JsonArray("x");
+        profiles["a_future/profile"] = new JsonObject { ["future_knob"] = new JsonArray("x") };
+
+        var plain = HookEmitter.FromDeclaration(baseline.ToJsonString(), Registry());
+        var extended = HookEmitter.FromDeclaration(document.ToJsonString(), Registry());
+
+        Assert.Equal(JsonCanonicalizer.Canonicalize(plain.ResolvedDeclaration!), JsonCanonicalizer.Canonicalize(extended.ResolvedDeclaration!));
+
+        // Binding config is opaque to the loader (§7.7.5), so its members are retained, not projected.
+        document["bindings"]![0]!["config"]!.AsObject()["future"] = "kept";
+        var configured = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+        Assert.Equal("kept", (string?)configured["bindings"]![0]!["config"]!["future"]);
+    }
+
+    [Theory]
+    [InlineData("/configuration/failure/on_error", "/configuration/failure/on_error", "deny")]
+    [InlineData("/bindings/0/on_error", "/bindings/0/on_error", "deny")]
+    [InlineData("/configuration/mode", "/configuration/mode", "enforce")]
+    public void UnknownControlValuesTakeTheFailSafeValue(string member, string resolvedAt, string expected)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1])
+        {
+            var next = int.TryParse(segment, out var index) ? parent[index] : parent[segment];
+            if (next is null) { next = new JsonObject(); parent[segment] = next; }
+            parent = next;
+        }
+        parent[segments[^1]] = "a_future_value";
+
+        var resolved = HookEmitter.FromDeclaration(document.ToJsonString(), Registry()).ResolvedDeclaration!;
+
+        JsonNode? node = resolved;
+        foreach (var segment in resolvedAt.Trim('/').Split('/'))
+            node = int.TryParse(segment, out var index) ? node![index] : node![segment];
+        Assert.Equal(expected, (string?)node);
+    }
+
+    [Theory]
+    [InlineData("/surface/capabilities", "a_future_capability")]
+    [InlineData("/configuration/composition/profile", "a_future/profile")]
+    public void UnknownValuesTheHostCannotHonourAreRefusedAtStepSeven(string member, string value)
+    {
+        var document = JsonNode.Parse(Document)!.AsObject();
+        var segments = member.Trim('/').Split('/');
+        JsonNode parent = document;
+        foreach (var segment in segments[..^1]) parent = parent[segment] ??= new JsonObject();
+        if (segments[^1] == "capabilities") ((JsonArray)parent["capabilities"]!).Add(value);
+        else parent[segments[^1]] = value;
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(document.ToJsonString(), Registry()));
+
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        Assert.Contains(error.Findings, f => f.Pointer.StartsWith(member, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -194,9 +334,9 @@ public sealed class DeclarationTests
           ]
         }
         """;
-        var surface = new HostSurface(new HashSet<Draft.Capability>
+        var surface = new HostSurface(new HashSet<SurfaceCapability>
         {
-            Draft.Capability.HostDeclaration, Draft.Capability.Streaming,
+            SurfaceCapability.HostDeclaration, SurfaceCapability.Streaming,
         });
         var registry = new HostRegistry(surface).AddKind("example.document_policy", binding =>
         {
@@ -222,21 +362,21 @@ public sealed class DeclarationTests
         Assert.Null(resolved["bindings"]![0]!["config"]);
         Assert.IsType<JsonObject>(resolved["bindings"]![1]!["config"]);
 
-        var typed = emitter.Declaration!;
+        var typed = emitter.GetDeclaration()!;
         Assert.Equal("ops-host", typed.Id);
         Assert.Equal("example-host", typed.Host!.Name);
         Assert.Equal(250, typed.Configuration!.Records!.MaxBuffered.Value);
-        var unbuffered = Assert.IsType<Draft.UnbufferedSurface>(typed.Surface);
+        var unbuffered = Assert.IsType<UnbufferedSurface>(typed.Surface);
         Assert.Equal("At most one sentence.", unbuffered.ExposureBound);
 
-        typed.Configuration.Mode = Draft.Mode.EvaluateOnly;
-        Assert.Equal(Draft.Mode.Enforce, emitter.Declaration!.Configuration!.Mode);
+        typed.Configuration.Mode = EnforcementMode.EvaluateOnly;
+        Assert.Equal(EnforcementMode.Enforce, emitter.GetDeclaration()!.Configuration!.Mode);
     }
 
     [Fact]
     public void TypedDeclarationSerializationErrorsAreWrappedAsMalformed()
     {
-        var declaration = new Draft.HostDeclaration
+        var declaration = new HostDeclaration
         {
             Id = "bad-\uD800-id",
             Bindings = [],
@@ -305,12 +445,12 @@ public sealed class DeclarationTests
         Assert.Equal(0, factoryCalls);
         Assert.Equal(1, validatorCalls);
         Assert.Equal(HookEmitter.SpecVersion, resolved.Spec);
-        Assert.Equal(Draft.Mode.Enforce, resolved.Configuration!.Mode);
-        Assert.Equal(Draft.CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
-        Assert.Equal(Draft.OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
+        Assert.Equal(EnforcementMode.Enforce, resolved.Configuration!.Mode);
+        Assert.Equal(CompositionProfile.SequentialFirstDeny, resolved.Configuration.Composition!.Profile);
+        Assert.Equal(OnApproval.Resume, resolved.Configuration.Composition.OnApproval);
         Assert.Equal(5000, resolved.Configuration.Timeouts!.InterceptorMs.Value);
         Assert.Single(resolved.Bindings);
-        Assert.Equal(Draft.OnError.Deny, resolved.Bindings[0].OnError);
+        Assert.Equal(OnError.Deny, resolved.Bindings[0].OnError);
 
         var bad = JsonNode.Parse(Document)!.AsObject();
         bad["bindings"]![0]!["config"] = new JsonObject();
@@ -340,12 +480,12 @@ public sealed class DeclarationTests
         var syncFactoryCalls = 0;
         var registry = new HostRegistry()
             .AddHookKind("example.typed_sync", _ => { syncFactoryCalls++; return new EscalatingToolHook(); })
-            .AddHookKindAsync("example.typed_async", async (_, ct) =>
+            .AddHookKind("example.typed_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowPostToolHook();
             })
-            .AddKindAsync("example.raw_async", async (_, ct) =>
+            .AddKind("example.raw_async", async (_, ct) =>
             {
                 await Task.Yield();
                 return new AllowRaw();
@@ -358,12 +498,13 @@ public sealed class DeclarationTests
 
         var emitter = await HookEmitter.FromDeclarationAsync(json, registry);
         Assert.Equal(1, syncFactoryCalls);
-        Assert.NotNull(emitter.Declaration);
-        Assert.NotNull(await HookEmitter.FromDeclarationAsync(emitter.Declaration!, registry));
+        var declaration = emitter.GetDeclaration();
+        Assert.NotNull(declaration);
+        Assert.NotNull(await HookEmitter.FromDeclarationAsync(declaration, registry));
 
         var result = await emitter.EmitAsync(HookEmitterTests.PreToolCall());
         Assert.True(result.Proceeds);
-        Assert.Equal(Draft.ResolvedBy.Approval, result.Record.ResolvedBy);
+        Assert.Equal(ResolvedBy.Approval, result.Record.ResolvedBy);
         Assert.Equal("operator_approved", result.Verdict.Reason);
     }
 
@@ -416,21 +557,21 @@ public sealed class DeclarationTests
             });
     }
 
-    private sealed class EscalatingToolHook : Draft.IPreToolCallHook
+    private sealed class EscalatingToolHook : IPreToolCallHook
     {
-        public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(Draft.PreToolCallRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(Draft.PreToolHookResponse.Escalate("needs_review"));
+        public Task<PreToolHookResponse> OnPreToolCallAsync(PreToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(PreToolHookResponse.Escalate("needs_review"));
     }
 
-    private sealed class AllowPostToolHook : Draft.IPostToolCallHook
+    private sealed class AllowPostToolHook : IPostToolCallHook
     {
-        public Task<Draft.PostToolHookResponse> OnPostToolCallAsync(Draft.PostToolCallRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(Draft.PostToolHookResponse.Allow());
+        public Task<PostToolHookResponse> OnPostToolCallAsync(PostToolCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(PostToolHookResponse.Allow());
     }
 
-    private sealed class TypedApprove : Draft.IApprovalResolver
+    private sealed class TypedApprove : IApprovalResolver
     {
-        public Task<Draft.ApprovalResolution> OnResolveAsync(Draft.ApprovalRequest request, CancellationToken cancellationToken) =>
+        public Task<IApprovalResolution> ResolveAsync(ApprovalRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(request.Approve("operator_approved"));
     }
 

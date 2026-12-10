@@ -1,0 +1,10 @@
+{
+  "name": "@agent-hooks/sdk-go",
+  "private": true,
+  "scripts": {
+    "build": "go build ./..."
+  },
+  "devDependencies": {
+    "@agent-hooks/sdk-rust": "workspace:*"
+  }
+}

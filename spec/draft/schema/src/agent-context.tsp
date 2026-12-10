@@ -9,10 +9,11 @@ model AgentInit {
 }
 
 /** Who produced an input (§4.2). */
-enum InputRole {
+union InputRole {
   User: "user",
   System: "system",
   External: "external",
+  string,
 }
 
 /** Conditional payload of input (§4.2). */
@@ -51,10 +52,10 @@ model Response {
 /** Token usage of a model call (§4.3). */
 model Usage {
   @minValue(0)
-  prompt_tokens?: integer;
+  prompt_tokens?: safeint;
 
   @minValue(0)
-  completion_tokens?: integer;
+  completion_tokens?: safeint;
 }
 
 /** Conditional payload of pre_tool_call and post_tool_call (§4.2). */
@@ -93,10 +94,11 @@ model Output {
 }
 
 /** Why the agent stopped (§4.2). */
-enum SummaryReason {
+union SummaryReason {
   Completed: "completed",
   Error: "error",
   Cancelled: "cancelled",
+  string,
 }
 
 /** Conditional payload of agent_shutdown (§4.2). */
@@ -104,23 +106,23 @@ model Summary {
   reason: SummaryReason;
 
   @minValue(0)
-  tool_calls?: integer;
+  tool_calls?: safeint;
 
   @minValue(0)
-  errors?: integer;
+  errors?: safeint;
 
   @minValue(0)
   duration_seconds?: float64;
 }
 
-/** Who acts (§4.5). */
-enum ActorKind {
-  Human: "human",
-  Service: "service",
-  Agent: "agent",
-}
+/** Context timestamp whose original wire spelling contributes to payload identity. */
+scalar payloadTimestamp extends utcDateTime;
 
-/** Metadata available at every interception point. */
+/**
+ * Metadata available at every interception point. Carries no identity:
+ * authenticated agent, tenant and caller identity come from verified tokens
+ * outside hook context (§4.1).
+ */
 model ContextMetadata {
   /**
    * This version's wire string (§4.1). A released version's contexts
@@ -128,49 +130,12 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
-  @format("date-time")
-  timestamp: string;
+  timestamp: payloadTimestamp;
 
-  @minValue(0)
-  sequence: integer;
-
-  agent: {
-    @minLength(1)
-    id: string;
-
-    @pattern("^[a-z0-9_-]+$")
-    framework: string;
-
-    name?: string;
-    version?: string;
-  };
-  session: {
-    @minLength(1)
-    id: string;
-
-    @format("date-time")
-    started_at?: string;
-
-    @minValue(0)
-    turn?: integer;
-  };
+  /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: {
     trace_id?: string;
     span_id?: string;
-  };
-  tenant?: {
-    id?: string;
-    name?: string;
-  };
-  actor?: {
-    id?: string;
-    kind?: ActorKind;
-  };
-  budgets?: {
-    tool_call_count?: float64;
-    token_count?: float64;
-    elapsed_seconds?: float64;
-    cost_usd?: float64;
   };
 }
 
@@ -266,98 +231,58 @@ union AgentContext {
   AgentShutdownContext,
 }
 
-/** Candidate request at agent_startup, with a closed required payload. */
+/** Candidate request at agent_startup; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks agent_startup request")
 model AgentStartupRequest {
-  ...OmitProperties<AgentStartupContext, "agent_init">;
-  agent_init: {
-    ...AgentInit;
-    ...Record<never>;
-  };
+  ...AgentStartupContext;
 }
 
-/** Candidate request at input, with a closed required payload. */
+/** Candidate request at input; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks input request")
 model InputRequest {
-  ...OmitProperties<InputContext, "input">;
-  input: {
-    ...Input;
-    ...Record<never>;
-  };
+  ...InputContext;
 }
 
-/** Candidate request at pre_model_call, with a closed required model payload. */
+/** Candidate request at pre_model_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks pre_model_call request")
 model PreModelCallRequest {
-  ...OmitProperties<PreModelCallContext, "model">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
+  ...PreModelCallContext;
 }
 
-/** Candidate request at post_model_call, with closed required object payloads. */
+/** Candidate request at post_model_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks post_model_call request")
 model PostModelCallRequest {
-  ...OmitProperties<PostModelCallContext, "model" | "response">;
-  `model`: {
-    ...Model;
-    ...Record<never>;
-  };
-  response: {
-    ...Response;
-    ...Record<never>;
-  };
+  ...PostModelCallContext;
 }
 
-/** Candidate request at pre_tool_call, with a closed required payload. */
+/** Candidate request at pre_tool_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks pre_tool_call request")
 model PreToolCallRequest {
-  ...OmitProperties<PreToolCallContext, "tool_call">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
+  ...PreToolCallContext;
 }
 
-/** Candidate request at post_tool_call, with closed required object payloads. */
+/** Candidate request at post_tool_call; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks post_tool_call request")
 model PostToolCallRequest {
-  ...OmitProperties<PostToolCallContext, "tool_call" | "tool_result">;
-  tool_call: {
-    ...ToolCall;
-    ...Record<never>;
-  };
-  tool_result: {
-    ...ToolResult;
-    ...Record<never>;
-  };
+  ...PostToolCallContext;
 }
 
-/** Candidate request at output, with a closed required payload. */
+/** Candidate request at output; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks output request")
 model OutputRequest {
-  ...OmitProperties<OutputContext, "output">;
-  output: {
-    ...Output;
-    ...Record<never>;
-  };
+  ...OutputContext;
 }
 
-/** Candidate request at agent_shutdown, with a closed required payload. */
+/** Candidate request at agent_shutdown; unknown members are ignored (§4.5). */
 @jsonSchema
 @summary("Agent Hooks agent_shutdown request")
 model AgentShutdownRequest {
-  ...OmitProperties<AgentShutdownContext, "summary">;
-  summary: {
-    ...Summary;
-    ...Record<never>;
-  };
+  ...AgentShutdownContext;
 }

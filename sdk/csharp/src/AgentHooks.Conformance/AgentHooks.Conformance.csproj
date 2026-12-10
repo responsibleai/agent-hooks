@@ -2,10 +2,9 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <Description>Conformance Test Kit runner and reference harness for the Agent Hooks draft specification.</Description>
-    <RootNamespace>AgentHooks.Conformance</RootNamespace>
+    <RootNamespace>ResponsibleAI.AgentHooks</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AgentHooks/AgentHooks.csproj" />
-    <ProjectReference Include="../AgentHooks.Contracts/AgentHooks.Contracts.csproj" />
   </ItemGroup>
 </Project>

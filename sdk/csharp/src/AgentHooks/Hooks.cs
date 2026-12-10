@@ -1,9 +1,9 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
-using Draft = AgentHooks.Contracts.Draft;
 
-namespace AgentHooks;
+namespace ResponsibleAI.AgentHooks;
 
 /// <summary>One interceptor invocation carrying an isolated copy of the request and its deadline.</summary>
 /// <param name="Point">The interception point being evaluated.</param>
@@ -15,7 +15,7 @@ namespace AgentHooks;
 /// The execution deadline enforced by the emitter, or <see cref="System.Threading.Timeout.InfiniteTimeSpan" /> when
 /// unbounded.
 /// </param>
-public sealed record HookCall(Draft.InterceptionPoint Point, JsonObject Request, TimeSpan Timeout)
+public sealed record HookCall(InterceptionPoint Point, JsonObject Request, TimeSpan Timeout)
 {
     private static readonly string[] AgentStartupTargetPath = ["agent_init"];
     private static readonly string[] AgentShutdownTargetPath = ["summary"];
@@ -36,15 +36,15 @@ public sealed record HookCall(Draft.InterceptionPoint Point, JsonObject Request,
     public bool TryGetTarget(out JsonNode? target)
     {
         target = null;
-        if (Request is null || !Draft.InterceptionPoints.TryGet(Point, out var metadata))
+        if (Request is null || !InterceptionPointMetadata.TryGet(Point, out var metadata))
             return false;
 
         IReadOnlyList<string> path;
         if (metadata.TransformTarget is { } transformTarget)
             path = transformTarget.Path;
-        else if (Point == Draft.InterceptionPoint.AgentStartup)
+        else if (Point == InterceptionPoint.AgentStartup)
             path = AgentStartupTargetPath;
-        else if (Point == Draft.InterceptionPoint.AgentShutdown)
+        else if (Point == InterceptionPoint.AgentShutdown)
             path = AgentShutdownTargetPath;
         else
             return false;
@@ -75,17 +75,17 @@ public abstract record HookOutcome
     /// <param name="Body">The wire hook response JSON object to validate against the point's response schema.</param>
     public sealed record Responded(JsonObject Body) : HookOutcome;
 
-    /// <summary>Raw wire hook response JSON text to be parsed strictly via <see cref="Jcs.Parse(string, int)" /> and validated.</summary>
+    /// <summary>Raw wire hook response JSON text to be parsed strictly via <see cref="JsonCanonicalizer.Parse(string, int)" /> and validated.</summary>
     /// <param name="Json">The unparsed wire hook response JSON text.</param>
     public sealed record RawJson(string Json) : HookOutcome;
 
-    /// <summary>The interceptor reports that it ran out of time (<see cref="HostErrors.InterceptorTimeout" />).</summary>
+    /// <summary>The interceptor reports that it ran out of time (<see cref="HostErrorReason.InterceptorTimeout" />).</summary>
     public sealed record TimedOut : HookOutcome;
 
-    /// <summary>The interceptor was cancelled (<see cref="HostErrors.InterceptorFailed" />); never continuable under <c>on_error: continue</c>.</summary>
+    /// <summary>The interceptor was cancelled (<see cref="HostErrorReason.InterceptorFailed" />); never continuable under <c>on_error: continue</c>.</summary>
     public sealed record Cancelled : HookOutcome;
 
-    /// <summary>The interceptor failed (<see cref="HostErrors.InterceptorFailed" />).</summary>
+    /// <summary>The interceptor failed (<see cref="HostErrorReason.InterceptorFailed" />).</summary>
     /// <param name="Detail">Optional payload-free failure detail safe to record in interception records.</param>
     public sealed record Failed(string? Detail) : HookOutcome;
 
@@ -97,7 +97,7 @@ public abstract record HookOutcome
 
     /// <summary>
     /// Wraps raw wire hook response JSON text so the emitter parses it strictly with
-    /// <see cref="Jcs.Parse(string, int)" /> and validates it against the point's response schema.
+    /// <see cref="JsonCanonicalizer.Parse(string, int)" /> and validates it against the point's response schema.
     /// </summary>
     /// <param name="rawJson">The raw wire hook response JSON text.</param>
     /// <returns>A <see cref="RawJson" /> outcome carrying <paramref name="rawJson" />.</returns>
@@ -118,7 +118,7 @@ public abstract record HookOutcome
 /// <remarks>
 /// Implementations must be safe for concurrent invocations when bound to a shared <see cref="HookEmitter" /> or
 /// used under parallel composition profiles. Any unhandled exception is caught by the emitter and mapped to
-/// <see cref="HostErrors.InterceptorFailed" />.
+/// <see cref="HostErrorReason.InterceptorFailed" />.
 /// </remarks>
 public interface IHookInterceptor
 {
@@ -131,11 +131,11 @@ public interface IHookInterceptor
 
 /// <summary>The raw wire-JSON approval resolver seam (§9): wire approval request in, wire approval resolution out.</summary>
 /// <remarks>
-/// Prefer implementing the generated typed <see cref="Draft.IApprovalResolver" /> interface for application code.
-/// Consulted only for liftable denies in <see cref="Draft.Mode.Enforce" /> mode, and never at
-/// <see cref="Draft.InterceptionPoint.AgentShutdown" /> or in <see cref="Draft.Mode.EvaluateOnly" /> mode. The
+/// Prefer implementing the generated typed <see cref="IApprovalResolver" /> interface for application code.
+/// Consulted only for liftable denies in <see cref="EnforcementMode.Enforce" /> mode, and never at
+/// <see cref="InterceptionPoint.AgentShutdown" /> or in <see cref="EnforcementMode.EvaluateOnly" /> mode. The
 /// returned resolution must echo the request's <c>context_identity</c> and satisfy the
-/// <see cref="Draft.ApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
+/// <see cref="IApprovalResolution" /> schema; timeouts, exceptions, or invalid resolutions fail closed.
 /// </remarks>
 public interface IRawApprovalResolver
 {
@@ -154,9 +154,9 @@ public sealed record BindingOptions
 
     /// <summary>
     /// Gets or sets the binding's failure posture, overriding the emitter's default <c>on_error</c>.
-    /// <see cref="Draft.OnError.Continue" /> only takes effect when a control-failure notifier is registered.
+    /// <see cref="OnError.Continue" /> only takes effect when a control-failure notifier is registered.
     /// </summary>
-    public Draft.OnError? OnError { get; init; }
+    public OnError? OnError { get; init; }
 
     /// <summary>
     /// Gets or sets the binding's execution timeout, overriding the emitter's default interceptor timeout.
@@ -173,12 +173,12 @@ public sealed record BindingOptions
 /// <param name="Compute">
 /// Computes a deterministic identity string over a candidate (or approval-redacted) request. Throwing
 /// <see cref="HookException" /> fails closed with its <see cref="HookException.Reason" />; any other exception
-/// fails closed with <see cref="HostErrors.ContextInvalid" />.
+/// fails closed with <see cref="HostErrorReason.ContextInvalid" />.
 /// </param>
 public sealed record IdentityProvider(string Name, Func<JsonObject, string> Compute)
 {
     /// <summary>Gets the built-in RFC 8785 / SHA-256 identity provider (<c>jcs-sha256</c>).</summary>
-    public static IdentityProvider JcsSha256 { get; } = new(Jcs.ProviderName, Jcs.ContextIdentity);
+    public static IdentityProvider JcsSha256 { get; } = new(JsonCanonicalizer.ProviderName, JsonCanonicalizer.ContextIdentity);
 }
 
 /// <summary>Raised to the host before an <c>on_error: continue</c> substitution takes effect (§6.3.1).</summary>
@@ -192,44 +192,44 @@ public sealed record IdentityProvider(string Name, Func<JsonObject, string> Comp
 /// substitution is aborted and the original fail-closed deny stands.
 /// </remarks>
 public sealed record ControlFailureNotice(
-    int Index, string Binding, string Reason, string Message, Draft.InterceptionPoint InterceptionPoint);
+    int Index, string Binding, string Reason, string Message, InterceptionPoint InterceptionPoint);
 
 /// <summary>
 /// The combined in-process verdict decided by an emission, preserving the untruncated <see cref="Message" /> and
-/// full wire <see cref="Raw" /> JSON before <see cref="Draft.InterceptionRecord" /> projection.
+/// full wire <see cref="Raw" /> JSON before <see cref="InterceptionRecord" /> projection.
 /// </summary>
-/// <param name="Decision">The final decision (<see cref="Draft.Decision.Allow" />, <see cref="Draft.Decision.Deny" />, or <see cref="Draft.Decision.Transform" />).</param>
+/// <param name="Decision">The final decision (<see cref="VerdictDecision.Allow" />, <see cref="VerdictDecision.Deny" />, or <see cref="VerdictDecision.Transform" />).</param>
 /// <param name="Reason">Optional machine-readable reason identifier (including reserved <c>host_error:*</c> reasons).</param>
 /// <param name="Message">Optional untruncated human-readable message.</param>
-/// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="HostErrors.ControlFailedWarning" /> when continued).</param>
+/// <param name="Warnings">Unioned warnings across the emission's verdicts (including <see cref="HostWarningReason.ControlFailed" /> when continued).</param>
 /// <param name="ResultLabels">Unioned result labels across permitting verdicts, or empty on a deny.</param>
 /// <param name="Evidence">Optional offline-verifiable evidence attached to the deciding verdict.</param>
-/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="Draft.Decision.Deny" /> and an <c>approval</c> object is present.</param>
-/// <param name="Raw">The full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
+/// <param name="IsLiftable"><see langword="true" /> when <see cref="Decision" /> is <see cref="VerdictDecision.Deny" /> and an <c>approval</c> object is present.</param>
+/// <param name="Raw">An immutable snapshot of the full combined wire verdict JSON object, including any <c>approval</c> or <c>transform</c> payload.</param>
 public sealed record HookVerdict(
-    Draft.Decision Decision,
+    VerdictDecision Decision,
     string? Reason,
     string? Message,
-    IReadOnlyList<Draft.WarningProjection> Warnings,
+    IReadOnlyList<WarningProjection> Warnings,
     IReadOnlyList<string> ResultLabels,
-    Draft.Evidence? Evidence,
+    VerdictEvidence? Evidence,
     bool IsLiftable,
-    JsonObject Raw);
+    JsonElement Raw);
 
 /// <summary>The outcome of one emission at the wire JSON level.</summary>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">The effective wire request after any enforced whole-target transforms.</param>
 /// <param name="Verdict">The combined in-process verdict as decided, before <see cref="Record" /> projection.</param>
 /// <param name="Record">The projected interception record delivered to the configured sink.</param>
-public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict Verdict, Draft.InterceptionRecord Record);
+public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict Verdict, InterceptionRecord Record);
 
 /// <summary>The outcome of one typed emission; <see cref="Request" /> is what the guarded action must consume.</summary>
 /// <typeparam name="TRequest">The generated draft request contract type.</typeparam>
 /// <param name="Proceeds">
-/// <see langword="true" /> if the guarded action may run (either <see cref="Draft.Mode.EvaluateOnly" /> mode or a
+/// <see langword="true" /> if the guarded action may run (either <see cref="EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.
 /// </param>
 /// <param name="Request">
@@ -237,5 +237,5 @@ public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict V
 /// </param>
 /// <param name="Verdict">The combined in-process verdict as decided, before <see cref="Record" /> projection.</param>
 /// <param name="Record">The projected interception record delivered to the configured sink.</param>
-public sealed record EmitResult<TRequest>(bool Proceeds, TRequest Request, HookVerdict Verdict, Draft.InterceptionRecord Record)
+public sealed record EmitResult<TRequest>(bool Proceeds, TRequest Request, HookVerdict Verdict, InterceptionRecord Record)
     where TRequest : class;

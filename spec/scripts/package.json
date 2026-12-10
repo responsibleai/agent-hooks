@@ -3,9 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:reference": "pnpm --filter @agent-hooks/reference-docs run build",
+    "generate:reference": "pnpm run build:reference && tsp compile reference.tsp",
+    "check:reference": "pnpm run generate:reference && git diff --exit-code -- ../draft/REFERENCE.md",
+    "test:reference": "pnpm run build:reference && pnpm --filter @agent-hooks/reference-docs run test",
+    "cut": "tsx cut.ts",
+    "test": "tsx --test *.test.ts",
+    "typecheck:cut": "tsc -p tsconfig.cut.json",
+    "check:cut": "tsx check-cut.ts",
     "check:schema:equivalence": "tsx schema-equivalence.ts"
   },
   "devDependencies": {
+    "@agent-hooks/reference-docs": "workspace:*",
+    "@typespec/compiler": "catalog:",
+    "@typespec/json-schema": "catalog:",
+    "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "tsx": "catalog:",

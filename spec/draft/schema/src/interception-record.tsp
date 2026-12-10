@@ -5,12 +5,10 @@ namespace AgentHooks;
 
 /** Presence only; members are stripped by the projection. */
 model ApprovalPresence {
-  ...Record<never>;
 }
 
 /** Warning metadata retained in a payload-free record projection. */
 model WarningProjection {
-  ...Record<never>;
   reason?: string;
   message?: string;
 }
@@ -22,7 +20,6 @@ model WarningProjection {
  * warnings[].reason may carry host_warning:control_failed (§6.3.1, §11.1).
  */
 model VerdictProjection {
-  ...Record<never>;
   decision: Decision;
   /**
    * Known host-synthesized values are listed by HostErrorReason (§11);
@@ -41,24 +38,23 @@ model VerdictProjection {
  * (§4.5, §10.3).
  */
 model Trace {
-  ...Record<never>;
   trace_id?: string;
   span_id?: string;
 }
 
 /** The host_error reasons a continue posture may substitute for (§6.3.1). */
-enum SubstitutedFor {
+union SubstitutedFor {
   InterceptorFailed: "host_error:interceptor_failed",
   InterceptorTimeout: "host_error:interceptor_timeout",
   VerdictInvalid: "host_error:verdict_invalid",
+  string,
 }
 
 /** Payload-free summary of one interceptor's verdict (§10.3). */
 model VerdictSlot {
-  ...Record<never>;
 
   @minValue(0)
-  index: integer;
+  index: safeint;
 
   decision: Decision;
   reason?: string;
@@ -75,9 +71,10 @@ model VerdictSlot {
 }
 
 /** Consultation outcomes a record names (§7.6). */
-enum ResolvedBy {
+union ResolvedBy {
   Approval: "approval",
   Rejection: "rejection",
+  string,
 }
 
 // Example: [allow](../examples/InterceptionRecord/allow.json)
@@ -86,9 +83,8 @@ enum ResolvedBy {
 /**
  * Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
  * identities (when a provider is declared) bind the record to the exact
- * pre/post-composition context; session_id/sequence/decided_by provide ordering
- * and attribution; composition makes the record interpretable without
- * out-of-band host configuration.
+ * pre/post-composition context; decided_by provides attribution; composition
+ * makes the record interpretable without out-of-band host configuration.
  *
  * Two rules relate members and cannot be typed, so they are written as JSON
  * Schema in the allOf extension below and copied through by the emitter: verdicts
@@ -132,8 +128,7 @@ enum ResolvedBy {
 )
 @jsonSchema
 model InterceptionRecord {
-  ...Record<never>;
-  interception_point: InterceptionPoint;
+  interception_point: OpenInterceptionPoint;
   mode: Mode;
   verdict: VerdictProjection;
 
@@ -151,17 +146,11 @@ model InterceptionRecord {
   @pattern("^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$")
   identity_provider: string | null;
 
-  /** ctx.session.id — correlates records across a session. */
-  session_id: string;
-
-  /** ctx.sequence — total order of records within the session (§12.2.3). */
-  sequence: integer;
-
   /**
-   * OPTIONAL. The context's RFC 3339 timestamp, copied verbatim (§10.3); absent
+   * OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
    * when the context lacked the field.
    */
-  timestamp?: string;
+  timestamp?: utcDateTime;
 
   /**
    * OPTIONAL. W3C Trace Context identifiers echoed from the context's optional
@@ -175,11 +164,10 @@ model InterceptionRecord {
    * host-synthesized verdict.
    */
   @minValue(0)
-  decided_by?: integer | null;
+  decided_by?: safeint | null;
 
   /** The composition profile and knobs in effect for this emission (§7.1). */
   composition: {
-    ...Record<never>;
     profile: CompositionProfile;
     on_approval?: OnApproval;
     on_disagreement?: ConflictResolution;
@@ -209,5 +197,5 @@ model InterceptionRecord {
 
   /** Number of interceptors registered at emission time (§10.3). */
   @minValue(0)
-  interceptors_registered: integer;
+  interceptors_registered: safeint;
 }

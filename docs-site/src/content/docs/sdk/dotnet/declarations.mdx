@@ -60,17 +60,17 @@ Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespace
            binding => new BlockTool(RequiredTool(binding)),
            validateConfig: binding => { _ = RequiredTool(binding); })
        .WithRecordSink(record =>
-           Console.WriteLine(ContractSerializer.Serialize(record).ToJsonString()));
+           Console.WriteLine(HookSerializer.Serialize(record).ToJsonString()));
    ```
 
    ```csharp title="BlockTool.cs"
-   sealed class BlockTool(string blockedTool) : Draft.IPreToolCallHook
+   sealed class BlockTool(string blockedTool) : IPreToolCallHook
    {
-       public Task<Draft.PreToolHookResponse> OnPreToolCallAsync(
-           Draft.PreToolCallRequest request, CancellationToken ct = default) =>
+       public Task<PreToolHookResponse> OnPreToolCallAsync(
+           PreToolCallRequest request, CancellationToken ct = default) =>
            Task.FromResult(request.ToolCall.Name == blockedTool
-               ? Draft.PreToolHookResponse.Deny("egress_blocked")
-               : Draft.PreToolHookResponse.Allow());
+               ? PreToolHookResponse.Deny("egress_blocked")
+               : PreToolHookResponse.Allow());
    }
    ```
 
@@ -105,7 +105,7 @@ interfaces the hook implements. Specify `at` for a partial hook like
 ### Validate without building
 
 ```csharp
-Draft.HostDeclaration resolved =
+HostDeclaration resolved =
     HookEmitter.ValidateDeclarationFile("agent-hooks.json", registry);
 ```
 
@@ -115,13 +115,13 @@ invoking factories. It cannot check whether a factory succeeds or whether its
 typed hook implements every selected point; building the emitter does that.
 
 An emitter built from a declaration exposes a defensive copy of its resolved
-configuration through `emitter.Declaration`. Changing that copy does not
+configuration through `emitter.GetDeclaration()`. Changing that copy does not
 reconfigure the emitter; programmatically built emitters return null.
 
 ### Load asynchronous factories
 
-Use the asynchronous loader if any referenced kind uses `AddKindAsync` or
-`AddHookKindAsync`:
+Use the asynchronous loader if any referenced kind uses an asynchronous
+`AddKind` or `AddHookKind` factory overload:
 
 ```csharp
 static Task<HookEmitter> LoadRemotePolicyAsync(
@@ -129,7 +129,7 @@ static Task<HookEmitter> LoadRemotePolicyAsync(
     Func<BindingDefinition, CancellationToken, Task<IHookInterceptor>> connect,
     CancellationToken ct) =>
     HookEmitter.FromDeclarationFileAsync(
-        path, new HostRegistry().AddKindAsync("example.remote_policy", connect), ct);
+        path, new HostRegistry().AddKind("example.remote_policy", connect), ct);
 ```
 
 Async loaders support both synchronous and asynchronous kinds. The synchronous
@@ -154,20 +154,20 @@ and regular-file checks.
 <TabItem label="Typed declaration">
 
 ```csharp
-var declaration = new Draft.HostDeclaration
+var declaration = new HostDeclaration
 {
-    Configuration = new Draft.Configuration
+    Configuration = new HostConfiguration
     {
-        Mode = Draft.Mode.Enforce,
-        Timeouts = new Draft.TimeoutsConfig { InterceptorMs = new(2000) },
+        Mode = EnforcementMode.Enforce,
+        Timeouts = new TimeoutsConfig { InterceptorMs = new(2000) },
     },
     Bindings =
     [
-        new Draft.Binding
+        new InterceptorBinding
         {
             Id = "egress-guard",
             Kind = "example.block_tool",
-            At = [Draft.InterceptionPoint.PreToolCall],
+            At = [InterceptionPoint.PreToolCall],
             Config = JsonSerializer.SerializeToElement(new { tool = "send_email" }),
         },
     ],
@@ -183,21 +183,30 @@ Typed declarations undergo the same staged validation as JSON.
 
 ### Omitted values versus explicit null
 
-Some declaration properties use `AgentHooks.Contracts.Optional<T>` to
+Some declaration properties use `Optional<T>` to
 distinguish inheritance from explicit null. For example, an omitted timeout
 inherits its default; null means unbounded:
 
 ```csharp
-var timeouts = new Draft.TimeoutsConfig(); // InterceptorMs is absent.
+var timeouts = new TimeoutsConfig(); // InterceptorMs is absent.
 timeouts.InterceptorMs =
-    new AgentHooks.Contracts.Optional<System.Numerics.BigInteger?>(null);
+    new Optional<long?>(null);
 
-Console.WriteLine(ContractSerializer.Serialize(timeouts).ToJsonString());
+Console.WriteLine(HookSerializer.Serialize(timeouts).ToJsonString());
 // {"interceptor_ms":null}
 ```
 
 Use `IsDefined` before reading an optional's `Value`; reading an absent value
 throws.
+
+:::caution[Unknown declaration data is not a typo check]
+The draft treats object members and most string value sets as open. Unknown
+members are ignored, so a misspelled property does not necessarily fail
+validation. Unknown `mode` and `on_error` values fail safely to `enforce` and
+`deny`; use only values defined by the spec version you target. Some unknown
+selectors, including `composition.profile` and `composition.on_approval`,
+cannot be resolved safely and refuse the declaration.
+:::
 
 ## Declare only the host surface you implement
 
@@ -207,12 +216,12 @@ posture `Continue`. Narrow this for a more limited adapter:
 
 ```csharp
 var surface = new HostSurface(
-    new HashSet<Draft.Capability>
+    new HashSet<SurfaceCapability>
     {
-        Draft.Capability.HostDeclaration,
-        Draft.Capability.ToolCalls,
+        SurfaceCapability.HostDeclaration,
+        SurfaceCapability.ToolCalls,
     },
-    Draft.ToolSeamHostError.Continue);
+    ToolSeamHostError.Continue);
 
 var registry = new HostRegistry(surface);
 ```
@@ -225,15 +234,15 @@ floor points; model/tool pairs follow the declared capabilities.
 
 | Registry method | Declaration reference |
 | --- | --- |
-| `AddHookKind(kind, factory)` / `AddHookKindAsync` | `bindings[].kind` for a typed hook |
-| `AddKind(kind, factory)` / `AddKindAsync` | `bindings[].kind` for an `IHookInterceptor` |
+| `AddHookKind(kind, factory)` | `bindings[].kind` for a typed hook; also has an async factory overload |
+| `AddKind(kind, factory)` | `bindings[].kind` for an `IHookInterceptor`; also has an async factory overload |
 | `AddIdentityProvider(provider)` | `configuration.identity_provider` uses `provider.Name` |
 | `AddApprovalResolver(name, resolver)` | `configuration.approval.resolver` |
 | `AddApprovalRedactor(name, redactor)` | `configuration.approval.redactor` |
 | `OnControlFailure(callback)` | Required for effective `on_error: continue` |
 | `WithRecordSink(callback)` | Receives every emission's projected record |
 
-Registry approval resolvers can be typed delegates, `Draft.IApprovalResolver`
+Registry approval resolvers can be typed delegates, `IApprovalResolver`
 instances, or JSON-level `IRawApprovalResolver` instances. The built-in
 `jcs-sha256` identity provider needs no registration. An omitted binding
 `config` becomes an empty JSON object; explicit null stays null, so validate
@@ -245,11 +254,13 @@ the shape your factory expects.
 payload-free details and RFC 6901 JSON pointers (empty for document-level
 findings). Validation stops at the first failing stage:
 
-`unreadable` (file only) → `malformed` → `spec_unsupported` → `unknown_field` →
-`invalid_field` → `inconsistent` → `surface_unsupported` →
+`unreadable` (file only) → `malformed` → `spec_unsupported` → `invalid_field` →
+`inconsistent` → `surface_unsupported` →
 `reference_unresolved` → `kind_unknown` → `binding_rejected`.
 
-Common causes include misspelled fields, an option for a different composition
-profile, an unregistered resolver name, or a factory rejecting its config.
+Common causes include unsupported spec versions, invalid known fields,
+unsupported surface or composition settings, an unregistered resolver or
+factory, or a factory rejecting its config. Unknown object members are ignored;
+see the caution above.
 See [draft host declarations](../../../spec/draft/#77-host-declaration-document) for
 the complete document contract.
