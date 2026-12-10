@@ -2,7 +2,7 @@
   "id": "AH-CTK-187",
   "title": "§4.5: a present on_approval value this version does not define has no fail-safe fallback and is refused, not mapped to stop or resume",
   "spec_clause": "4.5, 7.2, 7.7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

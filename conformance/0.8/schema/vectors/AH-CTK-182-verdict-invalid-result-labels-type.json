@@ -2,7 +2,7 @@
   "id": "AH-CTK-182",
   "title": "§5.1: result_labels that is not an array of strings is treated as deny host_error:verdict_invalid",
   "spec_clause": "5.1, 5.4, 6.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/verdict_invalid",
   "capabilities": [
     "tool_calls"

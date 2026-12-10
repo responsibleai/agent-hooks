@@ -2,7 +2,7 @@
   "id": "AH-CTK-175",
   "title": "typed contract: an approve resolution carrying a transform (not an allow) fails §9 resolution validation: deny host_error:verdict_invalid, recorded as rejection",
   "spec_clause": "9, 7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
     "tool_calls"

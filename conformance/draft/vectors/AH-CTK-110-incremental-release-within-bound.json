@@ -2,7 +2,7 @@
   "id": "AH-CTK-110",
   "title": "incremental mediation: a fully permitted stream is released segment by segment, each release under a covering verdict (§12.1 exception item 1; the covering-verdict bite on a denied stream is AH-CTK-111)",
   "spec_clause": "12.1, 12.1a",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "streaming/incremental",
   "capabilities": [
     "model_calls",

@@ -2,7 +2,7 @@
   "id": "AH-CTK-174",
   "title": "typed contract: a parallel/strictest transform conflict resolved by an approve (allow) proceeds with the original snapshot; neither conflicting transform is applied (§7.5, §7.6, §9)",
   "spec_clause": "7.5, 7.6, 9",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "composition/parallel_strictest",
   "capabilities": [
     "tool_calls"

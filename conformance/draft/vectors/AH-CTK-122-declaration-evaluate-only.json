@@ -2,7 +2,7 @@
   "id": "AH-CTK-122",
   "title": "§7.7: a declaration selecting evaluate_only validates a transform without applying it and stamps the mode and contract",
   "spec_clause": "7.7.3, 8, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

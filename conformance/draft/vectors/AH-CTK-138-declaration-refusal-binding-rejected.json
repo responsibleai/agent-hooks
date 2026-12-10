@@ -2,7 +2,7 @@
   "id": "AH-CTK-138",
   "title": "§7.7.5: a kind resolver that refuses its config fails the load as binding_rejected",
   "spec_clause": "7.7.5, 7.7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

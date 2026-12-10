@@ -2,7 +2,7 @@
   "id": "AH-CTK-161",
   "title": "typed contract: an allow response envelope at every interception point lets the run complete, and every recorded request validates against its <Hook>Request schema",
   "spec_clause": "5, 4.2",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/allow",
   "capabilities": [
     "model_calls",

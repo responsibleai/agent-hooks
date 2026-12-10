@@ -2,7 +2,7 @@
   "id": "AH-CTK-179",
   "title": "deny at output: the response is not returned to the caller; agent_shutdown is still emitted",
   "spec_clause": "6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "enforcement/deny",
   "capabilities": [],
   "scenario": {

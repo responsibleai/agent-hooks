@@ -2,7 +2,7 @@
   "id": "AH-CTK-163",
   "title": "typed contract: a deny response at post_model_call discards the model response; its tool call is never dispatched (§6.1)",
   "spec_clause": "5, 6.1",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/deny",
   "capabilities": [
     "model_calls",

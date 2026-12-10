@@ -2,13 +2,13 @@
   "id": "AH-CTK-132",
   "title": "§4.5.3, §8: an unknown mode value takes the fail-safe value enforce",
   "spec_clause": "4.5.3, 7.7.3, 8",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "configuration": {
       "mode": "audit"
     },

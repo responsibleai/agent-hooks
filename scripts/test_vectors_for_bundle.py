@@ -124,7 +124,7 @@ class ReleasedSuiteTest(unittest.TestCase):
         released, draft = suites["0.1"], suites["draft"]
         self.assertNotIn("AH-CTK-155", released)
         if "AH-CTK-155" in draft:
-            self.assertNotEqual(draft["AH-CTK-155"]["introduced_in"], "0.1")
+            self.assertEqual(draft["AH-CTK-155"]["introduced_in"], "draft")
         for identity in ("AH-CTK-156", "AH-CTK-158"):
             if identity in released:
                 self.assertNotIn("1.1", released[identity]["title"])

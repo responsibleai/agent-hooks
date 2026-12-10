@@ -2,7 +2,7 @@
   "id": "AH-CTK-001",
   "title": "All eight interception points fire in spec order with valid L0+L1 context",
   "spec_clause": "3.1, 4.1, 4.2",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "capabilities": [
     "model_calls",
     "tool_calls"

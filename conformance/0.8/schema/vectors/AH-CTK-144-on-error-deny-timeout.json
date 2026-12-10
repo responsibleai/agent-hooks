@@ -2,7 +2,7 @@
   "id": "AH-CTK-144",
   "title": "§6.3.1: on_error deny (explicit) and a hanging interceptor: deny host_error:interceptor_timeout in the failing slot, tool not invoked",
   "spec_clause": "6.3, 6.3.1, 7.7.5, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "failure_posture/deny",
   "capabilities": [
     "host_declaration",
@@ -10,7 +10,7 @@
     "tool_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "bindings": [
       {
         "id": "slow",

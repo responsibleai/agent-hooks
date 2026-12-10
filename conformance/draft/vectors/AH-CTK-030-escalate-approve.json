@@ -2,7 +2,7 @@
   "id": "AH-CTK-030",
   "title": "liftable deny at pre_tool_call: approve lifts it; approval-stop truncation is recorded",
   "spec_clause": "5.1, 7.4, 9, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "approval_seam",
   "capabilities": [
     "tool_calls"

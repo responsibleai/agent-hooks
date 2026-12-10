@@ -2,7 +2,7 @@
   "id": "AH-CTK-120",
   "title": "§7.7: a minimal host declaration loads; every record stamps the contract version and the resolved defaults",
   "spec_clause": "7.7.3, 7.7.8, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
@@ -10,7 +10,7 @@
     "tool_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "bindings": [
       {
         "id": "allow",

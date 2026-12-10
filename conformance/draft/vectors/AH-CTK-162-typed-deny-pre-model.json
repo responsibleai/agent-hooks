@@ -2,7 +2,7 @@
   "id": "AH-CTK-162",
   "title": "typed contract: a deny response at pre_model_call prevents the model request; post_model_call is not emitted (§6, §6.2)",
   "spec_clause": "5, 6, 6.2",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/deny",
   "capabilities": [
     "model_calls"

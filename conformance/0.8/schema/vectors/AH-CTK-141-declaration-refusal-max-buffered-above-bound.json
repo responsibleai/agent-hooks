@@ -2,14 +2,14 @@
   "id": "AH-CTK-141",
   "title": "§7.7.3: records.max_buffered above 2^53 - 1 is refused as invalid_field at /configuration/records/max_buffered",
   "spec_clause": "7.7.3, 7.7.6, 4.4",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"
   ],
   "host_declaration_invalid": true,
   "host_declaration": {
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "configuration": {
       "records": {
         "max_buffered": 9007199254740992

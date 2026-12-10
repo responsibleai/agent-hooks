@@ -2,14 +2,14 @@
   "id": "AH-CTK-130",
   "title": "§4.5, §7.7.6: an unknown top-level member is ignored, never honoured: the document loads and the member leaves no trace in the resolved form",
   "spec_clause": "4.5, 7.7.3, 7.7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
     "model_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "policy": {
       "deny": true
     },

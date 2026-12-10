@@ -2,7 +2,7 @@
   "id": "AH-CTK-135",
   "title": "§4.5, §7.7.4: an unknown surface member (legacy declaration_versions) is ignored and the document loads",
   "spec_clause": "4.5, 7.7.4, 7.7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

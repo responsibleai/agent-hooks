@@ -2,7 +2,7 @@
   "id": "AH-CTK-127",
   "title": "§4.5, §7.7.6: the legacy declaration member is an unknown member of the draft format and is ignored; the document loads with the spec-only resolved form",
   "spec_clause": "4.5, 7.7.3, 7.7.6",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
@@ -10,7 +10,7 @@
   ],
   "host_declaration": {
     "declaration": "agent-hooks-declaration/1.0",
-    "spec": "agent-hooks/0.8",
+    "spec": "agent-hooks/draft",
     "bindings": [
       {
         "id": "allow",

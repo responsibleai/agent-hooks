@@ -2,7 +2,7 @@
   "id": "AH-CTK-121",
   "title": "§7.7: a full declaration (parallel/unanimous, two bindings, resolver by reference, explicit surface) loads and its resolved composition is what the record stamps",
   "spec_clause": "7.7.3, 7.7.4, 7.7.8, 7.5",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

@@ -2,7 +2,7 @@
   "id": "AH-CTK-185",
   "title": "§4.5.3, §5.1: a verdict whose decision is not one this host implements is treated as deny host_error:verdict_invalid; the tool is not invoked",
   "spec_clause": "4.5.3, 5.1, 6.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/unknown_decision",
   "capabilities": [
     "model_calls",

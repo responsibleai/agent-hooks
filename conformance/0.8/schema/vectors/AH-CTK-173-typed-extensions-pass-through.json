@@ -2,7 +2,7 @@
   "id": "AH-CTK-173",
   "title": "typed contract: response extensions are accepted as metadata only; they do not change enforcement and are not copied into the record (§5.5, §10.3)",
   "spec_clause": "5.5, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/extensions",
   "capabilities": [
     "tool_calls"

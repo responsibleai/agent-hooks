@@ -51,7 +51,7 @@ model `vectors.schema` {
   spec_clause: string;
 
   /**
-   * The specification version whose test set this copy of the vector belongs to. Every vector names it. A vector under conformance/draft/vectors is either `draft`, when it is new since the latest release, or the released version whose numbered suite already contains it (for example `0.8`). A `draft` vector runs under agent-hooks/draft only, and a harness under a released version skips it with the reason "draft-only vector; see #188". The cutter stamps the release version into each numbered copy of a `draft` vector and keeps an earlier released marker.
+   * The specification version whose test set this copy of the vector belongs to. Every vector names it. Every vector under conformance/draft/vectors is `draft`: it runs under agent-hooks/draft only, and a harness under a released version skips it with the reason "draft-only vector; see #188". The cutter stamps the release version (for example `0.1`) into each numbered copy.
    */
   introduced_in: IntroducedIn;
 
@@ -454,7 +454,6 @@ model Expect {
 /** Specification versions a vector may name in introduced_in; extend when a version is released. */
 enum IntroducedIn {
   V0_1: "0.1",
-  V0_8: "0.8",
   Draft: "draft",
 }
 

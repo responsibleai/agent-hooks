@@ -2,7 +2,7 @@
   "id": "AH-CTK-166",
   "title": "typed contract: a whole-member {messages} transform at pre_model_call is applied; the enforced identity differs from the input identity (§5.1.2.4, §10.1)",
   "spec_clause": "5.1.2.4, 10.1",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "typed_contract/transform",
   "capabilities": [
     "model_calls"

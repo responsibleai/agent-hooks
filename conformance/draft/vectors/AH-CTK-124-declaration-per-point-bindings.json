@@ -2,7 +2,7 @@
   "id": "AH-CTK-124",
   "title": "§7.7.5: bindings run only at their points; interceptors_registered, verdicts[].index and decided_by count the list bound at the emitted point",
   "spec_clause": "7.7.5, 7.7.8, 10.3",
-  "introduced_in": "0.8",
+  "introduced_in": "draft",
   "part": "declaration/bindings",
   "capabilities": [
     "host_declaration",
