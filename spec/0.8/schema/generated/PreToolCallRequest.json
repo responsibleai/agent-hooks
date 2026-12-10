@@ -1,0 +1,93 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PreToolCallRequest.json",
+    "type": "object",
+    "properties": {
+        "spec": {
+            "type": "string",
+            "const": "agent-hooks/0.8",
+            "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
+        },
+        "timestamp": {
+            "$ref": "#/$defs/payloadTimestamp"
+        },
+        "trace": {
+            "type": "object",
+            "properties": {
+                "trace_id": {
+                    "type": "string"
+                },
+                "span_id": {
+                    "type": "string"
+                }
+            },
+            "description": "Correlation identifiers; not authentication or authorization evidence."
+        },
+        "interception_point": {
+            "type": "string",
+            "const": "pre_tool_call"
+        },
+        "extensions": {
+            "$ref": "#/$defs/Extensions"
+        },
+        "tool_call": {
+            "$ref": "#/$defs/ToolCall"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "tool_call"
+    ],
+    "description": "Candidate request at pre_tool_call; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks pre_tool_call request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "ToolCall": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "name": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "args": {
+                    "$ref": "#/$defs/JsonObject"
+                },
+                "content_hash": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "args"
+            ],
+            "description": "Conditional payload of pre_tool_call and post_tool_call (§4.2)."
+        },
+        "JsonObject": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "An open JSON object, not an arbitrary JSON value."
+        }
+    }
+}

@@ -35,8 +35,8 @@ export interface SpecPage {
 
 /**
  * One page per released version, the newest again at the stable `spec` URL,
- * and the draft with its generated reference. The H1 becomes the page
- * title so Starlight renders it once.
+ * the draft, and each bundle's generated reference when present. The H1
+ * becomes the page title so Starlight renders it once.
  */
 export function specPages(root: string): SpecPage[] {
   const read = (bundle: string) =>
@@ -51,7 +51,13 @@ export function specPages(root: string): SpecPage[] {
   };
   const releasePage = (id: string, version: string): SpecPage => {
     const grammar = posix.relative(id, `schema/v${version}/path-grammar.abnf`);
-    return page(id, read(version).replaceAll("](schema/path-grammar.abnf)", `](${grammar})`));
+    const reference = posix.relative(id, `spec/${version}/reference`);
+    return page(
+      id,
+      read(version)
+        .replaceAll("](schema/path-grammar.abnf)", `](${grammar})`)
+        .replaceAll("](REFERENCE.md)", `](${reference}/)`),
+    );
   };
   const versions = releasedVersions(root);
   if (versions.length === 0) throw new Error("spec/ has no released MAJOR.MINOR folder");
@@ -62,7 +68,15 @@ export function specPages(root: string): SpecPage[] {
     .replaceAll("](schema/path-grammar.abnf)", "](../../schema/draft/path-grammar.abnf)");
   return [
     releasePage("spec", versions[0]),
-    ...versions.map((version) => releasePage(`spec/${version}`, version)),
+    ...versions.flatMap((version) => {
+      const id = `spec/${version}`;
+      const pages = [releasePage(id, version)];
+      const reference = join(root, id, "REFERENCE.md");
+      if (existsSync(reference)) {
+        pages.push(page(`${id}/reference`, readFileSync(reference, "utf8")));
+      }
+      return pages;
+    }),
     page("spec/draft", draft),
     page(
       "spec/draft/reference",
@@ -74,7 +88,8 @@ export function specPages(root: string): SpecPage[] {
 /**
  * Maps each published path under /schema/ to its source file: every JSON
  * document with an $id in a bundle (outside src/, examples/ and installed
- * node_modules/), each released conformance/<bundle>/vectors.schema.json, the
+ * node_modules/), each released conformance/<bundle>/schema/generated/vectors.schema.json
+ * (flat conformance/<bundle>/vectors.schema.json for older bundles), the
  * draft's conformance/draft/schema/generated/vectors.schema.json, and the
  * bundle's path grammar.
  */
@@ -126,7 +141,10 @@ export function schemaFiles(root: string): Map<string, string> {
     publishById(
       bundle === "draft"
         ? join(root, "conformance", "draft", "schema", "generated", "vectors.schema.json")
-        : join(root, "conformance", bundle, "vectors.schema.json"),
+        : [
+            join(root, "conformance", bundle, "schema", "generated", "vectors.schema.json"),
+            join(root, "conformance", bundle, "vectors.schema.json"),
+          ].find((path) => existsSync(path))!,
     );
   }
   return published;

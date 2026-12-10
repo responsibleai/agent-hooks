@@ -4,9 +4,8 @@ Day-2 guidance for hosts running agent-hooks in production: what each
 fail-closed reason means, how to roll out, and what to alert on.
 Companion to the [production checklist](PRODUCTION.md). This document
 is informative; the reason inventory is normative in
-[spec §11](../spec/0.1/AGENT-HOOKS-0.1.md#11-reserved-reasons)
-(machine-readable: `spec/draft/schema/generated/HostErrorReason.json`,
-generated from the TypeSpec enum the SDKs are checked against).
+[spec §11](../spec/0.8/AGENT-HOOKS-0.8.md#11-reserved-reasons)
+([machine-readable 0.8 inventory](../spec/0.8/schema/generated/HostErrorReason.json)).
 
 ## 1. Failure reasons: cause → remediation
 

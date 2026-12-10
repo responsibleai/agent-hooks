@@ -6,7 +6,7 @@
 > not test adversarial bypass, does not assure that the production
 > code path matches the harness, and says nothing about the
 > interceptors registered in production. See [`SECURITY.md`](../SECURITY.md)
-> and [spec §1.4](../spec/0.1/AGENT-HOOKS-0.1.md#14-trust-model-and-non-goals).
+> and [spec §1.4](../spec/0.8/AGENT-HOOKS-0.8.md#14-trust-model-and-non-goals).
 
 A host is **conformant** when it passes 100% of the CTK vectors
 applicable to its **declared surface** (spec §13.1): its capability
@@ -45,7 +45,9 @@ commit, and that document carries an explicit `surface`. The claim
 tuple is unchanged; name the file in the Notes column.
 
 A claim names a released specification version. SDK CTK runs currently
-use the version-matched `conformance/0.1/` suite; the separate
+use the version-matched `conformance/0.1/` suite. The numbered
+[`conformance/0.8/`](0.8/) suite is published with the specification
+and does not change the SDK test target. The separate
 `conformance/draft/` suite is for repository-level draft validation and
 is not an SDK conformance target yet. Every SDK runner refuses a report
 that names `agent-hooks/draft` ([RUNNER.md](RUNNER.md)).

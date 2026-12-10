@@ -1,0 +1,8 @@
+{
+  "spec": "agent-hooks/0.8",
+  "interception_point": "output",
+  "timestamp": "2026-10-30T16:00:06Z",
+  "output": {
+    "content": "Public documents are retained for 30 days."
+  }
+}

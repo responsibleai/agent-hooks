@@ -110,6 +110,26 @@ describe("specification bundles", () => {
     }
   });
 
+  it("links the latest alias and numbered pages to their own released schema reference", () => {
+    for (const version of ["0.2", "0.10"]) {
+      write(
+        `spec/${version}/AGENT-HOOKS-${version}.md`,
+        "# Spec\n\n[Reference](REFERENCE.md)\n",
+      );
+      write(`spec/${version}/REFERENCE.md`, `# Reference ${version}\n\nSchemas.\n`);
+    }
+
+    const pages = new Map(specPages(root).map((page) => [page.id, page]));
+    for (const [id, version] of [["spec", "0.10"], ["spec/0.10", "0.10"], ["spec/0.2", "0.2"]]) {
+      const href = /\[Reference\]\(([^)]+)\)/.exec(pages.get(id)?.body ?? "")?.[1];
+      assert.ok(href, id);
+      const url = new URL(href, `https://responsibleai.github.io/agent-hooks/${id}/`);
+      assert.equal(url.pathname, `/agent-hooks/spec/${version}/reference/`);
+      assert.equal(pages.get(`spec/${version}/reference`)?.title, `Reference ${version}`);
+    }
+    assert.ok(!pages.has("spec/0.1/reference"));
+  });
+
   it("publishes every bundle document at its $id path", () => {
     write("spec/draft/schema/path-grammar.abnf", 'path = "test"\n');
     assert.deepEqual(published(), {

@@ -2,12 +2,12 @@
 
 > **Draft:** This is the working text for the next specification version.
 > It is not a released specification. The latest released version is
-> [0.1](../0.1/AGENT-HOOKS-0.1.md). The draft is the version `draft`,
+> [0.8](../0.8/AGENT-HOOKS-0.8.md). The draft is the version `draft`,
 > wire string `agent-hooks/draft`. It changes without notice and is never
 > claimed. A cut copies it to a numbered version and the numbered copy
 > gets its own wire string.
 
-> **Status:** Draft · **Version:** `DRAFT` · **Date:** 2026-12-08
+> **Status:** Draft · **Version:** `DRAFT` · **Date:** 2026-12-10
 > **Editors:** Responsible AI / Agent Governance Toolkit
 >
 > This document defines a framework-neutral contract for **lifecycle hooks** in

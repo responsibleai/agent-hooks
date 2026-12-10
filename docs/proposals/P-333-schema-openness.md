@@ -1,6 +1,6 @@
 # P-333: Open draft schema objects and value sets
 
-- **Status:** Draft
+- **Status:** Final (released in 0.8)
 - **Created:** 2026-12-08
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
 - **PR:** https://github.com/responsibleai/agent-hooks/pull/333

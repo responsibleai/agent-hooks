@@ -26,11 +26,11 @@ and using their language's `Harness` protocol for setup and execution.
 A harness states the specification version it builds under
 (`harness.spec`, a wire string); the runner refuses a harness without
 one, and keeps draft-only vectors out of a run under a
-released version. The gating runs are under 0.1, the newest released
-version; binding tests to a draft revision is #188.
+released version. Binding tests to a draft revision is #188.
 
 The runner selects the suite for `harness.spec`; required SDK checks use
 the released 0.1 suite, while the advisory job separately selects draft.
+The [0.8 suite](0.8/) does not change either SDK test target.
 
 Under the draft suite the runner must follow the typed hook contract
 (HARNESS.md, "Typed hook contract"): a scripted `return` is the whole

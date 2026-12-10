@@ -88,7 +88,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 6. The site needs no edit: the `pages` workflow publishes every version
    folder at `/spec/X.Y/` with its schemas at the path their `$id`
    names, and lists the versions in the navigation, newest first, then
-   the draft.
+   the draft. It also publishes each bundle's `REFERENCE.md` when present.
 7. Run the release checks from the repository root:
 
    ```bash
