@@ -78,9 +78,9 @@ def bundle(root: Path, name: str, layout: str) -> Path:
 
 
 def vector_schema(version: str) -> str:
-    """The suite's vector schema; the draft's is generated outside its suite."""
+    """The suite's vector schema; the draft's uses its generated schema folder."""
     if version == "draft":
-        return "conformance/schema/generated/vectors.schema.json"
+        return "conformance/draft/schema/generated/vectors.schema.json"
     return f"conformance/{version}/vectors.schema.json"
 
 
