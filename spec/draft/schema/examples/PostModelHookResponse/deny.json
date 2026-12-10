@@ -1,6 +1,0 @@
-{
-  "verdict": {
-    "decision": "deny",
-    "reason": "unexpected_model_output"
-  }
-}

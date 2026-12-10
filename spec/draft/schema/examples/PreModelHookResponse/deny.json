@@ -1,6 +1,0 @@
-{
-  "verdict": {
-    "decision": "deny",
-    "reason": "unsafe_model_request"
-  }
-}
