@@ -41,8 +41,7 @@ request against the `<Hook>Request` schema for its interception point.
 Draft vectors and runners still need migration to this contract.
 
 ```
-# vectors_dir: conformance/<bundle>/schema/vectors (0.8 on) or conformance/<bundle>/vectors
-for each vector file in vectors_dir(bundle_for(harness.spec))/*.json:
+for each vector file in conformance/{bundle_for(harness.spec)}/vectors/*.json:
   1.  skip = ctk_should_skip(vector, harness.capabilities)
       if skip: yield {status:"skip", detail:skip}; continue
 
