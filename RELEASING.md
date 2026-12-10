@@ -380,9 +380,10 @@ Then update the supported-versions table in
    before pushing; the push starts the publishing run.
 
    ```bash
-   git tag -s "$TAG" "$SHA" -m "ResponsibleAI.AgentHooks $VERSION"
-   git tag -v "$TAG"
-   git push origin "refs/tags/$TAG"
+   git tag -s "$TAG" "$SHA" -m "ResponsibleAI.AgentHooks $VERSION" \
+     && git tag -v "$TAG" \
+     && test "$(git rev-parse "$TAG^{commit}")" = "$SHA" \
+     && git push origin "refs/tags/$TAG"
    gh run list --workflow release.yml --event push --commit "$SHA"
    ```
 
