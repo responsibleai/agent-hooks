@@ -266,8 +266,8 @@ jobs:
         working-directory: sdk/csharp
       - run: dotnet build --no-restore -warnaserror
         working-directory: sdk/csharp
-      - name: Test
-        # The required set: the Category=draft tests run in draft-tests.
+      - name: Test pinned C# contract and conformance
+        # Includes Category=contract tests against the SDK's numbered bundle.
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
       - name: Verify NuGet package shape
@@ -344,7 +344,7 @@ jobs:
         with: { dotnet-version: "8.0.x" }
       - run: dotnet restore
         working-directory: sdk/csharp
-      - name: Test
+      - name: Test pinned C# contract and conformance
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
 
@@ -353,8 +353,8 @@ jobs:
   # and does not block the required 0.1 SDK checks. It also runs SDK
   # tests that read draft-only files (the draft's inventories, examples
   # and schemas). The Summary step enforces draft vector schema validation,
-  # the Rust draft contract codecs, and the .NET draft suite. The other SDK
-  # steps stay advisory.
+  # and the Rust draft contract codecs. C# runs its pinned released contract
+  # in dotnet and dotnet-xplat; the other SDK steps stay advisory.
   # Every step continues on error so all outcomes reach the step summary.
   # Binding tests to a draft revision is #188.
   draft-tests:
@@ -367,8 +367,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with: { dotnet-version: "8.0.x" }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Draft suite vectors validate against the draft schemas
@@ -413,13 +411,6 @@ jobs:
           pnpm exec tsc
           node --test test/draft/*.mjs
         working-directory: sdk/typescript
-      - name: .NET draft suite tests
-        id: dotnet
-        continue-on-error: true
-        run: |
-          dotnet restore
-          dotnet test test/AgentHooks.Tests/ --nologo --filter "Category=draft"
-        working-directory: sdk/csharp
       - name: Go draft suite tests
         id: go
         continue-on-error: true
@@ -437,7 +428,6 @@ jobs:
           FFI: ${{ steps.ffi.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           TYPESCRIPT: ${{ steps.typescript.outcome }}
-          DOTNET: ${{ steps.dotnet.outcome }}
           GO: ${{ steps.go.outcome }}
         run: |
           {
@@ -450,7 +440,6 @@ jobs:
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
             echo "| Full Rust draft contract | $RUST_CONTRACTS |"
-            echo "| .NET Category=draft tests | $DOTNET |"
             echo
             echo "### Advisory (non-blocking)"
             echo
@@ -474,10 +463,6 @@ jobs:
           fi
           if [ "$RUST_CONTRACTS" != "success" ]; then
             echo "::error::the Rust draft contract suite did not succeed (enforced); see the contract step"
-            exit 1
-          fi
-          if [ "$DOTNET" != "success" ]; then
-            echo "::error::the .NET draft suite did not succeed (enforced); see the .NET step"
             exit 1
           fi
 

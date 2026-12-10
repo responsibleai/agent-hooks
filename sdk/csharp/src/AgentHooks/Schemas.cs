@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace ResponsibleAI.AgentHooks;
 
-/// <summary>Validates wire JSON against the draft contracts generated from the TypeSpec.</summary>
+/// <summary>Validates wire JSON against the pinned specification's generated contracts.</summary>
 internal static class Schemas
 {
     private const string Prefix = "AgentHooks.Schemas.";

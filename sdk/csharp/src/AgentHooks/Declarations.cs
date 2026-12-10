@@ -275,7 +275,7 @@ public sealed class DeclarationException(string code, IReadOnlyList<DeclarationF
 public sealed partial class HookEmitter
 {
     /// <summary>
-    /// Validates and resolves a draft host declaration JSON document (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a host declaration JSON document (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -290,7 +290,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Validates and resolves a draft host declaration file on disk (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a host declaration file on disk (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -308,7 +308,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Validates and resolves a typed draft <see cref="HostDeclaration" /> (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a typed <see cref="HostDeclaration" /> (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -325,7 +325,7 @@ public sealed partial class HookEmitter
         return ValidateDeclaration(Declarations.SerializeDeclaration(declaration), registry);
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a host declaration JSON document (§7.7).</summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -345,7 +345,7 @@ public sealed partial class HookEmitter
         return Declarations.Load(json, registry).Build();
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a host declaration file on disk (§7.7).</summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -362,7 +362,7 @@ public sealed partial class HookEmitter
         return FromDeclaration(Declarations.ReadDocument(path), registry);
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a typed <see cref="HostDeclaration" /> (§7.7).</summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -380,7 +380,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a host declaration JSON document (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
@@ -398,7 +398,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a host declaration file on disk (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
@@ -419,7 +419,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed <see cref="HostDeclaration" /> (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>

@@ -2,12 +2,13 @@
 
 using System.Text.Json.Nodes;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The CTK vectors for the compiled specification bundle against the in-tree reference harness.</summary>
-[Trait("Category", "draft")]
-public sealed class ConformanceTests
+[Trait("Category", "contract")]
+public sealed class ConformanceTests(ITestOutputHelper output)
 {
     private static string VectorsDirectory() => TestBundle.ConformanceVectorsDirectory();
 
@@ -30,6 +31,7 @@ public sealed class ConformanceTests
     {
         var vector = All[id];
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
+        output.WriteLine($"Suite: conformance/{TestBundle.Name}/vectors; vector: {id}; status: {result.Status}; detail: {result.Detail}");
 
         Assert.Equal(CapabilitySkips.Contains(id), result.Skipped);
         if (result.Skipped) return;

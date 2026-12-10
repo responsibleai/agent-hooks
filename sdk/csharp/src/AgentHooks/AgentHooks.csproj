@@ -30,7 +30,7 @@
       <_GeneratedModelsText Condition="Exists('$(_GeneratedModelsPath)')">$([System.IO.File]::ReadAllText('$(_GeneratedModelsPath)'))</_GeneratedModelsText>
     </PropertyGroup>
     <Error Condition="!Exists('$(_GeneratedModelsPath)') or !$(_GeneratedModelsText.Contains('// Generated from spec/$(AgentHooksSpecVersion)/schema/src/. Do not edit by hand.')) or !$(_GeneratedModelsText.Contains('get { return &quot;agent-hooks/$(AgentHooksSpecVersion)&quot;; }'))"
-           Text="Tracked contracts in Generated/Draft/ do not match AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Run 'pnpm generate' from the repository root." />
+           Text="Tracked contracts in Generated/Draft/ do not match AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Run 'pnpm --filter @agent-hooks/sdk-csharp run generate' from the repository root." />
   </Target>
   <Target Name="CheckNoBuildPackFreshness"
           BeforeTargets="GenerateNuspec"

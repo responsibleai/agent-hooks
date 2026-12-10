@@ -7,7 +7,7 @@ using Xunit;
 
 namespace ResponsibleAI.AgentHooks;
 
-[Trait("Category", "draft")]
+[Trait("Category", "contract")]
 public sealed class SchemasTests
 {
     private static JsonObject ValidPreToolCallRequest() => HookSerializer.Serialize(new PreToolCallRequest

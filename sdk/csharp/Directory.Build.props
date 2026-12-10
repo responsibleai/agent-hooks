@@ -18,7 +18,7 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <Version>0.1.0-beta.4</Version>
     <!-- Checked-in specification bundle under spec/ that the C# SDK builds and regenerates against (draft or MAJOR.MINOR). -->
-    <AgentHooksSpecVersion>draft</AgentHooksSpecVersion>
+    <AgentHooksSpecVersion>0.8</AgentHooksSpecVersion>
     <AgentHooksSpecRoot>$(MSBuildThisFileDirectory)../../spec/$(AgentHooksSpecVersion)</AgentHooksSpecRoot>
   </PropertyGroup>
   <ItemGroup>
