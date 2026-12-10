@@ -6,7 +6,7 @@ title: .NET quickstart
 dotnet add package ResponsibleAI.AgentHooks --prerelease
 ```
 
-The package is fully managed (.NET 8) and targets the draft specification.
+The package is fully managed (.NET 8) and targets the v0.8 specification.
 A minimal host with one control interceptor:
 
 ```csharp

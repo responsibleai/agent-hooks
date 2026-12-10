@@ -89,9 +89,9 @@ public sealed partial class HookEmitter
     public ToolSeamHostError ToolSeamPosture { get; }
 
     /// <summary>
-    /// Emits a generated draft request through the bound interceptors.
+    /// Emits a generated request through the bound interceptors.
     /// </summary>
-    /// <typeparam name="TRequest">The generated draft request contract type.</typeparam>
+    /// <typeparam name="TRequest">The generated request contract type.</typeparam>
     /// <param name="request">The typed candidate request to evaluate.</param>
     /// <param name="cancellationToken">A token that cancels active interceptor or approval-resolver invocations.</param>
     /// <returns>

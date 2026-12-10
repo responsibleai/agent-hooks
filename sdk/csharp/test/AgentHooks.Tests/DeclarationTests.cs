@@ -100,7 +100,7 @@ public sealed class DeclarationTests
     public void OmittedUnbufferedSurfaceStillRequiresStreamingSupport()
     {
         var registry = new HostRegistry(HostSurface.Default with { ExposureBound = "One chunk." });
-        const string json = """{"spec":"agent-hooks/draft","bindings":[]}""";
+        var json = $$"""{"spec":"{{HookEmitter.SpecVersion}}","bindings":[]}""";
 
         var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(json, registry));
 

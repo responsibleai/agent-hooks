@@ -649,7 +649,7 @@ function canonicalizeNoSymlink(targetPath: string): string {
 function assertAllowedOutputDestination(program: Program, outputDir: string): string {
   const repoRoot = realpathSync(resolve(program.projectRoot!, "../.."));
   const canonicalOut = canonicalizeNoSymlink(outputDir);
-  const trackedDir = resolve(repoRoot, "sdk/csharp/src/AgentHooks/Generated/Draft");
+  const trackedDir = resolve(repoRoot, "sdk/csharp/src/AgentHooks/Generated");
   if (canonicalOut !== trackedDir) {
     throw new Error(
       `Refusing to emit C# contracts to '${canonicalOut}'; allowed only at tracked output directory '${trackedDir}'.`,

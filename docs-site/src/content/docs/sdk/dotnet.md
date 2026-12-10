@@ -3,7 +3,7 @@ title: .NET SDK
 ---
 
 `ResponsibleAI.AgentHooks` is a fully managed .NET 8 host SDK targeting the
-[draft specification](../../spec/draft/): typed interception points, all four
+[v0.8 specification](../../spec/0.8/): typed interception points, all four
 [composition profiles](../concepts/composition.md), evaluation mode, timeouts
 and failure posture, the [approval seam](../concepts/approval.md), RFC 8785
 [context identity](../concepts/identity.md), payload-free
@@ -20,17 +20,17 @@ If you want a five-minute walkthrough first, start with the
 :::caution[Trust model]
 Agent Hooks is a cooperative contract, not a security boundary: the host is
 fully trusted and interceptors run in-process with full access to request
-payloads. See [§1.4 of the draft specification](../../spec/draft/#14-trust-model-and-non-goals).
+payloads. See [§1.4 of the v0.8 specification](../../spec/0.8/#14-trust-model-and-non-goals).
 :::
 
 ## Package layout
 
 The `ResponsibleAI.AgentHooks` NuGet package ships one managed assembly,
 `ResponsibleAI.AgentHooks.dll`, containing the runtime and all contracts generated from
-`spec/draft` TypeSpec. Every public type is in the `ResponsibleAI.AgentHooks`
+`spec/0.8` TypeSpec. Every public type is in the `ResponsibleAI.AgentHooks`
 namespace.
 
-`AgentHooks.Conformance`, the draft Conformance Test Kit runner and reference
+`AgentHooks.Conformance`, the v0.8 Conformance Test Kit runner and reference
 harness, lives in the repository under `sdk/csharp/src/AgentHooks.Conformance`
 and is not packed into NuGet. See [Conformance](../conformance.md) for harness
 details.
@@ -50,7 +50,7 @@ mutations never leak across bindings or back to the caller.
 
 ### Typed emission
 
-`EmitAsync<TRequest>` accepts any generated draft request type and returns an
+`EmitAsync<TRequest>` accepts any generated v0.8 request type and returns an
 `EmitResult<TRequest>` with four properties:
 
 - `Proceeds`: `true` when the guarded action may run (an `allow` or `transform`
@@ -216,7 +216,7 @@ expose whole-target transform factories:
 | `output` | `OutputHookResponse` | `Allow()`, `Deny(reason, message?)`, `Escalate(reason, message?, approval?)`, `TransformOutput(AgentOutput)` |
 | `agent_shutdown` | `AgentShutdownHookResponse` | `Allow()`, `Deny(reason, message?)` |
 
-Transforms in the draft specification replace the **whole target member**, not
+Transforms in the v0.8 specification replace the **whole target member**, not
 individual JSON paths:
 
 ```csharp
@@ -536,11 +536,11 @@ UTF-16 surrogates, non-finite numbers, and excessive depth),
 `JsonCanonicalizer.Canonicalize(JsonNode?)`, and `JsonCanonicalizer.ContextIdentity(JsonObject)`. Like the
 other SDKs, `JsonCanonicalizer` enforces the I-JSON ±(2^53−1) integer domain and throws
 `HookException` with the `host_error:context_invalid` reason rather than silently rounding
-64-bit integers. `HookEmitter.SpecVersion` exposes `"agent-hooks/draft"`.
+64-bit integers. `HookEmitter.SpecVersion` exposes `"agent-hooks/0.8"`.
 
 ## Host declarations
 
-Hosts can be configured declaratively from a draft `HostDeclaration` JSON
+Hosts can be configured declaratively from a v0.8 `HostDeclaration` JSON
 document, a file on disk, or a typed `HostDeclaration` instance.
 
 1. Describe what your host supports with `HostSurface` (or use
@@ -554,7 +554,7 @@ document, a file on disk, or a typed `HostDeclaration` instance.
    `FromDeclarationAsync` / `FromDeclarationFileAsync` when any kind uses an
    async factory).
 
-When a draft declaration omits `surface`, the SDK inherits the host's output
+When a declaration omits `surface`, the SDK inherits the host's output
 posture. For unbuffered output, include `SurfaceCapability.Streaming` and set
 `HostSurface.ExposureBound` to the bound your host actually enforces (1 to 512
 characters). Hosts that mediate incrementally also include `IncrementalOutput`

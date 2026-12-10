@@ -3,7 +3,7 @@
 A managed .NET 8 host SDK for the
 [agent-hooks specification](https://github.com/responsibleai/agent-hooks/tree/main/spec)
 (targeting the specification bundle pinned by `AgentHooksSpecVersion` in
-`Directory.Build.props`, `draft` by default):
+`Directory.Build.props`, currently `0.8`):
 typed interception points, all four composition profiles, evaluation mode,
 timeouts and failure posture, the approval seam, RFC 8785 context identity,
 payload-free audit records, and host declarations. No native libraries or
@@ -24,7 +24,7 @@ platform-specific assets.
 The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, containing a
 single managed assembly, `ResponsibleAI.AgentHooks.dll`. It combines the runtime
 with all contracts generated from the compiled specification bundle's TypeSpec
-(`spec/draft` by default, or `spec/<MAJOR.MINOR>`). Every public type is in the
+(`spec/0.8`). Every public type is in the
 `ResponsibleAI.AgentHooks` namespace.
 
 `AgentHooks.Conformance`, the CTK runner and reference harness, lives in
@@ -187,7 +187,7 @@ async factory overloads), a custom `HostSurface`, `AddIdentityProvider`,
 refused document throws `DeclarationException` with `Code`
 (`declaration_error:<class>`) and RFC 6901 JSON-pointer `Findings`.
 
-When a draft declaration omits `surface`, the SDK uses the host's output
+When a declaration omits `surface`, the SDK uses the host's output
 posture. An unbuffered host registers `SurfaceCapability.Streaming` and
 sets `HostSurface.ExposureBound` to the bound its code enforces. Incremental
 mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
@@ -198,15 +198,22 @@ mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
 
 ```bash
 dotnet build sdk/csharp
-dotnet test sdk/csharp                              # everything
-dotnet test sdk/csharp --filter Category=draft      # CTK vectors + contract examples
+dotnet test sdk/csharp
 ```
 
-`src/AgentHooks/Generated/Draft/` is produced by `pnpm generate`
-(and `pnpm build`) from the specification bundle selected by
-`<AgentHooksSpecVersion>` in `sdk/csharp/Directory.Build.props` (`draft` by
-default, or a cut `spec/<MAJOR.MINOR>` bundle); never edit generated files by
+`src/AgentHooks/Generated/` is
+produced by `pnpm --filter @agent-hooks/sdk-csharp run generate` from the
+specification bundle selected by `<AgentHooksSpecVersion>` in
+`sdk/csharp/Directory.Build.props` (currently `spec/0.8`); never edit generated files by
 hand. After changing `<AgentHooksSpecVersion>` or `emitters/csharp/`, run
-`pnpm generate` and commit the regenerated output. CI checks drift with
+that targeted generation command and commit the regenerated output. It does
+not regenerate the frozen specification or conformance artifacts. CI checks drift with
 `git diff --exit-code`, and standard release packaging rebuilds cleanly via
 `dotnet pack src/AgentHooks -c Release` (without `--no-build`).
+
+The ordinary test run (including CI's `Category!=draft` selection, which excludes any draft-tagged tests) loads every
+vector from `conformance/0.8/vectors` and examples from `spec/0.8`. The reference
+harness intentionally does not declare `incremental_output`: vectors
+AH-CTK-110 through AH-CTK-113 assert capability skips; all other vectors must
+pass. The C# contract suite does not track future changes to `spec/draft` or
+`conformance/draft`.
