@@ -262,7 +262,7 @@ function canonicalModel(type: Type, aliases: ReadonlyMap<Model, Model>): Type {
   return aliases.get(named ?? type) ?? named ?? type;
 }
 
-/** TypeSpec names `transformVerdictName` depends on (`verdict.tsp`, `hook-responses.tsp`). */
+/** TypeSpec template whose instances are named by `transformVerdictName`. */
 const TRANSFORM_VERDICT = "TransformVerdict";
 const HOOK_TRANSFORM_SUFFIX = "HookTransform";
 
@@ -270,9 +270,9 @@ const HOOK_TRANSFORM_SUFFIX = "HookTransform";
  * Names `TransformVerdict<PreToolHookTransform>` `PreToolTransformVerdict` rather than the default
  * template-plus-argument name, `TransformVerdictPreToolHookTransform`.
  *
- * `@@csharpName` cannot target template instances, so the rule lives here. Callers match instances
- * by the template declaration, not by name. If `TransformVerdict` or a `*HookTransform` model is
- * renamed, generation fails here; update the constants above and the C# tests that use these names.
+ * `@@csharpName` cannot target template instances, and `@friendlyName` would retain `Hook` from
+ * the payload name. This narrow normalization keeps the C# names point-first. The naming assertions
+ * in `GeneratedContractTests` pin the generated names; update them if changing this convention.
  */
 function transformVerdictName(args: readonly object[]): string {
   const [argument] = args;
