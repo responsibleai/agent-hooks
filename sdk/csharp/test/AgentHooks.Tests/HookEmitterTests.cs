@@ -105,10 +105,11 @@ public sealed class HookEmitterTests
     }
 
     [Theory]
-    [InlineData(true, true, ResolvedBy.Approval)]
-    [InlineData(false, false, ResolvedBy.Rejection)]
-    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, ResolvedBy resolvedBy)
+    [InlineData(true, true, "approval")]
+    [InlineData(false, false, "rejection")]
+    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, string expectedResolvedBy)
     {
+        var resolvedBy = new ResolvedBy(expectedResolvedBy);
         ApprovalRequest? seen = null;
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject
@@ -551,6 +552,75 @@ public sealed class HookEmitterTests
         Assert.Null(untraced.Record.Trace);
     }
 
+    [Fact]
+    public async Task TypedDispatchPreservesRfc3339TimestampOutsideDateTimeOffsetOffsetRange()
+    {
+        var calls = 0;
+        var expectedInstant = DateTimeOffset.Parse("2025-12-31T00:01:00Z");
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((request, _) =>
+            {
+                calls++;
+                Assert.Equal(expectedInstant, request.Timestamp);
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "2026-01-01T00:00:00+23:59";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal(1, calls);
+        Assert.Equal(expectedInstant, result.Record.Timestamp);
+        Assert.Equal("2025-12-31T00:01:00Z", HookSerializer.Serialize(result.Record)["timestamp"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TypedDispatchPreservesRepresentableTimestampOffset()
+    {
+        var expectedTimestamp = DateTimeOffset.Parse("2026-01-01T00:00:00+05:30");
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((request, _) =>
+            {
+                Assert.Equal(expectedTimestamp, request.Timestamp);
+                Assert.Equal(expectedTimestamp.Offset, request.Timestamp.Offset);
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "2026-01-01T00:00:00+05:30";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("+05:30", result.Record.Timestamp!.Value.ToString("zzz"));
+        Assert.Equal("2026-01-01T00:00:00+05:30", HookSerializer.Serialize(result.Record)["timestamp"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TypedDispatchRejectsTimestampOutsideRepresentableDateRange()
+    {
+        var calls = 0;
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) =>
+            {
+                calls++;
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "0001-01-01T00:00:00+23:59";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(0, calls);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Null(result.Record.Timestamp);
+        Assert.False(HookSerializer.Serialize(result.Record).ContainsKey("timestamp"));
+    }
+
     [Theory]
     [InlineData("9223372036854775808", true)]
     [InlineData("9223372036854775808", false)]
@@ -710,11 +780,39 @@ public sealed class HookEmitterTests
         Assert.False(missingCall.TryGetTarget(out _));
     }
 
+    [Fact]
+    public async Task WrongSpecEditionFailsClosedBeforeDispatch()
+    {
+        Assert.Equal($"agent-hooks/{TestBundle.Name}", HookEmitter.SpecVersion);
+        var calls = 0;
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .Build();
+
+        foreach (var wrongSpec in new[] { "agent-hooks/0.1", TestBundle.AlternateSpecVersion })
+        {
+            var raw = HookSerializer.Serialize(PreToolCall());
+            raw["spec"] = wrongSpec;
+
+            var result = await emitter.EmitAsync(raw);
+
+            Assert.False(result.Proceeds);
+            Assert.Equal(VerdictDecision.Deny, result.Verdict.Decision);
+            Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+            Assert.Contains("$.spec:", result.Verdict.Message);
+            Assert.Null(result.Record.InputIdentity);
+            Assert.Null(result.Record.EnforcedIdentity);
+            Assert.Null(result.Record.DecidedBy.Value);
+        }
+
+        Assert.Equal(0, calls);
+    }
+
     internal static PreToolCallRequest PreToolCall() =>
         HookSerializer.Deserialize<PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 
-    internal static string Example(string path, [System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples", path));
+    internal static string Example(string path) =>
+        Path.Combine(TestBundle.SpecExamplesDirectory(), path);
 
     private static JsonObject Allow() => new() { ["verdict"] = new JsonObject { ["decision"] = "allow" } };
 
