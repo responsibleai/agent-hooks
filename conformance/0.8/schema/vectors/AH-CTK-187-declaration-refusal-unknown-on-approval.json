@@ -1,0 +1,61 @@
+{
+  "id": "AH-CTK-187",
+  "title": "§4.5: a present on_approval value this version does not define has no fail-safe fallback and is refused, not mapped to stop or resume",
+  "spec_clause": "4.5, 7.2, 7.7.6",
+  "introduced_in": "draft",
+  "part": "declaration/refusal",
+  "capabilities": [
+    "host_declaration"
+  ],
+  "host_declaration": {
+    "spec": "agent-hooks/draft",
+    "configuration": {
+      "composition": {
+        "profile": "sequential/first_deny",
+        "on_approval": "escalate"
+      }
+    },
+    "bindings": [
+      {
+        "id": "allow",
+        "kind": "ctk.scripted",
+        "config": {
+          "script": 0
+        }
+      }
+    ]
+  },
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "UNREACHED",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_scripts": [
+    [
+      {
+        "at": "pre_tool_call",
+        "return": {
+          "verdict": {
+            "decision": "allow"
+          }
+        }
+      }
+    ]
+  ],
+  "expect": {
+    "load": {
+      "outcome": "refused",
+      "class": "declaration_error:surface_unsupported"
+    }
+  }
+}
