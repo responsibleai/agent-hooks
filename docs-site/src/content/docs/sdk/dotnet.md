@@ -554,6 +554,15 @@ document, a file on disk, or a typed `HostDeclaration` instance.
    `FromDeclarationAsync` / `FromDeclarationFileAsync` when any kind uses an
    async factory).
 
+When a draft declaration omits `surface`, the SDK inherits the host's output
+posture. For unbuffered output, include `SurfaceCapability.Streaming` and set
+`HostSurface.ExposureBound` to the bound your host actually enforces (1 to 512
+characters). Hosts that mediate incrementally also include `IncrementalOutput`
+and `ModelCalls`. The SDK records that bound in the resolved declaration; your
+host still enforces it. If you supply `surface` in the document instead,
+`buffered_output` defaults to `true`, and `false` requires an explicit
+`exposure_bound`.
+
 ```csharp
 var surface = new HostSurface(
     new HashSet<SurfaceCapability>

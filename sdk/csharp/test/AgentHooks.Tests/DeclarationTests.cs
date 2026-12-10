@@ -7,7 +7,18 @@ namespace ResponsibleAI.AgentHooks;
 
 public sealed class DeclarationTests
 {
+    private const string ImplicitSurfaceDocument = """
+        {
+          "spec": "agent-hooks/draft",
+          "bindings": [{ "id": "model-guard", "kind": "example.model_policy", "at": ["post_model_call"] }]
+        }
+        """;
     private static readonly string Document = File.ReadAllText(HookEmitterTests.Example("HostDeclaration/document-policy.json"));
+
+    private static HostSurface IncrementalHostSurface { get; } = new(new HashSet<SurfaceCapability>
+    {
+        SurfaceCapability.HostDeclaration, SurfaceCapability.ModelCalls, SurfaceCapability.Streaming, SurfaceCapability.IncrementalOutput,
+    });
 
     private static HostRegistry Registry(List<JsonNode?>? configs = null) => new HostRegistry()
         .AddKind("example.document_policy", binding =>
@@ -33,6 +44,88 @@ public sealed class DeclarationTests
             Assert.Null(result.Record.IdentityProvider);
             Assert.Equal(OnApproval.Resume, result.Record.Composition.OnApproval);
         }
+    }
+
+    [Theory]
+    [InlineData("At most one chunk.", 1)]
+    [InlineData("\U0001F642", 512)]
+    public async Task OmittedSurfaceInheritsTheHostsStreamingPosture(string boundPart, int count)
+    {
+        var bound = string.Concat(Enumerable.Repeat(boundPart, count));
+        var factoryCalls = 0;
+        var registry = new HostRegistry(IncrementalHostSurface with { ExposureBound = bound })
+            .AddHookKind("example.model_policy", _ => { factoryCalls++; return new DenyPostModelHook(); });
+
+        var resolved = HookEmitter.ValidateDeclaration(ImplicitSurfaceDocument, registry);
+
+        Assert.Equal(0, factoryCalls);
+        var surface = Assert.IsType<UnbufferedSurface>(resolved.Surface);
+        Assert.Equal(bound, surface.ExposureBound);
+        Assert.Contains(SurfaceCapability.IncrementalOutput, surface.Capabilities!);
+
+        var emitter = HookEmitter.FromDeclaration(ImplicitSurfaceDocument, registry);
+
+        Assert.Equal(1, factoryCalls);
+        Assert.Equal(bound, Assert.IsType<UnbufferedSurface>(emitter.GetDeclaration()!.Surface).ExposureBound);
+        var request = JsonNode.Parse(File.ReadAllText(HookEmitterTests.Example("AgentContext/post-model-call.json")))!.AsObject();
+        var result = await emitter.EmitAsync(request);
+        Assert.False(result.Proceeds);
+        Assert.Equal("policy_blocked", result.Verdict.Reason);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(0, false)]
+    [InlineData(513, false)]
+    [InlineData(1, true)]
+    public void OmittedSurfaceRefusesAnInvalidHostExposureBoundBeforeRunningBindings(int? characters, bool invalidUnicode)
+    {
+        var bound = invalidUnicode ? "\uD800" :
+            characters is { } count ? string.Concat(Enumerable.Repeat("\U0001F642", count)) : null;
+        var callbacks = 0;
+        var registry = new HostRegistry(IncrementalHostSurface with { ExposureBound = bound })
+            .AddHookKind("example.model_policy", _ => { callbacks++; return new DenyPostModelHook(); }, _ => callbacks++);
+
+        var validationError = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(ImplicitSurfaceDocument, registry));
+        Assert.Equal("declaration_error:surface_unsupported", validationError.Code);
+        Assert.Equal("/surface/exposure_bound", Assert.Single(validationError.Findings).Pointer);
+
+        var startupError = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(ImplicitSurfaceDocument, registry));
+        Assert.Equal(validationError.Code, startupError.Code);
+        Assert.Equal("/surface/exposure_bound", Assert.Single(startupError.Findings).Pointer);
+        Assert.Equal(0, callbacks);
+    }
+
+    [Fact]
+    public void OmittedUnbufferedSurfaceStillRequiresStreamingSupport()
+    {
+        var registry = new HostRegistry(HostSurface.Default with { ExposureBound = "One chunk." });
+        const string json = """{"spec":"agent-hooks/draft","bindings":[]}""";
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(json, registry));
+
+        Assert.Equal("declaration_error:surface_unsupported", error.Code);
+        Assert.Equal("/surface/buffered_output", Assert.Single(error.Findings).Pointer);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BufferedDefaultIsPreservedForStreamingSupportAloneOrAnExplicitSurface(bool explicitSurface)
+    {
+        var host = IncrementalHostSurface with
+        {
+            Capabilities = IncrementalHostSurface.Capabilities.Where(c => c != SurfaceCapability.IncrementalOutput).ToHashSet(),
+            ExposureBound = explicitSurface ? "One chunk." : null,
+        };
+        var registry = new HostRegistry(host).AddHookKind("example.model_policy", _ => new DenyPostModelHook());
+        var document = JsonNode.Parse(ImplicitSurfaceDocument)!.AsObject();
+        if (explicitSurface)
+            document["surface"] = new JsonObject();
+
+        var resolved = HookEmitter.ValidateDeclaration(document.ToJsonString(), registry);
+
+        Assert.True(Assert.IsType<BufferedSurface>(resolved.Surface).BufferedOutput);
     }
 
     [Theory]
@@ -537,6 +630,12 @@ public sealed class DeclarationTests
         var err3 = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(omittedAt, toolOnlyRegistry));
         Assert.Equal("declaration_error:binding_rejected", err3.Code);
         Assert.Equal("/bindings/0", Assert.Single(err3.Findings).Pointer);
+    }
+
+    private sealed class DenyPostModelHook : IPostModelCallHook
+    {
+        public Task<PostModelHookResponse> OnPostModelCallAsync(PostModelCallRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(PostModelHookResponse.Deny("policy_blocked"));
     }
 
     private sealed class Deny : IHookInterceptor
