@@ -28,6 +28,7 @@ public sealed class AgentStartupRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -59,6 +60,7 @@ public sealed class AgentStartupRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent_startup</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("agent_startup")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.AgentStartup; }
@@ -102,6 +104,7 @@ public sealed class ContextMetadataTrace
 /// Namespaced extensions (§4.6): any value under a key that follows the
 /// namespace rule.
 /// </summary>
+[WireKeyPattern(@"^[a-z][a-z0-9_]*$")]
 public sealed class ExtensionData : Dictionary<string, JsonElement> {}
 
 /// <summary>
@@ -131,6 +134,7 @@ public sealed class AgentInputRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -162,6 +166,7 @@ public sealed class AgentInputRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>input</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("input")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.Input; }
@@ -191,6 +196,7 @@ public sealed class AgentInput
     public required JsonElement Content { get; set; }
 
     [JsonPropertyName("role")]
+    [WireOpenString]
     public required AgentInputRole Role { get; set; }
 
     /// <summary>
@@ -212,6 +218,7 @@ public sealed class PreModelCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -243,6 +250,7 @@ public sealed class PreModelCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>pre_model_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("pre_model_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PreModelCall; }
@@ -352,6 +360,7 @@ public sealed class PostModelCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -383,6 +392,7 @@ public sealed class PostModelCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>post_model_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("post_model_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PostModelCall; }
@@ -466,10 +476,12 @@ public sealed class TokenUsage
 {
     [JsonPropertyName("prompt_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public long? PromptTokens { get; set; }
 
     [JsonPropertyName("completion_tokens")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public long? CompletionTokens { get; set; }
 
     /// <summary>
@@ -491,6 +503,7 @@ public sealed class PreToolCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -522,6 +535,7 @@ public sealed class PreToolCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>pre_tool_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("pre_tool_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PreToolCall; }
@@ -550,9 +564,11 @@ public sealed class PreToolCallRequest
 public sealed class ToolCall
 {
     [JsonPropertyName("id")]
+    [WireLength(Min = 1)]
     public required string Id { get; set; }
 
     [JsonPropertyName("name")]
+    [WireLength(Min = 1)]
     public required string Name { get; set; }
 
     [JsonPropertyName("args")]
@@ -560,6 +576,7 @@ public sealed class ToolCall
 
     [JsonPropertyName("content_hash")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^sha256:[0-9a-f]{64}$")]
     public string? ContentHash { get; set; }
 
     /// <summary>
@@ -581,6 +598,7 @@ public sealed class PostToolCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -612,6 +630,7 @@ public sealed class PostToolCallRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>post_tool_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("post_tool_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PostToolCall; }
@@ -650,6 +669,7 @@ public sealed class ToolResult
 
     [JsonPropertyName("duration_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public double? DurationMs { get; set; }
 
     /// <summary>
@@ -671,6 +691,7 @@ public sealed class AgentOutputRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -702,6 +723,7 @@ public sealed class AgentOutputRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>output</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("output")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.Output; }
@@ -749,6 +771,7 @@ public sealed class AgentShutdownRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -780,6 +803,7 @@ public sealed class AgentShutdownRequest
     /// <exception cref="JsonException">The assigned value does not equal <c>agent_shutdown</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("agent_shutdown")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.AgentShutdown; }
@@ -808,18 +832,22 @@ public sealed class AgentShutdownRequest
 public sealed class AgentShutdownSummary
 {
     [JsonPropertyName("reason")]
+    [WireOpenString]
     public required SummaryReason Reason { get; set; }
 
     [JsonPropertyName("tool_calls")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public long? ToolCalls { get; set; }
 
     [JsonPropertyName("errors")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public long? Errors { get; set; }
 
     [JsonPropertyName("duration_seconds")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireRange(Min = 0)]
     public double? DurationSeconds { get; set; }
 
     /// <summary>
@@ -884,6 +912,7 @@ public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdi
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -920,6 +949,7 @@ public sealed class AllowVerdict : INonTransformVerdict, IInputHookResponseVerdi
     /// <exception cref="JsonException">The assigned value does not equal <c>allow</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("allow")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Allow; }
@@ -946,6 +976,7 @@ public sealed class VerdictWarning
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:|host_warning:).*")]
     public string? Reason { get; set; }
 
     [JsonPropertyName("message")]
@@ -998,6 +1029,7 @@ public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdic
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1034,6 +1066,7 @@ public sealed class DenyVerdict : INonTransformVerdict, IInputHookResponseVerdic
     /// <exception cref="JsonException">The assigned value does not equal <c>deny</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("deny")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Deny; }
@@ -1111,6 +1144,7 @@ public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdi
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1147,6 +1181,7 @@ public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdi
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1234,6 +1269,7 @@ public sealed class TransformVerdictPreModelHookTransform : IPreModelHookRespons
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1270,6 +1306,7 @@ public sealed class TransformVerdictPreModelHookTransform : IPreModelHookRespons
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1357,6 +1394,7 @@ public sealed class TransformVerdictPostModelHookTransform : IPostModelHookRespo
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1393,6 +1431,7 @@ public sealed class TransformVerdictPostModelHookTransform : IPostModelHookRespo
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1480,6 +1519,7 @@ public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseV
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1516,6 +1556,7 @@ public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseV
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1603,6 +1644,7 @@ public sealed class TransformVerdictPostToolHookTransform : IPostToolHookRespons
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1639,6 +1681,7 @@ public sealed class TransformVerdictPostToolHookTransform : IPostToolHookRespons
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1726,6 +1769,7 @@ public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVer
     /// </summary>
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^(?!host_error:).*")]
     public string? Reason { get; set; }
 
     /// <summary>
@@ -1762,6 +1806,7 @@ public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVer
     /// <exception cref="JsonException">The assigned value does not equal <c>transform</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("transform")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Transform; }
@@ -1818,9 +1863,11 @@ public sealed partial class AgentShutdownHookResponse
 public sealed partial class ApprovalRequest
 {
     [JsonPropertyName("context_identity")]
+    [WireNullable]
     public required string? ContextIdentity { get; set; }
 
     [JsonPropertyName("interception_point")]
+    [WireOpenString]
     public required InterceptionPoint InterceptionPoint { get; set; }
 
     [JsonPropertyName("verdict")]
@@ -1855,6 +1902,7 @@ public sealed class LiftableDeny
     /// <exception cref="JsonException">The assigned value does not equal <c>deny</c>.</exception>
     [JsonPropertyName("decision")]
     [JsonRequired]
+    [WireConst("deny")]
     public VerdictDecision Decision
     {
         get { return VerdictDecision.Deny; }
@@ -1913,6 +1961,7 @@ public sealed class AgentStartupContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -1944,6 +1993,7 @@ public sealed class AgentStartupContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent_startup</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("agent_startup")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.AgentStartup; }
@@ -1978,6 +2028,7 @@ public sealed class InputContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2009,6 +2060,7 @@ public sealed class InputContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>input</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("input")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.Input; }
@@ -2041,6 +2093,7 @@ public sealed class PreModelCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2072,6 +2125,7 @@ public sealed class PreModelCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>pre_model_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("pre_model_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PreModelCall; }
@@ -2117,6 +2171,7 @@ public sealed class PostModelCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2148,6 +2203,7 @@ public sealed class PostModelCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>post_model_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("post_model_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PostModelCall; }
@@ -2193,6 +2249,7 @@ public sealed class PreToolCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2224,6 +2281,7 @@ public sealed class PreToolCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>pre_tool_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("pre_tool_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PreToolCall; }
@@ -2258,6 +2316,7 @@ public sealed class PostToolCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2289,6 +2348,7 @@ public sealed class PostToolCallContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>post_tool_call</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("post_tool_call")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.PostToolCall; }
@@ -2326,6 +2386,7 @@ public sealed class OutputContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2357,6 +2418,7 @@ public sealed class OutputContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>output</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("output")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.Output; }
@@ -2389,6 +2451,7 @@ public sealed class AgentShutdownContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2420,6 +2483,7 @@ public sealed class AgentShutdownContext : IAgentContext
     /// <exception cref="JsonException">The assigned value does not equal <c>agent_shutdown</c>.</exception>
     [JsonPropertyName("interception_point")]
     [JsonRequired]
+    [WireConst("agent_shutdown")]
     public InterceptionPoint InterceptionPoint
     {
         get { return InterceptionPoint.AgentShutdown; }
@@ -2456,9 +2520,11 @@ public sealed class AgentShutdownContext : IAgentContext
 public sealed class InterceptionRecord
 {
     [JsonPropertyName("interception_point")]
+    [WireOpenString]
     public required InterceptionPoint InterceptionPoint { get; set; }
 
     [JsonPropertyName("mode")]
+    [WireOpenString]
     public required EnforcementMode Mode { get; set; }
 
     [JsonPropertyName("verdict")]
@@ -2468,12 +2534,14 @@ public sealed class InterceptionRecord
     /// Identity provider output on the context before dispatch; null iff identity_provider is null.
     /// </summary>
     [JsonPropertyName("input_identity")]
+    [WireNullable]
     public required string? InputIdentity { get; set; }
 
     /// <summary>
     /// Identity provider output after composition completes; null iff identity_provider is null.
     /// </summary>
     [JsonPropertyName("enforced_identity")]
+    [WireNullable]
     public required string? EnforcedIdentity { get; set; }
 
     /// <summary>
@@ -2482,6 +2550,8 @@ public sealed class InterceptionRecord
     /// (identity-unbound).
     /// </summary>
     [JsonPropertyName("identity_provider")]
+    [WireNullable]
+    [WirePattern(@"^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$")]
     public required string? IdentityProvider { get; set; }
 
     /// <summary>
@@ -2508,6 +2578,8 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("decided_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WireRange(Min = 0)]
     public Optional<long?> DecidedBy { get; set; }
 
     /// <summary>
@@ -2541,12 +2613,14 @@ public sealed class InterceptionRecord
     /// </summary>
     [JsonPropertyName("resolved_by")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ResolvedBy? ResolvedBy { get; set; }
 
     /// <summary>
     /// Number of interceptors registered at emission time (§10.3).
     /// </summary>
     [JsonPropertyName("interceptors_registered")]
+    [WireRange(Min = 0)]
     public required long InterceptorsRegistered { get; set; }
 
     /// <summary>
@@ -2565,6 +2639,7 @@ public sealed class InterceptionRecord
 public sealed class VerdictProjection
 {
     [JsonPropertyName("decision")]
+    [WireOpenString]
     public required VerdictDecision Decision { get; set; }
 
     /// <summary>
@@ -2658,18 +2733,22 @@ public sealed class HookTraceContext
 public sealed class InterceptionRecordComposition
 {
     [JsonPropertyName("profile")]
+    [WireOpenString]
     public required CompositionProfile Profile { get; set; }
 
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public OnApproval? OnApproval { get; set; }
 
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ConflictResolution? OnDisagreement { get; set; }
 
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ConflictResolution? OnTransformConflict { get; set; }
 
     /// <summary>
@@ -2685,9 +2764,11 @@ public sealed class InterceptionRecordComposition
 public sealed class VerdictSlot
 {
     [JsonPropertyName("index")]
+    [WireRange(Min = 0)]
     public required long Index { get; set; }
 
     [JsonPropertyName("decision")]
+    [WireOpenString]
     public required VerdictDecision Decision { get; set; }
 
     [JsonPropertyName("reason")]
@@ -2708,6 +2789,7 @@ public sealed class VerdictSlot
     /// </summary>
     [JsonPropertyName("substituted_for")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public SubstitutedFor? SubstitutedFor { get; set; }
 
     /// <summary>
@@ -2741,6 +2823,7 @@ public sealed class HostDeclaration
     /// ids are unique.
     /// </summary>
     [JsonPropertyName("bindings")]
+    [WireItems(Max = 256)]
     public required InterceptorBinding[] Bindings { get; set; }
 
     /// <summary>
@@ -2759,6 +2842,7 @@ public sealed class HostDeclaration
     /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/draft</c>.</exception>
     [JsonPropertyName("spec")]
     [JsonRequired]
+    [WireConst("agent-hooks/draft")]
     public string Spec
     {
         get { return "agent-hooks/draft"; }
@@ -2770,6 +2854,7 @@ public sealed class HostDeclaration
     /// </summary>
     [JsonPropertyName("id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WirePattern(@"^[a-z0-9][a-z0-9._-]{0,63}$")]
     public string? Id { get; set; }
 
     [JsonPropertyName("host")]
@@ -2812,6 +2897,7 @@ public sealed class HostConfiguration
     /// </summary>
     [JsonPropertyName("mode")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public EnforcementMode? Mode { get; set; }
 
     [JsonPropertyName("composition")]
@@ -2824,6 +2910,8 @@ public sealed class HostConfiguration
     /// </summary>
     [JsonPropertyName("identity_provider")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WirePattern(@"^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]{0,63})$")]
     public Optional<string?> IdentityProvider { get; set; }
 
     [JsonPropertyName("approval")]
@@ -2861,6 +2949,7 @@ public sealed class CompositionConfig
 {
     [JsonPropertyName("profile")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public CompositionProfile? Profile { get; set; }
 
     /// <summary>
@@ -2868,6 +2957,7 @@ public sealed class CompositionConfig
     /// </summary>
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public OnApproval? OnApproval { get; set; }
 
     /// <summary>
@@ -2875,6 +2965,7 @@ public sealed class CompositionConfig
     /// </summary>
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ConflictResolution? OnDisagreement { get; set; }
 
     /// <summary>
@@ -2882,6 +2973,7 @@ public sealed class CompositionConfig
     /// </summary>
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ConflictResolution? OnTransformConflict { get; set; }
 
     /// <summary>
@@ -2899,6 +2991,8 @@ public sealed class ApprovalConfig
     /// </summary>
     [JsonPropertyName("resolver")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WirePattern(@"^[a-z][a-z0-9_-]{0,63}$")]
     public Optional<string?> Resolver { get; set; }
 
     /// <summary>
@@ -2906,6 +3000,8 @@ public sealed class ApprovalConfig
     /// </summary>
     [JsonPropertyName("redactor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WirePattern(@"^[a-z][a-z0-9_-]{0,63}$")]
     public Optional<string?> Redactor { get; set; }
 
     /// <summary>
@@ -2922,6 +3018,7 @@ public sealed class PostureConfig
     /// </summary>
     [JsonPropertyName("tool_seam_host_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public ToolSeamHostError? ToolSeamHostError { get; set; }
 
     /// <summary>
@@ -2938,6 +3035,8 @@ public sealed class TimeoutsConfig
     /// </summary>
     [JsonPropertyName("interceptor_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WireRange(Min = 1, Max = 3600000)]
     public Optional<long?> InterceptorMs { get; set; }
 
     /// <summary>
@@ -2945,6 +3044,8 @@ public sealed class TimeoutsConfig
     /// </summary>
     [JsonPropertyName("approval_resolver_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WireRange(Min = 1, Max = 3600000)]
     public Optional<long?> ApprovalResolverMs { get; set; }
 
     /// <summary>
@@ -2962,6 +3063,8 @@ public sealed class RecordsConfig
     /// </summary>
     [JsonPropertyName("max_buffered")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WireRange(Min = 1, Max = 9007199254740991)]
     public Optional<long?> MaxBuffered { get; set; }
 
     /// <summary>
@@ -2980,6 +3083,7 @@ public sealed class FailureConfig
     /// </summary>
     [JsonPropertyName("on_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public OnError? OnError { get; set; }
 
     /// <summary>
@@ -2998,6 +3102,7 @@ public sealed class InterceptorBinding
     /// Unique in the array; stamped on verdicts[].name (§10.3).
     /// </summary>
     [JsonPropertyName("id")]
+    [WirePattern(@"^[a-z][a-z0-9_-]{0,63}$")]
     public required string Id { get; set; }
 
     /// <summary>
@@ -3007,6 +3112,8 @@ public sealed class InterceptorBinding
     /// and ctk are reserved. This specification defines no kinds.
     /// </summary>
     [JsonPropertyName("kind")]
+    [WirePattern(@"^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$")]
+    [WireLength(Max = 128)]
     public required string Kind { get; set; }
 
     /// <summary>
@@ -3025,6 +3132,8 @@ public sealed class InterceptorBinding
     /// </summary>
     [JsonPropertyName("at")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 1, Unique = true)]
     public InterceptionPoint[]? At { get; set; }
 
     /// <summary>
@@ -3032,6 +3141,8 @@ public sealed class InterceptorBinding
     /// </summary>
     [JsonPropertyName("timeout_ms")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [WireNullable]
+    [WireRange(Min = 1, Max = 3600000)]
     public Optional<long?> TimeoutMs { get; set; }
 
     /// <summary>
@@ -3041,6 +3152,7 @@ public sealed class InterceptorBinding
     /// </summary>
     [JsonPropertyName("on_error")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
     public OnError? OnError { get; set; }
 
     /// <summary>
@@ -3059,10 +3171,12 @@ public sealed class HostInfo
     /// Lowercase host identifier, 1 to 64 characters.
     /// </summary>
     [JsonPropertyName("name")]
+    [WirePattern(@"^[a-z0-9_-]{1,64}$")]
     public required string Name { get; set; }
 
     [JsonPropertyName("version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireLength(Min = 1, Max = 64)]
     public string? Version { get; set; }
 
     /// <summary>
@@ -3102,6 +3216,7 @@ internal sealed class HostSurfaceJsonConverter : DiscriminatedUnionJsonConverter
 /// exposure_bound is absent. An exposure_bound member is invalid here despite
 /// openness (§4.5, §7.7.4).
 /// </summary>
+[WireForbiddenMember("exposure_bound")]
 public sealed class BufferedSurface : IHostSurface
 {
     /// <summary>
@@ -3110,10 +3225,14 @@ public sealed class BufferedSurface : IHostSurface
     /// </summary>
     [JsonPropertyName("interception_points")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 4, Max = 8, Unique = true)]
     public InterceptionPoint[]? InterceptionPoints { get; set; }
 
     [JsonPropertyName("capabilities")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Unique = true)]
     public SurfaceCapability[]? Capabilities { get; set; }
 
     [JsonPropertyName("profiles")]
@@ -3127,6 +3246,7 @@ public sealed class BufferedSurface : IHostSurface
     /// <exception cref="JsonException">The assigned non-null value does not equal <c>true</c>.</exception>
     [JsonPropertyName("buffered_output")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireConst(true)]
     public bool? BufferedOutput
     {
         get { return _bufferedOutput; }
@@ -3176,6 +3296,8 @@ public sealed class FirstDenySupport
 {
     [JsonPropertyName("on_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 1, Unique = true)]
     public OnApproval[]? OnApproval { get; set; }
 
     /// <summary>
@@ -3198,6 +3320,8 @@ public sealed class StrictestSupport
 {
     [JsonPropertyName("on_transform_conflict")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 1, Unique = true)]
     public ConflictResolution[]? OnTransformConflict { get; set; }
 
     /// <summary>
@@ -3211,6 +3335,8 @@ public sealed class UnanimousSupport
 {
     [JsonPropertyName("on_disagreement")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 1, Unique = true)]
     public ConflictResolution[]? OnDisagreement { get; set; }
 
     /// <summary>
@@ -3232,10 +3358,14 @@ public sealed class UnbufferedSurface : IHostSurface
     /// </summary>
     [JsonPropertyName("interception_points")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Min = 4, Max = 8, Unique = true)]
     public InterceptionPoint[]? InterceptionPoints { get; set; }
 
     [JsonPropertyName("capabilities")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [WireOpenString]
+    [WireItems(Unique = true)]
     public SurfaceCapability[]? Capabilities { get; set; }
 
     [JsonPropertyName("profiles")]
@@ -3248,6 +3378,7 @@ public sealed class UnbufferedSurface : IHostSurface
     /// <exception cref="JsonException">The assigned value does not equal <c>false</c>.</exception>
     [JsonPropertyName("buffered_output")]
     [JsonRequired]
+    [WireConst(false)]
     public bool BufferedOutput
     {
         get { return false; }
@@ -3258,6 +3389,7 @@ public sealed class UnbufferedSurface : IHostSurface
     /// §12.1a. Present iff buffered_output is false.
     /// </summary>
     [JsonPropertyName("exposure_bound")]
+    [WireLength(Min = 1, Max = 512)]
     public required string ExposureBound { get; set; }
 
     /// <summary>
@@ -3303,6 +3435,7 @@ public sealed class ApproveResolution : IApprovalResolution
     /// null echoes as null.
     /// </summary>
     [JsonPropertyName("context_identity")]
+    [WireNullable]
     public required string? ContextIdentity { get; set; }
 
     /// <summary>
@@ -3311,6 +3444,7 @@ public sealed class ApproveResolution : IApprovalResolution
     /// <exception cref="JsonException">The assigned value does not equal <c>approve</c>.</exception>
     [JsonPropertyName("outcome")]
     [JsonRequired]
+    [WireConst("approve")]
     public ApprovalOutcome Outcome
     {
         get { return ApprovalOutcome.Approve; }
@@ -3337,6 +3471,7 @@ public sealed class RejectResolution : IApprovalResolution
     /// null echoes as null.
     /// </summary>
     [JsonPropertyName("context_identity")]
+    [WireNullable]
     public required string? ContextIdentity { get; set; }
 
     /// <summary>
@@ -3345,6 +3480,7 @@ public sealed class RejectResolution : IApprovalResolution
     /// <exception cref="JsonException">The assigned value does not equal <c>reject</c>.</exception>
     [JsonPropertyName("outcome")]
     [JsonRequired]
+    [WireConst("reject")]
     public ApprovalOutcome Outcome
     {
         get { return ApprovalOutcome.Reject; }
@@ -3365,6 +3501,7 @@ public sealed class RejectResolution : IApprovalResolution
 /// unresolved: no decision; the deny stands and no verdict is carried.
 /// A <c>verdict</c> member, even null, is invalid here despite openness (§4.5).
 /// </summary>
+[WireForbiddenMember("verdict")]
 public sealed class UnresolvedResolution : IApprovalResolution
 {
     /// <summary>
@@ -3372,6 +3509,7 @@ public sealed class UnresolvedResolution : IApprovalResolution
     /// null echoes as null.
     /// </summary>
     [JsonPropertyName("context_identity")]
+    [WireNullable]
     public required string? ContextIdentity { get; set; }
 
     /// <summary>
@@ -3380,6 +3518,7 @@ public sealed class UnresolvedResolution : IApprovalResolution
     /// <exception cref="JsonException">The assigned value does not equal <c>unresolved</c>.</exception>
     [JsonPropertyName("outcome")]
     [JsonRequired]
+    [WireConst("unresolved")]
     public ApprovalOutcome Outcome
     {
         get { return ApprovalOutcome.Unresolved; }

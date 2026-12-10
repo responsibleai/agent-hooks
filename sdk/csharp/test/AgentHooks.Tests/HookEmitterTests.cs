@@ -552,6 +552,75 @@ public sealed class HookEmitterTests
         Assert.Null(untraced.Record.Trace);
     }
 
+    [Fact]
+    public async Task TypedDispatchPreservesRfc3339TimestampOutsideDateTimeOffsetOffsetRange()
+    {
+        var calls = 0;
+        var expectedInstant = DateTimeOffset.Parse("2025-12-31T00:01:00Z");
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((request, _) =>
+            {
+                calls++;
+                Assert.Equal(expectedInstant, request.Timestamp);
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "2026-01-01T00:00:00+23:59";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal(1, calls);
+        Assert.Equal(expectedInstant, result.Record.Timestamp);
+        Assert.Equal("2025-12-31T00:01:00Z", HookSerializer.Serialize(result.Record)["timestamp"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TypedDispatchPreservesRepresentableTimestampOffset()
+    {
+        var expectedTimestamp = DateTimeOffset.Parse("2026-01-01T00:00:00+05:30");
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((request, _) =>
+            {
+                Assert.Equal(expectedTimestamp, request.Timestamp);
+                Assert.Equal(expectedTimestamp.Offset, request.Timestamp.Offset);
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "2026-01-01T00:00:00+05:30";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds);
+        Assert.Equal("+05:30", result.Record.Timestamp!.Value.ToString("zzz"));
+        Assert.Equal("2026-01-01T00:00:00+05:30", HookSerializer.Serialize(result.Record)["timestamp"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task TypedDispatchRejectsTimestampOutsideRepresentableDateRange()
+    {
+        var calls = 0;
+        var emitter = HookEmitter.CreateBuilder()
+            .OnPreToolCall((_, _) =>
+            {
+                calls++;
+                return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
+            })
+            .Build();
+        var raw = HookSerializer.Serialize(PreToolCall());
+        raw["timestamp"] = "0001-01-01T00:00:00+23:59";
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.False(result.Proceeds);
+        Assert.Equal(0, calls);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+        Assert.Null(result.Record.Timestamp);
+        Assert.False(HookSerializer.Serialize(result.Record).ContainsKey("timestamp"));
+    }
+
     [Theory]
     [InlineData("9223372036854775808", true)]
     [InlineData("9223372036854775808", false)]
