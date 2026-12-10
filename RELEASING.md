@@ -1,10 +1,10 @@
 # Releasing
 
-Two trains release from this repository on their own schedules
-([VERSIONING.md](VERSIONING.md)): the specification, as a frozen
-`spec/<MAJOR.MINOR>/` folder marked by a `spec/<MAJOR.MINOR>` tag, and
-the five SDKs together, from one root tag `vX.Y.Z[-pre.N]` that the
-release workflow (`.github/workflows/release.yml`) publishes. The
+The specification (`spec/<MAJOR.MINOR>`), coordinated Rust/Python/TypeScript/Go
+SDKs (`v<version>`) and C# SDK (`v-csharp-<version>`) have independent release
+tracks ([VERSIONING.md](VERSIONING.md)). Both SDK tag formats match the existing
+`refs/tags/v*` ruleset and the `release` environment's `v*` tag policy. The
+same `.github/workflows/release.yml` routes each tag to just one track. The
 workflow's header describes the one-time trusted-publisher setup per
 registry; all registries use OIDC, no tokens. Publish jobs run in the
 `release` environment.
@@ -176,6 +176,9 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
 
 ## Release the SDKs
 
+This is the coordinated `legacy` track. For NuGet, use
+[Release the C# SDK](#release-the-c-sdk) instead.
+
 ### Before the tag
 
 1. Bump the version on every surface through one PR, with a
@@ -187,8 +190,7 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    - `sdk/typescript/Cargo.toml`, `sdk/typescript/Cargo.lock`,
      `sdk/typescript/package.json`,
      `sdk/typescript/npm/*/package.json`
-   - `sdk/csharp/Directory.Build.props`
-   - install pins in `README.md` and the per-SDK READMEs
+   - install pins in `README.md` and the participating SDKs' READMEs
 
    Run `pnpm install` from the repository root to refresh `pnpm-lock.yaml`
    after manifest changes.
@@ -203,8 +205,8 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    draft (`["0.1", "draft"]` today). The draft entry is how an SDK
    carries text no released version holds; a host that wants it names
    `agent-hooks/draft`. Add or drop an entry in all four cores together,
-   with its rules in the Rust core's `SpecVersion`. The C# SDK compiles
-   against the generated draft contracts and has no such list.
+   with its rules in the Rust core's `SpecVersion`. The C# SDK selects
+   one compiled bundle separately and has no such list.
 
    Regenerate `sdk/typescript/binding.js` after the bump (`pnpm run
    build:native` in `sdk/typescript`); the napi version strings it
@@ -212,12 +214,12 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    on drift.
    Add the tag's row to the table in
    [VERSIONING.md](VERSIONING.md#sdk-releases-and-the-versions-they-support)
-   when the supported specification versions, the accepted host
-   declaration versions or the current one change.
+   with the supported specification versions, the accepted host
+   declaration versions and the current one.
    Run `python3 scripts/check-version-consistency.py`; the CI `lint`
    job runs the same check, and the first job of the release workflow
-   reruns it on the tag and on every dry run. It fails when the five
-   SDKs disagree, when a supported entry is neither a `spec/<X.Y>/`
+   runs `--track legacy` on the tag and on legacy dry runs. It fails
+   when the coordinated SDKs disagree, when a supported entry is neither a `spec/<X.Y>/`
    folder nor the draft, when no entry is released, when no table row
    accepts the current declaration version, or when the row for the
    current SDK version lists other entries than the cores do, and, with
@@ -236,11 +238,13 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    cd sdk/rust && cargo bench -p agent-hooks-sdk
    ```
 
-3. Dry run: Actions, `release`, Run workflow with `dry_run: true` on
-   `main`. This builds every artifact (five Python wheels and the
-   sdist, the crate package, five napi bindings, the nupkg, and the Go
+3. Dry run: Actions, `release`, Run workflow with `track: legacy` and
+   `dry_run: true` on `main`. This builds the coordinated artifacts (five Python wheels and the
+   sdist, the crate package, five napi bindings, and the Go
    build and tests). It uploads the build
-   artifacts to the run, publishes nothing and attests nothing.
+   artifacts to the run, publishes nothing and attests nothing. The legacy
+   registry jobs still require the `release` environment. If its branch
+   policy excludes `main`, rehearse on an eligible legacy tag instead.
 
 ### Tag
 
@@ -269,12 +273,10 @@ on tags, including dry runs; manual branch dry runs do not require a tag.
   channel tag from its label: `alpha` for `-alpha.N`, `beta` for
   `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
   versions carry only `latest`.
-- NuGet `ResponsibleAI.AgentHooks`, managed-only. The generated
-  contracts are compiled into the same assembly; there is no separate contracts package.
 - Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
   would see it. See the next section.
 
-Each package gets a provenance attestation and an SBOM. Every leg
+Each registry leg produces build provenance and an SBOM. Every legacy leg
 skips versions and files that already exist, so a rerun after a
 partial failure is safe, and a non-dry dispatch on the tag ref appends
 missing artifacts. The workflow creates no GitHub Release object.
@@ -312,7 +314,6 @@ curl -sf https://index.crates.io/ag/en/agent-hooks-sdk | grep -c '"vers":"<versi
 curl -sf https://pypi.org/pypi/agent-hooks-sdk/json | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)["releases"]))'
 npm view @responsibleai/agent-hooks versions
 npm dist-tag ls @responsibleai/agent-hooks
-curl -sf https://api.nuget.org/v3-flatcontainer/responsibleai.agenthooks/index.json
 go list -m -versions github.com/responsibleai/agent-hooks/sdk/go
 ```
 
@@ -346,3 +347,78 @@ the tag). Check with `npm dist-tag ls @responsibleai/agent-hooks`.
 
 Then update the supported-versions table in
 [SECURITY.md](SECURITY.md) to the new tag.
+
+## Release the C# SDK
+
+1. In `sdk/csharp/Directory.Build.props`, set `<Version>` to the proposed
+   NuGet version and `<AgentHooksSpecVersion>` to the released `MAJOR.MINOR`
+   bundle. Regenerate the contracts when changing editions. Add the exact
+   tag and edition to the [C# SDK table](VERSIONING.md#c-sdk-nuget-track).
+   Merge these changes before rehearsing the release. Neither a draft
+   edition nor a legacy `v<version>` tag can publish NuGet.
+
+2. Set `VERSION` to that exact package version. From the repository root:
+
+   ```bash
+   TAG="v-csharp-${VERSION:?Set VERSION to the proposed NuGet version}"
+   gh workflow run release.yml --ref main -f track=csharp -f dry_run=true -f expected_version="$VERSION"
+   gh run list --workflow release.yml --event workflow_dispatch --branch main
+   gh run watch "$DRY_RUN_ID" --exit-status   # select the run just dispatched
+   SHA=$(gh run view "$DRY_RUN_ID" --json headSha --jq .headSha)
+   ```
+
+   Check the run's commit, unfiltered .NET tests, package verification,
+   offline consumer and `csharp-nuget-candidate` artifact. The gate checks
+   the numbered bundle's Released header, vectors and schema examples.
+   If `spec/<edition>` exists, it must be an ancestor of the commit; if
+   it does not yet exist, the gate reports this explicitly. No spec-tag
+   ruleset or NuGet trusted-publisher changes are needed. A branch dispatch
+   with `dry_run=false` is rejected; a tag dispatch must select its tag's track.
+
+3. Tag **the rehearsed commit**, not a moving `main`. Verify the signed tag
+   before pushing; the push starts the publishing run.
+
+   ```bash
+   git tag -s "$TAG" "$SHA" -m "ResponsibleAI.AgentHooks $VERSION"
+   git tag -v "$TAG"
+   git push origin "refs/tags/$TAG"
+   gh run list --workflow release.yml --event push --commit "$SHA"
+   ```
+
+   The tag run tests and packs its own candidate. The `dotnet` job in the
+   `release` environment downloads that candidate, verifies its SHA-256,
+   attests those bytes, then uses NuGet OIDC to push that one `.nupkg`.
+   A duplicate version is an error. On a timeout or conflict, **do not
+   retry blindly**: reconcile the registry with the tag-run artifact first.
+   NuGet package versions cannot be overwritten.
+
+4. After NuGet indexing, verify both the original attested candidate and
+   the NuGet.org repository-signed download. Use a fresh directory, set
+   `TAG_RUN_ID` to the **tag** run above, and retain `TAG`, `SHA` and `VERSION`:
+
+   ```bash
+   gh run watch "$TAG_RUN_ID" --exit-status
+   gh run download "$TAG_RUN_ID" -n csharp-nuget-candidate -D candidate
+   PKG="ResponsibleAI.AgentHooks.$VERSION.nupkg"
+   (cd candidate && sha256sum -c SHA256SUMS.txt)
+   gh attestation verify "candidate/$PKG" --repo responsibleai/agent-hooks \
+     --signer-workflow responsibleai/agent-hooks/.github/workflows/release.yml \
+     --source-ref "refs/tags/$TAG" --source-digest "$SHA"
+
+   lower=${VERSION,,}
+   curl -fsSL "https://api.nuget.org/v3-flatcontainer/responsibleai.agenthooks/$lower/responsibleai.agenthooks.$lower.nupkg" -o "$PKG"
+   dotnet nuget verify --all "$PKG"
+   python3 - "candidate/$PKG" "$PKG" <<'PY'
+   import sys, zipfile
+   with zipfile.ZipFile(sys.argv[1]) as candidate, zipfile.ZipFile(sys.argv[2]) as published:
+       names = candidate.namelist()
+       if sorted(published.namelist()) != sorted([*names, ".signature.p7s"]):
+           sys.exit("NuGet package entries differ beyond the repository signature")
+       if any(candidate.read(name) != published.read(name) for name in names):
+           sys.exit("NuGet payload differs from the attested candidate")
+       print("All published payload entries match the attested candidate")
+   PY
+   ```
+
+   Repository signing changes the archive digest; verify the GitHub
+   attestation against the unsigned tag-run artifact, not the signed download.

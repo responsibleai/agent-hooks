@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -93,7 +94,6 @@ class ReleaseTagTest(unittest.TestCase):
                     "sdk/rust/Cargo.toml": version,
                     "sdk/python/pyproject.toml": python_version,
                     "sdk/typescript/package.json": version,
-                    "sdk/csharp/Directory.Build.props": version,
                 },
             ),
             contextlib.redirect_stdout(output),
@@ -118,6 +118,7 @@ class ReleaseTagTest(unittest.TestCase):
             "v0.1.0",
             "0.1.0-beta.4",
             "v0.1.0b4",
+            "v-csharp-0.1.0-beta.4",
             "spec/0.1",
             "v0.1.0-beta.4 ",
             "",
@@ -152,6 +153,15 @@ class ReleaseTagTest(unittest.TestCase):
 
     def test_checks_without_a_release_tag_still_pass(self):
         result, output = self.run_check([])
+        self.assertEqual(result, 0, output)
+
+    def test_explicit_legacy_track_never_reads_csharp(self):
+        with patch.object(
+            check_version_consistency, "csharp_versions", side_effect=AssertionError
+        ):
+            result, output = self.run_check(
+                ["--track", "legacy", "--release-tag", "v0.1.0-beta.4"]
+            )
         self.assertEqual(result, 0, output)
 
 
@@ -398,6 +408,260 @@ GIT_ENV = {
     "GIT_COMMITTER_NAME": "test",
     "GIT_COMMITTER_EMAIL": "test@example.invalid",
 }
+
+
+class CSharpTrackTest(unittest.TestCase):
+    version = "0.8.0-beta.1"
+    row = "| `v-csharp-0.8.0-beta.1` | `0.8` |\n"
+    header = "> **Status:** Released · **Version:** `0.8` · **Date:** 2026-12-10\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.props = self.root / "sdk/csharp/Directory.Build.props"
+        self.props.parent.mkdir(parents=True)
+        self.manifest()
+        self.table = self.root / "VERSIONING.md"
+        self.table.write_text(self.row)
+        self.folder = self.root / "spec/0.8"
+        (self.folder / "schema/src").mkdir(parents=True)
+        (self.folder / "schema/generated").mkdir()
+        (self.folder / "schema/src/main.tsp").write_text("namespace AgentHooks;")
+        (self.folder / "schema/generated/HostDeclaration.json").write_text("{}")
+        self.text = self.folder / "AGENT-HOOKS-0.8.md"
+        self.text.write_text(self.header)
+        self.vectors = self.root / "conformance/0.8/vectors"
+        self.vectors.mkdir(parents=True)
+        (self.vectors / "AH-CTK-1.json").write_text("{}")
+        (self.root / "spec/draft").mkdir()
+
+    def manifest(self, *, version=version, edition="0.8"):
+        self.props.write_text(
+            f"<Project><PropertyGroup><Version>{version}</Version>"
+            f"<AgentHooksSpecVersion>{edition}</AgentHooksSpecVersion></PropertyGroup></Project>"
+        )
+
+    def run_check(self, *args, track="csharp"):
+        output = io.StringIO()
+        with (
+            patch.object(check_version_consistency, "ROOT", self.root),
+            patch.object(
+                check_version_consistency,
+                "check_legacy",
+                side_effect=AssertionError if track == "csharp" else None,
+                return_value=0,
+            ),
+            contextlib.redirect_stdout(output),
+        ):
+            result = check_version_consistency.main(["--track", track, *args])
+        return result, output.getvalue()
+
+    def test_released_edition_with_independent_version_and_tag(self):
+        output = self.root / "outputs"
+        result, msg = self.run_check(
+            "--release-tag",
+            "v-csharp-" + self.version,
+            "--expected-version",
+            self.version,
+            "--github-output",
+            str(output),
+        )
+        self.assertEqual(result, 0, msg)
+        self.assertEqual(
+            output.read_text(), "csharp_version=0.8.0-beta.1\ncsharp_spec_version=0.8\n"
+        )
+        self.assertEqual(self.run_check(track="all")[0], 0)
+        for args in (
+            ("--release-tag", "v" + self.version),
+            ("--release-tag", "v-csharp-0.8.0"),
+            ("--expected-version", "0.8.0"),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_check(*args)[0], 1)
+
+    def test_draft_is_allowed_in_ci_but_never_a_csharp_rehearsal_or_release(self):
+        self.manifest(version="1.2.3-preview.1", edition="draft")
+        self.table.write_text("")
+        self.assertEqual(self.run_check(track="all")[0], 0)
+        for args in ((), ("--release-tag", "v-csharp-1.2.3-preview.1")):
+            result, msg = self.run_check(*args)
+            self.assertEqual(result, 1)
+            self.assertIn("released MAJOR.MINOR", msg)
+
+    def test_noncanonical_versions_and_editions_fail_ci(self):
+        for version in (
+            "01.2.3",
+            "0.01.2",
+            "0.1.03",
+            "0.1.0-beta.01",
+            "0.1.0-",
+            "0.1.0-a..1",
+            "0.1.0+build",
+            "v0.1.0",
+            "0.1.0b1",
+            "0.1.0 ",
+        ):
+            with self.subTest(version=version):
+                self.manifest(version=version, edition="draft")
+                self.assertEqual(self.run_check(track="all")[0], 1)
+        for edition in ("08.1", "0.8.0", "../0.8", "0.9"):
+            with self.subTest(edition=edition):
+                self.manifest(edition=edition)
+                self.assertEqual(self.run_check(track="all")[0], 1)
+
+    def test_numbered_edition_requires_unambiguous_table_mapping_even_in_ci(self):
+        for row in (
+            "",
+            self.row.replace("v-csharp-", "v"),
+            self.row.replace("`0.8`", "`draft`"),
+            self.row.replace("`0.8`", "`0.8`, `draft`"),
+            self.row * 2,
+        ):
+            with self.subTest(row=row):
+                self.table.write_text(row)
+                self.assertEqual(self.run_check(track="all")[0], 1)
+
+    def test_release_requires_all_bundle_inputs_and_vectors(self):
+        for path in (
+            self.text,
+            self.folder / "schema/src/main.tsp",
+            self.folder / "schema/generated/HostDeclaration.json",
+            self.vectors / "AH-CTK-1.json",
+        ):
+            with self.subTest(path=path):
+                original = path.read_bytes()
+                path.unlink()
+                self.assertEqual(self.run_check()[0], 1)
+                path.write_bytes(original)
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", *args], cwd=self.root, env=GIT_ENV, check=True, capture_output=True
+        )
+
+    def test_absent_tag_requires_verified_header_and_a_notice_not_a_git_failure(self):
+        self.assertEqual(self.run_check("--require-spec-tags")[0], 1)
+        self.git("init", "-q", "-b", "main")
+        result, msg = self.run_check("--require-spec-tags")
+        self.assertEqual(result, 0, msg)
+        self.assertIn("::notice::tag spec/0.8 is not yet present", msg)
+        for header in (
+            "",
+            self.header.replace("Released", "Draft"),
+            self.header.replace("`0.8`", "`0.1`"),
+        ):
+            self.text.write_text(header)
+            self.assertEqual(self.run_check("--require-spec-tags")[0], 1)
+
+    def test_present_tag_must_point_to_a_commit_on_this_history(self):
+        self.git("init", "-q", "-b", "main")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.git("tag", "-a", "spec/0.8", "-m", "released")
+        self.assertEqual(self.run_check("--require-spec-tags")[0], 0)
+        self.git("checkout", "-q", "--orphan", "elsewhere")
+        self.git("commit", "-qm", "unrelated")
+        self.assertEqual(self.run_check("--require-spec-tags")[0], 1)
+
+    def test_bad_vector_or_schema_fails_without_a_tag_check(self):
+        vector = self.vectors / "AH-CTK-1.json"
+        for content in ("{", "null", "[]"):
+            with self.subTest(content=content):
+                vector.write_text(content)
+                self.assertEqual(self.run_check()[0], 1)
+        vector.write_text("{}")
+        (self.folder / "schema/generated/HostDeclaration.json").write_text("{")
+        self.assertEqual(self.run_check()[0], 1)
+
+
+class ReleaseRouteTest(unittest.TestCase):
+    """Run the release workflow's actual route without any Actions credentials."""
+
+    def test_event_matrix(self):
+        workflow = (
+            check_version_consistency.ROOT / ".github/workflows/release.yml"
+        ).read_text()
+        step = workflow.split("        id: route\n", 1)[1].split("\n      - ", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        for event, ref_type, ref, track, dry, expected in (
+            ("push", "tag", "v-csharp-1.0.0", "", "null", ("csharp", "true")),
+            ("push", "tag", "v1.0.0", "", "null", ("legacy", "true")),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-csharp-1.0.0",
+                "csharp",
+                "true",
+                ("csharp", "false"),
+            ),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-csharp-1.0.0",
+                "csharp",
+                "false",
+                ("csharp", "true"),
+            ),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v1.0.0",
+                "legacy",
+                "false",
+                ("legacy", "true"),
+            ),
+            ("workflow_dispatch", "tag", "v1.0.0", "csharp", "false", None),
+            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "legacy", "true", None),
+            ("workflow_dispatch", "tag", "other", "legacy", "false", None),
+            (
+                "workflow_dispatch",
+                "branch",
+                "main",
+                "csharp",
+                "true",
+                ("csharp", "false"),
+            ),
+            (
+                "workflow_dispatch",
+                "branch",
+                "v-csharp-1.0.0",
+                "legacy",
+                "true",
+                ("legacy", "false"),
+            ),
+            ("workflow_dispatch", "branch", "main", "csharp", "false", None),
+            ("workflow_dispatch", "branch", "main", "unknown", "true", None),
+            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "csharp", "null", None),
+            ("push", "branch", "main", "", "null", None),
+        ):
+            with (
+                self.subTest(event=event, ref=ref, track=track, dry=dry),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                output = Path(tmp) / "output"
+                result = subprocess.run(
+                    ["bash", "-ec", script],
+                    capture_output=True,
+                    env={
+                        **os.environ,
+                        "GITHUB_EVENT_NAME": event,
+                        "GITHUB_REF_TYPE": ref_type,
+                        "GITHUB_REF_NAME": ref,
+                        "REQUESTED_TRACK": track,
+                        "REQUESTED_DRY_RUN": dry,
+                        "GITHUB_OUTPUT": str(output),
+                    },
+                )
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(output.exists())
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        output.read_text(),
+                        f"track={expected[0]}\npublish={expected[1]}\n",
+                    )
 
 
 class SpecTagsTest(unittest.TestCase):

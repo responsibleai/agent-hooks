@@ -1,40 +1,13 @@
 #!/usr/bin/env python3
 # Copyright (c) Microsoft. All rights reserved.
 
-"""Fail when the SDK version surfaces disagree (VERSIONING.md).
+"""Check SDK manifest versions and supported specifications (VERSIONING.md).
 
-One tag releases all SDKs together, so the four version manifests
-MUST carry the same version at all times:
-
-  sdk/rust/Cargo.toml            [workspace.package] version  (SemVer)
-  sdk/python/pyproject.toml      [project] version            (PEP 440)
-  sdk/typescript/package.json    version                      (SemVer)
-  sdk/csharp/Directory.Build.props <Version>                  (SemVer)
-
-Go carries no manifest version: the module version is the git tag.
-PEP 440 spells SemVer pre-releases differently (0.1.0-alpha.2 ->
-0.1.0a2), so versions are compared after normalizing both spellings.
-
-The script also checks the legacy host declaration contract versions:
-the Rust DECLARATION_VERSION must be supported and accepted by an SDK
-release row in VERSIONING.md. Each supported released bundle must carry
-the schema for its current contract, which the SDK must support. Draft
-declarations are selected by spec alone and have no contract table.
-
-It also checks the specification versions the SDKs support
-(VERSIONING.md): the four cores carry the same SUPPORTED_SPEC_VERSIONS,
-every entry is a released MAJOR.MINOR version or draft and has a
-spec/<entry>/ folder, at least one entry is released, and the
-VERSIONING.md row for the current SDK version lists the same entries.
-With --require-spec-tags, as the release workflow runs it, every
-released entry must also carry the tag spec/<X.Y> on an ancestor of
-HEAD, so an SDK tag cannot claim a specification version that was
-never released; the draft is cut, never tagged. With --release-tag TAG,
-the SDK tag must match the shared manifest version, using its SemVer
-spelling. With --print-supported the script prints the entries one
-per line, for workflows that loop
-over them. Finally, sdk/typescript/package.json must not commit
-platform pins.
+CI checks both tracks independently. A legacy release checks the shared Rust,
+Python and TypeScript version, four cores' spec and declaration contracts,
+and tag v<version>. A C# release checks its NuGet version, numbered spec
+bundle and tag v-csharp-<version>. --print-supported lists the legacy cores'
+supported versions, one per line, without running any checks.
 """
 
 from __future__ import annotations
@@ -44,11 +17,18 @@ import json
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DRAFT = "draft"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+NUMBER = r"(?:0|[1-9][0-9]*)"
+PRERELEASE_ID = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+SEMVER = re.compile(
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{PRERELEASE_ID}(?:\.{PRERELEASE_ID})*)?"
+)
 # Where each core states the specification versions it supports, as
 # spec/<entry>/ folder names.
 SUPPORTED_CONSTANTS = {
@@ -107,11 +87,96 @@ def read_versions(root: Path = ROOT) -> dict[str, str]:
     pkg = json.loads((root / "sdk/typescript/package.json").read_text(encoding="utf-8"))
     versions["sdk/typescript/package.json"] = pkg["version"]
 
-    props = (root / "sdk/csharp/Directory.Build.props").read_text(encoding="utf-8")
-    m = re.search(r"<Version>([^<]+)</Version>", props)
-    assert m, "no <Version> in sdk/csharp/Directory.Build.props"
-    versions["sdk/csharp/Directory.Build.props"] = m.group(1)
     return versions
+
+
+def csharp_versions(root: Path) -> tuple[str, str]:
+    path = "sdk/csharp/Directory.Build.props"
+    props = ET.parse(root / path)
+
+    def literal(name: str) -> str:
+        nodes = props.findall(f"./PropertyGroup/{name}")
+        if len(nodes) != 1 or not nodes[0].text:
+            raise ValueError(f"{path} must declare exactly one <{name}>")
+        return nodes[0].text
+
+    return literal("Version"), literal("AgentHooksSpecVersion")
+
+
+def check_csharp(
+    root: Path,
+    version: str,
+    edition: str,
+    *,
+    release: bool,
+    release_tag: str | None,
+    require_tags: bool,
+) -> int:
+    if not SEMVER.fullmatch(version):
+        error(f"C# Version {version!r} must be canonical SemVer without build metadata")
+        return 1
+    if not is_released(edition) and (edition != DRAFT or release):
+        error(
+            f"C# AgentHooksSpecVersion {edition!r}: expected a released MAJOR.MINOR"
+            + ("" if release else " or draft")
+        )
+        return 1
+    folder = root / "spec" / edition
+    if not folder.is_dir():
+        error(f"spec/{edition}/ does not exist")
+        return 1
+    tag = f"v-csharp-{version}"
+    if release_tag is not None and release_tag != tag:
+        error(f"C# release tag {release_tag!r} does not match manifest; expected {tag}")
+        return 1
+    if edition != DRAFT:
+        rows = [
+            line.split("|")
+            for line in (root / "VERSIONING.md")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        ]
+        editions = [
+            cells[2].strip()
+            for cells in rows
+            if len(cells) >= 4 and cells[0] == "" and cells[1].strip() == f"`{tag}`"
+        ]
+        if editions != [f"`{edition}`"]:
+            error(f"VERSIONING.md must have exactly one {tag} row listing `{edition}`")
+            return 1
+    if release:
+        for path in (
+            folder / "schema/src/main.tsp",
+            folder / "schema/generated/HostDeclaration.json",
+        ):
+            if not path.is_file():
+                error(f"{path.relative_to(root)} is missing")
+                return 1
+        vectors = sorted(
+            (root / "conformance" / edition / "vectors").glob("AH-CTK-*.json")
+        )
+        if not vectors:
+            error(f"conformance/{edition}/vectors/ has no vectors")
+            return 1
+        # A standalone rehearsal must not accept unreadable vectors. The
+        # workflow also validates every instance against the edition's AJV schema.
+        for path in vectors:
+            try:
+                if not isinstance(json.loads(path.read_bytes()), dict):
+                    raise ValueError("expected a vector object")
+            except (OSError, ValueError) as exc:
+                error(f"{path.relative_to(root)}: {exc}")
+                return 1
+        # Use the same Released/version/date header and schema checks as spec CI.
+        problems = import_module("check-spec-versions").check_bundle(root, folder)
+        if problems:
+            for problem in problems:
+                error(problem)
+            return 1
+        if require_tags and check_spec_tag(root, edition, allow_missing=True):
+            return 1
+    print(f"C# package {version}: spec/{edition}")
+    return 0
 
 
 def check_declaration_versions(root: Path = ROOT) -> int:
@@ -273,44 +338,41 @@ def check_spec_tags(root: Path = ROOT) -> int:
         if not is_released(version):
             print(f"{version} is not a released version and carries no tag")
             continue
-        tag = f"spec/{version}"
-        resolved = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(root),
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                f"refs/tags/{tag}^{{commit}}",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if resolved.returncode != 0:
-            error(
-                f"tag {tag} does not exist; push it before tagging an SDK release that supports {version}"
-            )
+        if check_spec_tag(root, version):
             return 1
-        ancestor = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(root),
-                "merge-base",
-                "--is-ancestor",
-                resolved.stdout.strip(),
-                "HEAD",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if ancestor.returncode != 0:
-            error(
-                f"tag {tag} is not an ancestor of HEAD; the SDK tag must contain the released {version} folder"
+    return 0
+
+
+def check_spec_tag(root: Path, version: str, *, allow_missing: bool = False) -> int:
+    tag = f"spec/{version}"
+    ref = f"refs/tags/{tag}"
+    git = ["git", "-C", str(root)]
+    if allow_missing:
+        # --exists distinguishes an absent ref (2) from a lookup failure.
+        exists = subprocess.run(
+            [*git, "show-ref", "--exists", ref], capture_output=True
+        ).returncode
+        if exists == 2:
+            print(
+                f"::notice::tag {tag} is not yet present; verified the released bundle and header"
             )
+            return 0
+        if exists != 0:
+            error(f"cannot determine whether tag {tag} exists")
             return 1
-        print(f"tag {tag} is on this history")
+    elif subprocess.run([*git, "show-ref", "--verify", "--quiet", ref]).returncode:
+        error(
+            f"tag {tag} does not exist; push it before tagging an SDK release that supports {version}"
+        )
+        return 1
+    if subprocess.run(
+        [*git, "merge-base", "--is-ancestor", f"{ref}^{{commit}}", "HEAD"]
+    ).returncode:
+        error(
+            f"tag {tag} is not an ancestor of HEAD; the SDK tag must contain the released {version} folder"
+        )
+        return 1
+    print(f"tag {tag} is on this history")
     return 0
 
 
@@ -330,36 +392,22 @@ def check_no_committed_platform_pins(
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--require-spec-tags", action="store_true")
-    mode.add_argument("--print-supported", action="store_true")
-    parser.add_argument(
-        "--release-tag", help="SDK tag to compare with the manifest version"
-    )
-    args = parser.parse_args([] if argv is None else argv)
-    if args.print_supported and args.release_tag is not None:
-        parser.error("--print-supported cannot be combined with --release-tag")
-    if args.print_supported:
-        for version in supported_spec_versions():
-            print(version)
-        return 0
+def check_legacy(release_tag: str | None, require_spec_tags: bool) -> int:
     if check_no_committed_platform_pins() != 0:
         return 1
     if check_declaration_versions() != 0:
         return 1
     if check_spec_versions() != 0:
         return 1
-    if args.require_spec_tags and check_spec_tags() != 0:
+    if require_spec_tags and check_spec_tags() != 0:
         return 1
     versions = read_versions()
     normalized = {path: normalize(v) for path, v in versions.items()}
     if len(set(normalized.values())) == 1:
         expected_tag = f"v{versions['sdk/rust/Cargo.toml']}"
-        if args.release_tag is not None and args.release_tag != expected_tag:
+        if release_tag is not None and release_tag != expected_tag:
             error(
-                f"SDK release tag {args.release_tag!r} does not match "
+                f"SDK release tag {release_tag!r} does not match "
                 f"manifest version; expected {expected_tag}"
             )
             return 1
@@ -369,6 +417,65 @@ def main(argv: list[str] | None = None) -> int:
     for path, raw in versions.items():
         print(f"  {path}: {raw} (normalized {normalized[path]})")
     return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--require-spec-tags", action="store_true")
+    mode.add_argument("--print-supported", action="store_true")
+    parser.add_argument("--track", choices=("all", "legacy", "csharp"), default="all")
+    parser.add_argument(
+        "--release-tag", help="SDK tag to compare with the manifest version"
+    )
+    parser.add_argument(
+        "--expected-version", help="assert the exact C# package version"
+    )
+    parser.add_argument(
+        "--github-output",
+        type=Path,
+        help="write verified C# versions to this Actions output file",
+    )
+    args = parser.parse_args([] if argv is None else argv)
+    if args.print_supported:
+        if args.release_tag is not None:
+            parser.error("--print-supported cannot be combined with --release-tag")
+        for version in supported_spec_versions():
+            print(version)
+        return 0
+    if args.track != "csharp" and check_legacy(
+        args.release_tag, args.require_spec_tags
+    ):
+        return 1
+    if args.track != "legacy" or args.expected_version is not None:
+        try:
+            version, edition = csharp_versions(ROOT)
+        except (OSError, ValueError, ET.ParseError) as exc:
+            error(str(exc))
+            return 1
+        if args.expected_version is not None and args.expected_version != version:
+            error(
+                f"expected C# version {args.expected_version!r}, but the manifest specifies {version!r}"
+            )
+            return 1
+        if args.track != "legacy":
+            release = args.track == "csharp"
+            if check_csharp(
+                ROOT,
+                version,
+                edition,
+                release=release,
+                release_tag=args.release_tag if release else None,
+                require_tags=args.require_spec_tags,
+            ):
+                return 1
+            if args.github_output:
+                with args.github_output.open("a", encoding="utf-8") as output:
+                    print(
+                        f"csharp_version={version}\ncsharp_spec_version={edition}",
+                        file=output,
+                    )
+    return 0
 
 
 if __name__ == "__main__":

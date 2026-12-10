@@ -1,18 +1,8 @@
 # Tag-driven release pipeline.
 #
-# Trigger: push a tag `v*` (e.g. v0.1.0-alpha.2). One tag releases all
-# five SDKs together; the specification releases on its own train
-# (VERSIONING.md). The first job checks that the SDKs' supported
-# specification versions name frozen folders. The release-tags
-# ruleset limits `v*` tag creation to repository admins and
-# maintainers. Or run manually: dry_run=true builds everything and
-# skips attestation and every upload; dry_run=false publishes only when
-# the selected ref is a `v*` tag (attestation and every upload step
-# also require github.ref_type == 'tag', as in agent-control-spec), so
-# a dispatch from a branch builds everything and uploads nothing.
-# Every registry leg skips files and versions that already exist, so a
-# non-dry dispatch on a tag is idempotent and can append artifacts to
-# an already-published version (e.g. new platform wheels).
+# A protected v-csharp-<version> tag releases only NuGet; a v<version>
+# tag releases the legacy SDKs. Branch dispatches are rehearsals only.
+# A dry run uploads build artifacts but never attests or publishes.
 #
 # Publishing setup (one-time, per registry):
 #   PyPI   — trusted publishing (OIDC): add this repo/workflow as a
@@ -53,52 +43,97 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      track:
+        description: SDK release track (must match the tag on a tag dispatch)
+        type: choice
+        options: [csharp, legacy]
+        default: csharp
       dry_run:
-        description: Build everything, skip attestation and all uploads
+        description: Build and verify the selected track without publishing
         type: boolean
         default: true
+      expected_version:
+        description: Optional assertion on the C# package version
+        type: string
+        default: ""
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  DRY_RUN: ${{ github.ref_type != 'tag' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
 
 jobs:
-  # Runs first, on the tag and on every dry run: the SDKs' version
-  # surfaces agree with each other and the SDK tag (when run on a tag),
-  # every supported specification version has a spec/<version>/ folder
-  # and every released one its tag, the
-  # conformance vectors validate against their matching schemas, and examples of
-  # every bundle validate against that bundle's schemas. Every build job
-  # depends on it.
   spec-gate:
     name: Specification gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      track: ${{ steps.route.outputs.track }}
+      publish: ${{ steps.route.outputs.publish }}
+      csharp_version: ${{ steps.versions.outputs.csharp_version }}
+      csharp_spec_version: ${{ steps.versions.outputs.csharp_spec_version }}
     steps:
+      - name: Resolve release track
+        id: route
+        env:
+          REQUESTED_TRACK: ${{ inputs.track }}
+          REQUESTED_DRY_RUN: ${{ toJSON(inputs.dry_run) }}
+        shell: bash
+        run: |
+          set -eu
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            push:tag|workflow_dispatch:tag)
+              case "$GITHUB_REF_NAME" in
+                v-csharp-*) track=csharp ;;
+                v*) track=legacy ;;
+                *) echo "::error::Not an SDK release tag"; exit 1 ;;
+              esac ;;
+            workflow_dispatch:branch)
+              track=$REQUESTED_TRACK
+              [[ $REQUESTED_DRY_RUN == true ]] || { echo "::error::Branch dispatch must be a dry run"; exit 1; } ;;
+            *) echo "::error::Unexpected release event or ref"; exit 1 ;;
+          esac
+          publish=false
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ ( $track == csharp || $track == legacy ) && $REQUESTED_TRACK == "$track" ]] ||
+              { echo "::error::Selected track does not match the ref"; exit 1; }
+            case "$REQUESTED_DRY_RUN" in
+              true) ;;
+              false) publish=true ;;
+              *) echo "::error::Missing dry_run decision"; exit 1 ;;
+            esac
+          else
+            publish=true
+          fi
+          printf 'track=%s\npublish=%s\n' "$track" "$publish" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tag check below needs the history and the spec/<X.Y> tags.
           fetch-depth: 0
           fetch-tags: true
-      - uses: ./.github/actions/setup
       - name: SDK version surfaces, supported specification versions and their tags agree
-        # Every released version the SDKs support must carry the tag
-        # spec/<X.Y> on an ancestor of this commit, so an SDK tag cannot
-        # claim a specification version that was never released. The
-        # draft is supported too and has no tag.
-        # A tag-triggered run must also match the SDK manifest version;
-        # branch dispatches still rehearse the release without an SDK tag.
+        id: versions
+        env:
+          TRACK: ${{ steps.route.outputs.track }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
         run: |
-          args=(--require-spec-tags)
+          args=(--track "$TRACK" --require-spec-tags --github-output "$GITHUB_OUTPUT")
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             args+=(--release-tag "$GITHUB_REF_NAME")
+          fi
+          if [ -n "$EXPECTED_VERSION" ]; then
+            args+=(--expected-version "$EXPECTED_VERSION")
           fi
           python3 scripts/check-version-consistency.py "${args[@]}"
       - name: Specification folders are complete and references current
         run: python3 scripts/check-spec-versions.py
+      - uses: ./.github/actions/setup
       - name: Released conformance suites validate against matching schemas
         run: |
           set -e
@@ -147,6 +182,7 @@ jobs:
         working-directory: spec/scripts
 
   python-wheels:
+    if: needs.spec-gate.outputs.track == 'legacy'
     name: Python wheel (${{ matrix.platform }})
     needs: spec-gate
     strategy:
@@ -192,6 +228,7 @@ jobs:
           if-no-files-found: error
 
   python-sdist:
+    if: needs.spec-gate.outputs.track == 'legacy'
     runs-on: ubuntu-latest
     needs: spec-gate
     permissions:
@@ -212,7 +249,8 @@ jobs:
           if-no-files-found: error
 
   python:
-    needs: [python-wheels, python-sdist]
+    if: needs.spec-gate.outputs.track == 'legacy'
+    needs: [spec-gate, python-wheels, python-sdist]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -261,6 +299,7 @@ jobs:
         with: { name: python-dist, path: dist/* }
 
   rust:
+    if: needs.spec-gate.outputs.track == 'legacy'
     runs-on: ubuntu-latest
     needs: spec-gate
     environment: release
@@ -304,6 +343,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.cratesio-auth.outputs.token }}
 
   typescript-build:
+    if: needs.spec-gate.outputs.track == 'legacy'
     needs: spec-gate
     strategy:
       fail-fast: false
@@ -338,7 +378,8 @@ jobs:
           if-no-files-found: error
 
   typescript:
-    needs: typescript-build
+    if: needs.spec-gate.outputs.track == 'legacy'
+    needs: [spec-gate, typescript-build]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -458,66 +499,99 @@ jobs:
           fi
         working-directory: sdk/typescript
 
-  dotnet:
+  # Branch rehearsals must not enter the tag-restricted release environment.
+  dotnet-candidate:
+    if: needs.spec-gate.outputs.track == 'csharp'
     needs: spec-gate
     runs-on: ubuntu-latest
-    environment: release
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
+    env:
+      PACKAGE: ResponsibleAI.AgentHooks.${{ needs.spec-gate.outputs.csharp_version }}.nupkg
+      VERSION: ${{ needs.spec-gate.outputs.csharp_version }}
+      EDITION: ${{ needs.spec-gate.outputs.csharp_spec_version }}
+    outputs:
+      digest: ${{ steps.hash.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
       - run: |
           dotnet restore
+          dotnet test --no-restore -c Release
           dotnet pack src/AgentHooks --no-restore -c Release -o dist
         working-directory: sdk/csharp
-      - name: Assert the single NuGet package contains only ResponsibleAI.AgentHooks.dll, README, and XML docs
-        shell: bash
+      - name: Verify the packed SDK from an isolated .NET 8 consumer
         run: |
-          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
-          pkg=$(find dist -name '*.nupkg')
-          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
-            echo "::error::unexpected native runtime in $pkg"
-            exit 1
-          fi
-          for required in README.md lib/net8.0/ResponsibleAI.AgentHooks.xml; do
-            unzip -Z1 "$pkg" | grep -qx "$required" ||
-              { echo "::error::$pkg is missing $required"; exit 1; }
-          done
-          dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
-          test "$dlls" = "lib/net8.0/ResponsibleAI.AgentHooks.dll" ||
-            { echo "::error::$pkg must contain only lib/net8.0/ResponsibleAI.AgentHooks.dll (found: $dlls)"; exit 1; }
-          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
-            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
-        working-directory: sdk/csharp
+          python3 scripts/verify_csharp_package.py --nupkg "sdk/csharp/dist/$PACKAGE" \
+            --expected-version "$VERSION" --expected-spec "$EDITION" --spec-root "spec/$EDITION" \
+            --expected-commit "$GITHUB_SHA" --consumer-smoke
+      - name: Record candidate digest
+        id: hash
+        working-directory: sdk/csharp/dist
+        run: |
+          sha256sum "$PACKAGE" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: csharp-nuget-candidate
+          path: |
+            sdk/csharp/dist/${{ env.PACKAGE }}
+            sdk/csharp/dist/SHA256SUMS.txt
+          if-no-files-found: error
       - name: SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: sdk/csharp
           artifact-name: sbom-dotnet.spdx.json
+          upload-release-assets: false
+
+  dotnet:
+    needs: [spec-gate, dotnet-candidate]
+    if: needs.spec-gate.outputs.track == 'csharp' && needs.spec-gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      PACKAGE: ResponsibleAI.AgentHooks.${{ needs.spec-gate.outputs.csharp_version }}.nupkg
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: "8.0.x" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: csharp-nuget-candidate
+          path: dist
+      - name: Match the candidate job's digest before attesting or publishing
+        working-directory: dist
+        env:
+          DIGEST: ${{ needs.dotnet-candidate.outputs.digest }}
+        run: |
+          printf '%s  %s\n' "$DIGEST" "$PACKAGE" | cmp - SHA256SUMS.txt
+          sha256sum --strict -c SHA256SUMS.txt
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v-csharp-') && env.DRY_RUN != 'true' && needs.spec-gate.outputs.track == 'csharp'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
-          subject-path: sdk/csharp/dist/*.nupkg
+          subject-path: dist/${{ env.PACKAGE }}
       - name: Authenticate to NuGet (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v-csharp-') && env.DRY_RUN != 'true' && needs.spec-gate.outputs.track == 'csharp'
         id: nuget-login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ secrets.NUGET_USER }}
       - name: Publish to NuGet
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v-csharp-') && env.DRY_RUN != 'true' && needs.spec-gate.outputs.track == 'csharp'
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push dist/ResponsibleAI.AgentHooks.[0-9]*.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-        working-directory: sdk/csharp
+          dotnet nuget push "dist/$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --no-symbols
 
   # Go has no upload: the module proxy serves the tag. This job proves
   # the tagged tree builds as a module consumer would see it.
   go:
+    if: needs.spec-gate.outputs.track == 'legacy'
     runs-on: ubuntu-latest
     needs: spec-gate
     steps:
