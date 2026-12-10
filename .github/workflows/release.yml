@@ -110,22 +110,19 @@ jobs:
             root="${spec_dir}schema/generated"
             [ -d "$root" ] || root="${spec_dir}schema"
             [ -d "$root" ] || continue
-            # A suite keeps its vectors in schema/vectors/ (0.8 on) or vectors/ (0.1).
-            vectors="$suite/vectors"
-            if [ -d "$suite/schema/vectors" ]; then vectors="$suite/schema/vectors"; fi
-            if [ ! -f "$suite/vectors.schema.json" ] || [ ! -d "$vectors" ]; then
+            if [ ! -f "$suite/vectors.schema.json" ] || [ ! -d "$suite/vectors" ]; then
               echo "::error::missing versioned suite at $suite"
               exit 1
             fi
-            count=$(find "$vectors" -maxdepth 1 -name 'AH-CTK-*.json' | wc -l)
+            count=$(find "$suite/vectors" -maxdepth 1 -name 'AH-CTK-*.json' | wc -l)
             if [ "$count" -eq 0 ]; then
-              echo "::error::$vectors contains no vectors"
+              echo "::error::$suite/vectors contains no vectors"
               exit 1
             fi
             mapfile -t refs < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort | sed 's/^/-r=/')
             pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
               -s "$suite/vectors.schema.json" "${refs[@]}" \
-              -d "$vectors/*.json"
+              -d "$suite/vectors/*.json"
             validated=$((validated + 1))
           done
           [ "$validated" -gt 0 ] || { echo "::error::no versioned conformance suites validated"; exit 1; }

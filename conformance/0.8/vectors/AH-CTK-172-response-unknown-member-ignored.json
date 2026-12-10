@@ -1,0 +1,60 @@
+{
+  "id": "AH-CTK-172",
+  "title": "typed contract: an unknown top-level member in a response envelope is ignored (§4.5): the allow stands and the turn completes",
+  "spec_clause": "4.5, 5",
+  "introduced_in": "0.8",
+  "part": "typed_contract/unknown_member",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "input",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        },
+        "ctk_unknown_member": true
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "input"
+      },
+      {
+        "interception_point": "pre_model_call"
+      },
+      {
+        "interception_point": "output"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "input",
+        "assert": {
+          "verdict.decision": "allow"
+        }
+      }
+    ],
+    "run_outcome": "completed",
+    "final_output": "hello"
+  }
+}

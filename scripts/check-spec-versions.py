@@ -310,17 +310,13 @@ def check_conformance(root: Path, versions: set[str]) -> list[str]:
         if not suite.is_dir():
             errors.append(f"{rel_suite}/ is missing")
             continue
-        # A suite keeps its vectors in schema/vectors/ (0.8 on) or vectors/.
-        vectors = suite / "schema/vectors"
+        vectors = suite / "vectors"
         if not vectors.is_dir():
-            vectors = suite / "vectors"
-        rel_vectors = vectors.relative_to(root).as_posix()
-        if not vectors.is_dir():
-            errors.append(f"{rel_vectors}/ is missing")
+            errors.append(f"{rel_suite}/vectors/ is missing")
             continue
         paths = sorted(vectors.glob("AH-CTK-*.json"))
         if not paths:
-            errors.append(f"{rel_vectors}/ is empty")
+            errors.append(f"{rel_suite}/vectors/ is empty")
         for path in paths:
             vector = load(path)
             if not isinstance(vector, dict):
