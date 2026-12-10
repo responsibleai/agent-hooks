@@ -15,13 +15,11 @@ the working text is `spec/draft/AGENT-HOOKS-DRAFT.md`, whose header says
 Status Draft, Version DRAFT and the date of its last change. The draft
 is a version of its own, `draft`, with the wire string `agent-hooks/draft`.
 
-The only released version is 0.1, the text the SDKs shipped against at
-the `v0.1.0-beta.3` tag (2026-10-22), read into `spec/0.1/` unchanged
-except for its header line. What the draft has added since (the
-failure posture `on_error`, declaration contract 1.1, the reserved
-warnings, the generated schema layout and the examples) becomes 0.2
-when it is cut. One difference by decision: the SDKs require the
-`spec` member on a host declaration document under 0.1 as well,
+The latest released version is [0.8](spec/0.8/AGENT-HOOKS-0.8.md)
+(2026-12-10). The previous release, 0.1, is the text the SDKs shipped
+against at the `v0.1.0-beta.3` tag (2026-10-22), read into `spec/0.1/`
+unchanged except for its header line. One difference by decision:
+the SDKs require the `spec` member on a host declaration document under 0.1 as well,
 although the 0.1 text made it optional, because they now carry two
 versions and a document must say which one it is written for. The 0.1
 text stays as released.
@@ -64,8 +62,8 @@ leaves 0.1 alone. SDK draft support is experimental and may lag the
 latest draft. The `drift` check enforces generated spec schemas and
 released SDK mirrors, but preserves SDK draft copies and reports their
 drift as advisory until matching SDK implementation changes are ready.
-Prose links cite the released text, `spec/0.1/`, and
-the draft for what 0.1 does not define.
+Prose links cite the latest released text unless a reference is
+specific to an older contract or the draft.
 
 ## The SDKs
 
@@ -117,8 +115,8 @@ named selects the rules: the reserved reasons (`host_warning:*` is
 reserved under the draft only), the declaration contracts a loader
 accepts (1.0 under 0.1; 1.0 and 1.1 under the draft) and the failure
 posture (`on_error: continue` under the draft only). The draft is never
-claimed; a claim names a released version. The gating tests target the
-newest released version, and the draft-only tests run as an advisory
+claimed; a claim names a released version. The gating SDK tests still
+target 0.1, and the draft-only tests run as an advisory
 job; binding tests to a draft revision is #188.
 
 `scripts/check-version-consistency.py` checks that the five SDKs agree,
@@ -166,7 +164,7 @@ to `SPEC_VERSION_0_1`, `SPEC_VERSION_DRAFT` and
 says which contract versions each specification version accepts; each
 other SDK exports the same facts.
 [spec/0.1/DECLARATION-VERSIONS.md](spec/0.1/DECLARATION-VERSIONS.md) maps
-0.1 contract versions to schema files; the proposed draft has no
+0.1 contract versions to schema files; 0.8 has no
 separate contract version
 ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md)).
 The table below maps SDK releases

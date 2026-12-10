@@ -1,6 +1,6 @@
 # P-008: A per-binding failure posture, `on_error: deny | continue`
 
-**Status:** **Draft**
+**Status:** **Draft** (released in 0.8)
 **Raised by:** Mohammad Abuomar, for the Copilot CLI integration, whose
 runtime maintainers accept fail closed as the default but not as the only
 behaviour after a stalled pre-tool control made the CLI unusable.

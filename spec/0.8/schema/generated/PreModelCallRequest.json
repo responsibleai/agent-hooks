@@ -1,0 +1,133 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/v0.8/PreModelCallRequest.json",
+    "type": "object",
+    "properties": {
+        "spec": {
+            "type": "string",
+            "const": "agent-hooks/0.8",
+            "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
+        },
+        "timestamp": {
+            "$ref": "#/$defs/payloadTimestamp"
+        },
+        "trace": {
+            "type": "object",
+            "properties": {
+                "trace_id": {
+                    "type": "string"
+                },
+                "span_id": {
+                    "type": "string"
+                }
+            },
+            "description": "Correlation identifiers; not authentication or authorization evidence."
+        },
+        "interception_point": {
+            "type": "string",
+            "const": "pre_model_call"
+        },
+        "extensions": {
+            "$ref": "#/$defs/Extensions"
+        },
+        "model": {
+            "$ref": "#/$defs/Model"
+        },
+        "messages": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Message"
+            }
+        },
+        "tools": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/ToolDecl"
+            }
+        },
+        "request_id": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "model",
+        "messages"
+    ],
+    "description": "Candidate request at pre_model_call; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks pre_model_call request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "Model": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                },
+                "params": {
+                    "$ref": "#/$defs/JsonObject"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "description": "Conditional payload of pre_model_call and post_model_call (§4.2)."
+        },
+        "Message": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "content": {}
+            },
+            "required": [
+                "role",
+                "content"
+            ],
+            "description": "One message of the model request (§4.2)."
+        },
+        "ToolDecl": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "schema": {
+                    "$ref": "#/$defs/JsonObject"
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "description": "One declared tool (§4.3)."
+        },
+        "JsonObject": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "An open JSON object, not an arbitrary JSON value."
+        }
+    }
+}

@@ -1,0 +1,76 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/v0.8/AgentStartupRequest.json",
+    "type": "object",
+    "properties": {
+        "spec": {
+            "type": "string",
+            "const": "agent-hooks/0.8",
+            "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
+        },
+        "timestamp": {
+            "$ref": "#/$defs/payloadTimestamp"
+        },
+        "trace": {
+            "type": "object",
+            "properties": {
+                "trace_id": {
+                    "type": "string"
+                },
+                "span_id": {
+                    "type": "string"
+                }
+            },
+            "description": "Correlation identifiers; not authentication or authorization evidence."
+        },
+        "interception_point": {
+            "type": "string",
+            "const": "agent_startup"
+        },
+        "extensions": {
+            "$ref": "#/$defs/Extensions"
+        },
+        "agent_init": {
+            "$ref": "#/$defs/AgentInit"
+        }
+    },
+    "required": [
+        "spec",
+        "timestamp",
+        "interception_point",
+        "agent_init"
+    ],
+    "description": "Candidate request at agent_startup; unknown members are ignored (§4.5).",
+    "title": "Agent Hooks agent_startup request",
+    "$defs": {
+        "payloadTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Extensions": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {},
+            "description": "Namespaced extensions (§4.6): any value under a key that follows the\nnamespace rule.",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+            }
+        },
+        "AgentInit": {
+            "type": "object",
+            "properties": {
+                "tools_registered": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "tools_registered"
+            ],
+            "description": "Conditional payload of agent_startup (§4.2)."
+        }
+    }
+}

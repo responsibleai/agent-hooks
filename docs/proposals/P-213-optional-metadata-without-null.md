@@ -1,6 +1,6 @@
 # P-213: Use null only when it has a defined meaning
 
-- **Status:** Draft
+- **Status:** Draft (released in 0.8)
 - **Created:** 2026-11-18
 - **Author(s):** Timothee Guerin (@timotheeguerin)
 - **PR:** https://github.com/responsibleai/agent-hooks/pull/213

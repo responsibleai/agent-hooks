@@ -1,0 +1,9 @@
+{
+  "decision": "transform",
+  "reason": "public_sources_only",
+  "transform": {
+    "output": {
+      "content": "Based on the public policy, documents are retained for 30 days."
+    }
+  }
+}
