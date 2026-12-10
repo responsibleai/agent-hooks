@@ -71,6 +71,8 @@ jobs:
   spec-gate:
     name: Specification gate
     runs-on: ubuntu-latest
+    env:
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
     permissions:
       contents: read
     outputs:
@@ -103,6 +105,9 @@ jobs:
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
             [[ ( $track == csharp || $track == legacy ) && $REQUESTED_TRACK == "$track" ]] ||
               { echo "::error::Selected track does not match the ref"; exit 1; }
+            if [[ $track == legacy && -n $EXPECTED_VERSION ]]; then
+              echo "::error::expected_version cannot be used with the legacy track"; exit 1
+            fi
             case "$REQUESTED_DRY_RUN" in
               true) ;;
               false) publish=true ;;
@@ -121,7 +126,6 @@ jobs:
         id: versions
         env:
           TRACK: ${{ steps.route.outputs.track }}
-          EXPECTED_VERSION: ${{ inputs.expected_version }}
         run: |
           args=(--track "$TRACK" --require-spec-tags --github-output "$GITHUB_OUTPUT")
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -285,12 +289,12 @@ jobs:
           path: sdk/python
           artifact-name: sbom-python.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: dist/*
       - name: Publish to PyPI (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1
         with:
           packages-dir: dist
@@ -320,16 +324,16 @@ jobs:
           path: sdk/rust
           artifact-name: sbom-rust.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: sdk/rust/target/package/*.crate
       - name: Authenticate to crates.io (trusted publishing)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         id: cratesio-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
       - name: Publish to crates.io
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         # Idempotent: skip when this version already exists (sparse index).
         run: |
           V=$(cargo pkgid -p agent-hooks-sdk | sed 's/.*[#@]//')
@@ -432,14 +436,14 @@ jobs:
           path: sdk/typescript
           artifact-name: sbom-typescript.spdx.json
       - name: Attest build provenance
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v2
         with:
           subject-path: |
             sdk/typescript/*.tgz
             sdk/typescript/npm/**/*.node
       - name: Publish to npm (platform packages, then the loader package)
-        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag' && !startsWith(github.ref_name, 'v-csharp-')
         # OIDC trusted publishing: no token. Each package (the
         # platform packages and the loader) has its own trusted
         # publisher on npmjs.com (repo responsibleai/agent-hooks,

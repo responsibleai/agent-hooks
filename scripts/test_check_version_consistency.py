@@ -164,6 +164,26 @@ class ReleaseTagTest(unittest.TestCase):
             )
         self.assertEqual(result, 0, output)
 
+    def test_legacy_rejects_expected_version_before_reading_any_manifest(self):
+        output = io.StringIO()
+        with (
+            patch.object(
+                check_version_consistency, "check_legacy", side_effect=AssertionError
+            ),
+            patch.object(
+                check_version_consistency, "csharp_versions", side_effect=AssertionError
+            ),
+            contextlib.redirect_stderr(output),
+            self.assertRaises(SystemExit) as error,
+        ):
+            check_version_consistency.main(
+                ["--track", "legacy", "--expected-version", "1.0.0"]
+            )
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn(
+            "--expected-version cannot be used with --track legacy", output.getvalue()
+        )
+
 
 CURRENT = "agent-hooks-declaration/1.1"
 TYPES_RS = (
@@ -412,6 +432,8 @@ GIT_ENV = {
 
 class CSharpTrackTest(unittest.TestCase):
     version = "0.8.0-beta.1"
+    section = "### C# SDK (NuGet track)\n\n"
+    columns = "| C# SDK tag | Compiled spec edition |\n| --- | --- |\n"
     row = "| `v-csharp-0.8.0-beta.1` | `0.8` |\n"
     header = "> **Status:** Released · **Version:** `0.8` · **Date:** 2026-12-10\n"
 
@@ -423,7 +445,7 @@ class CSharpTrackTest(unittest.TestCase):
         self.props.parent.mkdir(parents=True)
         self.manifest()
         self.table = self.root / "VERSIONING.md"
-        self.table.write_text(self.row)
+        self.table.write_text(self.section + self.columns + self.row)
         self.folder = self.root / "spec/0.8"
         (self.folder / "schema/src").mkdir(parents=True)
         (self.folder / "schema/generated").mkdir()
@@ -510,17 +532,32 @@ class CSharpTrackTest(unittest.TestCase):
                 self.manifest(edition=edition)
                 self.assertEqual(self.run_check(track="all")[0], 1)
 
-    def test_numbered_edition_requires_unambiguous_table_mapping_even_in_ci(self):
+    def test_numbered_pin_can_land_before_its_version_bump_but_cannot_release(self):
+        self.manifest(version="0.1.0-beta.4", edition="0.8")
+        self.table.write_text(self.section + self.columns)
+        self.assertEqual(self.run_check(track="all")[0], 0)
+        self.assertEqual(self.run_check()[0], 1)
+
+    def test_existing_mapping_must_match_exactly_once_on_both_tracks(self):
         for row in (
-            "",
-            self.row.replace("v-csharp-", "v"),
             self.row.replace("`0.8`", "`draft`"),
             self.row.replace("`0.8`", "`0.8`, `draft`"),
             self.row * 2,
         ):
             with self.subTest(row=row):
-                self.table.write_text(row)
+                self.table.write_text(self.section + self.columns + row)
                 self.assertEqual(self.run_check(track="all")[0], 1)
+                self.assertEqual(self.run_check()[0], 1)
+
+    def test_only_the_csharp_mapping_table_can_satisfy_a_release(self):
+        for misplaced in (
+            "### Other SDK\n" + self.columns + self.row,
+            "| Other tag | Edition |\n| --- | --- |\n" + self.row,
+        ):
+            with self.subTest(misplaced=misplaced):
+                self.table.write_text(self.section + self.columns + "\n" + misplaced)
+                self.assertEqual(self.run_check(track="all")[0], 0)
+                self.assertEqual(self.run_check()[0], 1)
 
     def test_release_requires_all_bundle_inputs_and_vectors(self):
         for path in (
@@ -584,15 +621,16 @@ class ReleaseRouteTest(unittest.TestCase):
         ).read_text()
         step = workflow.split("        id: route\n", 1)[1].split("\n      - ", 1)[0]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        for event, ref_type, ref, track, dry, expected in (
-            ("push", "tag", "v-csharp-1.0.0", "", "null", ("csharp", "true")),
-            ("push", "tag", "v1.0.0", "", "null", ("legacy", "true")),
+        for event, ref_type, ref, track, dry, version, expected in (
+            ("push", "tag", "v-csharp-1.0.0", "", "null", "", ("csharp", "true")),
+            ("push", "tag", "v1.0.0", "", "null", "", ("legacy", "true")),
             (
                 "workflow_dispatch",
                 "tag",
                 "v-csharp-1.0.0",
                 "csharp",
                 "true",
+                "",
                 ("csharp", "false"),
             ),
             (
@@ -601,6 +639,7 @@ class ReleaseRouteTest(unittest.TestCase):
                 "v-csharp-1.0.0",
                 "csharp",
                 "false",
+                "",
                 ("csharp", "true"),
             ),
             (
@@ -609,17 +648,20 @@ class ReleaseRouteTest(unittest.TestCase):
                 "v1.0.0",
                 "legacy",
                 "false",
+                "",
                 ("legacy", "true"),
             ),
-            ("workflow_dispatch", "tag", "v1.0.0", "csharp", "false", None),
-            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "legacy", "true", None),
-            ("workflow_dispatch", "tag", "other", "legacy", "false", None),
+            ("workflow_dispatch", "tag", "v1.0.0", "csharp", "false", "", None),
+            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "legacy", "true", "", None),
+            ("workflow_dispatch", "tag", "other", "legacy", "false", "", None),
+            ("workflow_dispatch", "tag", "v1.0.0", "legacy", "false", "1.0.0", None),
             (
                 "workflow_dispatch",
                 "branch",
                 "main",
                 "csharp",
                 "true",
+                "1.0.0",
                 ("csharp", "false"),
             ),
             (
@@ -628,15 +670,19 @@ class ReleaseRouteTest(unittest.TestCase):
                 "v-csharp-1.0.0",
                 "legacy",
                 "true",
+                "",
                 ("legacy", "false"),
             ),
-            ("workflow_dispatch", "branch", "main", "csharp", "false", None),
-            ("workflow_dispatch", "branch", "main", "unknown", "true", None),
-            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "csharp", "null", None),
-            ("push", "branch", "main", "", "null", None),
+            ("workflow_dispatch", "branch", "main", "legacy", "true", "1.0.0", None),
+            ("workflow_dispatch", "branch", "main", "csharp", "false", "", None),
+            ("workflow_dispatch", "branch", "main", "unknown", "true", "", None),
+            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "csharp", "null", "", None),
+            ("push", "branch", "main", "", "null", "", None),
         ):
             with (
-                self.subTest(event=event, ref=ref, track=track, dry=dry),
+                self.subTest(
+                    event=event, ref=ref, track=track, dry=dry, version=version
+                ),
                 tempfile.TemporaryDirectory() as tmp,
             ):
                 output = Path(tmp) / "output"
@@ -650,6 +696,7 @@ class ReleaseRouteTest(unittest.TestCase):
                         "GITHUB_REF_NAME": ref,
                         "REQUESTED_TRACK": track,
                         "REQUESTED_DRY_RUN": dry,
+                        "EXPECTED_VERSION": version,
                         "GITHUB_OUTPUT": str(output),
                     },
                 )

@@ -176,6 +176,9 @@ def consumer_smoke(
         (root / "global.json").write_text(
             '{"sdk":{"version":"8.0.100","rollForward":"latestFeature","allowPrerelease":false}}'
         )
+        # Stop MSBuild's upward search when --work-dir is inside another project.
+        for name in ("Directory.Build.props", "Directory.Packages.props"):
+            (root / name).write_text("<Project />\n", encoding="utf-8")
         (root / "NuGet.Config").write_text(
             f'<configuration><packageSources><clear/><add key="candidate" value={quoteattr(str(nupkg.resolve().parent))}/>'
             "</packageSources><fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>",
@@ -225,7 +228,11 @@ def main() -> int:
     parser.add_argument("--nupkg", required=True, type=Path)
     parser.add_argument("--expected-version", required=True)
     parser.add_argument("--expected-spec", required=True)
-    parser.add_argument("--spec-root", required=True, type=Path)
+    parser.add_argument(
+        "--spec-root",
+        type=Path,
+        help="spec bundle to compare with the packaged schemas (required for --consumer-smoke)",
+    )
     parser.add_argument("--expected-commit")
     parser.add_argument("--consumer-smoke", action="store_true")
     parser.add_argument(
@@ -234,6 +241,8 @@ def main() -> int:
         help="parent for the isolated consumer (defaults to TMPDIR)",
     )
     args = parser.parse_args()
+    if args.consumer_smoke and args.spec_root is None:
+        parser.error("--consumer-smoke requires --spec-root")
     try:
         verify_package(
             args.nupkg, args.expected_version, args.expected_spec, args.expected_commit

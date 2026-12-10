@@ -13,12 +13,12 @@ supported versions, one per line, without running any checks.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,6 +103,23 @@ def csharp_versions(root: Path) -> tuple[str, str]:
     return literal("Version"), literal("AgentHooksSpecVersion")
 
 
+def csharp_mapping_rows(root: Path, tag: str) -> list[list[str]]:
+    rows = []
+    in_section = in_table = False
+    for line in (root / "VERSIONING.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            in_section = line.rstrip() == "### C# SDK (NuGet track)"
+        if not in_section or not line.startswith("|"):
+            in_table = False
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if cells == ["C# SDK tag", "Compiled spec edition"]:
+            in_table = True
+        elif in_table and cells[0] == f"`{tag}`":
+            rows.append(cells[1:])
+    return rows
+
+
 def check_csharp(
     root: Path,
     version: str,
@@ -129,21 +146,12 @@ def check_csharp(
     if release_tag is not None and release_tag != tag:
         error(f"C# release tag {release_tag!r} does not match manifest; expected {tag}")
         return 1
-    if edition != DRAFT:
-        rows = [
-            line.split("|")
-            for line in (root / "VERSIONING.md")
-            .read_text(encoding="utf-8")
-            .splitlines()
-        ]
-        editions = [
-            cells[2].strip()
-            for cells in rows
-            if len(cells) >= 4 and cells[0] == "" and cells[1].strip() == f"`{tag}`"
-        ]
-        if editions != [f"`{edition}`"]:
-            error(f"VERSIONING.md must have exactly one {tag} row listing `{edition}`")
-            return 1
+    rows = csharp_mapping_rows(root, tag)
+    if (release or rows) and rows != [[f"`{edition}`"]]:
+        error(
+            f"VERSIONING.md C# table must have exactly one {tag} row listing `{edition}`"
+        )
+        return 1
     if release:
         for path in (
             folder / "schema/src/main.tsp",
@@ -168,7 +176,13 @@ def check_csharp(
                 error(f"{path.relative_to(root)}: {exc}")
                 return 1
         # Use the same Released/version/date header and schema checks as spec CI.
-        problems = import_module("check-spec-versions").check_bundle(root, folder)
+        spec = importlib.util.spec_from_file_location(
+            "check_spec_versions", Path(__file__).with_name("check-spec-versions.py")
+        )
+        assert spec and spec.loader
+        checker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+        problems = checker.check_bundle(root, folder)
         if problems:
             for problem in problems:
                 error(problem)
@@ -437,6 +451,8 @@ def main(argv: list[str] | None = None) -> int:
         help="write verified C# versions to this Actions output file",
     )
     args = parser.parse_args([] if argv is None else argv)
+    if args.track == "legacy" and args.expected_version is not None:
+        parser.error("--expected-version cannot be used with --track legacy")
     if args.print_supported:
         if args.release_tag is not None:
             parser.error("--print-supported cannot be combined with --release-tag")
@@ -447,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
         args.release_tag, args.require_spec_tags
     ):
         return 1
-    if args.track != "legacy" or args.expected_version is not None:
+    if args.track != "legacy":
         try:
             version, edition = csharp_versions(ROOT)
         except (OSError, ValueError, ET.ParseError) as exc:
@@ -458,23 +474,22 @@ def main(argv: list[str] | None = None) -> int:
                 f"expected C# version {args.expected_version!r}, but the manifest specifies {version!r}"
             )
             return 1
-        if args.track != "legacy":
-            release = args.track == "csharp"
-            if check_csharp(
-                ROOT,
-                version,
-                edition,
-                release=release,
-                release_tag=args.release_tag if release else None,
-                require_tags=args.require_spec_tags,
-            ):
-                return 1
-            if args.github_output:
-                with args.github_output.open("a", encoding="utf-8") as output:
-                    print(
-                        f"csharp_version={version}\ncsharp_spec_version={edition}",
-                        file=output,
-                    )
+        release = args.track == "csharp"
+        if check_csharp(
+            ROOT,
+            version,
+            edition,
+            release=release,
+            release_tag=args.release_tag if release else None,
+            require_tags=args.require_spec_tags,
+        ):
+            return 1
+        if args.github_output:
+            with args.github_output.open("a", encoding="utf-8") as output:
+                print(
+                    f"csharp_version={version}\ncsharp_spec_version={edition}",
+                    file=output,
+                )
     return 0
 
 

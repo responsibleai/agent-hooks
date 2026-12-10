@@ -133,7 +133,9 @@ examples against their respective bundles, on dry runs too.
 `sdk/csharp/Directory.Build.props` sets two independent values: `<Version>`
 is canonical SemVer without build metadata, and `<AgentHooksSpecVersion>`
 names the one `spec/<edition>/` bundle compiled into that package. CI permits
-`draft` during development. A C# release **or rehearsal** requires a released
+`draft` during development. A numbered pin can land before its release row;
+if a row exists for the current version, CI requires it to be unique and to
+match the pin. A C# release **or rehearsal** requires a released
 `MAJOR.MINOR` edition and the exact mapping below. It does not depend on the
 legacy SDK versions or their spec tags.
 

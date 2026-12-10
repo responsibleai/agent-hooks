@@ -4,12 +4,17 @@
 """NuGet candidate regressions; no SDK, registry credentials or network needed."""
 
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 import warnings
 from zipfile import ZipFile
 
-from verify_csharp_package import verify_package
+if __package__:
+    from .verify_csharp_package import verify_package
+else:
+    from verify_csharp_package import verify_package
 
 
 class CSharpPackageTest(unittest.TestCase):
@@ -59,6 +64,26 @@ class CSharpPackageTest(unittest.TestCase):
         self.verify(edition="draft", commit=None)
         with self.assertRaisesRegex(ValueError, "description"):
             self.verify()
+
+    def test_cli_only_needs_a_spec_root_for_consumer_smoke(self):
+        self.pack()
+        args = [
+            sys.executable,
+            str(Path(__file__).with_name("verify_csharp_package.py")),
+            "--nupkg",
+            str(self.pkg),
+            "--expected-version",
+            self.version,
+            "--expected-spec",
+            "0.8",
+        ]
+        metadata = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(metadata.returncode, 0, metadata.stderr)
+        smoke = subprocess.run(
+            [*args, "--consumer-smoke"], capture_output=True, text=True
+        )
+        self.assertEqual(smoke.returncode, 2)
+        self.assertIn("--consumer-smoke requires --spec-root", smoke.stderr)
 
     def test_extra_or_renamed_package_is_rejected(self):
         self.pack()

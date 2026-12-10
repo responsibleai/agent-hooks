@@ -374,6 +374,7 @@ Then update the supported-versions table in
    it does not yet exist, the gate reports this explicitly. No spec-tag
    ruleset or NuGet trusted-publisher changes are needed. A branch dispatch
    with `dry_run=false` is rejected; a tag dispatch must select its tag's track.
+   Only C# dispatches accept `expected_version`.
 
 3. Tag **the rehearsed commit**, not a moving `main`. Verify the signed tag
    before pushing; the push starts the publishing run.
@@ -397,15 +398,15 @@ Then update the supported-versions table in
    `TAG_RUN_ID` to the **tag** run above, and retain `TAG`, `SHA` and `VERSION`:
 
    ```bash
-   gh run watch "$TAG_RUN_ID" --exit-status
-   gh run download "$TAG_RUN_ID" -n csharp-nuget-candidate -D candidate
+   gh run watch "$TAG_RUN_ID" -R responsibleai/agent-hooks --exit-status
+   gh run download "$TAG_RUN_ID" -R responsibleai/agent-hooks -n csharp-nuget-candidate -D candidate
    PKG="ResponsibleAI.AgentHooks.$VERSION.nupkg"
    (cd candidate && sha256sum -c SHA256SUMS.txt)
    gh attestation verify "candidate/$PKG" --repo responsibleai/agent-hooks \
      --signer-workflow responsibleai/agent-hooks/.github/workflows/release.yml \
      --source-ref "refs/tags/$TAG" --source-digest "$SHA"
 
-   lower=${VERSION,,}
+   lower=$(printf '%s' "$VERSION" | tr '[:upper:]' '[:lower:]')
    curl -fsSL "https://api.nuget.org/v3-flatcontainer/responsibleai.agenthooks/$lower/responsibleai.agenthooks.$lower.nupkg" -o "$PKG"
    dotnet nuget verify --all "$PKG"
    python3 - "candidate/$PKG" "$PKG" <<'PY'
