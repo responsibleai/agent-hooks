@@ -780,11 +780,39 @@ public sealed class HookEmitterTests
         Assert.False(missingCall.TryGetTarget(out _));
     }
 
+    [Fact]
+    public async Task WrongSpecEditionFailsClosedBeforeDispatch()
+    {
+        Assert.Equal($"agent-hooks/{TestBundle.Name}", HookEmitter.SpecVersion);
+        var calls = 0;
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .Build();
+
+        foreach (var wrongSpec in new[] { "agent-hooks/0.1", TestBundle.AlternateSpecVersion })
+        {
+            var raw = HookSerializer.Serialize(PreToolCall());
+            raw["spec"] = wrongSpec;
+
+            var result = await emitter.EmitAsync(raw);
+
+            Assert.False(result.Proceeds);
+            Assert.Equal(VerdictDecision.Deny, result.Verdict.Decision);
+            Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
+            Assert.Contains("$.spec:", result.Verdict.Message);
+            Assert.Null(result.Record.InputIdentity);
+            Assert.Null(result.Record.EnforcedIdentity);
+            Assert.Null(result.Record.DecidedBy.Value);
+        }
+
+        Assert.Equal(0, calls);
+    }
+
     internal static PreToolCallRequest PreToolCall() =>
         HookSerializer.Deserialize<PreToolCallRequest>(JsonNode.Parse(File.ReadAllText(Example("AgentContext/pre-tool-call.json"))));
 
-    internal static string Example(string path, [System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples", path));
+    internal static string Example(string path) =>
+        Path.Combine(TestBundle.SpecExamplesDirectory(), path);
 
     private static JsonObject Allow() => new() { ["verdict"] = new JsonObject { ["decision"] = "allow" } };
 

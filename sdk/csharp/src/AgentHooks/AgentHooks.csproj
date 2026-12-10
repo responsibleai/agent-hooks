@@ -2,7 +2,8 @@
   <PropertyGroup>
     <PackageId>ResponsibleAI.AgentHooks</PackageId>
     <AssemblyName>ResponsibleAI.AgentHooks</AssemblyName>
-    <Description>Native C# Agent Hooks SDK (draft spec): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
+    <Description Condition="'$(AgentHooksSpecVersion)' == 'draft'">Native C# Agent Hooks SDK (draft spec): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
+    <Description Condition="'$(AgentHooksSpecVersion)' != 'draft'">Native C# Agent Hooks SDK (spec $(AgentHooksSpecVersion)): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
     <PackageTags>agent-hooks;ai;agents;safety;policy;interception;guardrails</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -10,7 +11,33 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="" />
-    <EmbeddedResource Include="../../../../spec/draft/schema/generated/*.json"
+    <EmbeddedResource Include="$(AgentHooksSpecRoot)/schema/generated/*.json"
                       LogicalName="AgentHooks.Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
+  <PropertyGroup>
+    <_SpecPropsPath>$(MSBuildThisFileDirectory)../../Directory.Build.props</_SpecPropsPath>
+    <_GeneratedModelsPath>$(MSBuildThisFileDirectory)Generated/Draft/Models.g.cs</_GeneratedModelsPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <_GeneratedContractFiles Include="$(MSBuildThisFileDirectory)Generated/Draft/*.g.cs" />
+  </ItemGroup>
+  <Target Name="CheckSpecBundle" BeforeTargets="CoreCompile;AssignTargetPaths;GenerateNuspec">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AgentHooksSpecVersion)', '^(draft|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'))"
+           Text="Invalid AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Expected 'draft' or MAJOR.MINOR (for example, '0.8')." />
+    <Error Condition="!Exists('$(AgentHooksSpecRoot)/schema/src/main.tsp') or !Exists('$(AgentHooksSpecRoot)/schema/generated/HostDeclaration.json')"
+           Text="Specification bundle 'spec/$(AgentHooksSpecVersion)' is missing under '$(AgentHooksSpecRoot)'." />
+    <PropertyGroup>
+      <_GeneratedModelsText Condition="Exists('$(_GeneratedModelsPath)')">$([System.IO.File]::ReadAllText('$(_GeneratedModelsPath)'))</_GeneratedModelsText>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_GeneratedModelsPath)') or !$(_GeneratedModelsText.Contains('// Generated from spec/$(AgentHooksSpecVersion)/schema/src/. Do not edit by hand.')) or !$(_GeneratedModelsText.Contains('get { return &quot;agent-hooks/$(AgentHooksSpecVersion)&quot;; }'))"
+           Text="Tracked contracts in Generated/Draft/ do not match AgentHooksSpecVersion '$(AgentHooksSpecVersion)'. Run 'pnpm generate' from the repository root." />
+  </Target>
+  <Target Name="CheckNoBuildPackFreshness"
+          BeforeTargets="GenerateNuspec"
+          Condition="'$(NoBuild)' == 'true'"
+          DependsOnTargets="CheckSpecBundle"
+          Inputs="$(_SpecPropsPath);@(_GeneratedContractFiles);@(EmbeddedResource)"
+          Outputs="$(TargetPath)">
+    <Error Text="Cannot pack with --no-build: built assembly in '$(OutDir)' is missing or older than Directory.Build.props, Generated/Draft/*.g.cs, or spec/$(AgentHooksSpecVersion) schemas. Run 'dotnet pack' without --no-build so the package rebuilds." />
+  </Target>
 </Project>

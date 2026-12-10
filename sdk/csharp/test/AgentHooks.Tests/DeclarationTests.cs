@@ -7,9 +7,9 @@ namespace ResponsibleAI.AgentHooks;
 
 public sealed class DeclarationTests
 {
-    private const string ImplicitSurfaceDocument = """
+    private static readonly string ImplicitSurfaceDocument = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "bindings": [{ "id": "model-guard", "kind": "example.model_policy", "at": ["post_model_call"] }]
         }
         """;
@@ -362,17 +362,38 @@ public sealed class DeclarationTests
     }
 
     [Theory]
-    [InlineData("""{"spec":"agent-hooks/draft","configuration":{"timeouts":{"interceptor_ms":5000.0}},"bindings":[]}""", "/configuration/timeouts/interceptor_ms")]
-    [InlineData("""{"spec":"agent-hooks/draft","configuration":{"timeouts":{"approval_resolver_ms":5e3}},"bindings":[]}""", "/configuration/timeouts/approval_resolver_ms")]
-    [InlineData("""{"spec":"agent-hooks/draft","configuration":{"records":{"max_buffered":1e2}},"bindings":[]}""", "/configuration/records/max_buffered")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.document_policy","timeout_ms":5000.0}]}""", "/bindings/0/timeout_ms")]
-    [InlineData("""{"spec":"agent-hooks/draft","bindings":[{"id":"a","kind":"example.document_policy","timeout_ms":5e3}]}""", "/bindings/0/timeout_ms")]
-    public void NonIntegerNumberTokensAreRefusedAsInvalidField(string json, string pointer)
+    [InlineData("""{"spec":"{SPEC}","configuration":{"timeouts":{"interceptor_ms":5000.0}},"bindings":[]}""", "/configuration/timeouts/interceptor_ms")]
+    [InlineData("""{"spec":"{SPEC}","configuration":{"timeouts":{"approval_resolver_ms":5e3}},"bindings":[]}""", "/configuration/timeouts/approval_resolver_ms")]
+    [InlineData("""{"spec":"{SPEC}","configuration":{"records":{"max_buffered":1e2}},"bindings":[]}""", "/configuration/records/max_buffered")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[{"id":"a","kind":"example.document_policy","timeout_ms":5000.0}]}""", "/bindings/0/timeout_ms")]
+    [InlineData("""{"spec":"{SPEC}","bindings":[{"id":"a","kind":"example.document_policy","timeout_ms":5e3}]}""", "/bindings/0/timeout_ms")]
+    public void NonIntegerNumberTokensAreRefusedAsInvalidField(string jsonTemplate, string pointer)
     {
+        var json = jsonTemplate.Replace("{SPEC}", HookEmitter.SpecVersion, StringComparison.Ordinal);
         var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(json, Registry()));
 
         Assert.Equal("declaration_error:invalid_field", error.Code);
         Assert.Contains(error.Findings, f => f.Pointer == pointer);
+    }
+
+    [Fact]
+    public void WrongSpecEditionIsRefusedBeforeFactoryInstantiation()
+    {
+        var calls = 0;
+        var registry = new HostRegistry().AddKind("example.document_policy", _ => { calls++; return new Deny(); });
+
+        foreach (var wrongSpec in new[] { "agent-hooks/0.1", TestBundle.AlternateSpecVersion })
+        {
+            var json = $$"""{"spec":"{{wrongSpec}}","bindings":[{"id":"a","kind":"example.document_policy"}]}""";
+            var error = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(json, registry));
+
+            Assert.Equal("declaration_error:spec_unsupported", error.Code);
+            var finding = Assert.Single(error.Findings);
+            Assert.Equal("/spec", finding.Pointer);
+            Assert.Contains(HookEmitter.SpecVersion, finding.Detail, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0, calls);
     }
 
     [Theory]
@@ -404,9 +425,9 @@ public sealed class DeclarationTests
     public void ResolvedDeclarationPreservesConfigNullAndOptionalMetadata()
     {
         var configs = new List<JsonNode?>();
-        var json = """
+        var json = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "id": "ops-host",
           "host": { "name": "example-host", "version": "1.2.3" },
           "configuration": {
@@ -486,9 +507,9 @@ public sealed class DeclarationTests
     public void FailingOrNullBindingFactoryRefusesImmediatelyWithoutInvokingLaterFactories(bool returnNull)
     {
         var calls = 0;
-        var json = """
+        var json = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "bindings": [
             { "id": "first", "kind": "example.bad" },
             { "id": "second", "kind": "example.bad" }
@@ -556,9 +577,9 @@ public sealed class DeclarationTests
     [Fact]
     public async Task TypedHookKindsAsyncFactoriesAndTypedApprovalResolverWorkEndToEnd()
     {
-        var json = """
+        var json = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "configuration": {
             "approval": { "resolver": "operator" }
           },
@@ -604,15 +625,15 @@ public sealed class DeclarationTests
     [Fact]
     public void TypedHookKindRefusesInvalidHooksAndUnimplementedPoints()
     {
-        var omittedAt = """
+        var omittedAt = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "bindings": [{ "id": "bad", "kind": "example.hook" }]
         }
         """;
-        var missingPoint = """
+        var missingPoint = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "bindings": [{ "id": "bad", "kind": "example.hook", "at": ["pre_tool_call", "input"] }]
         }
         """;

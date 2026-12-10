@@ -59,6 +59,8 @@ jobs:
         run: node --test conformance/scripts/vector-schema.test.mjs
       - name: Test draft schema openness boundaries
         run: node --test spec/scripts/schema-openness.test.mjs
+      - name: Test C# spec-bundle generator
+        run: pnpm --dir sdk/csharp run test:scripts
       - name: Validate each released conformance suite
         run: |
           set -e

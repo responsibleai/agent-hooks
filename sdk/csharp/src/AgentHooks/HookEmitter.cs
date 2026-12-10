@@ -32,8 +32,8 @@ namespace ResponsibleAI.AgentHooks;
 /// </remarks>
 public sealed partial class HookEmitter
 {
-    /// <summary>The specification wire version string emitted and accepted by this SDK (<c>agent-hooks/draft</c>).</summary>
-    public static string SpecVersion { get; } = "agent-hooks/draft";
+    /// <summary>The specification wire version string emitted and accepted by this SDK, derived from the compiled specification bundle.</summary>
+    public static string SpecVersion { get; } = new HostDeclaration { Bindings = [] }.Spec;
 
     private sealed record Binding(
         IHookInterceptor Interceptor, string? Name, IReadOnlySet<InterceptionPoint>? Points, TimeSpan Timeout, OnError OnError);

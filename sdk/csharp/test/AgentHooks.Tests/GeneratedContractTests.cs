@@ -1,6 +1,5 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -10,8 +9,7 @@ namespace ResponsibleAI.AgentHooks;
 [Trait("Category", "draft")]
 public sealed class GeneratedContractTests
 {
-    private static string ExamplesDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../spec/draft/schema/examples"));
+    private static string ExamplesDirectory() => TestBundle.SpecExamplesDirectory();
 
     public static IEnumerable<object[]> Examples()
     {
@@ -227,6 +225,8 @@ public sealed class GeneratedContractTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<IHostSurface>("""{"buffered_output":"false"}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HostDeclaration>(
             """{"spec":"agent-hooks/0.1","bindings":[]}"""));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HostDeclaration>(
+            $$"""{"spec":"{{TestBundle.AlternateSpecVersion}}","bindings":[]}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<HostDeclaration>("""{"bindings":[]}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompositionConfig>("""{"profile":0}"""));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompositionConfig>(
@@ -323,6 +323,87 @@ public sealed class GeneratedContractTests
             Assert.Equal(JsonSerializer.Serialize(mode), JsonSerializer.Serialize(wire));
             Assert.True(EnforcementModeExtensions.TryParseWire(wire, out var parsed));
             Assert.Equal(mode, parsed);
+        }
+    }
+
+    [Fact]
+    public void CompiledEditionAgreesAcrossContractsAndEmbeddedSchemas()
+    {
+        var expectedSpec = $"agent-hooks/{TestBundle.Name}";
+        var expectedUriPrefix = TestBundle.Name == "draft"
+            ? "https://responsibleai.github.io/agent-hooks/schema/draft/"
+            : $"https://responsibleai.github.io/agent-hooks/schema/v{TestBundle.Name}/";
+
+        Assert.Equal(expectedSpec, HookEmitter.SpecVersion);
+
+        var epoch = DateTimeOffset.UnixEpoch;
+        var tool = new ToolCall { Id = "t", Name = "n", Args = new JsonObject() };
+        var model = new ModelInfo { Id = "m" };
+        var contractSpecs = new[]
+        {
+            new HostDeclaration { Bindings = [] }.Spec,
+            new AgentStartupRequest { Timestamp = epoch, AgentInit = new AgentInit { ToolsRegistered = [] } }.Spec,
+            new AgentInputRequest { Timestamp = epoch, Input = new AgentInput { Role = AgentInputRole.User, Content = default } }.Spec,
+            new PreModelCallRequest { Timestamp = epoch, Model = model, Messages = [] }.Spec,
+            new PostModelCallRequest { Timestamp = epoch, Model = model, Response = new ModelResponse { Content = default, ToolCalls = [], FinishReason = "stop" } }.Spec,
+            new PreToolCallRequest { Timestamp = epoch, ToolCall = tool }.Spec,
+            new PostToolCallRequest { Timestamp = epoch, ToolCall = tool, ToolResult = new ToolResult { Value = default, IsError = false } }.Spec,
+            new AgentOutputRequest { Timestamp = epoch, Output = new AgentOutput { Content = default } }.Spec,
+            new AgentShutdownRequest { Timestamp = epoch, Summary = new AgentShutdownSummary { Reason = SummaryReason.Completed } }.Spec,
+        };
+        Assert.All(contractSpecs, spec => Assert.Equal(expectedSpec, spec));
+
+        const string prefix = "AgentHooks.Schemas.";
+        var resources = typeof(HookEmitter).Assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToArray();
+        Assert.NotEmpty(resources);
+
+        var rootSpecCount = 0;
+        var nestedAgentContextSpecCount = 0;
+        foreach (var resource in resources)
+        {
+            var schemaName = resource[prefix.Length..^".json".Length];
+            using var stream = typeof(HookEmitter).Assembly.GetManifestResourceStream(resource)!;
+            using var doc = JsonDocument.Parse(stream);
+            var root = doc.RootElement;
+            Assert.Equal($"{expectedUriPrefix}{schemaName}.json", root.GetProperty("$id").GetString());
+
+            var specMembers = new List<(string Path, string? Const)>();
+            CollectSpecMembers(root, "$", specMembers);
+            foreach (var (path, constVal) in specMembers)
+            {
+                Assert.Equal(expectedSpec, constVal);
+                if (path == "$.properties.spec") rootSpecCount++;
+                else if (schemaName == "AgentContext" && path.StartsWith("$.$defs.", StringComparison.Ordinal)) nestedAgentContextSpecCount++;
+            }
+        }
+
+        Assert.Equal(9, rootSpecCount);
+        Assert.Equal(8, nestedAgentContextSpecCount);
+
+        static void CollectSpecMembers(JsonElement node, string path, List<(string Path, string? Const)> results)
+        {
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in node.EnumerateObject())
+                {
+                    if (prop.Name == "properties" && prop.Value.ValueKind == JsonValueKind.Object &&
+                        prop.Value.TryGetProperty("spec", out var specSchema) && specSchema.ValueKind == JsonValueKind.Object)
+                    {
+                        var constVal = specSchema.TryGetProperty("const", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                        results.Add(($"{path}.properties.spec", constVal));
+                    }
+                    CollectSpecMembers(prop.Value, $"{path}.{prop.Name}", results);
+                }
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+            {
+                var i = 0;
+                foreach (var item in node.EnumerateArray())
+                    CollectSpecMembers(item, $"{path}[{i++}]", results);
+            }
         }
     }
 
