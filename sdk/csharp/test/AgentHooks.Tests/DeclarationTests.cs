@@ -7,9 +7,9 @@ namespace ResponsibleAI.AgentHooks;
 
 public sealed class DeclarationTests
 {
-    private const string ImplicitSurfaceDocument = """
+    private static readonly string ImplicitSurfaceDocument = $$"""
         {
-          "spec": "agent-hooks/draft",
+          "spec": "{{HookEmitter.SpecVersion}}",
           "bindings": [{ "id": "model-guard", "kind": "example.model_policy", "at": ["post_model_call"] }]
         }
         """;
