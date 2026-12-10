@@ -1,0 +1,278 @@
+---
+title: .NET SDK
+description: Integrate typed Agent Hooks policies into a .NET host.
+---
+
+import { CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`ResponsibleAI.AgentHooks` is a fully managed **.NET 8** SDK for the
+[draft specification](../../spec/draft/). Use it to intercept agent actions,
+enforce policies, transform payloads, request approval, and emit audit records.
+No native libraries are required.
+
+<CardGrid>
+  <LinkCard title="Start here" description="Run your first policy with the current source SDK." href="/agent-hooks/quickstart/dotnet/" />
+  <LinkCard title="Write hooks" description="Recipes for all eight points, reusable policies, and tests." href="/agent-hooks/sdk/dotnet/hooks/" />
+  <LinkCard title="Configure execution" description="Composition, evaluation mode, timeouts, and failures." href="/agent-hooks/sdk/dotnet/execution/" />
+  <LinkCard title="Request approval" description="Resolvers, redaction, and context identity." href="/agent-hooks/sdk/dotnet/approval/" />
+  <LinkCard title="Load configuration" description="Host declarations and named policy factories." href="/agent-hooks/sdk/dotnet/declarations/" />
+</CardGrid>
+
+:::caution[Cooperative, not a security boundary]
+The host is trusted and hooks run in-process with full payload access. The SDK
+does not instrument your framework: **your adapter must emit each supported
+point, honor `Proceeds`, and consume the effective `Request`.**
+See the [trust model](../../spec/draft/#14-trust-model-and-non-goals).
+:::
+
+## Packages and namespaces
+
+Install the current prerelease from NuGet.org with
+`dotnet add package ResponsibleAI.AgentHooks --prerelease`. See the
+[quickstart](../quickstart/dotnet.mdx) for a runnable example.
+
+The managed SDK and generated draft contracts ship in one assembly and use one
+namespace:
+
+| Assembly | Namespace | Use |
+| --- | --- | --- |
+| `AgentHooks.dll` | `ResponsibleAI.AgentHooks` | Runtime, generated requests, responses, verdicts, records, declarations, and typed hook interfaces. |
+
+Use this prelude for the C# snippets throughout these guides:
+
+```csharp
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ResponsibleAI.AgentHooks;
+```
+
+`JsonObject` is `System.Text.Json.Nodes.JsonObject`, used for structured
+arguments and mutable wire JSON. `ExtensionData` carries namespaced extension
+values. The repository's `AgentHooks.Conformance` runner is not part of the
+package.
+
+## Integrate with your host
+
+Build an emitter once, then reuse it. Builders are not thread-safe; built
+emitters support concurrent calls. Your hooks, resolvers, and sinks must also
+be safe for concurrent use.
+
+### Emit, check, consume
+
+<Tabs syncKey="dotnet-emission">
+<TabItem label="Tool calls">
+
+This adapter function accepts your framework's tool executor. It checks the
+pre-call policy before invoking the tool, then checks the result before
+releasing it to the agent:
+
+```csharp title="ToolAdapter.cs" {7-9,11-13,25-26,28-29}
+static async Task<ToolResult> InvokeToolAsync(
+    HookEmitter emitter,
+    PreToolCallRequest request,
+    Func<ToolCall, CancellationToken, Task<ToolResult>> execute,
+    CancellationToken ct)
+{
+    var before = await emitter.EmitAsync(request, ct);
+    if (!before.Proceeds)
+        throw new InvalidOperationException($"Tool blocked: {before.Verdict.Reason}");
+
+    ct.ThrowIfCancellationRequested();
+    var toolResult = await execute(before.Request.ToolCall, ct);
+    var after = await emitter.EmitAsync(new PostToolCallRequest
+    {
+        Timestamp = DateTimeOffset.UtcNow,
+        Trace = before.Request.Trace,
+        Extensions = before.Request.Extensions,
+        ToolCall = before.Request.ToolCall,
+        ToolResult = toolResult,
+    }, ct);
+    if (!after.Proceeds)
+        throw new InvalidOperationException($"Result blocked: {after.Verdict.Reason}");
+
+    ct.ThrowIfCancellationRequested();
+    return after.Request.ToolResult;
+}
+```
+
+The exceptions here are an adapter choice, not SDK behavior. Map blocked
+results to your framework's error path. The `execute` callback should represent
+tool failures as a `ToolResult` with
+`IsError = true` so they also pass through the post-call check.
+Carry applicable `Trace` and `Extensions` into the post-call request, updating
+them if the host changes their values. Preserve the tool call's id so the two
+records can be correlated.
+
+</TabItem>
+<TabItem label="Model calls">
+
+Pass the effective request to your model, then check its response before
+dispatching any tool calls:
+
+```csharp
+static PreModelCallRequest CreateModelRequest(string requestId) => new()
+{
+    Timestamp = DateTimeOffset.UtcNow,
+    RequestId = requestId,
+    Model = new() { Id = "my-model" },
+    Messages =
+    [
+        new() { Role = "user", Content = JsonSerializer.SerializeToElement("Summarize my order.") },
+    ],
+};
+
+static async Task<ModelResponse> InvokeModelAsync(
+    HookEmitter emitter,
+    PreModelCallRequest request,
+    Func<PreModelCallRequest, CancellationToken, Task<ModelResponse>> execute,
+    CancellationToken ct)
+{
+    var before = await emitter.EmitAsync(request, ct);
+    if (!before.Proceeds)
+        throw new InvalidOperationException($"Model call blocked: {before.Verdict.Reason}");
+
+    ct.ThrowIfCancellationRequested();
+    var response = await execute(before.Request, ct);
+    var after = await emitter.EmitAsync(new PostModelCallRequest
+    {
+        Timestamp = DateTimeOffset.UtcNow,
+        Trace = before.Request.Trace,
+        Extensions = before.Request.Extensions,
+        RequestId = before.Request.RequestId,
+        Model = before.Request.Model,
+        Response = response,
+    }, ct);
+    if (!after.Proceeds)
+        throw new InvalidOperationException($"Model response blocked: {after.Verdict.Reason}");
+
+    ct.ThrowIfCancellationRequested();
+    return after.Request.Response;
+}
+```
+
+The initial request needs `Model` and `Messages`; a response needs `Content`,
+`ToolCalls`, and `FinishReason`. Use the returned response's effective
+`ToolCalls`, not the original model response. Keep `RequestId` consistent
+across the pair to correlate concurrent model calls. Carry forward applicable
+`Trace` and `Extensions`, updating them if the host changes their values.
+
+</TabItem>
+<TabItem label="Wire JSON">
+
+If your adapter already holds a wire request, use the non-generic overload.
+Here `request` is a generated request from the quickstart:
+
+```csharp
+JsonObject wire = HookSerializer.Serialize(request);
+EmitResult result = await emitter.EmitAsync(wire);
+
+if (!result.Proceeds)
+{
+    Console.Error.WriteLine($"blocked: {result.Verdict.Reason}");
+    return;
+}
+
+PreToolCallRequest effective =
+    HookSerializer.Deserialize<PreToolCallRequest>(result.Request);
+Console.WriteLine(effective.ToolCall.Args["body"]);
+```
+
+`HookSerializer` performs strict wire serialization, not full schema
+validation; `EmitAsync` validates the request and hook responses.
+
+</TabItem>
+</Tabs>
+
+:::note[Post-call checks cannot undo side effects]
+A post-tool deny blocks delivery of a result, not the invocation that already
+happened. Enforce restrictions on side-effecting tools at **pre-tool call**.
+Discard denied post-call results; do not retry the action to bypass the deny.
+Likewise, buffer output until its output hook permits delivery.
+:::
+
+### Choose the right request
+
+Every request needs a `Timestamp` (`DateTimeOffset`). The generated types
+supply `Spec` and `InterceptionPoint`; each point has its own required payload.
+Optional `Trace` and namespaced `Extensions` carry host context and metadata.
+When deserializing and reserializing a typed request, the SDK preserves the
+original timestamp text; assigning a new `Timestamp` uses the SDK's standard
+format.
+`HookEmitter.SpecVersion` exposes the wire version (`agent-hooks/draft`).
+
+| When to emit | Request | Additional required payload |
+| --- | --- | --- |
+| Before first input | `AgentStartupRequest` | `AgentInit.ToolsRegistered` |
+| Each external input | `AgentInputRequest` | `Input.Content`, `Input.Role` |
+| Before each model request | `PreModelCallRequest` | `Messages`, `Model.Id` |
+| After each model response | `PostModelCallRequest` | `Model.Id`, `Response.Content`, `Response.ToolCalls`, `Response.FinishReason` |
+| Before each tool invocation | `PreToolCallRequest` | `ToolCall.Id`, `ToolCall.Name`, `ToolCall.Args` |
+| After each tool result | `PostToolCallRequest` | `ToolCall`, `ToolResult.Value`, `ToolResult.IsError` |
+| Before returning output | `AgentOutputRequest` | `Output.Content` |
+| At session end | `AgentShutdownRequest` | `Summary.Reason` |
+
+Pair pre/post calls only when the action ran; preserve the tool call's ID and
+effective arguments in its post request, and keep `RequestId` consistent for
+each model-call pair. Emit startup first and shutdown last. The SDK validates
+each emission but does not manage session ordering. Register hooks for **every
+point your host emits**:
+an unbound point denies with `HostErrorReason.NoInterceptor`.
+
+If startup denies, do not process input; still emit shutdown with
+`Summary.Reason = SummaryReason.Error` to close the audit trail.
+
+## Read results and audit records
+
+| Result member | Meaning |
+| --- | --- |
+| `Proceeds` | Whether the guarded action may proceed; always `true` in evaluation mode. |
+| `Request` | Effective request, including enforced transforms. Use this, not the original. |
+| `Verdict` | Combined `HookVerdict` before record projection. |
+| `Record` | Payload-free audit projection; not a copy of the full verdict or request. |
+
+`HookVerdict` exposes `Decision`, `Reason`, `Message`, `Warnings`,
+`ResultLabels`, `Evidence`, and `IsLiftable`. Its `Raw` property contains the
+full wire verdict, including any approval or transform payload; unlike the
+record, it is not payload-free.
+
+The host must persist an enforced, permitting verdict's `ResultLabels`
+alongside the data produced at that point. Later hooks with derived payloads
+should resurface them as `extensions.<interceptor-namespace>.source_labels`.
+Do not persist labels for blocked actions or treat evaluation-only labels as
+enforced. The adapter examples omit your application's label storage.
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnPreToolCall((_, _) => Task.FromResult(PreToolHookResponse.Allow()))
+    .WithRecordSink(record =>
+        Console.WriteLine(HookSerializer.Serialize(record).ToJsonString()))
+    .Build();
+```
+
+Each emission invokes the sink once. Records retain decisions, binding names,
+composition, and identities, but omit request and transform payloads. Keep
+names, reasons, messages, and labels free of secrets too. Sink exceptions are
+swallowed so audit failures do not change enforcement; monitor audit delivery
+inside your sink. See [Records](../concepts/records.md) for field meanings.
+
+### Request construction failures
+
+Denies and reported runtime failures are returned as results, not thrown as
+policy exceptions. Check cancellation independently as in the adapter examples;
+see [timeouts and cancellation](dotnet/execution.mdx#timeouts-and-failure-posture).
+Typed emission can still throw `JsonException` during serialization, before a
+record exists (for example, for an invalid UTF-16 string).
+
+If an adapter cannot construct or serialize a request, call
+`RecordHostFailure`, then **block the action**:
+
+```csharp
+emitter.RecordHostFailure(
+    InterceptionPoint.PreToolCall,
+    detail: "tool arguments could not be serialized",
+    timestamp: DateTimeOffset.UtcNow.ToString("O"));
+```
+
+This records a `HostErrorReason.ContextInvalid` deny with null identities; it does
+not stop your adapter from executing the tool.
