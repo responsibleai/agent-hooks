@@ -8,7 +8,6 @@
     <RootNamespace>ResponsibleAI.AgentHooks</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="JsonSchema.Net" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
     <EmbeddedResource Include="../../../../spec/draft/schema/generated/*.json"
                       LogicalName="AgentHooks.Schemas.%(Filename)%(Extension)" />
