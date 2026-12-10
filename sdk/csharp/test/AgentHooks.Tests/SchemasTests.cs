@@ -192,6 +192,16 @@ public sealed class SchemasTests
     }
 
     [Fact]
+    public void LargeNumericTokensAreComparedWithoutBigIntegerConversion()
+    {
+        var declaration = JsonNode.Parse(
+            """{"spec":"agent-hooks/draft","bindings":[],"configuration":{"timeouts":{}}}""")!;
+        declaration["configuration"]!["timeouts"]!["interceptor_ms"] = JsonNode.Parse(new string('9', 100_000));
+
+        Assert.False(Schemas.IsValid(declaration, nameof(HostDeclaration)));
+    }
+
+    [Fact]
     public void LengthCountsUnicodeScalarsAndArraysEnforceUniquenessAndBounds()
     {
         var declaration = JsonNode.Parse(

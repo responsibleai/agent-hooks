@@ -92,7 +92,6 @@ union ResolvedBy {
  * null when identity_provider is null (§10.3).
  */
 @summary("Agent Hooks — interception record")
-// The C# SDK enforces these rules by hand (WireValidator.CheckRecordRules); change both together.
 @extension(
   "allOf",
   #[

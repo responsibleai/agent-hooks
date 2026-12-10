@@ -312,7 +312,8 @@ public sealed partial class HookEmitter
             ["composition"] = Composition(),
             ["interceptors_registered"] = registered,
         };
-        if (SafeString(request["timestamp"]) is { } timestamp && DateTimeJsonConverter.TryParse(timestamp, out _))
+        if (SafeString(request["timestamp"]) is { } timestamp
+            && DateTimeJsonConverter.TryParse(timestamp, out _, out var exactTimestamp) && exactTimestamp)
             record["timestamp"] = timestamp;
         if (request["trace"] is JsonObject trace)
         {

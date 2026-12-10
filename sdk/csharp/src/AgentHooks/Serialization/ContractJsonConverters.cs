@@ -27,11 +27,12 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
     }
 
     internal static bool TryParse(string? text, out DateTimeOffset value) =>
-        TryParseRfc3339(text, out value);
+        TryParse(text, out value, out _);
 
-    private static bool TryParseRfc3339(string? text, out DateTimeOffset value)
+    internal static bool TryParse(string? text, out DateTimeOffset value, out bool exact)
     {
         value = default;
+        exact = false;
         if (text is null) return false;
         var match = Rfc3339Pattern.Match(text);
         if (!match.Success) return false;
@@ -47,6 +48,12 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
         if (year == 0 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)
             || hour > 23 || minute > 59 || second > 60)
             return false;
+
+        if (second != 60 && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
+        {
+            exact = true;
+            return true;
+        }
 
         var zone = match.Groups["zone"].Value;
         var offsetMinutes = 0;
@@ -79,7 +86,8 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
         }
 
         // DateTimeOffset cannot represent every RFC 3339 offset or an instant just beyond its year range.
-        // Keep the original text in WireTimestamp; this is only its DateTimeOffset API projection.
+        // Project it for typed dispatch, but let callers omit an inexact audit timestamp.
+        exact = utcTicks >= DateTime.MinValue.Ticks && utcTicks <= DateTime.MaxValue.Ticks;
         utcTicks = Math.Clamp(utcTicks, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks);
         value = new DateTimeOffset(utcTicks, TimeSpan.Zero);
         return true;

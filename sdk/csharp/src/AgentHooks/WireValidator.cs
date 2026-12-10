@@ -2,7 +2,6 @@
 
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -279,37 +278,54 @@ internal static class WireValidator
         return new Regex(translated.ToString(), RegexOptions.ECMAScript | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     });
 
-    // RFC 3339 syntax, and representable by the contracts' parser so typed dispatch never rejects a valid request.
-    // That excludes leap seconds and offsets beyond ±14:00, which DateTimeOffset cannot hold.
+    // Validate with the same parser used by typed dispatch, including RFC 3339 offsets and valid leap seconds.
     private static bool IsDateTime(string value) =>
         DateTimeSyntax.IsMatch(value) && DateTimeJsonConverter.TryParse(value, out _);
 
     // Exact comparison of a JSON number's text with an integral bound: no rounding through double or decimal.
     private static int Compare(string number, double bound)
     {
-        var (left, leftExponent) = Normalize(number);
-        var (right, rightExponent) = Normalize(bound.ToString("R", CultureInfo.InvariantCulture));
+        var left = Normalize(number);
+        var right = Normalize(bound.ToString("R", CultureInfo.InvariantCulture));
         if (left.Sign != right.Sign) return left.Sign.CompareTo(right.Sign);
-        if (left.IsZero) return 0;
-        var leftDigits = BigInteger.Abs(left).ToString(CultureInfo.InvariantCulture);
-        var rightDigits = BigInteger.Abs(right).ToString(CultureInfo.InvariantCulture);
-        var magnitude = (leftExponent + leftDigits.Length).CompareTo(rightExponent + rightDigits.Length);
+        if (left.Sign == 0) return 0;
+        var magnitude = Add(left.Exponent, left.Digits.Length).CompareTo(Add(right.Exponent, right.Digits.Length));
         if (magnitude != 0) return magnitude * left.Sign;
-        var length = Math.Max(leftDigits.Length, rightDigits.Length);
-        return string.CompareOrdinal(leftDigits.PadRight(length, '0'), rightDigits.PadRight(length, '0')) * left.Sign;
+        for (var i = 0; i < Math.Max(left.Digits.Length, right.Digits.Length); i++)
+        {
+            var leftDigit = i < left.Digits.Length ? left.Digits[i] : '0';
+            var rightDigit = i < right.Digits.Length ? right.Digits[i] : '0';
+            if (leftDigit != rightDigit) return (leftDigit < rightDigit ? -1 : 1) * left.Sign;
+        }
+        return 0;
     }
 
-    private static (BigInteger Significand, BigInteger Exponent) Normalize(string text)
+    private static (int Sign, string Digits, long Exponent) Normalize(string text)
     {
         var exponentIndex = text.IndexOfAny(['e', 'E']);
-        var exponent = exponentIndex < 0 ? BigInteger.Zero : BigInteger.Parse(text[(exponentIndex + 1)..], CultureInfo.InvariantCulture);
+        var exponent = exponentIndex < 0 ? 0L : ParseExponent(text.AsSpan(exponentIndex + 1));
         var mantissa = exponentIndex < 0 ? text : text[..exponentIndex];
         var dot = mantissa.IndexOf('.');
-        if (dot >= 0) exponent -= mantissa.Length - dot - 1;
-        var digits = mantissa.Replace(".", "", StringComparison.Ordinal);
-        var trimmed = digits.TrimEnd('0');
-        if (trimmed.TrimStart('-').Length == 0) return (BigInteger.Zero, BigInteger.Zero);
-        exponent += digits.Length - trimmed.Length;
-        return (BigInteger.Parse(trimmed, CultureInfo.InvariantCulture), exponent);
+        var sign = mantissa[0] == '-' ? -1 : 1;
+        var digits = mantissa[(sign < 0 ? 1 : 0)..].Replace(".", "", StringComparison.Ordinal);
+        if (dot >= 0) exponent = Add(exponent, -(mantissa.Length - dot - 1));
+        var nonzero = digits.TrimStart('0');
+        if (nonzero.Length == 0) return (0, "", 0);
+        var trimmed = nonzero.TrimEnd('0');
+        exponent = Add(exponent, nonzero.Length - trimmed.Length);
+        return (sign, trimmed, exponent);
+    }
+
+    private static long ParseExponent(ReadOnlySpan<char> text)
+    {
+        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value)) return value;
+        return text.Length > 0 && text[0] == '-' ? long.MinValue : long.MaxValue;
+    }
+
+    private static long Add(long left, long right)
+    {
+        if (right > 0 && left > long.MaxValue - right) return long.MaxValue;
+        if (right < 0 && left < long.MinValue - right) return long.MinValue;
+        return left + right;
     }
 }
