@@ -188,8 +188,7 @@ version is refused as before.
 
 - The 0.8 bundle with wire string
   `agent-hooks/0.8`, its own JSON Schema IDs under `schema/v0.8/`, and
-  117 vectors in [`conformance/0.8/`](conformance/0.8/). This release
-  changes no SDK or SDK test target. Released 0.1 is unchanged.
+  117 vectors in [`conformance/0.8/`](conformance/0.8/).
 - Required-context reduction
   ([P-270](docs/proposals/P-270-hooks-required-context.md)): the
   context requires only `spec`, `timestamp`, and
