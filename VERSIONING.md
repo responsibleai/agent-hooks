@@ -1,7 +1,8 @@
 # Versioning
 
-Two release trains share this repository: the specification and the
-SDKs. Each has its own version, its own tag and its own procedure in
+Three release trains share this repository: the specification, the
+coordinated Rust/Python/TypeScript/Go SDKs, and the C# SDK.
+Each has its own version, tag and procedure in
 [RELEASING.md](RELEASING.md).
 
 ## The specification
@@ -53,7 +54,7 @@ A version is cut by a spec-only pull request
 marked after merge by the tag `spec/<MAJOR.MINOR>` on the merge commit.
 The tag starts no workflow.
 
-The SDKs support the released 0.1 and the draft side by side: the
+The coordinated SDKs support the released 0.1 and the draft side by side: the
 Rust tests, the `drift` mirror copy and the version script read every
 supported bundle (`SUPPORTED_SPEC_VERSIONS`, today `spec/0.1/` and
 `spec/draft/`), and the CI schema checks cover every bundle, so a
@@ -67,14 +68,13 @@ specific to an older contract or the draft.
 
 ## The SDKs
 
-### One tag, one version
+### Coordinated SDKs (legacy track)
 
-All five SDKs release together from one root tag `vX.Y.Z[-pre.N]` on
+Rust, Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on
 this repository, for example `v0.1.0-alpha.5`. The release workflow
-(`.github/workflows/release.yml`) runs on `v*` tags and publishes
-every registry package from that tag.
+(`.github/workflows/release.yml`) never publishes NuGet from this tag.
 
-The four version manifests carry the same version at all times, each
+The three version manifests carry the same version at all times, each
 in its own spelling:
 
 | Surface | File | Spelling |
@@ -82,7 +82,6 @@ in its own spelling:
 | Rust `agent-hooks-sdk` | `sdk/rust/Cargo.toml` | SemVer, `0.1.0-alpha.5` |
 | Python `agent-hooks-sdk` | `sdk/python/pyproject.toml` | PEP 440, `0.1.0a5` |
 | TypeScript `@responsibleai/agent-hooks` | `sdk/typescript/package.json` | SemVer |
-| .NET `ResponsibleAI.AgentHooks` | `sdk/csharp/Directory.Build.props` | SemVer |
 
 `scripts/check-version-consistency.py` (CI `lint` job) fails when
 they disagree. In the release workflow, `--release-tag TAG` also requires
@@ -90,7 +89,7 @@ the root tag to be exactly `v` followed by the SemVer manifest version.
 This check runs for tag pushes and manual runs on tags, including dry
 runs; manual branch runs do not require a release tag.
 
-SDK versions are not independent per language. An SDK bumps its MAJOR
+A coordinated SDK bumps its MAJOR
 only when its own API breaks; it records the
 specification versions it supports in `SUPPORTED_SPEC_VERSIONS`, and a
 specification MAJOR does not force an SDK MAJOR, because an SDK can
@@ -98,13 +97,13 @@ carry a breaking specification change behind an unchanged API.
 
 ### The specification versions an SDK supports
 
-Each SDK supports two specification versions, the released 0.1 and the
+Each coordinated SDK supports two specification versions, the released 0.1 and the
 draft, and exports `SUPPORTED_SPEC_VERSIONS` (`["0.1", "draft"]`; each
 entry names a `spec/<entry>/` folder) and the two wire strings,
 `SPEC_VERSION_0_1` and `SPEC_VERSION_DRAFT` (`agent-hooks/0.1`,
 `agent-hooks/draft`). There is no default version. A host names the
 version when it builds its emitter and its context builder, a required
-first argument in every SDK, or in its host declaration's `spec`
+first argument in those SDKs, or in its host declaration's `spec`
 member, which is required; building without one is an error that names
 the supported set. A host selects the draft by passing
 `agent-hooks/draft`. An emitter runs one version: a context that names
@@ -119,14 +118,33 @@ claimed; a claim names a released version. The gating SDK tests still
 target 0.1, and the draft-only tests run as an advisory
 job; binding tests to a draft revision is #188.
 
-`scripts/check-version-consistency.py` checks that the five SDKs agree,
+`scripts/check-version-consistency.py` checks that the four cores agree,
 that every entry is a released version or the draft with a folder, that
 at least one entry is released, and that the row for the current SDK
 version in the table below lists the same entries; with
 `--require-spec-tags` it also requires the `spec/<X.Y>` tag for every
 released entry. The first job of the release workflow reruns the
-script, validates the conformance vectors against the draft and the
-examples of every bundle against their own schemas, on dry runs too.
+script for the selected track and validates released vectors and schema
+examples against their respective bundles, on dry runs too.
+
+### C# SDK (NuGet track)
+
+`ResponsibleAI.AgentHooks` releases only from `v-csharp-<Version>`.
+`sdk/csharp/Directory.Build.props` sets two independent values: `<Version>`
+is canonical SemVer without build metadata, and `<AgentHooksSpecVersion>`
+names the one `spec/<edition>/` bundle compiled into that package. CI permits
+`draft` during development. A numbered pin can land before its release row;
+if a row exists for the current version, CI requires it to be unique and to
+match the pin. A C# release **or rehearsal** requires a released
+`MAJOR.MINOR` edition and the exact mapping below. It does not depend on the
+legacy SDK versions or their spec tags.
+
+| C# SDK tag | Compiled spec edition |
+| --- | --- |
+
+Add a row with both values in backticks in the version-bump PR, before
+tagging. A mapping records the intended package, not proof of publication.
+See [Release the C# SDK](RELEASING.md#release-the-c-sdk) for the registry check.
 
 ### Go
 
@@ -161,8 +179,8 @@ spec §7.7.2) and the package version (the root tag). The Rust core
 exports `DECLARATION_VERSION` and `SUPPORTED_DECLARATION_VERSIONS` next
 to `SPEC_VERSION_0_1`, `SPEC_VERSION_DRAFT` and
 `SUPPORTED_SPEC_VERSIONS`, and `SpecVersion::declaration_versions()`
-says which contract versions each specification version accepts; each
-other SDK exports the same facts.
+says which contract versions each specification version accepts; the
+other coordinated SDKs export the same facts.
 [spec/0.1/DECLARATION-VERSIONS.md](spec/0.1/DECLARATION-VERSIONS.md) maps
 0.1 contract versions to schema files; 0.8 has no
 separate contract version
@@ -181,9 +199,9 @@ to the specification and contract versions they support.
 `v0.1.0-beta.2` is the first tag that accepts a host declaration;
 `v0.1.0-beta.1` and earlier accept none. `v0.1.0-beta.3` is the last
 tag that touched the specification text, which is why 0.1 is that
-text. Add a row for every tag that changes the supported specification
-versions, the accepted declaration set or the current declaration
-version ([RELEASING.md](RELEASING.md#release-the-sdks), step 1).
+text. Add a row for each coordinated tag, including its supported specification
+versions, accepted declaration set and current declaration version
+([RELEASING.md](RELEASING.md#release-the-sdks), step 1).
 `scripts/check-version-consistency.py` fails when no row here accepts
 the current `DECLARATION_VERSION` or when the row for the current SDK
 version lists other specification versions than the SDKs do.
