@@ -181,7 +181,8 @@ public sealed class SchemasTests
     public void LargeNumericTokensAreComparedWithoutBigIntegerConversion()
     {
         var declaration = JsonNode.Parse(
-            """{"spec":"agent-hooks/draft","bindings":[],"configuration":{"timeouts":{}}}""")!;
+            """{"bindings":[],"configuration":{"timeouts":{}}}""")!;
+        declaration["spec"] = HookEmitter.SpecVersion;
         declaration["configuration"]!["timeouts"]!["interceptor_ms"] = JsonNode.Parse(new string('9', 100_000));
 
         Assert.False(Schemas.IsValid(declaration, nameof(HostDeclaration)));
