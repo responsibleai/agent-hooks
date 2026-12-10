@@ -225,7 +225,7 @@ pub struct AgentShutdownContext {
     pub summary: Summary,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -337,7 +337,7 @@ pub struct AgentShutdownRequest {
     pub summary: Summary,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -408,7 +408,7 @@ pub struct AgentStartupContext {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -468,48 +468,6 @@ impl Wire for AgentStartupContext {
 
 json_serde!(AgentStartupContext);
 
-#[derive(Clone, Debug)]
-pub struct AgentStartupContextTrace {
-    pub span_id: Option<String>,
-    pub trace_id: Option<String>,
-    /// Additional wire members, excluding the model's declared keys.
-    pub additional: BTreeMap<String, Json>,
-}
-
-impl AgentStartupContextTrace {
-    fn from_object(mut object: Object) -> WireResult<Self> {
-        Ok(Self {
-            span_id: object.optional("span_id")?,
-            trace_id: object.optional("trace_id")?,
-            additional: object.additional()?,
-        })
-    }
-}
-
-impl Wire for AgentStartupContextTrace {
-    fn decode(raw: &RawValue) -> WireResult<Self> {
-        Self::from_object(Object::parse(raw)?)
-    }
-
-    fn encode<S: Serializer>(&self, serializer: S, budget: usize) -> Result<S::Ok, S::Error> {
-        reject_collisions(&self.additional, &["span_id", "trace_id"])?;
-        let budget = enter_container::<S::Error>(budget)?;
-        let mut map = serializer.serialize_map(None)?;
-        if let Some(value) = &self.span_id {
-            map.serialize_entry("span_id", &Checked(value, budget))?;
-        }
-        if let Some(value) = &self.trace_id {
-            map.serialize_entry("trace_id", &Checked(value, budget))?;
-        }
-        for (key, value) in &self.additional {
-            map.serialize_entry(key, &Checked(value, budget))?;
-        }
-        map.end()
-    }
-}
-
-json_serde!(AgentStartupContextTrace);
-
 /// agent_startup response: transforms are forbidden.
 #[derive(Clone, Debug)]
 pub struct AgentStartupHookResponse {
@@ -562,7 +520,7 @@ pub struct AgentStartupRequest {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -2015,7 +1973,7 @@ pub struct InputContext {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -2214,7 +2172,7 @@ pub struct InputRequest {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -2925,7 +2883,7 @@ pub struct OutputContext {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -3124,7 +3082,7 @@ pub struct OutputRequest {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -3197,7 +3155,7 @@ pub struct PostModelCallContext {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     pub usage: Option<Usage>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
@@ -3284,7 +3242,7 @@ pub struct PostModelCallRequest {
     pub spec: LiteralEncodedX61X67X65X6eX74X2dX68X6fX6fX6bX73X2fX64X72X61X66X74Value,
     pub timestamp: PayloadTimestamp,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     pub usage: Option<Usage>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
@@ -3498,7 +3456,7 @@ pub struct PostToolCallContext {
     pub tool_call: ToolCall,
     pub tool_result: ToolResult,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -3573,7 +3531,7 @@ pub struct PostToolCallRequest {
     pub tool_call: ToolCall,
     pub tool_result: ToolResult,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -3816,7 +3774,7 @@ pub struct PreModelCallContext {
     pub timestamp: PayloadTimestamp,
     pub tools: Option<Vec<ToolDecl>>,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -3903,7 +3861,7 @@ pub struct PreModelCallRequest {
     pub timestamp: PayloadTimestamp,
     pub tools: Option<Vec<ToolDecl>>,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -4115,7 +4073,7 @@ pub struct PreToolCallContext {
     pub timestamp: PayloadTimestamp,
     pub tool_call: ToolCall,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -4186,7 +4144,7 @@ pub struct PreToolCallRequest {
     pub timestamp: PayloadTimestamp,
     pub tool_call: ToolCall,
     /// Correlation identifiers; not authentication or authorization evidence.
-    pub trace: Option<AgentStartupContextTrace>,
+    pub trace: Option<Trace>,
     /// Additional wire members, excluding the model's declared keys.
     pub additional: BTreeMap<String, Json>,
 }
@@ -5116,8 +5074,7 @@ impl Wire for ToolSeamHostError {
 
 json_serde!(ToolSeamHostError);
 
-/// W3C Trace Context identifiers echoed from the context's optional trace block
-/// (§4.5, §10.3).
+/// W3C Trace Context identifiers (§4.5, §10.3).
 #[derive(Clone, Debug)]
 pub struct Trace {
     pub span_id: Option<String>,

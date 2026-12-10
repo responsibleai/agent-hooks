@@ -461,15 +461,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -512,15 +504,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -562,15 +546,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -613,15 +589,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -649,10 +617,7 @@ model ContextMetadata {
 
   timestamp: payloadTimestamp;
 
-  trace?: {
-    trace_id?: string;
-    span_id?: string;
-  };
+  trace?: Trace;
 }
 ```
 
@@ -671,15 +636,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 <a id="agenthooks-hooksrequest"></a>
 
@@ -708,15 +665,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -775,15 +724,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -826,15 +767,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -959,15 +892,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1010,15 +935,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1075,15 +992,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1138,15 +1047,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1201,15 +1102,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1256,15 +1149,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1313,15 +1198,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1376,15 +1253,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1438,15 +1307,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -1489,15 +1350,7 @@ Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 Correlation identifiers; not authentication or authorization evidence.
 
-Type: { `trace_id?`: `string`; `span_id?`: `string` }.
-
-#### `trace?.trace_id?`
-
-Type: `string`.
-
-#### `trace?.span_id?`
-
-Type: `string`.
+Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
 
@@ -2881,8 +2734,7 @@ union SubstitutedFor {
 
 ### `Trace`
 
-W3C Trace Context identifiers echoed from the context's optional trace block
-(§4.5, §10.3).
+W3C Trace Context identifiers (§4.5, §10.3).
 
 ```typespec
 model Trace {
