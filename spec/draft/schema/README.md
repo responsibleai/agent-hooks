@@ -111,9 +111,9 @@ package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework
 TypeSpec context, model/enum declarations, properties, documentation and type
 references. Only declarations reachable from `@jsonSchema` roots or hook
 operations are emitted; spread-only helpers do not become standalone contracts.
-A verbatim copy shares one contract: an anonymous `{ ...Named }` reuses `Named`, and a
-schema root such as `model PreToolCallRequest { ...PreToolCallContext }` replaces the
-union variant it copies, so `PreToolCallRequest` implements `IAgentContext`.
+A schema root that only spreads a union variant, such as
+`model PreToolCallRequest { ...PreToolCallContext }`, replaces that variant, so
+`PreToolCallRequest` implements `IAgentContext`.
 `TransformVerdict<PreToolHookTransform>` is named `PreToolTransformVerdict`.
 Some declarations get C#-only names (`spec/draft/csharp-names.tsp`) because the TypeSpec name
 collides with a common .NET type or is too generic outside the spec, for example

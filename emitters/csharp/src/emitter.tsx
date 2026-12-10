@@ -240,8 +240,8 @@ function spreadSource(model: Model): Model | undefined {
 }
 
 /**
- * Verbatim copies share one C# contract: an anonymous `{ ...Named }` reuses Named, and a JSON Schema root
- * `model Root { ...Variant }` replaces Variant, so `PreToolCallRequest` also implements `IAgentContext`.
+ * A JSON Schema root `model Root { ...Variant }` replaces the union variant it copies, so
+ * `PreToolCallRequest` also implements `IAgentContext` instead of duplicating `PreToolCallContext`.
  */
 function contractAliases(program: Program, namespace: Namespace): Map<Model, Model> {
   const aliases = new Map<Model, Model>();
@@ -257,9 +257,7 @@ function contractAliases(program: Program, namespace: Namespace): Map<Model, Mod
 }
 
 function canonicalModel(type: Type, aliases: ReadonlyMap<Model, Model>): Type {
-  if (type.kind !== "Model") return type;
-  const named = type.name ? undefined : spreadSource(type);
-  return aliases.get(named ?? type) ?? named ?? type;
+  return type.kind === "Model" ? aliases.get(type) ?? type : type;
 }
 
 /** TypeSpec template whose instances are named by `transformVerdictName`. */
@@ -309,10 +307,7 @@ function contracts(program: Program) {
   }
   const transformVerdictNode = transformVerdict.node;
   function visit(source: Type, hint: string): void {
-    const original = unwrap(source);
-    const type = canonicalModel(original, aliases);
-    // References to the anonymous copy must also resolve to the canonical contract.
-    if (original !== type && original.kind === "Model") aliases.set(original, type as Model);
+    const type = canonicalModel(unwrap(source), aliases);
     const inner = nullableInner(type);
     if (inner) return visit(inner, hint);
     if (type.kind === "EnumMember") return visit(type.enum, type.enum.name);

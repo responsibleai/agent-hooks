@@ -13,6 +13,10 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
   `TransformVerdict<Point>HookTransform` → `<Point>TransformVerdict` (for
   example, `PreToolTransformVerdict`). JSON names and schema names are unchanged.
 
+- Breaking (Rust): the context `trace` field is now the shared `Trace` type;
+  `AgentStartupContextTrace` is removed. Draft schemas reference `Trace` via
+  `$ref` instead of inlining it; accepted JSON is unchanged.
+
 - C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
   payloads against the generated contracts, using constraint attributes emitted
   from the draft TypeSpec.

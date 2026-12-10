@@ -84,8 +84,7 @@ public sealed class AgentStartupRequest : IAgentContext
 }
 
 /// <summary>
-/// W3C Trace Context identifiers echoed from the context's optional trace block
-/// (§4.5, §10.3).
+/// W3C Trace Context identifiers (§4.5, §10.3).
 /// </summary>
 public sealed class HookTraceContext
 {

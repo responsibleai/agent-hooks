@@ -33,10 +33,7 @@ model VerdictProjection {
   approval?: ApprovalPresence;
 }
 
-/**
- * W3C Trace Context identifiers echoed from the context's optional trace block
- * (§4.5, §10.3).
- */
+/** W3C Trace Context identifiers (§4.5, §10.3). */
 model Trace {
   trace_id?: string;
   span_id?: string;
