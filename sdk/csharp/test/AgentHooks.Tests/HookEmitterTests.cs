@@ -18,7 +18,7 @@ public sealed class HookEmitterTests
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((request, _) => Task.FromResult(new PreToolHookResponse
             {
-                Verdict = new TransformVerdictPreToolHookTransform
+                Verdict = new PreToolTransformVerdict
                 {
                     Transform = new PreToolHookTransform
                     {
@@ -425,7 +425,7 @@ public sealed class HookEmitterTests
         var emitter = HookEmitter.CreateBuilder()
             .OnPreToolCall((_, _) => Task.FromResult(new PreToolHookResponse
             {
-                Verdict = new TransformVerdictPreToolHookTransform
+                Verdict = new PreToolTransformVerdict
                 {
                     Transform = new PreToolHookTransform { Args = new JsonObject() },
                 },

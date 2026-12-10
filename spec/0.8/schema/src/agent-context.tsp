@@ -133,10 +133,7 @@ model ContextMetadata {
   timestamp: payloadTimestamp;
 
   /** Correlation identifiers; not authentication or authorization evidence. */
-  trace?: {
-    trace_id?: string;
-    span_id?: string;
-  };
+  trace?: Trace;
 }
 
 model HooksRequest<TPoint extends InterceptionPoint = InterceptionPoint> {

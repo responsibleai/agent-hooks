@@ -19,7 +19,7 @@ namespace ResponsibleAI.AgentHooks;
 /// <summary>
 /// Candidate request at agent_startup; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class AgentStartupRequest
+public sealed class AgentStartupRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -52,7 +52,7 @@ public sealed class AgentStartupRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_startup</c>).
@@ -83,7 +83,10 @@ public sealed class AgentStartupRequest
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-public sealed class ContextMetadataTrace
+/// <summary>
+/// W3C Trace Context identifiers (§4.5, §10.3).
+/// </summary>
+public sealed class HookTraceContext
 {
     [JsonPropertyName("trace_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -125,7 +128,7 @@ public sealed class AgentInit
 /// <summary>
 /// Candidate request at input; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class AgentInputRequest
+public sealed class AgentInputRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -158,7 +161,7 @@ public sealed class AgentInputRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>input</c>).
@@ -209,7 +212,7 @@ public sealed class AgentInput
 /// <summary>
 /// Candidate request at pre_model_call; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class PreModelCallRequest
+public sealed class PreModelCallRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -242,7 +245,7 @@ public sealed class PreModelCallRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_model_call</c>).
@@ -351,7 +354,7 @@ public sealed class ToolDecl
 /// <summary>
 /// Candidate request at post_model_call; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class PostModelCallRequest
+public sealed class PostModelCallRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -384,7 +387,7 @@ public sealed class PostModelCallRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_model_call</c>).
@@ -494,7 +497,7 @@ public sealed class TokenUsage
 /// <summary>
 /// Candidate request at pre_tool_call; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class PreToolCallRequest
+public sealed class PreToolCallRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -527,7 +530,7 @@ public sealed class PreToolCallRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_tool_call</c>).
@@ -589,7 +592,7 @@ public sealed class ToolCall
 /// <summary>
 /// Candidate request at post_tool_call; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class PostToolCallRequest
+public sealed class PostToolCallRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -622,7 +625,7 @@ public sealed class PostToolCallRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_tool_call</c>).
@@ -682,7 +685,7 @@ public sealed class ToolResult
 /// <summary>
 /// Candidate request at output; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class AgentOutputRequest
+public sealed class AgentOutputRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -715,7 +718,7 @@ public sealed class AgentOutputRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>output</c>).
@@ -762,7 +765,7 @@ public sealed class AgentOutput
 /// <summary>
 /// Candidate request at agent_shutdown; unknown members are ignored (§4.5).
 /// </summary>
-public sealed class AgentShutdownRequest
+public sealed class AgentShutdownRequest : IAgentContext
 {
     /// <summary>
     /// This version's wire string (§4.1). A released version's contexts
@@ -795,7 +798,7 @@ public sealed class AgentShutdownRequest
     /// </summary>
     [JsonPropertyName("trace")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
+    public HookTraceContext? Trace { get; set; }
 
     /// <summary>
     /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_shutdown</c>).
@@ -1127,7 +1130,7 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictInputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(InputTransformVerdict),
         },
         null
     ) {}
@@ -1136,7 +1139,7 @@ internal sealed class InputHookResponseVerdictJsonConverter : DiscriminatedUnion
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictInputHookTransform : IInputHookResponseVerdict
+public sealed class InputTransformVerdict : IInputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1252,7 +1255,7 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreModelTransformVerdict),
         },
         null
     ) {}
@@ -1261,7 +1264,7 @@ internal sealed class PreModelHookResponseVerdictJsonConverter : DiscriminatedUn
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictPreModelHookTransform : IPreModelHookResponseVerdict
+public sealed class PreModelTransformVerdict : IPreModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1377,7 +1380,7 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostModelHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostModelTransformVerdict),
         },
         null
     ) {}
@@ -1386,7 +1389,7 @@ internal sealed class PostModelHookResponseVerdictJsonConverter : DiscriminatedU
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictPostModelHookTransform : IPostModelHookResponseVerdict
+public sealed class PostModelTransformVerdict : IPostModelHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1502,7 +1505,7 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPreToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PreToolTransformVerdict),
         },
         null
     ) {}
@@ -1511,7 +1514,7 @@ internal sealed class PreToolHookResponseVerdictJsonConverter : DiscriminatedUni
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictPreToolHookTransform : IPreToolHookResponseVerdict
+public sealed class PreToolTransformVerdict : IPreToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1627,7 +1630,7 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictPostToolHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(PostToolTransformVerdict),
         },
         null
     ) {}
@@ -1636,7 +1639,7 @@ internal sealed class PostToolHookResponseVerdictJsonConverter : DiscriminatedUn
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictPostToolHookTransform : IPostToolHookResponseVerdict
+public sealed class PostToolTransformVerdict : IPostToolHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1752,7 +1755,7 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
         {
             [(JsonValueKind.String, "allow")] = typeof(AllowVerdict),
             [(JsonValueKind.String, "deny")] = typeof(DenyVerdict),
-            [(JsonValueKind.String, "transform")] = typeof(TransformVerdictOutputHookTransform),
+            [(JsonValueKind.String, "transform")] = typeof(OutputTransformVerdict),
         },
         null
     ) {}
@@ -1761,7 +1764,7 @@ internal sealed class OutputHookResponseVerdictJsonConverter : DiscriminatedUnio
 /// <summary>
 /// transform: proceed with the hook-specific replacement payload.
 /// </summary>
-public sealed class TransformVerdictOutputHookTransform : IOutputHookResponseVerdict
+public sealed class OutputTransformVerdict : IOutputHookResponseVerdict
 {
     /// <summary>
     /// Interceptor-supplied machine identifier. The host_error: prefix is reserved
@@ -1936,574 +1939,17 @@ internal sealed class AgentContextJsonConverter : DiscriminatedUnionJsonConverte
         "interception_point",
         new Dictionary<(JsonValueKind, string), Type>
         {
-            [(JsonValueKind.String, "agent_startup")] = typeof(AgentStartupContext),
-            [(JsonValueKind.String, "input")] = typeof(InputContext),
-            [(JsonValueKind.String, "pre_model_call")] = typeof(PreModelCallContext),
-            [(JsonValueKind.String, "post_model_call")] = typeof(PostModelCallContext),
-            [(JsonValueKind.String, "pre_tool_call")] = typeof(PreToolCallContext),
-            [(JsonValueKind.String, "post_tool_call")] = typeof(PostToolCallContext),
-            [(JsonValueKind.String, "output")] = typeof(OutputContext),
-            [(JsonValueKind.String, "agent_shutdown")] = typeof(AgentShutdownContext),
+            [(JsonValueKind.String, "agent_startup")] = typeof(AgentStartupRequest),
+            [(JsonValueKind.String, "input")] = typeof(AgentInputRequest),
+            [(JsonValueKind.String, "pre_model_call")] = typeof(PreModelCallRequest),
+            [(JsonValueKind.String, "post_model_call")] = typeof(PostModelCallRequest),
+            [(JsonValueKind.String, "pre_tool_call")] = typeof(PreToolCallRequest),
+            [(JsonValueKind.String, "post_tool_call")] = typeof(PostToolCallRequest),
+            [(JsonValueKind.String, "output")] = typeof(AgentOutputRequest),
+            [(JsonValueKind.String, "agent_shutdown")] = typeof(AgentShutdownRequest),
         },
         null
     ) {}
-}
-
-/// <summary>
-/// The request at agent_startup: agent_init is required (§4.2).
-/// </summary>
-public sealed class AgentStartupContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_startup</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent_startup</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("agent_startup")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.AgentStartup; }
-        set {
-            if (value != InterceptionPoint.AgentStartup) throw new JsonException("Expected interception_point = agent_startup.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("agent_init")]
-    public required AgentInit AgentInit { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at input: input is required (§4.2).
-/// </summary>
-public sealed class InputContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>input</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>input</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("input")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.Input; }
-        set { if (value != InterceptionPoint.Input) throw new JsonException("Expected interception_point = input."); }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("input")]
-    public required AgentInput Input { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at pre_model_call: model and messages are required (§4.2).
-/// </summary>
-public sealed class PreModelCallContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_model_call</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>pre_model_call</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("pre_model_call")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.PreModelCall; }
-        set {
-            if (value != InterceptionPoint.PreModelCall) throw new JsonException("Expected interception_point = pre_model_call.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("model")]
-    public required ModelInfo Model { get; set; }
-
-    [JsonPropertyName("messages")]
-    public required ModelMessage[] Messages { get; set; }
-
-    [JsonPropertyName("tools")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ToolDecl[]? Tools { get; set; }
-
-    [JsonPropertyName("request_id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RequestId { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at post_model_call: model and response are required (§4.2).
-/// </summary>
-public sealed class PostModelCallContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_model_call</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>post_model_call</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("post_model_call")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.PostModelCall; }
-        set {
-            if (value != InterceptionPoint.PostModelCall) throw new JsonException("Expected interception_point = post_model_call.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("model")]
-    public required ModelInfo Model { get; set; }
-
-    [JsonPropertyName("response")]
-    public required ModelResponse Response { get; set; }
-
-    [JsonPropertyName("request_id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? RequestId { get; set; }
-
-    [JsonPropertyName("usage")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TokenUsage? Usage { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at pre_tool_call: tool_call is required (§4.2).
-/// </summary>
-public sealed class PreToolCallContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>pre_tool_call</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>pre_tool_call</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("pre_tool_call")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.PreToolCall; }
-        set {
-            if (value != InterceptionPoint.PreToolCall) throw new JsonException("Expected interception_point = pre_tool_call.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("tool_call")]
-    public required ToolCall ToolCall { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at post_tool_call: tool_call and tool_result are required (§4.2).
-/// </summary>
-public sealed class PostToolCallContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>post_tool_call</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>post_tool_call</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("post_tool_call")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.PostToolCall; }
-        set {
-            if (value != InterceptionPoint.PostToolCall) throw new JsonException("Expected interception_point = post_tool_call.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("tool_call")]
-    public required ToolCall ToolCall { get; set; }
-
-    [JsonPropertyName("tool_result")]
-    public required ToolResult ToolResult { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at output: output is required (§4.2).
-/// </summary>
-public sealed class OutputContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>output</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>output</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("output")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.Output; }
-        set { if (value != InterceptionPoint.Output) throw new JsonException("Expected interception_point = output."); }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("output")]
-    public required AgentOutput Output { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// The request at agent_shutdown: summary is required (§4.2).
-/// </summary>
-public sealed class AgentShutdownContext : IAgentContext
-{
-    /// <summary>
-    /// This version's wire string (§4.1). A released version's contexts
-    /// carry that version's own string, agent-hooks/&lt;major&gt;.&lt;minor&gt;.
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent-hooks/0.8</c>.</exception>
-    [JsonPropertyName("spec")]
-    [JsonRequired]
-    [WireConst("agent-hooks/0.8")]
-    public string Spec
-    {
-        get { return "agent-hooks/0.8"; }
-        set { if (value != "agent-hooks/0.8") throw new JsonException("Expected spec = agent-hooks/0.8."); }
-    }
-
-    [JsonPropertyName("timestamp")]
-    [JsonIgnore]
-    public required DateTimeOffset Timestamp
-    {
-        get { return SerializedTimestamp.Value; }
-        set { SerializedTimestamp = new WireTimestamp(value); }
-    }
-    [JsonPropertyName("timestamp")]
-    [JsonInclude]
-    [JsonRequired]
-    internal WireTimestamp SerializedTimestamp { get; set; }
-
-    /// <summary>
-    /// Correlation identifiers; not authentication or authorization evidence.
-    /// </summary>
-    [JsonPropertyName("trace")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ContextMetadataTrace? Trace { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fixed wire literal <c>interception_point</c> value (<c>agent_shutdown</c>).
-    /// </summary>
-    /// <exception cref="JsonException">The assigned value does not equal <c>agent_shutdown</c>.</exception>
-    [JsonPropertyName("interception_point")]
-    [JsonRequired]
-    [WireConst("agent_shutdown")]
-    public InterceptionPoint InterceptionPoint
-    {
-        get { return InterceptionPoint.AgentShutdown; }
-        set {
-            if (value != InterceptionPoint.AgentShutdown) throw new JsonException("Expected interception_point = agent_shutdown.");
-        }
-    }
-
-    [JsonPropertyName("extensions")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ExtensionData? Extensions { get; set; }
-
-    [JsonPropertyName("summary")]
-    public required AgentShutdownSummary Summary { get; set; }
-
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
 /// <summary>
@@ -2702,27 +2148,6 @@ public sealed class WarningProjection
 /// </summary>
 public sealed class ApprovalPresence
 {
-    /// <summary>
-    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
-    /// </summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
-}
-
-/// <summary>
-/// W3C Trace Context identifiers echoed from the context's optional trace block
-/// (§4.5, §10.3).
-/// </summary>
-public sealed class HookTraceContext
-{
-    [JsonPropertyName("trace_id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? TraceId { get; set; }
-
-    [JsonPropertyName("span_id")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? SpanId { get; set; }
-
     /// <summary>
     /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
     /// </summary>

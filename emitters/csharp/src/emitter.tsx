@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { code, createNamePolicy, For, List, type Children } from "@alloy-js/core";
 import * as cs from "@alloy-js/csharp";
 import {
-  type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Operation, type Program, type Type,
+  type EmitContext, type Enum, type Interface, type Model, type ModelProperty, type Namespace, type Operation, type Program, type Type,
   type Union, createTypeSpecLibrary, getAutoDecoratorTargets, getFormat, getMaxItems, getMaxLength, getMaxValueAsNumeric,
   getMaxValueExclusiveAsNumeric, getMinItems, getMinLength, getMinValueAsNumeric, getMinValueExclusiveAsNumeric,
   getPattern, isTemplateDeclaration,
@@ -228,6 +228,62 @@ function unionInterfaceName(baseName: string): string {
 }
 
 /**
+ * Detects a verbatim `{ ...Source }` model spread: each property must originate from the same
+ * named source model, and the property counts must match so the model adds no members.
+ */
+function spreadSource(model: Model): Model | undefined {
+  if (model.properties.size === 0 || model.indexer) return undefined;
+  const sources = new Set([...model.properties.values()].map((property) => property.sourceProperty?.model));
+  const [source] = sources;
+  if (!source || isTemplateDeclaration(source) || source.templateMapper) return undefined;
+  return sources.size === 1 && source.name && source.properties.size === model.properties.size ? source : undefined;
+}
+
+/**
+ * A JSON Schema root `model Root { ...Variant }` replaces the union variant it copies, so
+ * `PreToolCallRequest` also implements `IAgentContext` instead of duplicating `PreToolCallContext`.
+ */
+function contractAliases(program: Program, namespace: Namespace): Map<Model, Model> {
+  const aliases = new Map<Model, Model>();
+  for (const model of namespace.models.values()) {
+    if (isTemplateDeclaration(model) || !getJsonSchema(program, model)) continue;
+    const source = spreadSource(model);
+    if (source?.namespace === namespace && !getJsonSchema(program, source)) {
+      if (aliases.has(source)) throw new Error(`${source.name} is copied by more than one schema root.`);
+      aliases.set(source, model);
+    }
+  }
+  return aliases;
+}
+
+function canonicalModel(type: Type, aliases: ReadonlyMap<Model, Model>): Type {
+  return type.kind === "Model" ? aliases.get(type) ?? type : type;
+}
+
+/** TypeSpec template whose instances are named by `transformVerdictName`. */
+const TRANSFORM_VERDICT = "TransformVerdict";
+const HOOK_TRANSFORM_SUFFIX = "HookTransform";
+
+/**
+ * Names `TransformVerdict<PreToolHookTransform>` `PreToolTransformVerdict` rather than the default
+ * template-plus-argument name, `TransformVerdictPreToolHookTransform`.
+ *
+ * `@@csharpName` cannot target template instances, and `@friendlyName` would retain `Hook` from
+ * the payload name. This keeps the C# names short and point-first.
+ */
+function transformVerdictName(args: readonly object[]): string {
+  const [argument] = args;
+  const name = argument && "name" in argument && typeof argument.name === "string" ? argument.name : "";
+  if (args.length !== 1 || !name.endsWith(HOOK_TRANSFORM_SUFFIX)) {
+    throw new Error(
+      `${TRANSFORM_VERDICT}<${name || "?"}> needs one *${HOOK_TRANSFORM_SUFFIX} argument. ` +
+      "Rename the argument model or update transformVerdictName in emitters/csharp/src/emitter.tsx.",
+    );
+  }
+  return `${name.slice(0, -HOOK_TRANSFORM_SUFFIX.length)}${TRANSFORM_VERDICT}`;
+}
+
+/**
  * Collect concrete contracts, including instantiated verdicts and anonymous
  * metadata. Keep the TypeSpec objects as identities for Alloy's reference binder.
  */
@@ -241,8 +297,17 @@ function contracts(program: Program) {
   const csharpNames = getAutoDecoratorTargets(program, CSHARP_NAME_DECORATOR);
   const renamed = new Set<Type>();
   const enumNameOverrides = new Map<Type, string>();
+  const aliases = contractAliases(program, namespace);
+  const transformVerdict = namespace.models.get(TRANSFORM_VERDICT);
+  if (!transformVerdict || !isTemplateDeclaration(transformVerdict)) {
+    throw new Error(
+      `Missing template AgentHooks.${TRANSFORM_VERDICT}<TTransform>. ` +
+      "If it was renamed, update TRANSFORM_VERDICT in emitters/csharp/src/emitter.tsx.",
+    );
+  }
+  const transformVerdictNode = transformVerdict.node;
   function visit(source: Type, hint: string): void {
-    const type = unwrap(source);
+    const type = canonicalModel(unwrap(source), aliases);
     const inner = nullableInner(type);
     if (inner) return visit(inner, hint);
     if (type.kind === "EnumMember") return visit(type.enum, type.enum.name);
@@ -271,12 +336,14 @@ function contracts(program: Program) {
       : type.name);
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
-      templateArguments
-        ? `${sourceName}${templateArguments.map((arg) => {
-          if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
-          return arg.name;
-        }).join("")}`
-        : sourceName || hint,
+      templateArguments && type.node === transformVerdictNode
+        ? transformVerdictName(templateArguments)
+        : templateArguments && sourceName
+          ? `${sourceName}${templateArguments.map((arg) => {
+            if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
+            return String(arg.name);
+          }).join("")}`
+          : sourceName || hint,
       "class",
     );
     const name = type.kind === "Union" ? unionInterfaceName(baseName) : baseName;
@@ -341,11 +408,11 @@ function contracts(program: Program) {
     }
     handlers.set(interfaceName, { iface, operations });
   }
-  return { baseNames, builtIns, handlers, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
+  return { baseNames, builtIns, handlers, aliases, payloadTimestamp: namespace.scalars.get("payloadTimestamp") };
 }
 
-function unionInfo(type: Union) {
-  const models = [...type.variants.values()].map((variant) => unwrap(variant.type));
+function unionInfo(type: Union, aliases: ReadonlyMap<Model, Model>) {
+  const models = [...type.variants.values()].map((variant) => canonicalModel(unwrap(variant.type), aliases));
   if (!models.every((variant): variant is Model => variant.kind === "Model")) {
     throw new Error(`Unsupported non-model union: ${type.name}`);
   }
@@ -624,9 +691,10 @@ function GeneratedContracts(): Children {
   const { program } = useTsp();
   const bundle = resolveSpecBundle(program);
   const header = `// Copyright (c) Microsoft. All rights reserved.\n\n// <auto-generated />\n// Generated from spec/${bundle}/schema/src/. Do not edit by hand.\n\n// Spec members without TypeSpec doc comments have no XML docs.\n#pragma warning disable CS1591`;
-  const { baseNames, builtIns, handlers, payloadTimestamp } = contracts(program);
+  const { baseNames, builtIns, handlers, aliases, payloadTimestamp } = contracts(program);
   const points = resolvePointMetadata(program);
-  const unions = [...baseNames.keys()].filter((type): type is Union => type.kind === "Union").map(unionInfo);
+  const unions = [...baseNames.keys()].filter((type): type is Union => type.kind === "Union")
+    .map((type) => unionInfo(type, aliases));
   const unionByType = new Map(unions.map((info) => [info.type, info]));
   const approvalOperation = handlers.get("IApprovalResolver")?.operations[0]?.[0];
   const approvalRequest = approvalOperation
@@ -654,6 +722,9 @@ function GeneratedContracts(): Children {
     });
   for (const [type] of baseNames) {
     overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(type)} /> });
+  }
+  for (const [type, target] of aliases) {
+    overrides.forType(type, { reference: () => <cs.Reference refkey={ef.efRefkey(target)} /> });
   }
   for (const [type, name] of builtIns) {
     overrides.forType(type, { reference: () => name });
