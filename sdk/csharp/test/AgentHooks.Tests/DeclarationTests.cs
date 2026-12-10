@@ -216,6 +216,68 @@ public sealed class DeclarationTests
         Assert.Contains(error.Findings, f => f.Pointer == "/bindings/1/id");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CapabilityConsistencyFindingsDistinguishInheritedCapabilities(bool explicitCapabilities)
+    {
+        var document = JsonNode.Parse($$"""
+            {
+              "spec": "{{HookEmitter.SpecVersion}}",
+              "surface": {
+                "interception_points": ["agent_startup", "input", "output", "agent_shutdown"]
+              },
+              "bindings": [{ "id": "policy", "kind": "example.document_policy", "at": ["input"] }]
+            }
+            """)!.AsObject();
+        if (explicitCapabilities)
+            document["surface"]!["capabilities"] = new JsonArray("host_declaration", "model_calls", "tool_calls");
+        var json = document.ToJsonString();
+        var configs = new List<JsonNode?>();
+        var registry = Registry(configs);
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(json, registry));
+        Assert.Equal("declaration_error:inconsistent", error.Code);
+        Assert.Collection(error.Findings,
+            finding => AssertFinding(finding, "model_calls"),
+            finding => AssertFinding(finding, "tool_calls"));
+
+        var startupError = Assert.Throws<DeclarationException>(() => HookEmitter.FromDeclaration(json, registry));
+        Assert.Equal(error.Code, startupError.Code);
+        Assert.Equal(error.Findings, startupError.Findings);
+        Assert.Empty(configs);
+
+        void AssertFinding(DeclarationFinding finding, string capability)
+        {
+            Assert.Equal("/surface/capabilities", finding.Pointer);
+            Assert.Contains($"{capability} is listed iff", finding.Detail);
+            if (explicitCapabilities)
+                Assert.DoesNotContain("the document omits surface.capabilities", finding.Detail);
+            else
+                Assert.Contains("the document omits surface.capabilities and inherits the host's capabilities", finding.Detail);
+        }
+    }
+
+    [Fact]
+    public void InheritedIncrementalOutputFindingIdentifiesOmittedCapabilities()
+    {
+        var json = $$"""
+            {
+              "spec": "{{HookEmitter.SpecVersion}}",
+              "surface": {},
+              "bindings": []
+            }
+            """;
+        var registry = new HostRegistry(IncrementalHostSurface with { ExposureBound = "At most one chunk." });
+
+        var error = Assert.Throws<DeclarationException>(() => HookEmitter.ValidateDeclaration(json, registry));
+        Assert.Equal("declaration_error:inconsistent", error.Code);
+        var finding = Assert.Single(error.Findings);
+        Assert.Equal("/surface/capabilities", finding.Pointer);
+        Assert.Contains("incremental_output requires buffered_output: false", finding.Detail);
+        Assert.Contains("the document omits surface.capabilities and inherits the host's capabilities", finding.Detail);
+    }
+
     [Fact]
     public void UnknownMembersAreIgnoredAndLeaveNoTraceInTheResolvedForm()
     {
