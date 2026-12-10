@@ -186,7 +186,7 @@ version is refused as before.
 
 ## Specification 0.8 — 2026-12-10
 
-- The 0.8 bundle freezes the draft at `99feea1`, with wire string
+- The 0.8 bundle freezes the draft, with wire string
   `agent-hooks/0.8`, its own JSON Schema IDs under `schema/v0.8/`, and
   117 vectors in [`conformance/0.8/`](conformance/0.8/). This release
   changes no SDK or SDK test target. Released 0.1 is unchanged.
@@ -246,11 +246,9 @@ version is refused as before.
   emitting a `host_warning:*` reason fails the §5 gate.
 - The [JSON Schemas](spec/0.8/schema/generated/) are generated from
   [TypeSpec](spec/0.8/schema/src/). The
-  [schema reference](spec/0.8/REFERENCE.md) and
-  [JSON examples](spec/0.8/schema/examples/) ship with the bundle.
-- Standalone JSON examples for every schema under
-  `spec/draft/schema/examples/<Type>/`, validated against the draft's
-  own schemas in CI.
+  [schema reference](spec/0.8/REFERENCE.md) and standalone
+  [JSON examples](spec/0.8/schema/examples/) for every schema ship with
+  the bundle; CI validates the examples against the 0.8 schemas.
 
 ## Specification 0.1 — 2026-10-22
 
