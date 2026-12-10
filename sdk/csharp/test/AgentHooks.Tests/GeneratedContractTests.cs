@@ -50,7 +50,12 @@ public sealed class GeneratedContractTests
     public void SpecExamplesRoundTripWithoutChangingWireShape(string example, Type contract)
     {
         var json = File.ReadAllText(Path.Combine(ExamplesDirectory(), example));
-        var value = JsonSerializer.Deserialize(json, contract);
+        using var document = JsonDocument.Parse(json);
+        var schema = Path.GetFileName(Path.GetDirectoryName(example))!;
+        // Standalone verdicts are exercised through point-specific response examples.
+        if (schema != "Verdict")
+            Assert.True(Schemas.IsValid(document.RootElement, schema), example);
+        var value = JsonSerializer.Deserialize(document.RootElement, contract);
         Assert.NotNull(value);
         var actual = JsonSerializer.Serialize(value, contract);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(actual)), actual);

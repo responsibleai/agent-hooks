@@ -21,7 +21,7 @@ internal static class WireValidator
 {
     internal readonly record struct Error(string Pointer, string Keyword, string Message);
 
-    private enum Kind { Any, Object, String, Integer, Number, Boolean, Timestamp, Array, Enum, Union, Model, Map }
+    private enum Kind { Any, Object, String, Integer, Number, Boolean, Timestamp, Array, Enum, Union, Model }
 
     private sealed record Shape(Kind Kind, Type Type, Shape? Element = null, object? Converter = null);
 
@@ -33,10 +33,6 @@ internal static class WireValidator
 
     private static readonly ConcurrentDictionary<Type, Contract> Contracts = new();
     private static readonly ConcurrentDictionary<string, Regex> Patterns = new(StringComparer.Ordinal);
-    private static readonly Regex DateTimeSyntax = new(
-        @"^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})\z",
-        RegexOptions.CultureInvariant);
-
     internal static void Validate(JsonElement value, Type type, List<Error> errors) =>
         Check(value, ShapeOf(type), "", errors);
 
@@ -48,7 +44,6 @@ internal static class WireValidator
                 return;
             case Kind.Object when value.ValueKind != JsonValueKind.Object:
             case Kind.Model when value.ValueKind != JsonValueKind.Object:
-            case Kind.Map when value.ValueKind != JsonValueKind.Object:
             case Kind.Union when value.ValueKind != JsonValueKind.Object:
                 errors.Add(new(path, "type", "Expected object."));
                 return;
@@ -67,7 +62,7 @@ internal static class WireValidator
             case Kind.Array when value.ValueKind != JsonValueKind.Array:
                 errors.Add(new(path, "type", "Expected array."));
                 return;
-            case Kind.Timestamp when !IsDateTime(value.GetString()!):
+            case Kind.Timestamp when !DateTimeJsonConverter.TryParse(value.GetString(), out _):
                 errors.Add(new(path, "format", "Expected an RFC 3339 date-time."));
                 return;
             case Kind.Enum when !((IWireEnumConverter)shape.Converter!).IsWireValue(value.GetString()!):
@@ -81,7 +76,7 @@ internal static class WireValidator
             case Kind.Union:
                 CheckUnion(value, (IDiscriminatedUnionConverter)shape.Converter!, path, errors);
                 return;
-            case Kind.Model or Kind.Map:
+            case Kind.Model:
                 CheckObject(value, shape.Type, path, errors);
                 return;
         }
@@ -135,7 +130,7 @@ internal static class WireValidator
                 CheckMember(memberValue, member, Child(path, member.Name), errors);
         }
         if (contract.ForbiddenMember is { } forbidden && value.TryGetProperty(forbidden, out _))
-            errors.Add(new(Child(path, forbidden), "not", "Unexpected property."));
+            errors.Add(new(Child(path, forbidden), "not", "unexpected property"));
         if (type == typeof(InterceptionRecord)) CheckRecordRules(value, path, errors);
     }
 
@@ -155,21 +150,24 @@ internal static class WireValidator
         var valid = errors.Count == before;
         switch (value.ValueKind)
         {
-            case JsonValueKind.String when valid:
+            case JsonValueKind.String when valid && (member.Length is not null || member.Pattern is not null):
                 var text = value.GetString()!;
-                var length = text.EnumerateRunes().Count();
-                if (member.Length is { Min: >= 0 } && length < member.Length.Min)
-                    errors.Add(new(path, "minLength", $"String violates minLength {member.Length.Min}."));
-                if (member.Length is { Max: >= 0 } && length > member.Length.Max)
-                    errors.Add(new(path, "maxLength", $"String violates maxLength {member.Length.Max}."));
+                if (member.Length is { } lengthConstraint)
+                {
+                    var length = text.EnumerateRunes().Count();
+                    if (lengthConstraint.Min >= 0 && length < lengthConstraint.Min)
+                        errors.Add(new(path, "minLength", $"String violates minLength {lengthConstraint.Min}."));
+                    if (lengthConstraint.Max >= 0 && length > lengthConstraint.Max)
+                        errors.Add(new(path, "maxLength", $"String violates maxLength {lengthConstraint.Max}."));
+                }
                 if (member.Pattern is { } pattern && !pattern.IsMatch(text))
                     errors.Add(new(path, "pattern", "String does not match the required pattern."));
                 break;
             case JsonValueKind.Number when valid && member.Range is { } range:
                 if (!double.IsNaN(range.Min) && Compare(value.GetRawText(), range.Min) < 0)
-                    errors.Add(new(path, "minimum", $"Number should be at least {range.Min.ToString("R", CultureInfo.InvariantCulture)}."));
+                    errors.Add(new(path, "minimum", $"Value should be at least {range.Min.ToString("R", CultureInfo.InvariantCulture)}."));
                 if (!double.IsNaN(range.Max) && Compare(value.GetRawText(), range.Max) > 0)
-                    errors.Add(new(path, "maximum", $"Number should be at most {range.Max.ToString("R", CultureInfo.InvariantCulture)}."));
+                    errors.Add(new(path, "maximum", $"Value should be at most {range.Max.ToString("R", CultureInfo.InvariantCulture)}."));
                 break;
             case JsonValueKind.Array when member.Items is { } items:
                 var count = value.GetArrayLength();
@@ -252,7 +250,7 @@ internal static class WireValidator
             IWireEnumConverter => new(Kind.Enum, type, Converter: converter),
             IWireStringConverter => new(Kind.String, type),
             IDiscriminatedUnionConverter => new(Kind.Union, type, Converter: converter),
-            _ when type.IsClass && !type.IsAbstract => new(typeof(System.Collections.IDictionary).IsAssignableFrom(type) ? Kind.Map : Kind.Model, type),
+            _ when type.IsClass && !type.IsAbstract => new(Kind.Model, type),
             _ => throw new InvalidOperationException($"No wire shape for {type}."),
         };
     }
@@ -277,10 +275,6 @@ internal static class WireValidator
         }
         return new Regex(translated.ToString(), RegexOptions.ECMAScript | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     });
-
-    // Validate with the same parser used by typed dispatch, including RFC 3339 offsets and valid leap seconds.
-    private static bool IsDateTime(string value) =>
-        DateTimeSyntax.IsMatch(value) && DateTimeJsonConverter.TryParse(value, out _);
 
     // Exact comparison of a JSON number's text with an integral bound: no rounding through double or decimal.
     private static int Compare(string number, double bound)

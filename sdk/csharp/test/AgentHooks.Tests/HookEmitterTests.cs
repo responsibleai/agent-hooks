@@ -598,14 +598,13 @@ public sealed class HookEmitterTests
     }
 
     [Fact]
-    public async Task TypedDispatchOmitsUnrepresentableAuditTimestamp()
+    public async Task TypedDispatchRejectsTimestampOutsideRepresentableDateRange()
     {
         var calls = 0;
         var emitter = HookEmitter.CreateBuilder()
-            .OnPreToolCall((request, _) =>
+            .OnPreToolCall((_, _) =>
             {
                 calls++;
-                Assert.Equal(DateTimeOffset.MinValue, request.Timestamp);
                 return Task.FromResult(new PreToolHookResponse { Verdict = new AllowVerdict() });
             })
             .Build();
@@ -614,8 +613,9 @@ public sealed class HookEmitterTests
 
         var result = await emitter.EmitAsync(raw);
 
-        Assert.True(result.Proceeds);
-        Assert.Equal(1, calls);
+        Assert.False(result.Proceeds);
+        Assert.Equal(0, calls);
+        Assert.Equal(HostErrors.ContextInvalid, result.Verdict.Reason);
         Assert.Null(result.Record.Timestamp);
         Assert.False(HookSerializer.Serialize(result.Record).ContainsKey("timestamp"));
     }

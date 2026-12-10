@@ -187,13 +187,19 @@ function validationAttributes(program: Program, property: ModelProperty): Childr
 }
 
 /** Model-level raw JSON Schema extensions the validator supports. */
+function isDictionaryModel(type: Model): boolean {
+  return type.properties.size === 0;
+}
+
 function modelValidationAttributes(program: Program, type: Model): Children[] {
   const attributes: Children[] = [];
+  const dictionary = isDictionaryModel(type);
   for (const extension of getExtensions(program, type)) {
     const value = extension.value as Record<string, unknown> | null;
-    if (extension.key === "propertyNames" && value && Object.keys(value).length === 1 && typeof value.pattern === "string") {
+    if (extension.key === "propertyNames" && dictionary && value &&
+      Object.keys(value).length === 1 && typeof value.pattern === "string") {
       attributes.push(<cs.Attribute name="WireKeyPattern" args={[verbatim(value.pattern)]} />);
-    } else if (extension.key === "not" && value && Object.keys(value).length === 1 &&
+    } else if (extension.key === "not" && !dictionary && value && Object.keys(value).length === 1 &&
       Array.isArray(value.required) && value.required.length === 1 && typeof value.required[0] === "string") {
       attributes.push(<cs.Attribute name="WireForbiddenMember" args={[JSON.stringify(value.required[0])]} />);
     } else if (extension.key === "allOf" && type.name === "InterceptionRecord") {
@@ -485,7 +491,7 @@ function ModelContract(props: { type: Model; name: string; unions: UnionContract
   // extension-data bag so they are ignored on read and re-emitted on write.
   // Alloy supplies dictionaries and extension data, which the C# framework
   // does not yet expose.
-  const dictionary = props.type.properties.size === 0;
+  const dictionary = isDictionaryModel(props.type);
   return <cs.ClassDeclaration public sealed partial={props.partial} name={props.name} refkey={ef.efRefkey(props.type)}
     interfaceTypes={interfaces} attributes={validation.length > 0 ? validation : undefined}
     baseType={dictionary ? code`Dictionary<string, ${props.type.indexer ? <ef.TypeExpression type={props.type.indexer.value} /> : "JsonElement"}>` : undefined}

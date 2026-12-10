@@ -26,13 +26,9 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
         return value;
     }
 
-    internal static bool TryParse(string? text, out DateTimeOffset value) =>
-        TryParse(text, out value, out _);
-
-    internal static bool TryParse(string? text, out DateTimeOffset value, out bool exact)
+    internal static bool TryParse(string? text, out DateTimeOffset value)
     {
         value = default;
-        exact = false;
         if (text is null) return false;
         var match = Rfc3339Pattern.Match(text);
         if (!match.Success) return false;
@@ -50,10 +46,7 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
             return false;
 
         if (second != 60 && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-        {
-            exact = true;
             return true;
-        }
 
         var zone = match.Groups["zone"].Value;
         var offsetMinutes = 0;
@@ -85,10 +78,8 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
             utcTicks += TimeSpan.TicksPerSecond;
         }
 
-        // DateTimeOffset cannot represent every RFC 3339 offset or an instant just beyond its year range.
-        // Project it for typed dispatch, but let callers omit an inexact audit timestamp.
-        exact = utcTicks >= DateTime.MinValue.Ticks && utcTicks <= DateTime.MaxValue.Ticks;
-        utcTicks = Math.Clamp(utcTicks, DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks);
+        // A clamped value would represent a different instant, so leave it invalid.
+        if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks) return false;
         value = new DateTimeOffset(utcTicks, TimeSpan.Zero);
         return true;
     }
