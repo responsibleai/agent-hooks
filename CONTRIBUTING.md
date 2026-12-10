@@ -37,9 +37,7 @@
   reaches it by naming `agent-hooks/draft`. Prose links cite the latest
   [released text](spec/0.8/AGENT-HOOKS-0.8.md) unless a reference is
   specific to an older version or the draft.
-- **The gating SDK tests target 0.1.** They run the released 0.1 suite;
-  cutting 0.8 does not change the SDK test target. The draft vectors
-  (`introduced_in: draft`) and the SDK tests that
+- The draft vectors (`introduced_in: draft`) and the SDK tests that
   read draft-only files (the draft's inventories, examples and schemas)
   run in the advisory `draft-tests` job, never in a required one, so a
   draft change cannot turn a required check red. Mark such a test the
