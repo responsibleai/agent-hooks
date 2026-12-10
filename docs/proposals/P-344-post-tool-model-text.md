@@ -1,9 +1,9 @@
-# P-XXX: Write back the model-facing text of a tool result
+# P-344: Write back the model-facing text of a tool result
 
 - **Status:** Draft
 - **Created:** 2026-12-10
 - **Author(s):** Liam Crumm (@liamcrumm)
-- **PR:** Not yet assigned
+- **PR:** https://github.com/responsibleai/agent-hooks/pull/344
 
 See the [proposal process](README.md) for decision authority and lifecycle.
 
