@@ -227,7 +227,10 @@ function unionInterfaceName(baseName: string): string {
   return `I${baseName}`;
 }
 
-/** The model `{ ...Source }` copies verbatim: every member comes from Source and none is added. */
+/**
+ * Detects a verbatim `{ ...Source }` model spread: each property must originate from the same
+ * named source model, and the property counts must match so the model adds no members.
+ */
 function spreadSource(model: Model): Model | undefined {
   if (model.properties.size === 0 || model.indexer) return undefined;
   const sources = new Set([...model.properties.values()].map((property) => property.sourceProperty?.model));
