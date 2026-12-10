@@ -2,11 +2,11 @@
 
 using TypeSpec.JsonSchema;
 
-@baseUri("https://responsibleai.github.io/agent-hooks/schema/draft/conformance/")
+@baseUri("https://responsibleai.github.io/agent-hooks/schema/v0.8/conformance/")
 namespace AgentHooks.Conformance;
 
 /**
- * Language-agnostic conformance test case for the draft specification (AGENT-HOOKS-DRAFT §13.2). Scripted interceptors return the complete per-hook response envelope {verdict, extensions?} (§5), validated against the <Hook>HookResponse schema selected by the rule's interception point; recorded requests are validated against the matching <Hook>Request schema. Verdicts use the three-decision vocabulary (§5.1): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).
+ * Language-agnostic conformance test case for the draft specification (AGENT-HOOKS-0.8 §13.2). Scripted interceptors return the complete per-hook response envelope {verdict, extensions?} (§5), validated against the <Hook>HookResponse schema selected by the rule's interception point; recorded requests are validated against the matching <Hook>Request schema. Verdicts use the three-decision vocabulary (§5.1): an escalation is a deny with an approval block; a warning is an allow with a warnings[] entry. Non-finite floats (NaN/Infinity) and lone surrogates cannot be expressed in a JSON vector file; those guards are pinned by per-SDK unit tests instead (§4.4).
  */
 @summary("Agent Hooks — CTK vector")
 @jsonSchema
@@ -31,7 +31,7 @@ namespace AgentHooks.Conformance;
       then: #{
         properties: #{
           host_declaration: #{
-            $ref: "https://responsibleai.github.io/agent-hooks/schema/draft/HostDeclaration.json",
+            $ref: "https://responsibleai.github.io/agent-hooks/schema/v0.8/HostDeclaration.json",
             description: "Draft declarations select the schema with `spec` alone (§7.7.3, §7.7.6).",
           },
         },
@@ -47,7 +47,7 @@ model `vectors.schema` {
 
   title: string;
 
-  /** Section of AGENT-HOOKS-DRAFT this vector verifies. */
+  /** Section of AGENT-HOOKS-0.8 this vector verifies. */
   spec_clause: string;
 
   /**
@@ -454,7 +454,7 @@ model Expect {
 /** Specification versions a vector may name in introduced_in; extend when a version is released. */
 enum IntroducedIn {
   V0_1: "0.1",
-  Draft: "draft",
+  V0_8: "0.8",
 }
 
 enum InterceptorFault {
