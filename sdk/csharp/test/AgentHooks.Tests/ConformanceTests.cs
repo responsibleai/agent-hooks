@@ -32,7 +32,7 @@ public sealed class ConformanceTests(ITestOutputHelper output, ConformanceTests.
         var vector = All[id];
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
         output.WriteLine($"Suite: conformance/{TestBundle.Name}/vectors; vector: {id}; status: {result.Status}; detail: {result.Detail}");
-                summary.Record(id, result.Skipped ? "skipped" : result.Passed ? "passed" : Stale.ContainsKey(id) ? "stale" : "failed");
+        summary.Record(id, result.Skipped ? "skipped" : result.Passed ? "passed" : Stale.ContainsKey(id) ? "stale" : "failed");
 
         Assert.Equal(CapabilitySkips.Contains(id), result.Skipped);
         if (result.Skipped) return;
