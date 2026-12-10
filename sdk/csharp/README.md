@@ -198,8 +198,7 @@ mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
 
 ```bash
 dotnet build sdk/csharp
-dotnet test sdk/csharp                              # everything
-dotnet test sdk/csharp --filter Category=contract   # pinned CTK vectors + contract examples
+dotnet test sdk/csharp
 ```
 
 `src/AgentHooks/Generated/` is
@@ -212,7 +211,7 @@ not regenerate the frozen specification or conformance artifacts. CI checks drif
 `git diff --exit-code`, and standard release packaging rebuilds cleanly via
 `dotnet pack src/AgentHooks -c Release` (without `--no-build`).
 
-The ordinary test run (including CI's `Category!=draft` selection) loads every
+The ordinary test run loads every
 vector from `conformance/0.8/vectors` and examples from `spec/0.8`. The reference
 harness intentionally does not declare `incremental_output`: vectors
 AH-CTK-110 through AH-CTK-113 assert capability skips; all other vectors must

@@ -7,7 +7,6 @@ using Xunit.Abstractions;
 namespace ResponsibleAI.AgentHooks;
 
 /// <summary>The CTK vectors for the compiled specification bundle against the in-tree reference harness.</summary>
-[Trait("Category", "contract")]
 public sealed class ConformanceTests(ITestOutputHelper output)
 {
     private static string VectorsDirectory() => TestBundle.ConformanceVectorsDirectory();

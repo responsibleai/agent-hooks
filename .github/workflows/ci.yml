@@ -267,8 +267,7 @@ jobs:
       - run: dotnet build --no-restore -warnaserror
         working-directory: sdk/csharp
       - name: Test pinned C# contract and conformance
-        # Includes Category=contract tests against the SDK's numbered bundle.
-        run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
+        run: dotnet test test/AgentHooks.Tests/ --nologo
         working-directory: sdk/csharp
       - name: Verify NuGet package shape
         shell: bash
@@ -345,7 +344,7 @@ jobs:
       - run: dotnet restore
         working-directory: sdk/csharp
       - name: Test pinned C# contract and conformance
-        run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
+        run: dotnet test test/AgentHooks.Tests/ --nologo
         working-directory: sdk/csharp
 
   # The `draft-tests` job runs every vector in `conformance/draft/`

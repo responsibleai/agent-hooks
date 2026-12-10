@@ -34,7 +34,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Fact]
-    [Trait("Category", "contract")]
     public void DistinctCloseDecimalsProduceDistinctIdentities()
     {
         static PreToolCallRequest Make(double n) => new()
@@ -54,7 +53,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Theory]
-    [Trait("Category", "contract")]
     [InlineData("2026-01-01T00:00:00.000Z")]
     [InlineData("2026-01-01T00:00:00.000+00:00")]
     [InlineData("2026-01-01T05:30:00.000+05:30")]
@@ -180,7 +178,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Fact]
-    [Trait("Category", "contract")]
     public void InvalidEnvelopesFailClosedInContextIdentity()
     {
         static JsonObject ValidBase() => HookSerializer.Serialize(new PreToolCallRequest
@@ -229,7 +226,6 @@ public sealed class JsonCanonicalizerTests
     }
 
     [Fact]
-    [Trait("Category", "contract")]
     public void IdentityBindsOnlyTheRequiredProjection()
     {
         var request = new PreToolCallRequest

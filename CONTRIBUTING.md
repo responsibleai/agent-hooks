@@ -44,7 +44,6 @@
   way its suite filters: a `draft_only_` name prefix in Rust
   (`cargo test -- --skip draft_only`), the `draft` pytest marker
   (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
-  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
   a `TestDraftOnly` name prefix in Go (`-skip DraftOnly`). The local
   commands below run both sets. Binding tests to a draft revision is
   #188.
