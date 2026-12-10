@@ -15,13 +15,19 @@ public interface IHarness
     /// <summary>What the host implements; vectors needing other capabilities are skipped.</summary>
     HostSurface Surface { get; }
 
+    /// <summary>Whether this harness reports actual calls to its mock model.</summary>
+    bool ReportsModelInvocationCount => false;
+
     Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken = default);
 }
 
 public enum RunOutcome { Completed, Blocked, Suspended, Error }
 
 /// <summary>What the harness observed during a run.</summary>
-public sealed record RunRecord(RunOutcome Outcome, JsonNode? FinalOutput, IReadOnlyList<JsonObject> ToolInvocations);
+public sealed record RunRecord(RunOutcome Outcome, JsonNode? FinalOutput, IReadOnlyList<JsonObject> ToolInvocations)
+{
+    public int? ModelInvocationCount { get; init; }
+}
 
 public sealed record ToolSpec(string Name, IReadOnlyList<JsonObject> Behavior)
 {
@@ -37,6 +43,14 @@ public sealed record ToolSpec(string Name, IReadOnlyList<JsonObject> Behavior)
 }
 
 public sealed record HarnessModelResponse(JsonNode? Content, JsonArray ToolCalls, string FinishReason);
+
+/// <summary>Local stand-in for a model. Each invocation consumes one scripted response.</summary>
+public sealed class ScriptedModel(IReadOnlyList<HarnessModelResponse> responses)
+{
+    public int InvocationCount { get; private set; }
+    public bool HasResponse => InvocationCount < responses.Count;
+    public HarnessModelResponse Invoke() => responses[InvocationCount++];
+}
 
 public sealed record Scenario(JsonObject Input, IReadOnlyDictionary<string, ToolSpec> Tools, IReadOnlyList<HarnessModelResponse> ModelScript)
 {

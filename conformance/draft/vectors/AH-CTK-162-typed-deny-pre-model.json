@@ -5,7 +5,8 @@
   "introduced_in": "draft",
   "part": "typed_contract/deny",
   "capabilities": [
-    "model_calls"
+    "model_calls",
+    "model_invocation_count"
   ],
   "scenario": {
     "input": {
@@ -52,6 +53,6 @@
         }
       }
     ],
-    "run_outcome": "blocked"
+    "model_invocation_count": 0
   }
 }

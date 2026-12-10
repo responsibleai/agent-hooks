@@ -137,10 +137,11 @@ vectors still need migration from the released format:
 
 ## Mock model
 
-`scenario.model_script` is an ordered list of responses. The Nth
-`pre_model_call` your framework dispatches MUST receive `model_script[N]` as
-its response. Your mock model implementation is typically a closure over a
-counter.
+`scenario.model_script` supplies one response per call to the mock model.
+A denied `pre_model_call` does not consume a response. A harness that supports
+the draft CTK capability `model_invocation_count` counts calls inside the mock
+and returns the count in its run record, even if the host discards a response.
+Hook emissions alone cannot tell whether the host made the call.
 
 ## Mock tools
 

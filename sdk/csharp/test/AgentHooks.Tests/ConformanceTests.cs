@@ -26,6 +26,94 @@ public sealed class ConformanceTests
 
     public static TheoryData<string> Vectors() => new(All.Keys);
 
+    [Fact]
+    public async Task DeniedModelCallCannotBeDispatchedAndDiscarded()
+    {
+        var result = await Runner.RunVectorAsync(new DenyingHost(dispatchAnyway: true), All["AH-CTK-162"]);
+        Assert.Equal("model_invocation_count == 1, want 0", Assert.Single(result.Failures));
+    }
+
+    [Fact]
+    public async Task DeniedModelCallCanEndTheTurnOrLetItContinue()
+    {
+        foreach (var host in new IHarness[] { new ReferenceHarness(), new DenyingHost(dispatchAnyway: false) })
+        {
+            var result = await Runner.RunVectorAsync(host, All["AH-CTK-162"]);
+            Assert.True(result.Passed, string.Join("\n", result.Failures));
+        }
+    }
+
+    [Fact]
+    public async Task AllowedModelCallConsumesOneResponse()
+    {
+        var vector = All["AH-CTK-162"].DeepClone().AsObject();
+        vector["interceptor_script"] = new JsonArray();
+        vector["expect"] = new JsonObject
+        {
+            ["interceptions"] = new JsonArray(new JsonObject { ["interception_point"] = "post_model_call" }),
+            ["sequence_strict"] = false,
+            ["model_invocation_count"] = 1,
+            ["final_output"] = "hello",
+            ["run_outcome"] = "completed",
+        };
+        var host = new ReferenceHarness();
+        var result = await Runner.RunVectorAsync(host, vector);
+        Assert.True(result.Passed, string.Join("\n", result.Failures));
+        vector["expect"]!["model_invocation_count"] = 0;
+        result = await Runner.RunVectorAsync(host, vector);
+        Assert.Equal("model_invocation_count == 1, want 0", Assert.Single(result.Failures));
+        vector["expect"]!["model_invocation_count"] = 1;
+        vector["expect"]!["run_outcome"] = "blocked";
+        result = await Runner.RunVectorAsync(host, vector);
+        Assert.Equal("run_outcome == \"completed\", want \"blocked\"", Assert.Single(result.Failures));
+    }
+
+    private sealed class DenyingHost(bool dispatchAnyway) : IHarness
+    {
+        public string Name => "deny-test";
+        public HostSurface Surface => new ReferenceHarness().Surface;
+        public bool ReportsModelInvocationCount => true;
+
+        public async Task<RunRecord> RunAsync(Scenario scenario, HookEmitter emitter, CancellationToken cancellationToken)
+        {
+            var model = new ScriptedModel(scenario.ModelScript);
+            var pre = await Emit("pre_model_call", new()
+            {
+                ["model"] = new JsonObject { ["id"] = "mock" },
+                ["messages"] = new JsonArray(scenario.Input.DeepClone()),
+            });
+            Assert.False(pre.Proceeds);
+            JsonNode? final = null;
+            if (dispatchAnyway)
+            {
+                _ = model.Invoke();
+            }
+            else
+            {
+                var output = await Emit("output", new()
+                {
+                    ["output"] = new JsonObject { ["content"] = "Model call denied." },
+                });
+                Assert.True(output.Proceeds);
+                final = output.Request["output"]!["content"];
+            }
+            await Emit("agent_shutdown", new()
+            {
+                ["summary"] = new JsonObject { ["reason"] = dispatchAnyway ? "error" : "completed" },
+            });
+            return new(dispatchAnyway ? RunOutcome.Blocked : RunOutcome.Completed, final, [])
+            { ModelInvocationCount = model.InvocationCount };
+
+            Task<EmitResult> Emit(string point, JsonObject request)
+            {
+                request["spec"] = HookEmitter.SpecVersion;
+                request["timestamp"] = "2026-01-01T00:00:00Z";
+                request["interception_point"] = point;
+                return emitter.EmitAsync(request, cancellationToken);
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Vectors))]
     public async Task ReferenceHarnessPassesVector(string id)

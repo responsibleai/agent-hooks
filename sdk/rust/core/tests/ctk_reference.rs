@@ -123,6 +123,8 @@ async fn draft_suite_vectors_pass_under_the_draft() {
         .iter()
         .map(|id| (*id).to_string())
         .collect();
+    // The Rust reference harness does not report mock-model invocations.
+    expected_skips.push("AH-CTK-162".to_string());
     expected_skips.sort_unstable();
     assert_eq!(skipped, expected_skips, "draft capability skip set drifted");
     assert!(failures.is_empty(), "{failures:#?}");

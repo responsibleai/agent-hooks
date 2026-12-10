@@ -32,7 +32,9 @@ public static class Runner
             new((string)vector["id"]!, (string)vector["title"]!, (string?)vector["part"] ?? "", status, detail, failures);
 
         var surface = harness.Surface;
-        if (CtkEngine.SkipReason(vector, surface.Capabilities.Select(c => c.ToWire())) is { } skip)
+        var capabilities = surface.Capabilities.Select(c => c.ToWire());
+        if (harness.ReportsModelInvocationCount) capabilities = capabilities.Append("model_invocation_count");
+        if (CtkEngine.SkipReason(vector, capabilities) is { } skip)
             return Result("skip", skip, []);
 
         var scripts = new Scripts(vector);
@@ -87,6 +89,7 @@ public static class Runner
         {
             ["outcome"] = run.Outcome.ToString().ToLowerInvariant(),
             ["final_output"] = run.FinalOutput?.DeepClone(),
+            ["model_invocation_count"] = run.ModelInvocationCount,
             ["tool_invocations"] = new JsonArray(run.ToolInvocations.Select(t => (JsonNode)t.DeepClone()).ToArray()),
             ["records"] = new JsonArray(records.Select(r => (JsonNode)HookSerializer.Serialize(r)).ToArray()),
             ["postures"] = new JsonObject
