@@ -1,9 +1,8 @@
 # agent-hooks (.NET SDK)
 
-A managed .NET 8 host SDK for the
-[agent-hooks specification](https://github.com/responsibleai/agent-hooks/tree/main/spec)
-(targeting the specification bundle pinned by `AgentHooksSpecVersion` in
-`Directory.Build.props`, currently `0.8`):
+A managed .NET 8 host SDK for
+[Agent Hooks Specification 0.8](https://github.com/responsibleai/agent-hooks/blob/main/spec/0.8/AGENT-HOOKS-0.8.md)
+(`agent-hooks/0.8`):
 typed interception points, all four composition profiles, evaluation mode,
 timeouts and failure posture, the approval seam, RFC 8785 context identity,
 payload-free audit records, and host declarations. No native libraries or
@@ -18,6 +17,12 @@ platform-specific assets.
 **Documentation:**
 [.NET quickstart](https://responsibleai.github.io/agent-hooks/quickstart/dotnet/) ·
 [.NET SDK guide](https://responsibleai.github.io/agent-hooks/sdk/dotnet/)
+
+## Install
+
+```bash
+dotnet add package ResponsibleAI.AgentHooks --prerelease
+```
 
 ## Package contents
 
@@ -60,9 +65,8 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   `Warnings`, `ResultLabels`, `Evidence`, `IsLiftable`, and `Raw`), and the
   projected `InterceptionRecord`. `EmitAsync(JsonObject)` provides the same
   flow at the wire JSON level. `HookEmitter.SpecVersion` exposes the wire
-  version of the compiled specification bundle (for example,
-  `"agent-hooks/draft"` for draft builds or `"agent-hooks/<MAJOR.MINOR>"` for
-  numbered-bundle builds).
+  version of the compiled specification bundle (`"agent-hooks/0.8"` for this
+  release).
 - When you read a typed request from JSON and write it back, the SDK keeps
   the original `timestamp` text so the request identity stays the same.
   If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
