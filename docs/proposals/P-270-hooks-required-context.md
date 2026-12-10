@@ -1,5 +1,5 @@
 # P-270: Required Context for Hooks
-- **Status:** Draft (released in 0.8)
+- **Status:** Final (released in 0.8)
 - **Created:** 2026-11-12
 - **Author(s):** Caitie McCaffrey (@CaitieM20)
 - **PR:** https://github.com/responsibleai/agent-hooks/pull/270
