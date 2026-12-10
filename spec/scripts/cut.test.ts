@@ -42,7 +42,7 @@ function fixture(t: TestContext) {
     properties: { payload: { $ref: id }, introduced_in: { $ref: "#/$defs/Version" } },
     $defs: { Version: { enum: ["draft", "0.1"] } },
   };
-  const schema = join(root, "conformance/draft/vectors.schema.json");
+  const schema = join(root, "conformance/draft/schema/generated/vectors.schema.json");
   put(schema, JSON.stringify(grammar));
   const vector = join(root, "conformance/draft/vectors/AH-CTK-001.json");
   put(vector, '{"payload":"draft","introduced_in":"draft"}');
@@ -83,6 +83,15 @@ test("freeze both bundles and relabel only the release fields, including invalid
   }
   checkCut("0.8", f.root); // A second invocation must not share an AJV registry.
   assert.throws(f.retry, /immutable/);
+});
+
+test("release references use the flat numbered grammar layout", t => {
+  const f = fixture(t);
+  put(join(dirname(f.doc), "links.md"),
+    "conformance/draft/schema/generated/vectors.schema.json\nconformance/draft/vectors/AH-CTK-001.json\n");
+  f.retry();
+  assert.equal(text(join(f.spec, "links.md")),
+    "conformance/0.8/vectors.schema.json\nconformance/0.8/vectors/AH-CTK-001.json\n");
 });
 
 test("reject malformed inputs before publishing or leaving scratch files", t => {
