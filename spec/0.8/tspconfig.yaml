@@ -1,8 +1,7 @@
 # Copyright (c) Microsoft. All rights reserved.
 
-# JSON Schemas generated from the frozen 0.8 TypeSpec source. The draft's C#
-# emitter is intentionally omitted so recompiling this release cannot write
-# SDK code.
+# Every output generated from the frozen 0.8 TypeSpec source; no SDK emitter.
+# Each emitter-output-dir holds only that emitter's generated files.
 emit:
   - "@typespec/json-schema"
 options:
