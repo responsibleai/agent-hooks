@@ -1,0 +1,13 @@
+{
+  "spec": "agent-hooks/draft",
+  "interception_point": "pre_tool_call",
+  "timestamp": "2026-10-30T16:00:04Z",
+  "tool_call": {
+    "id": "search-001",
+    "name": "search_documents",
+    "args": {
+      "query": "document retention policy",
+      "collection": "internal"
+    }
+  }
+}
