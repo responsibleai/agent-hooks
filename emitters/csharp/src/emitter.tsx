@@ -262,12 +262,28 @@ function canonicalModel(type: Type, aliases: ReadonlyMap<Model, Model>): Type {
   return aliases.get(named ?? type) ?? named ?? type;
 }
 
-/** `TransformVerdict<PreToolHookTransform>` is `PreToolTransformVerdict`, not the path-joined name. */
-function templateInstanceName(name: string, args: string[]): string {
-  const suffix = "HookTransform";
-  return name === "TransformVerdict" && args.length === 1 && args[0].endsWith(suffix)
-    ? `${args[0].slice(0, -suffix.length)}${name}`
-    : `${name}${args.join("")}`;
+/** TypeSpec names `transformVerdictName` depends on (`verdict.tsp`, `hook-responses.tsp`). */
+const TRANSFORM_VERDICT = "TransformVerdict";
+const HOOK_TRANSFORM_SUFFIX = "HookTransform";
+
+/**
+ * Names `TransformVerdict<PreToolHookTransform>` `PreToolTransformVerdict` rather than the default
+ * template-plus-argument name, `TransformVerdictPreToolHookTransform`.
+ *
+ * `@@csharpName` cannot target template instances, so the rule lives here. Callers match instances
+ * by the template declaration, not by name. If `TransformVerdict` or a `*HookTransform` model is
+ * renamed, generation fails here; update the constants above and the C# tests that use these names.
+ */
+function transformVerdictName(args: readonly object[]): string {
+  const [argument] = args;
+  const name = argument && "name" in argument && typeof argument.name === "string" ? argument.name : "";
+  if (args.length !== 1 || !name.endsWith(HOOK_TRANSFORM_SUFFIX)) {
+    throw new Error(
+      `${TRANSFORM_VERDICT}<${name || "?"}> needs one *${HOOK_TRANSFORM_SUFFIX} argument. ` +
+      "Rename the argument model or update transformVerdictName in emitters/csharp/src/emitter.tsx.",
+    );
+  }
+  return `${name.slice(0, -HOOK_TRANSFORM_SUFFIX.length)}${TRANSFORM_VERDICT}`;
 }
 
 /**
@@ -285,6 +301,14 @@ function contracts(program: Program) {
   const renamed = new Set<Type>();
   const enumNameOverrides = new Map<Type, string>();
   const aliases = contractAliases(program, namespace);
+  const transformVerdict = namespace.models.get(TRANSFORM_VERDICT);
+  if (!transformVerdict || !isTemplateDeclaration(transformVerdict)) {
+    throw new Error(
+      `Missing template AgentHooks.${TRANSFORM_VERDICT}<TTransform>. ` +
+      "If it was renamed, update TRANSFORM_VERDICT in emitters/csharp/src/emitter.tsx.",
+    );
+  }
+  const transformVerdictNode = transformVerdict.node;
   function visit(source: Type, hint: string): void {
     const original = unwrap(source);
     const type = canonicalModel(original, aliases);
@@ -318,12 +342,14 @@ function contracts(program: Program) {
       : type.name);
     if (type.name && sourceName !== type.name) renamed.add(type);
     const baseName = policy.getName(
-      templateArguments && sourceName
-        ? templateInstanceName(sourceName, templateArguments.map((arg) => {
-          if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
-          return String(arg.name);
-        }))
-        : sourceName || hint,
+      templateArguments && type.node === transformVerdictNode
+        ? transformVerdictName(templateArguments)
+        : templateArguments && sourceName
+          ? `${sourceName}${templateArguments.map((arg) => {
+            if (!("name" in arg) || !arg.name) throw new Error("Unsupported unnamed template argument.");
+            return String(arg.name);
+          }).join("")}`
+          : sourceName || hint,
       "class",
     );
     const name = type.kind === "Union" ? unionInterfaceName(baseName) : baseName;
