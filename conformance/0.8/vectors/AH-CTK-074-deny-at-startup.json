@@ -5,52 +5,24 @@
   "introduced_in": "0.8",
   "capabilities": [],
   "scenario": {
-    "input": {
-      "content": "hi",
-      "role": "user"
-    },
-    "model_script": [
-      {
-        "respond": {
-          "content": "UNREACHED",
-          "tool_calls": [],
-          "finish_reason": "stop"
-        }
-      }
-    ]
+    "input": { "content": "hi", "role": "user" },
+    "model_script": [ { "respond": { "content": "UNREACHED", "tool_calls": [], "finish_reason": "stop" } } ]
   },
   "interceptor_script": [
-    {
-      "at": "agent_startup",
-      "return": {
-        "verdict": {
-          "decision": "deny",
-          "reason": "ctk:startup_blocked"
-        }
+    { "at": "agent_startup", "return": {
+      "verdict": {
+        "decision": "deny",
+        "reason": "ctk:startup_blocked"
       }
-    }
+    } }
   ],
   "expect": {
     "sequence_strict": true,
     "interceptions": [
-      {
-        "interception_point": "agent_startup"
-      },
-      {
-        "interception_point": "agent_shutdown",
-        "context": {
-          "summary.reason": "error"
-        }
-      }
+      { "interception_point": "agent_startup" },
+      { "interception_point": "agent_shutdown", "context": { "summary.reason": "error" } }
     ],
-    "interceptions_absent": [
-      "input",
-      "pre_model_call",
-      "post_model_call",
-      "pre_tool_call",
-      "post_tool_call",
-      "output"
-    ],
+    "interceptions_absent": ["input", "pre_model_call", "post_model_call", "pre_tool_call", "post_tool_call", "output"],
     "run_outcome": "blocked",
     "final_output": null
   }
