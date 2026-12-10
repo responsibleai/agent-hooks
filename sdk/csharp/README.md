@@ -187,6 +187,13 @@ async factory overloads), a custom `HostSurface`, `AddIdentityProvider`,
 refused document throws `DeclarationException` with `Code`
 (`declaration_error:<class>`) and RFC 6901 JSON-pointer `Findings`.
 
+When a draft declaration omits `surface`, the SDK uses the host's output
+posture. An unbuffered host registers `SurfaceCapability.Streaming` and
+sets `HostSurface.ExposureBound` to the bound its code enforces. Incremental
+mediation also requires `IncrementalOutput` and `ModelCalls`. An explicit
+`surface` keeps its own rules: `buffered_output` defaults to `true`, and
+`false` requires an explicit `exposure_bound`.
+
 ## Development
 
 ```bash
