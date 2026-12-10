@@ -105,10 +105,11 @@ public sealed class HookEmitterTests
     }
 
     [Theory]
-    [InlineData(true, true, ResolvedBy.Approval)]
-    [InlineData(false, false, ResolvedBy.Rejection)]
-    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, ResolvedBy resolvedBy)
+    [InlineData(true, true, "approval")]
+    [InlineData(false, false, "rejection")]
+    public async Task ApprovalLiftsALiftableDenyOnlyWithAnEchoedPermit(bool echo, bool proceeds, string expectedResolvedBy)
     {
+        var resolvedBy = new ResolvedBy(expectedResolvedBy);
         ApprovalRequest? seen = null;
         var emitter = HookEmitter.CreateBuilder()
             .Use((_, _) => Task.FromResult<HookOutcome>(new JsonObject

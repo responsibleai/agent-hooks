@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>ResponsibleAI.AgentHooks</PackageId>
+    <AssemblyName>ResponsibleAI.AgentHooks</AssemblyName>
     <Description Condition="'$(AgentHooksSpecVersion)' == 'draft'">Native C# Agent Hooks SDK (draft spec): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
     <Description Condition="'$(AgentHooksSpecVersion)' != 'draft'">Native C# Agent Hooks SDK (spec $(AgentHooksSpecVersion)): typed hooks over the generated contracts, composition, approval, declarations and interception records. Cooperative contract, not a security boundary: the host is fully trusted (see SECURITY.md).</Description>
     <PackageTags>agent-hooks;ai;agents;safety;policy;interception;guardrails</PackageTags>

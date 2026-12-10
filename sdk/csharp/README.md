@@ -22,8 +22,8 @@ platform-specific assets.
 ## Package contents
 
 The SDK ships as one NuGet package, `ResponsibleAI.AgentHooks`, containing a
-single managed assembly, `AgentHooks.dll`. It combines the runtime with all
-contracts generated from the compiled specification bundle's TypeSpec
+single managed assembly, `ResponsibleAI.AgentHooks.dll`. It combines the runtime
+with all contracts generated from the compiled specification bundle's TypeSpec
 (`spec/draft` by default, or `spec/<MAJOR.MINOR>`). Every public type is in the
 `ResponsibleAI.AgentHooks` namespace.
 

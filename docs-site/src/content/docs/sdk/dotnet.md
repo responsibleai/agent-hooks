@@ -26,7 +26,7 @@ payloads. See [§1.4 of the draft specification](../../spec/draft/#14-trust-mode
 ## Package layout
 
 The `ResponsibleAI.AgentHooks` NuGet package ships one managed assembly,
-`AgentHooks.dll`, containing the runtime and all contracts generated from
+`ResponsibleAI.AgentHooks.dll`, containing the runtime and all contracts generated from
 `spec/draft` TypeSpec. Every public type is in the `ResponsibleAI.AgentHooks`
 namespace.
 

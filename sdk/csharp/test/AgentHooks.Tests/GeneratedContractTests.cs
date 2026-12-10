@@ -406,4 +406,76 @@ public sealed class GeneratedContractTests
             }
         }
     }
+
+    [Fact]
+    public void AssemblyNameMatchesPackageIdentity()
+    {
+        Assert.Equal("ResponsibleAI.AgentHooks", typeof(HookEmitter).Assembly.GetName().Name);
+    }
+
+    [Fact]
+    public void EmptyOpenModelsStayPlainClassesWithExtensionData()
+    {
+        Assert.False(typeof(IDictionary<string, JsonElement>).IsAssignableFrom(typeof(ApprovalPresence)));
+        Assert.False(typeof(IDictionary<string, JsonElement>).IsAssignableFrom(typeof(RunAllSupport)));
+
+        var approval = JsonSerializer.Deserialize<ApprovalPresence>("""{"future_flag":true}""")!;
+        Assert.True(approval.AdditionalProperties["future_flag"].GetBoolean());
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"future_flag":true}"""),
+            JsonNode.Parse(JsonSerializer.Serialize(approval))));
+
+        var runAll = JsonSerializer.Deserialize<RunAllSupport>("""{"future_knob":["a"]}""")!;
+        Assert.Equal("a", runAll.AdditionalProperties["future_knob"][0].GetString());
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"future_knob":["a"]}"""),
+            JsonNode.Parse(JsonSerializer.Serialize(runAll))));
+
+        var nestedAtLimit = string.Concat(Enumerable.Repeat("""{"a":""", 256)) + "1" + new string('}', 256);
+        var deepApproval = JsonSerializer.Deserialize<ApprovalPresence>(nestedAtLimit, HookSerializer.Options)!;
+        var serializedDeep = HookSerializer.Serialize(deepApproval);
+        Assert.NotNull(serializedDeep["a"]);
+
+        var nestedOverLimit = string.Concat(Enumerable.Repeat("""{"a":""", 257)) + "1" + new string('}', 257);
+        var tooDeepOptions = new JsonSerializerOptions { MaxDepth = 300 };
+        var tooDeepApproval = JsonSerializer.Deserialize<ApprovalPresence>(nestedOverLimit, tooDeepOptions)!;
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(tooDeepApproval));
+    }
+
+    [Fact]
+    public void DescriptiveRecordValueSetsPreserveUnknownWireStrings()
+    {
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(ExamplesDirectory(), "InterceptionRecord/allow.json")))!.AsObject();
+        json["resolved_by"] = "policy_override";
+        json["verdicts"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["index"] = 0,
+                ["decision"] = "allow",
+                ["substituted_for"] = "host_error:future_failure",
+            },
+        };
+        Assert.True(Schemas.IsValid(json, "InterceptionRecord"));
+
+        var record = HookSerializer.Deserialize<InterceptionRecord>(json);
+        Assert.Equal(new ResolvedBy("policy_override"), record.ResolvedBy);
+        Assert.False(record.ResolvedBy!.Value.IsKnown);
+        Assert.Equal("policy_override", record.ResolvedBy.Value.ToWire());
+
+        var slot = Assert.Single(record.Verdicts!);
+        Assert.Equal(new SubstitutedFor("host_error:future_failure"), slot.SubstitutedFor);
+        Assert.False(slot.SubstitutedFor!.Value.IsKnown);
+        Assert.Equal("host_error:future_failure", slot.SubstitutedFor.Value.ToWire());
+
+        var roundTripped = HookSerializer.Serialize(record);
+        Assert.Equal("policy_override", roundTripped["resolved_by"]?.GetValue<string>());
+        Assert.Equal("host_error:future_failure", roundTripped["verdicts"]?[0]?["substituted_for"]?.GetValue<string>());
+
+        record.ResolvedBy = default(ResolvedBy);
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(record));
+        record.ResolvedBy = ResolvedBy.Approval;
+        slot.SubstitutedFor = default(SubstitutedFor);
+        Assert.Throws<JsonException>(() => HookSerializer.Serialize(record));
+    }
 }
