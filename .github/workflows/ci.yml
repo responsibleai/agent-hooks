@@ -267,7 +267,7 @@ jobs:
       - run: dotnet build --no-restore -warnaserror
         working-directory: sdk/csharp
       - name: Test pinned C# contract and conformance
-        # Includes Category=contract tests against the SDK's numbered bundle.
+        # Excludes Category=draft tests (advisory, for next-spec work).
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
       - name: Verify NuGet package shape
