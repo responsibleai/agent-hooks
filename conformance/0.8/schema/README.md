@@ -41,6 +41,6 @@ allow/deny `NonTransformVerdict`, and `verdict_invalid: true` accepts any object
 The markers only exempt a value from validation; the schema does not check that
 a marked value is actually invalid.
 
-CI's `schema-lint` job validates every vector in `conformance/0.8/vectors/`
+CI's `schema-lint` job validates every vector in `conformance/0.8/schema/vectors/`
 against the committed `conformance/0.8/vectors.schema.json`. The schema rule
 tests in `conformance/scripts/vector-schema.test.mjs` cover the draft schema.

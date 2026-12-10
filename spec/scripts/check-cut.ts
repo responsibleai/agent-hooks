@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -96,7 +96,9 @@ export function checkCut(version: string, root: string): void {
   }
   const validate = ajv.getSchema(grammar.$id);
   if (!validate) throw new Error(`unresolved grammar ${grammar.$id}`);
-  const vectors = path.join(suite, "vectors");
+  // A suite keeps its vectors in schema/vectors/ (0.8 on) or vectors/ (0.1).
+  const nested = path.join(suite, "schema", "vectors");
+  const vectors = existsSync(nested) ? nested : path.join(suite, "vectors");
   const cases = readdirSync(vectors).filter((f) => f.endsWith(".json"));
   if (!cases.length) throw new Error(`no vectors in ${vectors}`);
   for (const file of cases) {

@@ -30,16 +30,24 @@ def check_bundle(root: Path, bundle: str) -> None:
         raise SystemExit(f"{bundle!r} is not draft or a MAJOR.MINOR version")
     if not (root / "spec" / bundle).is_dir():
         raise SystemExit(f"spec/{bundle}/ does not exist")
-    if not (root / "conformance" / bundle / "vectors").is_dir():
+    if not vectors_dir(root, bundle).is_dir():
         raise SystemExit(f"conformance/{bundle}/vectors/ does not exist")
+
+
+def vectors_dir(root: Path, bundle: str) -> Path:
+    """A suite keeps its vectors in schema/vectors/ (0.8 on) or vectors/."""
+    suite = root / "conformance" / bundle
+    nested = suite / "schema" / "vectors"
+    return nested if nested.is_dir() else suite / "vectors"
 
 
 def vectors_of(root: Path, bundle: str) -> list[Path]:
     """The vector files of the bundle's suite, in name order."""
     check_bundle(root, bundle)
-    paths = sorted((root / "conformance" / bundle / "vectors").glob("AH-CTK-*.json"))
+    directory = vectors_dir(root, bundle)
+    paths = sorted(directory.glob("AH-CTK-*.json"))
     if not paths:
-        raise SystemExit(f"conformance/{bundle}/vectors/ is empty")
+        raise SystemExit(f"{directory.relative_to(root).as_posix()}/ is empty")
     return paths
 
 

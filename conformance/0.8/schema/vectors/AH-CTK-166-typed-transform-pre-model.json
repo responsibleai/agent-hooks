@@ -1,0 +1,68 @@
+{
+  "id": "AH-CTK-166",
+  "title": "typed contract: a whole-member {messages} transform at pre_model_call is applied; the enforced identity differs from the input identity (§5.1.2.4, §10.1)",
+  "spec_clause": "5.1.2.4, 10.1",
+  "introduced_in": "draft",
+  "part": "typed_contract/transform",
+  "capabilities": [
+    "model_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "hello",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "pre_model_call",
+      "return": {
+        "verdict": {
+          "decision": "transform",
+          "transform": {
+            "messages": [
+              {
+                "role": "user",
+                "content": "rewritten-messages"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "pre_model_call",
+        "context_must_contain": [
+          "hi"
+        ]
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "pre_model_call",
+        "assert": {
+          "verdict.decision": "transform"
+        },
+        "absent": [
+          "verdict.transform"
+        ]
+      }
+    ],
+    "final_output": "hello",
+    "run_outcome": "completed",
+    "identities_equal": false
+  }
+}
