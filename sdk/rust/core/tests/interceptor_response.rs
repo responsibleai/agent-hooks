@@ -162,6 +162,19 @@ fn draft_pre_tool_checks_the_received_evidence_size() {
             .0,
         HostError::VerdictInvalid
     );
+
+    // Rounding the number down by one ULP would shorten its canonical spelling.
+    let mut evidence = json!({"future": 52.314008204106244, "artefact": ""});
+    let padding =
+        agent_hooks::EVIDENCE_MAX_BYTES + 1 - agent_hooks::canonical_json(&evidence).len();
+    evidence["artefact"] = json!("x".repeat(padding));
+    let raw = json!({"verdict":{"decision":"allow","evidence":evidence}});
+    assert_eq!(
+        agent_hooks::draft_pre_tool_verdict_from_json(&ctx, &raw.to_string())
+            .unwrap_err()
+            .0,
+        HostError::VerdictInvalid
+    );
 }
 
 #[test]
@@ -182,6 +195,18 @@ fn draft_pre_tool_distinguishes_numbers_from_objects() {
     assert_eq!(args["rate"].as_f64(), Some(1.5));
     assert_eq!(args["data"]["$serde_json::private::Number"], "42");
     assert!(decode(r#"{"rate":1e400}"#).is_err());
+}
+
+#[test]
+fn draft_pre_tool_preserves_binary64_replacements() {
+    let ctx = agent_hooks::AgentContextBuilder::new(SpecVersion::Draft, "agent", "test", "session")
+        .pre_tool_call("call", "search", json!({}));
+    let raw = r#"{"verdict":{"decision":"transform","transform":{"args":{"latitude":52.314008204106244}}}}"#;
+    let verdict = agent_hooks::draft_pre_tool_verdict_from_json(&ctx, raw).unwrap();
+    assert_eq!(
+        verdict.transform.unwrap().value["latitude"].as_f64(),
+        Some(52.314008204106244)
+    );
 }
 
 #[test]

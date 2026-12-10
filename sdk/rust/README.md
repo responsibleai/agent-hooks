@@ -53,6 +53,12 @@ the current draft pre-tool request; validating the request against the draft
 request schema is the host's responsibility. The existing 0.1 decoder and
 its path-based transforms do not change.
 
+The draft decoder preserves integer tokens in replacement arguments exactly
+when they fit in an `i64` or `u64`; encode larger integers as strings. It
+rounds decimal and exponent tokens to the nearest finite binary64 value or
+rejects overflow. The identity provider checks replacement arguments at
+finalization.
+
 ### Failure posture (`on_error`)
 
 Every registration fails closed by default: a raise or panic, a timeout
