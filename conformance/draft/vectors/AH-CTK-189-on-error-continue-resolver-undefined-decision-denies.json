@@ -2,7 +2,7 @@
   "id": "AH-CTK-189",
   "title": "§4.5, §6.3.1, §9: an approve resolution whose verdict carries an undefined decision fails §9 resolution validation on a binding with on_error continue: deny host_error:verdict_invalid stands (no substitution), recorded as rejection, tool not invoked",
   "spec_clause": "4.5, 6.3.1, 9, 10.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "failure_posture/continue",
   "capabilities": [
     "host_declaration",

@@ -2,7 +2,7 @@
   "id": "AH-CTK-123",
   "title": "§7.7.7: the value, JSON, file and builder paths resolve one declaration to one canonical form and one set of records",
   "spec_clause": "7.7.7, 7.7.3, 10.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
@@ -10,7 +10,7 @@
     "tool_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/draft",
+    "spec": "agent-hooks/0.8",
     "configuration": {
       "composition": {
         "profile": "parallel/strictest"

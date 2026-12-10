@@ -2,7 +2,7 @@
   "id": "AH-CTK-121",
   "title": "§7.7: a full declaration (parallel/unanimous, two bindings, resolver by reference, explicit surface) loads and its resolved composition is what the record stamps",
   "spec_clause": "7.7.3, 7.7.4, 7.7.8, 7.5",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
@@ -10,7 +10,7 @@
     "tool_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/draft",
+    "spec": "agent-hooks/0.8",
     "id": "ctk-full",
     "host": {
       "name": "ctk",

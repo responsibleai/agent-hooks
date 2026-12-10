@@ -2,13 +2,13 @@
   "id": "AH-CTK-160",
   "title": "§7.7.4: a surface naming incremental_output without model_calls, and so without both model points, is refused as inconsistent; incremental mediation happens at post_model_call",
   "spec_clause": "7.7.4, 7.7.6, 12.1",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/draft",
+    "spec": "agent-hooks/0.8",
     "surface": {
       "interception_points": [
         "agent_startup",

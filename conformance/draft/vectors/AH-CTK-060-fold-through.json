@@ -2,7 +2,7 @@
   "id": "AH-CTK-060",
   "title": "§7.1 fold-through: second interceptor sees the first interceptor's transform",
   "spec_clause": "7.1",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [
     "tool_calls"
   ],

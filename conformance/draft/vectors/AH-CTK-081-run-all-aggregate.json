@@ -2,7 +2,7 @@
   "id": "AH-CTK-081",
   "title": "run_all: every interceptor runs past a plain deny; severity-max aggregate carries the unions",
   "spec_clause": "7.4, 7.3, 10.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "composition/sequential_run_all",
   "capabilities": [
     "tool_calls"

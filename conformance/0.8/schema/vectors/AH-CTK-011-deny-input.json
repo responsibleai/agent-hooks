@@ -2,7 +2,7 @@
   "id": "AH-CTK-011",
   "title": "deny at input blocks the turn entirely",
   "spec_clause": "6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [],
   "scenario": {
     "input": {

@@ -2,7 +2,7 @@
   "id": "AH-CTK-020",
   "title": "whole-member args transform at pre_tool_call rewrites a single arg; tool receives transformed value",
   "spec_clause": "5.2, 6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [
     "tool_calls"
   ],

@@ -41,7 +41,7 @@ The markers only exempt a value from validation; the schema does not check that
 a marked value is actually invalid.
 
 After regenerating, test the schema's per-hook, negative-marker, redaction, and
-`introduced_in` rules (every draft vector is `draft`) from the repository root with:
+`introduced_in` rules (every draft vector is `draft` or already in the release it names) from the repository root with:
 
 ```sh
 node --test conformance/scripts/vector-schema.test.mjs

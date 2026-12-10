@@ -2,7 +2,7 @@
   "id": "AH-CTK-188",
   "title": "§7.2: with sequential/first_deny declared and on_approval omitted, the knob defaults to stop",
   "spec_clause": "4.5, 7.2, 7.7.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

@@ -2,7 +2,7 @@
   "id": "AH-CTK-022",
   "title": "transform at agent_startup fails AgentStartupHookResponse and is treated as host_error:verdict_invalid",
   "spec_clause": "4.3, 11",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [],
   "scenario": {
     "input": {

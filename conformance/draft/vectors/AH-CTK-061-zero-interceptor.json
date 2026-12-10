@@ -2,7 +2,7 @@
   "id": "AH-CTK-061",
   "title": "§7: zero registered interceptors in enforce mode fails closed (host_error:no_interceptor)",
   "spec_clause": "7, 11",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [],
   "scenario": {
     "input": { "content": "hi", "role": "user" },

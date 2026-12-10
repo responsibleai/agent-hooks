@@ -2,7 +2,7 @@
   "id": "AH-CTK-074",
   "title": "§6.1a: deny at agent_startup blocks the session; agent_shutdown still emitted",
   "spec_clause": "6.1a",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "capabilities": [],
   "scenario": {
     "input": { "content": "hi", "role": "user" },

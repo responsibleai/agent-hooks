@@ -2,7 +2,7 @@
   "id": "AH-CTK-095",
   "title": "a transform that pushes the context outside the I-JSON domain fails closed at finalize (deny context_invalid, null enforced identity)",
   "spec_clause": "10.2, 10.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "identity_provider",
   "capabilities": [
     "tool_calls",

@@ -2,7 +2,7 @@
   "id": "AH-CTK-126",
   "title": "§7.7.5: an empty bindings array is the written-down empty-deny host; every enforce-mode emission is host_error:no_interceptor",
   "spec_clause": "7.7.5, 7, 11",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/bindings",
   "capabilities": [
     "host_declaration"

@@ -2,7 +2,7 @@
   "id": "AH-CTK-113",
   "title": "incremental mediation: durable incorporation is gated by the same discipline as release — content withheld at the terminating deny, the withheld-but-permitted included, and content no emission evaluated never becomes durable; the released prefix MAY be persisted and is not pinned (§12.1 exception item 4, §6.1 restated at segment granularity)",
   "spec_clause": "12.1, 6.1",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "streaming/incremental",
   "capabilities": [
     "model_calls",

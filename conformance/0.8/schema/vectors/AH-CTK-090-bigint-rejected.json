@@ -2,7 +2,7 @@
   "id": "AH-CTK-090",
   "title": "jcs-sha256 provider rejects an integral beyond 2^53 fail-closed at the first emission whose preimage carries it",
   "spec_clause": "4.4, 10.2, 11",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "identity_provider",
   "capabilities": [
     "model_calls",

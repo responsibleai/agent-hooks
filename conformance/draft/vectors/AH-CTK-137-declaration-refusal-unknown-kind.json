@@ -2,7 +2,7 @@
   "id": "AH-CTK-137",
   "title": "§7.7.5: a binding kind with no registered resolver is refused as kind_unknown",
   "spec_clause": "7.7.5, 7.7.6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/refusal",
   "capabilities": [
     "host_declaration"

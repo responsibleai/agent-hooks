@@ -161,14 +161,23 @@ test("every vector names a known introduced_in version", () => {
   }
 });
 
-// The cutter stamps the release version into each numbered copy, so every
-// vector in the draft working set stays marked draft.
-test("every draft vector is marked introduced_in draft", async () => {
+// A draft vector is either new (`draft`) or carried from a release whose
+// frozen suite already holds the same vector under the same marker.
+test("every draft vector is draft or already in the release it names", async () => {
   const dir = path.join(root, "conformance", "draft", "vectors");
   const names = (await readdir(dir)).filter((n) => /^AH-CTK-.*\.json$/.test(n));
   assert.ok(names.length > 0, "no draft vectors found");
   for (const name of names) {
-    const { introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
-    assert.equal(since, "draft", `${name}: introduced_in must be draft`);
+    const { id, introduced_in: since } = JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    if (since === "draft") continue;
+    assert.match(String(since), /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/, `${name}: introduced_in must be draft or a release`);
+    // Released suites keep vectors in schema/vectors/ (0.8 on) or vectors/ (0.1).
+    const suite = path.join(root, "conformance", since);
+    const read = (dir) => readFile(path.join(suite, dir, name), "utf8").catch(() => null);
+    const text = (await read(path.join("schema", "vectors"))) ?? (await read("vectors"));
+    const frozen = text && JSON.parse(text);
+    assert.ok(frozen, `${name}: introduced_in ${since} but conformance/${since} has no copy`);
+    assert.equal(frozen.id, id, `${name}: id differs from the ${since} copy`);
+    assert.equal(frozen.introduced_in, since, `${name}: the ${since} copy is marked ${frozen.introduced_in}`);
   }
 });

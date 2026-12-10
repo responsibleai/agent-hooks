@@ -2,7 +2,7 @@
   "id": "AH-CTK-164",
   "title": "typed contract: a deny response at agent_shutdown is recorded but imposes no further obligation; the already returned output stands (§6.1a)",
   "spec_clause": "5, 6.1a",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "typed_contract/deny",
   "capabilities": [],
   "scenario": {

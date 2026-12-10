@@ -2,7 +2,7 @@
   "id": "AH-CTK-096",
   "title": "a failing identity provider denies context_invalid at the first emission (agent_startup) — §10.1 provider-failure rule, session never starts",
   "spec_clause": "10.1",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "identity_provider",
   "capabilities": [
     "model_calls",

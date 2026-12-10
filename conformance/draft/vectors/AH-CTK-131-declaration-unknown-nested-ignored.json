@@ -2,7 +2,7 @@
   "id": "AH-CTK-131",
   "title": "§4.5, §7.7.6: an unknown nested member is ignored: the document loads with the known composition members only",
   "spec_clause": "4.5, 7.7.3, 7.7.6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",

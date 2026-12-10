@@ -2,7 +2,7 @@
   "id": "AH-CTK-050",
   "title": "allow with warnings proceeds unchanged; the warning lands on the record",
   "spec_clause": "5.1, 6, 10.3",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "verdict/warnings",
   "capabilities": [
     "tool_calls"

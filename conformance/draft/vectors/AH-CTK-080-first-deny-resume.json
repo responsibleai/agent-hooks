@@ -2,7 +2,7 @@
   "id": "AH-CTK-080",
   "title": "on_approval=resume: a permit substitutes and the fold continues to later interceptors",
   "spec_clause": "7.4, 7.6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "composition/sequential_first_deny",
   "capabilities": [
     "tool_calls"

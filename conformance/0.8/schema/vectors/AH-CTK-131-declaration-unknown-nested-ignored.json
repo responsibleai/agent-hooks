@@ -2,14 +2,14 @@
   "id": "AH-CTK-131",
   "title": "§4.5, §7.7.6: an unknown nested member is ignored: the document loads with the known composition members only",
   "spec_clause": "4.5, 7.7.3, 7.7.6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
     "model_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/draft",
+    "spec": "agent-hooks/0.8",
     "configuration": {
       "composition": {
         "profile": "sequential/first_deny",

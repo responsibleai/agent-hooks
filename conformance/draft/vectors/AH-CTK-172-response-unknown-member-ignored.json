@@ -2,7 +2,7 @@
   "id": "AH-CTK-172",
   "title": "typed contract: an unknown top-level member in a response envelope is ignored (§4.5): the allow stands and the turn completes",
   "spec_clause": "4.5, 5",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "typed_contract/unknown_member",
   "capabilities": [
     "model_calls"

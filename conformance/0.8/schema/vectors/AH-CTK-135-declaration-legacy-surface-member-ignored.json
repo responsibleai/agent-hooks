@@ -2,14 +2,14 @@
   "id": "AH-CTK-135",
   "title": "§4.5, §7.7.4: an unknown surface member (legacy declaration_versions) is ignored and the document loads",
   "spec_clause": "4.5, 7.7.4, 7.7.6",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "declaration/load",
   "capabilities": [
     "host_declaration",
     "model_calls"
   ],
   "host_declaration": {
-    "spec": "agent-hooks/draft",
+    "spec": "agent-hooks/0.8",
     "surface": {
       "declaration_versions": [
         "agent-hooks-declaration/1.0"

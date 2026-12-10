@@ -2,7 +2,7 @@
   "id": "AH-CTK-085",
   "title": "parallel/strictest: two transforms against one snapshot conflict → host_error:transform_conflict",
   "spec_clause": "7.5, 11",
-  "introduced_in": "draft",
+  "introduced_in": "0.8",
   "part": "composition/parallel_strictest",
   "capabilities": [
     "tool_calls"
