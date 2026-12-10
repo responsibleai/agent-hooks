@@ -2700,7 +2700,14 @@ public sealed class WarningProjection
 /// <summary>
 /// Presence only; members are stripped by the projection.
 /// </summary>
-public sealed class ApprovalPresence : Dictionary<string, JsonElement> {}
+public sealed class ApprovalPresence
+{
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
+}
 
 /// <summary>
 /// W3C Trace Context identifiers echoed from the context's optional trace block
@@ -3300,7 +3307,14 @@ public sealed class FirstDenySupport
     public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
 }
 
-public sealed class RunAllSupport : Dictionary<string, JsonElement> {}
+public sealed class RunAllSupport
+{
+    /// <summary>
+    /// Unmapped JSON extension members captured during deserialization and re-emitted on serialization.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
+}
 
 public sealed class StrictestSupport
 {

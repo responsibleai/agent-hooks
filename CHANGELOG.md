@@ -12,7 +12,8 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 - Breaking (C#): all public SDK types now live in the single
   `ResponsibleAI.AgentHooks` namespace, and generated contracts are compiled
-  into `AgentHooks.dll` instead of a separate `AgentHooks.Contracts.dll`.
+  into `ResponsibleAI.AgentHooks.dll` instead of separate `AgentHooks.dll` and
+  `AgentHooks.Contracts.dll` assemblies.
   Replace prior `using AgentHooks;` and contracts imports with
   `using ResponsibleAI.AgentHooks;`, remove `Draft.` prefixes, and recompile.
   If a host type still conflicts with an application import, use a `using`
@@ -73,7 +74,7 @@ release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
   generated requests instead of public test factories.
 
 - Breaking (C#): the .NET SDK is rebuilt as a draft-only managed SDK with
-  generated contracts compiled into the `AgentHooks` assembly, shipped inside
+  generated contracts compiled into the `ResponsibleAI.AgentHooks` assembly, shipped inside
   the single `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
   `HookEmitter.CreateBuilder()` binds typed per-point handlers
   (`OnPreToolCall`, ...) or `IHookInterceptor`s with per-binding

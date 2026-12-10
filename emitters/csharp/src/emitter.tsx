@@ -91,13 +91,19 @@ function openEnumMember(program: Program, type: Type): { enum: Enum; name: strin
 }
 
 /**
- * Descriptive request values that typed hooks must receive even when a newer
- * host sends a value this version does not define. A closed enum would fail
- * typed deserialization and turn the hook into an interceptor error, which
- * `on_error: continue` would replace with an allow. These generate
- * string-backed types that keep the exact wire string instead.
+ * Descriptive value sets (§4.5) that typed hooks and record readers must accept
+ * even when a newer host emits a value this version does not define. A closed
+ * enum would fail typed deserialization, turning a hook into an interceptor
+ * error (which `on_error: continue` would replace with an allow) or breaking
+ * typed interception-record consumers. These generate string-backed types that
+ * keep the exact wire string instead.
  */
-const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set(["InputRole", "SummaryReason"]);
+const EXTENSIBLE_STRING_VALUE_SETS: ReadonlySet<string> = new Set([
+  "InputRole",
+  "SummaryReason",
+  "SubstitutedFor",
+  "ResolvedBy",
+]);
 
 function arrayElement(type: Type): Type | undefined {
   return type.kind === "Model" && type.name === "Array" && type.indexer ? unwrap(type.indexer.value) : undefined;
@@ -186,9 +192,13 @@ function validationAttributes(program: Program, property: ModelProperty): Childr
   return attributes;
 }
 
-/** Model-level raw JSON Schema extensions the validator supports. */
+/** Model-level raw JSON Schema extensions the validator supports.
+ * Only map models with an explicit indexer (`Record<T>`) are dictionary models;
+ * empty open models (such as ApprovalPresence and RunAllSupport) stay plain
+ * classes so adding a property later is non-breaking.
+ */
 function isDictionaryModel(type: Model): boolean {
-  return type.properties.size === 0;
+  return type.properties.size === 0 && Boolean(type.indexer);
 }
 
 function modelValidationAttributes(program: Program, type: Model): Children[] {
@@ -500,7 +510,7 @@ function ModelContract(props: { type: Model; name: string; unions: UnionContract
       {(property) => <ef.Property type={property} jsonAttributes />}
     </For>
     {!dictionary && <>
-      <hbr /><hbr />
+      {props.type.properties.size > 0 && <><hbr /><hbr /></>}
       <cs.Property public name="AdditionalProperties" type="Dictionary<string, JsonElement>"
         get set initializer="new()" attributes={[<cs.Attribute name="JsonExtensionData" />]}
         doc={<cs.DocSummary>Unmapped JSON extension members captured during deserialization and re-emitted on serialization.</cs.DocSummary>} />
