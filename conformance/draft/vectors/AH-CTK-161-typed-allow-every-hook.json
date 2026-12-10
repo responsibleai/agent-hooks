@@ -1,0 +1,169 @@
+{
+  "id": "AH-CTK-161",
+  "title": "typed contract: an allow response envelope at every interception point lets the run complete, and every recorded request validates against its <Hook>Request schema",
+  "spec_clause": "5, 4.2",
+  "introduced_in": "draft",
+  "part": "typed_contract/allow",
+  "capabilities": [
+    "model_calls",
+    "tool_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "what is 2+2",
+      "role": "user"
+    },
+    "tools": [
+      {
+        "name": "calculator",
+        "schema": {
+          "expr": "string"
+        },
+        "behavior": [
+          {
+            "when_args": {
+              "expr": "2+2"
+            },
+            "return": "4"
+          }
+        ]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc-1",
+              "name": "calculator",
+              "args": {
+                "expr": "2+2"
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "The answer is 4.",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "agent_startup",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "input",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "pre_model_call",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "post_model_call",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "pre_tool_call",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "post_tool_call",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "output",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    },
+    {
+      "at": "agent_shutdown",
+      "return": {
+        "verdict": {
+          "decision": "allow"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": true,
+    "interceptions": [
+      {
+        "interception_point": "agent_startup"
+      },
+      {
+        "interception_point": "input"
+      },
+      {
+        "interception_point": "pre_model_call"
+      },
+      {
+        "interception_point": "post_model_call"
+      },
+      {
+        "interception_point": "pre_tool_call"
+      },
+      {
+        "interception_point": "post_tool_call"
+      },
+      {
+        "interception_point": "pre_model_call"
+      },
+      {
+        "interception_point": "post_model_call"
+      },
+      {
+        "interception_point": "output"
+      },
+      {
+        "interception_point": "agent_shutdown"
+      }
+    ],
+    "tool_invocations": [
+      {
+        "name": "calculator",
+        "args": {
+          "expr": "2+2"
+        }
+      }
+    ],
+    "final_output": "The answer is 4.",
+    "run_outcome": "completed",
+    "identities_equal": true
+  }
+}

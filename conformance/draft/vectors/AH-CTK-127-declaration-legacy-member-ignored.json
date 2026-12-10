@@ -1,0 +1,76 @@
+{
+  "id": "AH-CTK-127",
+  "title": "§4.5, §7.7.6: the legacy declaration member is an unknown member of the draft format and is ignored; the document loads with the spec-only resolved form",
+  "spec_clause": "4.5, 7.7.3, 7.7.6",
+  "introduced_in": "draft",
+  "part": "declaration/load",
+  "capabilities": [
+    "host_declaration",
+    "model_calls"
+  ],
+  "host_declaration": {
+    "declaration": "agent-hooks-declaration/1.0",
+    "spec": "agent-hooks/draft",
+    "bindings": [
+      {
+        "id": "allow",
+        "kind": "ctk.scripted",
+        "config": {
+          "script": 0
+        }
+      }
+    ]
+  },
+  "scenario": {
+    "input": {
+      "content": "hi",
+      "role": "user"
+    },
+    "model_script": [
+      {
+        "respond": {
+          "content": "done",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_scripts": [
+    [
+      {
+        "at": "pre_tool_call",
+        "return": {
+          "verdict": {
+            "decision": "allow"
+          }
+        }
+      }
+    ]
+  ],
+  "expect": {
+    "load": {
+      "outcome": "accepted"
+    },
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "agent_startup"
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "agent_startup",
+        "assert": {
+          "mode": "enforce",
+          "composition.profile": "sequential/first_deny"
+        },
+        "absent": [
+          "declaration.declaration"
+        ]
+      }
+    ],
+    "run_outcome": "completed",
+    "final_output": "done"
+  }
+}
