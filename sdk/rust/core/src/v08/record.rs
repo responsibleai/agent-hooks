@@ -1,9 +1,38 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 use super::composition::Outcome;
-use super::wire::{decode, Members};
+use super::wire::{decode, Members, WireResult};
 use super::*;
+use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Arc;
+
+pub(super) struct RecordBuffer {
+    records: VecDeque<InterceptionRecord>,
+    max_buffered: Option<u64>,
+    dropped: u64,
+}
+
+impl RecordBuffer {
+    pub(super) fn new(max_buffered: Option<u64>) -> Self {
+        // Never preallocate `max_buffered` (it may be up to 2^53 - 1).
+        Self {
+            records: VecDeque::new(),
+            max_buffered,
+            dropped: 0,
+        }
+    }
+
+    fn push(&mut self, record: InterceptionRecord) {
+        if let Some(limit) = self.max_buffered {
+            while (self.records.len() as u64) >= limit {
+                self.records.pop_front();
+                self.dropped = self.dropped.saturating_add(1);
+            }
+        }
+        self.records.push_back(record);
+    }
+}
 
 fn truncate(message: &str) -> String {
     if message.len() <= 256 {
@@ -98,9 +127,69 @@ impl HookEmitter {
             interceptors_registered: registered as u64,
             additional: Members::new(),
         };
-        if let Some(sink) = &self.config.sink {
+        let sink = self
+            .record_sink
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .cloned();
+        if let Some(sink) = sink {
             let _ = catch_unwind(AssertUnwindSafe(|| sink(&record)));
         }
+        self.record_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(record.clone());
         record
+    }
+
+    /// Configured in-memory record buffer limit (`None` is unbounded).
+    pub fn max_buffered_records(&self) -> Option<u64> {
+        self.record_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .max_buffered
+    }
+
+    /// Snapshot of currently buffered interception records in emission order.
+    pub fn buffered_records(&self) -> Vec<InterceptionRecord> {
+        self.record_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .records
+            .iter()
+            .cloned()
+            .collect()
+    }
+
+    /// Drains and returns all currently buffered interception records (§7.7.7).
+    pub fn drain_buffered_records(&self) -> Vec<InterceptionRecord> {
+        self.record_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .records
+            .drain(..)
+            .collect()
+    }
+
+    /// Number of oldest buffered records evicted due to `max_buffered` cap.
+    pub fn dropped_records(&self) -> u64 {
+        self.record_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .dropped
+    }
+
+    /// Replaces the record delivery sink (allowed even on a sealed emitter, §7.7.7).
+    pub fn set_record_sink(
+        &self,
+        sink: impl Fn(&InterceptionRecord) -> WireResult<()> + Send + Sync + 'static,
+    ) {
+        *self.record_sink.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(sink));
+    }
+
+    /// Removes the record delivery sink (allowed even on a sealed emitter, §7.7.7).
+    pub fn clear_record_sink(&self) {
+        *self.record_sink.write().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }

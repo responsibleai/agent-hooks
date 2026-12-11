@@ -18,11 +18,15 @@
 //! optional field uses `Some(None)` for an explicitly present JSON `null` and
 //! `None` for an omitted member.
 //!
-//! Build a [`HookEmitter`] once and share it across emissions. [`HookEmitter::emit`]
-//! and [`HookEmitter::emit_raw`] use the same validation, composition, approval,
-//! identity and audit path. Interceptors receive owned snapshots. Hosts without
-//! `tokio-timeout` must bound their own I/O; with it, emit inside a Tokio runtime
-//! with time enabled to enforce configured asynchronous deadlines.
+//! Build a [`HookEmitter`] once and share it across emissions, either
+//! programmatically with [`HookEmitter::builder`] or sealed from a Spec 0.8
+//! host declaration via [`HostRegistry`] and [`HookEmitter::from_declaration_str`]
+//! / [`HookEmitter::from_declaration_file`] / [`HookEmitter::from_declaration`].
+//! [`HookEmitter::emit`] and [`HookEmitter::emit_raw`] use the same validation,
+//! composition, approval, identity and audit path. Interceptors receive owned
+//! snapshots. Hosts without `tokio-timeout` must bound their own I/O; with it,
+//! emit inside a Tokio runtime with time enabled to enforce configured
+//! asynchronous deadlines.
 //!
 //! ```
 //! use agent_hooks::v08::*;
@@ -35,6 +39,7 @@ mod approval;
 mod builder;
 mod canonical;
 mod composition;
+mod declaration;
 mod emitter;
 mod generated;
 mod record;
@@ -48,6 +53,11 @@ pub use builder::{
 };
 pub use canonical::{
     compute_context_identity, IdentityProvider, JcsSha256IdentityProvider, JsonCanonicalizer,
+};
+pub use declaration::{
+    BindingDefinition, DeclarationError, DeclarationFinding, HostRegistry, HostSurface,
+    RawInterceptor, RegistryError, ResolvedDeclaration, TypedHook, MAX_DECLARATION_BYTES,
+    MAX_DECLARATION_DEPTH,
 };
 pub use emitter::{EmitResult, HookEmitter, RawEmitResult};
 pub use generated::Mode as EnforcementMode;
