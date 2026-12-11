@@ -15,6 +15,11 @@ use std::str::FromStr;
 pub struct WireError(pub(super) &'static str);
 
 impl WireError {
+    /// Create a payload-free host/adapter diagnostic.
+    pub const fn new(message: &'static str) -> Self {
+        Self(message)
+    }
+
     pub const fn message(&self) -> &'static str {
         self.0
     }
@@ -29,6 +34,22 @@ impl fmt::Display for WireError {
 impl std::error::Error for WireError {}
 
 pub(super) type WireResult<T> = Result<T, WireError>;
+pub(super) type Members = BTreeMap<String, Json>;
+
+pub(super) fn encode(value: &impl Serialize) -> WireResult<Json> {
+    let text = serde_json::to_string(value).map_err(|_| WireError("cannot encode wire value"))?;
+    Json::from_raw_str(&text)
+}
+
+pub(super) fn decode<T: serde::de::DeserializeOwned>(json: &Json) -> WireResult<T> {
+    serde_json::from_str(json.as_raw_str()).map_err(|_| WireError("unexpected wire shape"))
+}
+
+pub(super) fn member<'a>(members: &'a Members, name: &str) -> WireResult<&'a Json> {
+    members
+        .get(name)
+        .ok_or(WireError("missing required member"))
+}
 
 /// Maximum container nesting depth accepted by the wire codec and validator.
 pub const MAX_JSON_DEPTH: usize = 127;
@@ -811,6 +832,13 @@ fn check_lossless_value_number(token: &str) -> WireResult<()> {
 }
 
 fn check_lossless_json_value_numbers(raw_json: &str) -> WireResult<()> {
+    visit_numbers(raw_json, check_lossless_value_number)
+}
+
+pub(super) fn visit_numbers(
+    raw_json: &str,
+    check: impl Fn(&str) -> WireResult<()>,
+) -> WireResult<()> {
     let bytes = raw_json.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
@@ -834,7 +862,7 @@ fn check_lossless_json_value_numbers(raw_json: &str) -> WireResult<()> {
                         _ => break,
                     }
                 }
-                check_lossless_value_number(&raw_json[start..i])?;
+                check(&raw_json[start..i])?;
             }
             _ => i += 1,
         }
