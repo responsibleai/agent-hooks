@@ -120,9 +120,12 @@ impl HookEmitter {
             .config
             .approval_timeout
             .unwrap_or(self.config.default_timeout);
-        let resolution = match bounded(limit, async { resolver.resolve(raw).await }).await {
+        let resolution = match bounded(limit, self.config.timer.as_deref(), async {
+            resolver.resolve(raw).await
+        })
+        .await
+        {
             Ok(Ok(raw)) => raw,
-            #[cfg(feature = "tokio-timeout")]
             Err(super::emitter::CallError::Timeout) => return Some(failed(Some("timeout"))),
             _ => return Some(failed(None)),
         };
