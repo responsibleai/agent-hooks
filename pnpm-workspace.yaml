@@ -15,6 +15,7 @@ catalog:
   "@alloy-js/babel-preset": 0.4.0
   "@alloy-js/core": 0.26.0
   "@alloy-js/csharp": 0.26.0
+  "@alloy-js/go": 0.3.3
   "@astrojs/markdown-remark": 7.3.10
   "@astrojs/starlight": 0.43.2
   "@babel/cli": ^8.1.4

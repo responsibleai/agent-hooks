@@ -1,0 +1,27 @@
+{
+  "name": "@agent-hooks/emitter-go",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/emitter.js",
+  "exports": {
+    ".": "./dist/emitter.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@agent-hooks/draft-contract-model": "workspace:*",
+    "@alloy-js/core": "catalog:",
+    "@alloy-js/go": "catalog:",
+    "@typespec/compiler": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

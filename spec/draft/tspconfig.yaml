@@ -5,7 +5,10 @@
 # via `pnpm generate` (or `pnpm --filter @agent-hooks/sdk-csharp run generate`).
 emit:
   - "@typespec/json-schema"
+  - "@agent-hooks/emitter-go"
 options:
   "@typespec/json-schema":
     emitter-output-dir: "{project-root}/schema/generated"
     file-type: json
+  "@agent-hooks/emitter-go":
+    emitter-output-dir: "{project-root}/../../sdk/go/contracts/draft"
