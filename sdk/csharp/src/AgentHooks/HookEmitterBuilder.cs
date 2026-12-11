@@ -7,7 +7,7 @@ namespace ResponsibleAI.AgentHooks;
 
 /// <summary>Configures a <see cref="HookEmitter" />. Not thread-safe; the built emitter is immutable and thread-safe.</summary>
 /// <remarks>
-/// Defaults follow the draft specification: <see cref="EnforcementMode.Enforce" />,
+/// Defaults follow the specification: <see cref="EnforcementMode.Enforce" />,
 /// <see cref="CompositionProfile.SequentialFirstDeny" /> with <see cref="OnApproval.Stop" />,
 /// <see cref="ConflictResolution.Deny" />, <see cref="IdentityProvider.JcsSha256" />, a 5-second interceptor
 /// and resolver timeout, <see cref="OnError.Deny" />, and <see cref="ToolSeamHostError.Continue" />.
