@@ -62,6 +62,11 @@ Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
 (or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
 [Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).
 
+Run the numbered 0.8 conformance suite from `sdk/rust` with
+`cargo test --locked -p agent-hooks-conformance`. The unpublished test crate
+drives the public SDK as a buffered host: only the four `incremental_output`
+vectors are capability-skipped.
+
 ## Host usage
 
 ```rust

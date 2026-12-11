@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "ffi"]
+members = ["core", "ffi", "conformance"]
 
 [workspace.metadata.agent-hooks]
 spec_version = "0.8"
@@ -18,3 +18,5 @@ serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.11"
 thiserror = "2"
 async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1" }
