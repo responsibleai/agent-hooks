@@ -149,6 +149,24 @@ text, so the load checks see the integers the file had, but the
 resolved form and a kind resolver receive JavaScript values.
 String-encode 64-bit values in binding configuration too.
 
+## Local development
+
+After `pnpm install` at the repository root, run these from `sdk/typescript`:
+
+```bash
+pnpm test            # Release native build, TypeScript compilation, required tests
+pnpm test:debug      # Same suite with a debug native build, as in CI
+pnpm test:draft      # Debug build and advisory draft tests
+```
+
+`build` and `build:debug` build without testing. `test:unit` runs all
+`test/*.mjs` files against an existing build; draft tests live separately
+under `test/draft/`. Native builds fetch the locked Cargo graph before
+invoking napi-cli (which does not forward `--locked`).
+`build:native --target <triple>` builds a release native module for another
+target; `build:ts` compiles only TypeScript, including when packaging
+prebuilt native artifacts.
+
 ## Native module deployment
 
 The napi-rs native module (`*.node`) ships as per-platform

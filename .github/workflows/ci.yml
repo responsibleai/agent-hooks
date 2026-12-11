@@ -223,21 +223,15 @@ jobs:
             echo "::warning::the draft schemas drift from the $VERSION release: $DISAGREEMENTS instance(s) judged differently ($NARROWED narrowed; $SPEC_ONLY more by the spec member alone, not counted), $DIFFERING differing path(s); see the job summary"
             exit 1
           fi
-      - run: cargo fetch --locked
-        # napi-cli does not forward --locked; fetching first pins the
-        # graph, and the build below resolves offline-consistent.
-        working-directory: sdk/typescript
-      - run: pnpm run build:native:debug
+      - run: pnpm run build:debug
         working-directory: sdk/typescript
       - name: Generated-binding drift (mirrors schema-drift)
         run: git diff --exit-code -- binding.js binding.d.ts
         working-directory: sdk/typescript
-      - run: pnpm exec tsc
-        working-directory: sdk/typescript
       # All test files, never an allowlist: the emitter suite shipped
       # ~100 tests before first running in CI because this line named
       # two files. test/draft/ is the advisory set, run in draft-tests.
-      - run: node --test test/*.mjs
+      - run: pnpm run test:unit
         working-directory: sdk/typescript
 
   rust:
@@ -295,17 +289,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - name: Build ffi cdylib
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+        run: bash ./dev.sh build:native
+        working-directory: sdk/go
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Build and test
         run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::gofmt violations"; exit 1; }
-          go build ./...
-          go vet ./...
-          # The required set: the TestDraftSuite* tests run in draft-tests.
-          go test ./... -skip 'DraftSuite' -v
+          bash ./dev.sh lint
+          bash ./dev.sh test -v
         working-directory: sdk/go
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
@@ -389,8 +380,8 @@ jobs:
       - name: Build ffi cdylib
         id: ffi
         continue-on-error: true
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+        run: bash ./dev.sh build:native
+        working-directory: sdk/go
       - name: Python draft suite tests
         id: python
         continue-on-error: true
@@ -401,16 +392,12 @@ jobs:
       - name: TypeScript draft suite tests
         id: typescript
         continue-on-error: true
-        run: |
-          cargo fetch --locked
-          pnpm run build:native:debug
-          pnpm exec tsc
-          node --test test/draft/*.mjs
+        run: pnpm run test:draft
         working-directory: sdk/typescript
       - name: Go draft suite tests
         id: go
         continue-on-error: true
-        run: go test ./... -run 'DraftSuite' -v
+        run: bash ./dev.sh test:draft -v
         working-directory: sdk/go
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
@@ -569,11 +556,7 @@ jobs:
         # writes the host-platform .node next to binding.js, tsc emits
         # dist/ (the tests import dist/index.js), then the full suite runs.
         shell: bash
-        run: |
-          cargo fetch --locked
-          pnpm run build:native:debug
-          pnpm exec tsc
-          node --test test/*.mjs
+        run: pnpm run test:debug
         working-directory: sdk/typescript
 
   go-xplat:
@@ -608,8 +591,8 @@ jobs:
         working-directory: sdk/rust
       - name: Build ffi cdylib
         shell: bash
-        run: cargo build --locked -p agent-hooks-ffi --release --target ${{ matrix.target }}
-        working-directory: sdk/rust
+        run: bash ./dev.sh build:native --target ${{ matrix.target }}
+        working-directory: sdk/go
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Expose native library to the per-OS loader
@@ -619,9 +602,7 @@ jobs:
         run: echo "${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release" >> "$GITHUB_PATH"
       - name: Build and test
         shell: bash
-        run: |
-          go build ./...
-          go test ./... -skip 'DraftSuite'
+        run: bash ./dev.sh test
         working-directory: sdk/go
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release -lagent_hooks_ffi
