@@ -14,6 +14,9 @@ ships with no native libraries or platform-specific assets.
 dotnet add package ResponsibleAI.AgentHooks --prerelease
 ```
 
+For a specific spec edition, check the [NuGet compatibility table](../../versioning/#c-sdk-nuget-track),
+then select that package version on [NuGet](https://www.nuget.org/packages/ResponsibleAI.AgentHooks#versions-body-tab).
+
 If you want a five-minute walkthrough first, start with the
 [.NET quickstart](../quickstart/dotnet.md).
 

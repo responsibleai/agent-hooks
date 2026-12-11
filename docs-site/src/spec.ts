@@ -12,6 +12,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative } from "node:path";
+import { markdownPage, type RepositoryPage } from "./repository-pages.ts";
 
 const ID_BASE = "https://responsibleai.github.io/agent-hooks/schema/";
 
@@ -27,32 +28,21 @@ export function releasedVersions(root: string): string[] {
     });
 }
 
-export interface SpecPage {
-  id: string;
-  title: string;
-  body: string;
-}
-
 /**
  * One page per released version, the newest again at the stable `spec` URL,
  * the draft, and each bundle's generated reference when present. The H1
  * becomes the page title so Starlight renders it once.
  */
-export function specPages(root: string): SpecPage[] {
+export function specPages(root: string): RepositoryPage[] {
   const read = (bundle: string) =>
     readFileSync(
       join(root, "spec", bundle, `AGENT-HOOKS-${bundle === "draft" ? "DRAFT" : bundle}.md`),
       "utf8",
     );
-  const page = (id: string, text: string): SpecPage => {
-    const match = /^# (.+)\n([\s\S]*)$/.exec(text);
-    if (!match) throw new Error(`${id}: the specification text must start with an H1`);
-    return { id, title: match[1], body: match[2] };
-  };
-  const releasePage = (id: string, version: string): SpecPage => {
+  const releasePage = (id: string, version: string): RepositoryPage => {
     const grammar = posix.relative(id, `schema/v${version}/path-grammar.abnf`);
     const reference = posix.relative(id, `spec/${version}/reference`);
-    return page(
+    return markdownPage(
       id,
       read(version)
         .replaceAll("](schema/path-grammar.abnf)", `](${grammar})`)
@@ -73,12 +63,12 @@ export function specPages(root: string): SpecPage[] {
       const pages = [releasePage(id, version)];
       const reference = join(root, id, "REFERENCE.md");
       if (existsSync(reference)) {
-        pages.push(page(`${id}/reference`, readFileSync(reference, "utf8")));
+        pages.push(markdownPage(`${id}/reference`, readFileSync(reference, "utf8")));
       }
       return pages;
     }),
-    page("spec/draft", draft),
-    page(
+    markdownPage("spec/draft", draft),
+    markdownPage(
       "spec/draft/reference",
       readFileSync(join(root, "spec/draft/REFERENCE.md"), "utf8"),
     ),

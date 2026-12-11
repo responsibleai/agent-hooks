@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { versioningPage } from "../src/repository-pages.ts";
 import { releasedVersions, schemaFiles, specPages } from "../src/spec.ts";
 
 const ID_BASE = "https://responsibleai.github.io/agent-hooks/schema/";
@@ -52,6 +53,35 @@ describe("specification bundles", () => {
     write("spec/draft/REFERENCE.md", "# Schema reference\n\nTypeSpec declarations.\n");
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("publishes the canonical versioning text with site and GitHub links", () => {
+    const table = "| C# SDK tag | NuGet package version | Compiled spec edition |\n"
+      + "| --- | --- | --- |\n| `v-csharp-1.2.3-beta.1` | `1.2.3-beta.1` | `0.10` |\n";
+    const latestText = ["AGENT-HOOKS", "0.10.md"].join("-");
+    write("VERSIONING.md", "# Versioning\r\n\r\n"
+      + `[0.10](spec/0.10/${latestText}#introduction)\r\n`
+      + "[Release](RELEASING.md#release-the-c-sdk)\r\n"
+      + "[NuGet](https://www.nuget.org/packages/ResponsibleAI.AgentHooks#versions-body-tab)\r\n"
+      + "\r\n### C# SDK (NuGet track)\r\n\r\n"
+      + table);
+    const page = versioningPage(root);
+    assert.equal(page.id, "versioning");
+    assert.equal(page.title, "Versioning");
+    assert.ok(!page.body.includes("# Versioning"));
+    assert.ok(page.body.includes("[0.10](../spec/0.10/#introduction)"));
+    assert.ok(page.body.includes(
+      "[Release](https://github.com/responsibleai/agent-hooks/blob/main/RELEASING.md#release-the-c-sdk)",
+    ));
+    assert.ok(page.body.includes(
+      "[NuGet](https://www.nuget.org/packages/ResponsibleAI.AgentHooks#versions-body-tab)",
+    ));
+    assert.ok(page.body.includes(table));
+  });
+
+  it("rejects a versioning document without a page title", () => {
+    write("VERSIONING.md", "## Versioning\n");
+    assert.throws(() => versioningPage(root), /versioning: .* must start with an H1/);
+  });
 
   it("orders released versions numerically, newest first", () => {
     assert.deepEqual(releasedVersions(root), ["0.10", "0.2", "0.1"]);
