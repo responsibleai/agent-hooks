@@ -5,6 +5,11 @@ schema reference. The docs-only emitter in `reference-docs/` is invoked by
 `pnpm run generate:reference` and does not participate in schema or SDK
 generation.
 
+The Go emitter uses the private `draft-contract-model` helper to inspect
+`spec/draft`, and `@alloy-js/go` to render source files, types, structs, and
+interfaces. Its wire codec templates preserve exact JSON behavior without
+depending on Alloy at runtime.
+
 An SDK emitter in `emitters/<lang>/`:
 
 - is a private package named `@agent-hooks/emitter-<lang>` with a `build` script;
@@ -21,8 +26,9 @@ options:
     emitter-output-dir: "{project-root}/../../sdk/<lang>/<generated-dir>"
 ```
 
-Run `pnpm generate` and commit the output with the source change. CI fails if
-they differ.
+Run `pnpm generate` in a trusted checkout, with no other writers to the
+generated directories, and commit the output with the source change. CI fails
+if they differ.
 
 The C# emitter also carries the TypeSpec constraints that C# types cannot express
 onto the generated contracts as internal attributes (`[WirePattern]`,

@@ -181,6 +181,9 @@ catalogs:
     '@alloy-js/csharp':
       specifier: 0.26.0
       version: 0.26.0
+    '@alloy-js/go':
+      specifier: 0.3.3
+      version: 0.3.3
     '@astrojs/markdown-remark':
       specifier: 7.3.10
       version: 7.3.10
@@ -362,6 +365,44 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  emitters/draft-contract-model:
+    dependencies:
+      '@typespec/compiler':
+        specifier: 'catalog:'
+        version: 1.18.0(@types/node@26.6.11)
+      '@typespec/json-schema':
+        specifier: 'catalog:'
+        version: 1.18.0(@typespec/compiler@1.18.0(@types/node@26.6.11))
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  emitters/go:
+    dependencies:
+      '@agent-hooks/draft-contract-model':
+        specifier: workspace:*
+        version: link:../draft-contract-model
+      '@alloy-js/core':
+        specifier: 'catalog:'
+        version: 0.26.0
+      '@alloy-js/go':
+        specifier: 'catalog:'
+        version: 0.3.3
+      '@typespec/compiler':
+        specifier: 'catalog:'
+        version: 1.18.0(@types/node@26.6.11)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   sdk/csharp:
     devDependencies:
       '@agent-hooks/emitter-csharp':
@@ -404,6 +445,9 @@ importers:
       '@agent-hooks/emitter-csharp':
         specifier: workspace:*
         version: link:../../emitters/csharp
+      '@agent-hooks/emitter-go':
+        specifier: workspace:*
+        version: link:../../emitters/go
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.11)
@@ -466,6 +510,9 @@ packages:
 
   '@alloy-js/csharp@0.26.0':
     resolution: {integrity: sha512-hqyH55izq9WKAJlTxCmP1SEZcv7BBeH56aL2EeiiKOu9qxy+ViOuPSYVV7Mi1toUxputfQaf4R9JgTByW+Tb8A==}
+
+  '@alloy-js/go@0.3.3':
+    resolution: {integrity: sha512-FHuNhhOUFDk0ystOJAl/4d7q+ZXr5/tgFFL0mC8DKw1tOKtuTezJXF+HJjZKwkLyrzepQ2fAy+AZAVmYM+WExA==}
 
   '@alloy-js/msbuild@0.26.0':
     resolution: {integrity: sha512-xEAaN9iAMM22QO3AnEUiY8Hy4w1J7QcjSiSos7hNod3u19xP0nupYDGF1Nu8bvEHWBiGsiWFLKot1utUwsEESg==}
@@ -4798,6 +4845,15 @@ snapshots:
       '@alloy-js/msbuild': 0.26.0
       change-case: 5.4.4
       marked: 18.2.1
+      pathe: 2.0.3
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@alloy-js/go@0.3.3':
+    dependencies:
+      '@alloy-js/core': 0.26.0
+      change-case: 5.4.4
       pathe: 2.0.3
     transitivePeerDependencies:
       - bufferutil
