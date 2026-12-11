@@ -35,13 +35,17 @@ name = "emission"
 harness = false
 
 [[test]]
-name = "draft_contracts"
-required-features = ["unstable-draft-contracts"]
+name = "v08_contracts"
+required-features = ["v08"]
+
+[[test]]
+name = "v08_wire_validation"
+required-features = ["v08"]
 
 [features]
 default = []
-# Standalone generated types that track the mutable draft, not SDK SemVer.
-unstable-draft-contracts = []
+# Generated and validated agent-hooks/0.8 wire contracts, hook traits, and point metadata.
+v08 = []
 # The CTK runner and reference harness. Pulls in tokio-timeout so the
 # reference harness is a bounded build and can honour a declared
 # interceptor timeout (spec section 7.7.6).

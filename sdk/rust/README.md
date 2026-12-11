@@ -20,20 +20,32 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
-## Opt-in draft contract
+## Opt-in `agent-hooks/0.8` contracts (`v08` feature)
 
-The `unstable-draft-contracts` feature exposes the
-[Alloy-generated `agent_hooks::contracts::draft` module](core/src/contracts/draft/mod.rs).
-It contains draft wire types and hook traits, not a host
-runtime. The draft is outside SDK SemVer; the default SDK API and behavior
-are unchanged. Both encoding and decoding reject draft JSON nested deeper than
-127 objects or arrays. Open string value sets use named variants for recognized
-values and `Other(String)` for unrecognized ones. Open objects preserve
-additional members, including in transform replacements, but still reject
-explicitly prohibited members. The request `interception_point`, verdict
-`decision`, and resolution `outcome` selectors remain closed. The codecs do not
-replace normative schema validation or apply host fallback behavior. See the
-[Rust draft contract generation and verification instructions](../../emitters/README.md#rust-draft-contracts).
+The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
+TypeScript, and Go bindings untouched) exposes the flat public namespace
+[`agent_hooks::v08`](core/src/v08/mod.rs), generated from the edition pinned by
+`[workspace.metadata.agent-hooks].spec_version` in [`Cargo.toml`](Cargo.toml)
+(`0.8`).
+
+It provides:
+
+- wire structs, tagged unions (`AgentContext`, `ApprovalResolution`, `Surface`,
+  per-point verdict unions), open and closed enums, `PayloadTimestamp`, and
+  raw-token-preserving `Json` with strict Serde codecs (rejecting duplicate keys,
+  unpaired surrogates, collisions with `additional`, and nesting deeper than 127);
+- ergonomic response factories (`allow()`, `deny(reason)`, `escalate(reason)`
+  omitted on `AgentShutdownHookResponse`, whole-target `transform_*` factories,
+  fluent `.with_*` builders) and `ApprovalRequest::{approve, reject, unresolved}`;
+- per-point `#[async_trait]` hook traits, composite `Interceptor`,
+  `ApprovalResolver`, and blanket `Arc<T>` / `Box<T>` forwarding impls;
+- §3/§5/§10.2 `InterceptionPointMetadata` (`points.rs`);
+- zero-dependency raw-wire schema validation (`validate_wire_json`,
+  `ValidateWire`, `ValidationError`) and schema-directed `sanitize_pointer`.
+
+Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
+(or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
+[Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).
 
 ## Host usage
 

@@ -63,10 +63,11 @@ jobs:
         run: node --test spec/scripts/schema-openness.test.mjs
       - name: Test C# spec-bundle generator
         run: pnpm --dir sdk/csharp run test:scripts
-      - name: Test Rust draft emitter
+      - name: Test Rust spec-bundle generator and emitter
         run: |
           pnpm --filter @agent-hooks/emitter-rust run build
           pnpm --filter @agent-hooks/emitter-rust run test
+          AGENT_HOOKS_SKIP_DRAFT_CARGO=1 pnpm --dir sdk/rust run test:scripts
       - name: Validate each released conformance suite
         run: |
           set -e
@@ -388,8 +389,7 @@ jobs:
       - name: Test the complete Rust draft contract
         id: rust_contracts
         continue-on-error: true
-        run: cargo test --locked -p agent-hooks-sdk --all-features --test draft_contracts
-        working-directory: sdk/rust
+        run: pnpm --dir sdk/rust run test:draft
       - name: Build ffi cdylib
         id: ffi
         continue-on-error: true
