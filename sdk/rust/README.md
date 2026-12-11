@@ -20,7 +20,7 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
-## Opt-in `agent-hooks/0.8` contracts (`v08` feature)
+## Opt-in `agent-hooks/0.8` contracts and runtime (`v08` feature)
 
 The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
 TypeScript, and Go bindings untouched) exposes the flat public namespace
@@ -42,7 +42,10 @@ It provides:
 - §3/§5/§10.2 `InterceptionPointMetadata` (`points.rs`);
 - zero-dependency raw-wire schema validation (`validate_wire_json`,
   `ValidateWire::{validate_wire, from_wire_json, to_wire_json}`,
-  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`.
+  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`;
+- `HookEmitter` for typed and raw dispatch. In `parallel/strictest`, two winning
+  transforms conflict even if their replacements are identical. A raw liftable
+  deny at `agent_shutdown` is recorded without consulting the approval handler.
 
 Plain `serde_json::{from_str, to_string}` calls run structural codecs (required
 members, fixed literals, numeric bounds, duplicate keys, depth <= 127, and
