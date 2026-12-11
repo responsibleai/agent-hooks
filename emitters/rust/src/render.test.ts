@@ -2,7 +2,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { EmitContext } from "@typespec/compiler";
 import type { ContractGraph, Declaration } from "./contract.js";
+import { assertOwnedTarget, hasGeneratedHeader } from "./emitter.js";
 import { renderDraftContracts } from "./render.js";
 
 const graph = (...declarations: readonly Declaration[]): ContractGraph =>
@@ -89,4 +91,37 @@ test("open value sets reject a member that would collide with the fallback varia
   assert.throws(() => renderDraftContracts(graph({
     kind: "enum", name: "Role", open: true, members: [{ name: "Other", value: "known" }],
   })), /colliding Rust enum member/);
+});
+
+test("assertOwnedTarget allows missing or generated mod.rs and rejects handwritten files", async () => {
+  const missingHost = {
+    readFile: async () => {
+      const err = new Error("missing") as NodeJS.ErrnoException;
+      err.code = "ENOENT";
+      throw err;
+    },
+  } as unknown as EmitContext["program"]["host"];
+  await assert.doesNotReject(() => assertOwnedTarget(missingHost, "/tmp/mod.rs"));
+
+  const generatedText = "// Copyright (c) Microsoft. All rights reserved.\n\n// @generated from spec/draft\npub mod x;\n";
+  assert.equal(hasGeneratedHeader(generatedText), true);
+  const ownedHost = {
+    readFile: async () => ({ text: generatedText }),
+  } as unknown as EmitContext["program"]["host"];
+  await assert.doesNotReject(() => assertOwnedTarget(ownedHost, "/tmp/mod.rs"));
+
+  for (const handwritten of [
+    "// Copyright (c) Microsoft. All rights reserved.\n\npub mod draft;\n",
+    "pub mod draft;\n// @generated later in file\n",
+    "",
+  ]) {
+    assert.equal(hasGeneratedHeader(handwritten), false);
+    const handwrittenHost = {
+      readFile: async () => ({ text: handwritten }),
+    } as unknown as EmitContext["program"]["host"];
+    await assert.rejects(
+      () => assertOwnedTarget(handwrittenHost, "/tmp/mod.rs"),
+      /missing '\/\/ @generated' header/,
+    );
+  }
 });

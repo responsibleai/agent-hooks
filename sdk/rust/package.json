@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "cargo build --locked --workspace --release",
-    "generate": "pnpm --filter @agent-hooks/emitter-rust run build && tsp compile ../../spec/draft/schema/src/main.tsp --config tspconfig.yaml"
+    "generate": "pnpm --filter @agent-hooks/emitter-rust run build && node -e \"require('node:fs').rmSync('core/src/contracts/draft/mod.rs',{force:true})\" && tsp compile ../../spec/draft/schema/src/main.tsp --config tspconfig.yaml"
   },
   "devDependencies": {
     "@agent-hooks/emitter-rust": "workspace:*"
