@@ -2,6 +2,10 @@
   "name": "@agent-hooks/sdk-rust",
   "private": true,
   "scripts": {
-    "build": "cargo build --locked --workspace --release"
+    "build": "cargo build --locked --workspace --release",
+    "generate": "pnpm --filter @agent-hooks/emitter-rust run build && tsp compile ../../spec/draft/schema/src/main.tsp --config tspconfig.yaml"
+  },
+  "devDependencies": {
+    "@agent-hooks/emitter-rust": "workspace:*"
   }
 }

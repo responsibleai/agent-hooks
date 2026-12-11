@@ -45,6 +45,33 @@ test("Alloy keeps a long empty model braced so its codec can construct it", () =
   assert.ok(source.includes("Ok(Self {})"));
 });
 
+function renderInterceptor(names: string[], doc?: string): string {
+  return renderDraftContracts({
+    ...graph(),
+    interfaces: [{
+      name: "Interceptor",
+      doc,
+      operations: names.map((name) => ({ name, request: { kind: "string" }, response: { kind: "string" } })),
+    }],
+  });
+}
+
+test("Interceptor docs render only when non-empty, without extra blank lines", () => {
+  const trait = "pub trait Interceptor: InputHook {}";
+  assert.ok(renderInterceptor(["input"], "Handles input.").includes(`}\n\n/// Handles input.\n${trait}`));
+  for (const doc of ["", " \t\n"]) {
+    assert.ok(renderInterceptor(["input"], doc).includes(`}\n\n${trait}`));
+  }
+});
+
+test("an empty Interceptor trait breaks its braces only when its bounds wrap", () => {
+  assert.ok(renderInterceptor(["input"]).includes("pub trait Interceptor: InputHook {}"));
+  const long = "Input" + "x".repeat(75);
+  assert.ok(renderInterceptor([long, "output"]).includes(
+    `pub trait Interceptor:\n    ${long}Hook\n    + OutputHook\n{\n}`,
+  ));
+});
+
 test("colliding Rust identifiers are rejected before code is generated", () => {
   const model: Declaration = {
     name: "HookRequest",

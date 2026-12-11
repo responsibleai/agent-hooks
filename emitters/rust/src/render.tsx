@@ -496,7 +496,22 @@ class Renderer {
     });
     const traits = hooks.map(([name, operation]) => this.#trait(name, operation));
     const bounds = hooks.map(([name]) => name);
-    const combined = <TraitDeclaration name="Interceptor" doc={doc(spec.doc)} pub supertraits={bounds} />;
+    const documentation = doc(spec.doc);
+    // rustfmt breaks the empty braces together with the supertrait list.
+    const combined = (
+      <RustDeclaration
+        name="Interceptor"
+        nameKind="trait"
+        pub
+        doc={documentation ? <DocComment>{documentation}</DocComment> : undefined}
+      >
+        <group>
+          {"trait "}<Name />{":"}
+          <indent><br /><List joiner={<><br />{"+ "}</>}>{bounds}</List></indent>
+          <br />{"{"}<sbr />{"}"}
+        </group>
+      </RustDeclaration>
+    );
     const blanket = `impl<T> Interceptor for T where T: ${bounds.join(" + ")} + ?Sized {}`;
     const implementation = blanket.length <= 100 ? blanket : [
       "impl<T> Interceptor for T where",

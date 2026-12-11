@@ -1,0 +1,9 @@
+# Copyright (c) Microsoft. All rights reserved.
+
+imports:
+  - "@typespec/json-schema"
+emit:
+  - "@agent-hooks/emitter-rust"
+options:
+  "@agent-hooks/emitter-rust":
+    emitter-output-dir: "{project-root}/core/src/contracts/draft"
