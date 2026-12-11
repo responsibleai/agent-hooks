@@ -23,8 +23,8 @@ cargo add agent-hooks-sdk
 ## Opt-in draft contract
 
 The `unstable-draft-contracts` feature exposes the
-[Alloy-generated `agent_hooks::contracts::draft` module](core/src/contracts/draft/mod.rs)
-from a checkout. It contains draft wire types and hook traits, not a host
+[Alloy-generated `agent_hooks::contracts::draft` module](core/src/contracts/draft/mod.rs).
+It contains draft wire types and hook traits, not a host
 runtime. The draft is outside SDK SemVer; the default SDK API and behavior
 are unchanged. Both encoding and decoding reject draft JSON nested deeper than
 127 objects or arrays. Open string value sets use named variants for recognized
@@ -33,7 +33,7 @@ additional members, including in transform replacements, but still reject
 explicitly prohibited members. The request `interception_point`, verdict
 `decision`, and resolution `outcome` selectors remain closed. The codecs do not
 replace normative schema validation or apply host fallback behavior. See the
-[local generation and verification instructions](../../emitters/README.md#standalone-rust-alloy-preview).
+[Rust draft contract generation and verification instructions](../../emitters/README.md#rust-draft-contracts).
 
 ## Host usage
 
