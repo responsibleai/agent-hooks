@@ -1,14 +1,18 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-use super::builder::RuntimeBinding;
+use super::builder::{RuntimeBinding, Sink, TimeoutTimer};
 use super::composition::Outcome;
+use super::record::RecordBuffer;
 use super::wire::{
     decode, encode, is_finite_json_float, member, visit_numbers, Members, WireResult,
 };
 use super::*;
+use futures_util::future::{select, Either};
 use futures_util::FutureExt;
 use std::future::Future;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::pin::pin;
+use std::sync::{Arc, Mutex, RwLock};
 
 #[derive(Debug)]
 pub struct EmitResult<R> {
@@ -24,30 +28,56 @@ pub type RawEmitResult = EmitResult<Json>;
 pub struct HookEmitter {
     pub(super) config: HookEmitterBuilder,
     pub(super) provider_name: Option<String>,
+    pub(super) resolved_declaration: Option<ResolvedDeclaration>,
+    pub(super) record_sink: RwLock<Option<Arc<Sink>>>,
+    pub(super) record_buffer: Mutex<RecordBuffer>,
+}
+
+impl std::fmt::Debug for HookEmitter {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HookEmitter")
+            .field("mode", &self.config.mode)
+            .field("profile", &self.config.profile)
+            .field("bindings", &self.config.bindings.len())
+            .field("sealed", &self.resolved_declaration.is_some())
+            .finish()
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(super) enum CallError {
     Failed,
-    #[cfg(feature = "tokio-timeout")]
     Timeout,
 }
 
 pub(super) async fn bounded<T>(
     timeout_ms: Option<u64>,
+    timer: Option<&TimeoutTimer>,
     work: impl Future<Output = T>,
 ) -> Result<T, CallError> {
     let work = AssertUnwindSafe(work).catch_unwind();
-    #[cfg(feature = "tokio-timeout")]
     if let Some(ms) = timeout_ms {
-        return tokio::time::timeout(std::time::Duration::from_millis(ms), work)
-            .await
-            .map_err(|_| CallError::Timeout)?
-            .map_err(|_| CallError::Failed);
+        if let Some(sleep_fn) = timer {
+            let sleep =
+                catch_unwind(AssertUnwindSafe(|| sleep_fn(ms))).map_err(|_| CallError::Failed)?;
+            let sleep = AssertUnwindSafe(sleep).catch_unwind();
+            let work = pin!(work);
+            let sleep = pin!(sleep);
+            return match select(work, sleep).await {
+                Either::Left((res, _)) => res.map_err(|_| CallError::Failed),
+                Either::Right((Ok(()), _)) => Err(CallError::Timeout),
+                Either::Right((Err(_), _)) => Err(CallError::Failed),
+            };
+        }
+        #[cfg(feature = "tokio-timeout")]
+        {
+            return tokio::time::timeout(std::time::Duration::from_millis(ms), work)
+                .await
+                .map_err(|_| CallError::Timeout)?
+                .map_err(|_| CallError::Failed);
+        }
     }
-    // Managed transports can report a timeout even when no timer runtime is linked.
-    #[cfg(not(feature = "tokio-timeout"))]
-    let _ = timeout_ms;
     work.await.map_err(|_| CallError::Failed)
 }
 

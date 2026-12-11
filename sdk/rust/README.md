@@ -45,7 +45,11 @@ It provides:
   `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`;
 - `HookEmitter` for typed and raw dispatch. In `parallel/strictest`, two winning
   transforms conflict even if their replacements are identical. A raw liftable
-  deny at `agent_shutdown` is recorded without consulting the approval handler.
+  deny at `agent_shutdown` is recorded without consulting the approval handler;
+- Spec 0.8 §7.7 host declaration loader (`HostSurface`, `HostRegistry`,
+  `ResolvedDeclaration`, `DeclarationError`, `BindingDefinition`, `RawInterceptor`,
+  `TypedHook`, and `HookEmitter::{validate,from}_declaration*`) with full §7.7.6
+  staged refusal ordering, three-path equivalence, sanitized pointers, and sealing.
 
 Plain `serde_json::{from_str, to_string}` calls run structural codecs (required
 members, fixed literals, numeric bounds, duplicate keys, depth <= 127, and
