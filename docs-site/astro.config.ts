@@ -61,6 +61,7 @@ export default defineConfig({
             { label: ".NET SDK", slug: "sdk/dotnet" },
           ],
         },
+        { slug: "versioning" },
         {
           label: "Examples",
           items: [
