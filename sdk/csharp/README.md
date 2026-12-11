@@ -20,11 +20,8 @@ platform-specific assets.
 
 ## Install
 
-Use this command once `0.8.0-beta.1` is available on NuGet.org. Earlier
-releases do not provide the Specification 0.8 API shown below.
-
 ```bash
-dotnet add package ResponsibleAI.AgentHooks --version 0.8.0-beta.1
+dotnet add package ResponsibleAI.AgentHooks --prerelease
 ```
 
 ## Package contents
