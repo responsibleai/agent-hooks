@@ -4,10 +4,12 @@
 
 use super::super::wire::{
     check_json_detailed, compare_json_numbers, is_json_integer, is_json_number,
-    is_valid_rfc3339_datetime, Object, Wire, MAX_JSON_DEPTH,
+    is_valid_rfc3339_datetime, Object, Wire, WireError, MAX_JSON_DEPTH,
 };
 use super::enums::*;
 use super::models::*;
+use serde::de::DeserializeOwned;
+use serde::Serialize;
 use serde_json::value::RawValue;
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -27,6 +29,32 @@ impl fmt::Display for ValidationError {
 }
 
 impl std::error::Error for ValidationError {}
+
+/// Error returned by checked `ValidateWire::from_wire_json` and `ValidateWire::to_wire_json`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WireJsonError {
+    InvalidWire(Vec<ValidationError>),
+    Codec(WireError),
+}
+
+impl fmt::Display for WireJsonError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidWire(errors) => {
+                for (idx, err) in errors.iter().enumerate() {
+                    if idx > 0 {
+                        formatter.write_str("; ")?;
+                    }
+                    write!(formatter, "{err}")?;
+                }
+                Ok(())
+            }
+            Self::Codec(err) => fmt::Display::fmt(err, formatter),
+        }
+    }
+}
+
+impl std::error::Error for WireJsonError {}
 
 /// Public JSON Schema root identifiers for wire validation and pointer sanitization.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -149,12 +177,28 @@ impl SchemaRoot {
     }
 }
 
-/// Associates a generated schema-root contract type with raw-wire validation.
-pub trait ValidateWire {
+/// Associates a generated schema-root contract type with full wire validation
+/// and checked JSON parsing and serialization.
+pub trait ValidateWire: Sized + Serialize + DeserializeOwned {
     const SCHEMA_ROOT: SchemaRoot;
 
     fn validate_wire(raw_json: &str) -> Result<(), Vec<ValidationError>> {
         validate_wire_json(Self::SCHEMA_ROOT, raw_json)
+    }
+
+    /// Validates `raw_json` against the full TypeSpec schema before decoding.
+    fn from_wire_json(raw_json: &str) -> Result<Self, WireJsonError> {
+        Self::validate_wire(raw_json).map_err(WireJsonError::InvalidWire)?;
+        serde_json::from_str(raw_json)
+            .map_err(|_| WireJsonError::Codec(WireError("invalid wire contract JSON")))
+    }
+
+    /// Serializes `self` and validates the emitted JSON against the full TypeSpec schema.
+    fn to_wire_json(&self) -> Result<String, WireJsonError> {
+        let json = serde_json::to_string(self)
+            .map_err(|_| WireJsonError::Codec(WireError("invalid wire contract value")))?;
+        Self::validate_wire(&json).map_err(WireJsonError::InvalidWire)?;
+        Ok(json)
     }
 }
 

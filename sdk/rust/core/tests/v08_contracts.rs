@@ -143,7 +143,7 @@ fn v08_schema_roots_and_spec_version_match() {
     assert_eq!(ApproveResolution::OUTCOME, Outcome::Approve);
     assert_eq!(RejectResolution::OUTCOME, Outcome::Reject);
     assert_eq!(UnresolvedResolution::OUTCOME, Outcome::Unresolved);
-    assert!(!UnbufferedSurface::BUFFERED_OUTPUT);
+    const _: () = assert!(!UnbufferedSurface::BUFFERED_OUTPUT);
 
     fn wire<T: DeserializeOwned + Serialize + ValidateWire>() {}
     macro_rules! roots {

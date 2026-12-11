@@ -7,6 +7,14 @@
 //! types, response factories, hook traits, point metadata, and wire validation
 //! functions are re-exported flat at `agent_hooks::v08::*`.
 //!
+//! Direct `serde_json::{from_str, to_string}` calls perform structural codecs
+//! (required fields, fixed literals, numeric bounds, duplicate-key rejection,
+//! depth caps, and prohibited keys) and do not replace full schema validation
+//! (patterns, string lengths, list bounds, RFC 3339 timestamps, and
+//! `InterceptionRecord` `allOf` rules) or grant runtime policy authority. Use
+//! [`ValidateWire::from_wire_json`], [`ValidateWire::to_wire_json`], or
+//! [`ValidateWire::validate_wire`] for full schema-checked JSON interop.
+//!
 //! An optional field's outer `Option` represents wire presence. A nullable
 //! optional field uses `Some(None)` for an explicitly present JSON `null` and
 //! `None` for an omitted member.

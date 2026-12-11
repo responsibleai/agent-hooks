@@ -781,3 +781,61 @@ fn v08_validate_never_leaks_dynamic_map_keys_in_errors() {
         );
     }
 }
+
+#[test]
+fn v08_validate_wire_checked_from_and_to_wire_json() {
+    // Valid payload round-trips through checked entry points.
+    let valid_resp = PreToolHookResponse::deny("policy:blocked").with_message("nope");
+    let wire = valid_resp.to_wire_json().expect("valid wire JSON");
+    let decoded = PreToolHookResponse::from_wire_json(&wire).expect("checked decode");
+    assert_eq!(decoded, valid_resp);
+
+    // Manually constructed struct violating @pattern is rejected by to_wire_json.
+    let bad_reason = PreToolHookResponse::deny("host_error:spoofed");
+    match bad_reason.to_wire_json().unwrap_err() {
+        WireJsonError::InvalidWire(errs) => {
+            assert!(errs
+                .iter()
+                .any(|e| e.pointer == "/verdict/reason" && e.code == "pattern"));
+        }
+        other => panic!("expected InvalidWire, got {other:?}"),
+    }
+
+    // Bad RFC 3339 timestamp rejected by from_wire_json (and by PayloadTimestamp::new).
+    let bad_ts_json = r#"{"spec":"agent-hooks/0.8","interception_point":"agent_startup","timestamp":"not-a-timestamp","agent_init":{"name":"demo"}}"#;
+    match AgentStartupRequest::from_wire_json(bad_ts_json).unwrap_err() {
+        WireJsonError::InvalidWire(errs) => {
+            assert!(errs
+                .iter()
+                .any(|e| e.pointer == "/timestamp" && e.code == "format"));
+        }
+        other => panic!("expected InvalidWire, got {other:?}"),
+    }
+    assert!(PayloadTimestamp::new("not-a-timestamp").is_err());
+
+    // Violated InterceptionRecord allOf rejected by both from_wire_json and to_wire_json.
+    let bad_all_of = r#"{"interception_point":"pre_tool_call","mode":"enforce","verdict":{"decision":"allow"},"input_identity":null,"enforced_identity":null,"identity_provider":null,"composition":{"profile":"parallel/strictest"},"interceptors_registered":1}"#;
+    assert!(matches!(
+        InterceptionRecord::from_wire_json(bad_all_of),
+        Err(WireJsonError::InvalidWire(errs)) if errs.iter().any(|e| e.pointer == "/verdicts" && e.code == "required")
+    ));
+    let bad_record_struct: InterceptionRecord =
+        serde_json::from_str(bad_all_of).expect("structural codec decodes");
+    assert!(matches!(
+        bad_record_struct.to_wire_json(),
+        Err(WireJsonError::InvalidWire(errs)) if errs.iter().any(|e| e.pointer == "/verdicts" && e.code == "required")
+    ));
+
+    // Schema-valid number that underflows f64 returns WireJsonError::Codec on from_wire_json.
+    let underflow = r#"{"spec":"agent-hooks/0.8","interception_point":"agent_shutdown","timestamp":"2026-10-30T16:00:04Z","summary":{"reason":"completed","duration_seconds":1e-400}}"#;
+    assert!(matches!(
+        AgentShutdownRequest::from_wire_json(underflow),
+        Err(WireJsonError::Codec(_))
+    ));
+
+    // WireJsonError Display never leaks dynamic map keys.
+    let bad_map = r#"{"verdict":{"decision":"allow"},"extensions":{"secret-key":"secret-val"}}"#;
+    let err = PreToolHookResponse::from_wire_json(bad_map).unwrap_err();
+    assert!(!err.to_string().contains("secret-key"));
+    assert!(!err.to_string().contains("secret-val"));
+}

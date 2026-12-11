@@ -41,7 +41,15 @@ It provides:
   `ApprovalResolver`, and blanket `Arc<T>` / `Box<T>` forwarding impls;
 - §3/§5/§10.2 `InterceptionPointMetadata` (`points.rs`);
 - zero-dependency raw-wire schema validation (`validate_wire_json`,
-  `ValidateWire`, `ValidationError`) and schema-directed `sanitize_pointer`.
+  `ValidateWire::{validate_wire, from_wire_json, to_wire_json}`,
+  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`.
+
+Plain `serde_json::{from_str, to_string}` calls run structural codecs (required
+members, fixed literals, numeric bounds, duplicate keys, depth <= 127, and
+prohibited keys) and do not replace full schema validation (patterns, string
+lengths, list constraints, RFC 3339 timestamps, and `InterceptionRecord` `allOf`
+rules) or grant runtime policy authority. Use `ValidateWire::from_wire_json` /
+`to_wire_json` / `validate_wire` for full schema-checked JSON interop.
 
 Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
 (or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
