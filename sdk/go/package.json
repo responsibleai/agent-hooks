@@ -2,7 +2,7 @@
   "name": "@agent-hooks/sdk-go",
   "private": true,
   "scripts": {
-    "build": "go build ./..."
+    "build": "bash ./dev.sh build"
   },
   "devDependencies": {
     "@agent-hooks/sdk-rust": "workspace:*"

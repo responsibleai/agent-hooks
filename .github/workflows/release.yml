@@ -367,10 +367,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build native binding for ${{ matrix.target }}
         shell: bash
-        run: |
-          cargo fetch --locked
-          pnpm exec napi build --release --platform --target ${{ matrix.target }} \
-            --js binding.js --dts binding.d.ts
+        run: pnpm run build:native --target ${{ matrix.target }}
         working-directory: sdk/typescript
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -400,7 +397,7 @@ jobs:
         # committed npm/<platform>/ package dir (napi create-npm-dirs).
         run: |
           pnpm exec napi artifacts -d artifacts
-          pnpm exec tsc
+          pnpm run build:ts
           npm pack
         working-directory: sdk/typescript
       - name: Compute the npm dist-tags and rehearse the publish
@@ -597,11 +594,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
         with: { toolchain: stable }
-      - run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+      - run: bash ./dev.sh build:native
+        working-directory: sdk/go
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
-      - run: go build ./... && go test ./... -skip 'DraftOnly'
+      - run: bash ./dev.sh test
         working-directory: sdk/go
         env:
           CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
