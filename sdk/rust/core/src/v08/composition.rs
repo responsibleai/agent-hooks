@@ -5,6 +5,7 @@ use super::emitter::bounded;
 use super::verdict::gate;
 use super::*;
 use futures_util::future::join_all;
+use futures_util::FutureExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub(super) struct Outcome {
@@ -65,15 +66,27 @@ impl HookEmitter {
         b: &RuntimeBinding,
     ) -> Result<HookVerdict, Failure> {
         let timeout_ms = b.options.timeout_ms.unwrap_or(self.config.default_timeout);
-        let raw = bounded(timeout_ms, async {
-            (b.handler)(RawHookCall {
-                point,
-                request: state.clone(),
-                timeout_ms,
+        let call = RawHookCall {
+            point,
+            request: state.clone(),
+            timeout_ms,
+        };
+        let raw = if b.managed {
+            // §7: managed interceptors own their deadline and cleanup; the
+            // emitter must not wrap them in a second outer timer.
+            match catch_unwind(AssertUnwindSafe(|| (b.handler)(call))) {
+                Ok(fut) => AssertUnwindSafe(fut)
+                    .catch_unwind()
+                    .await
+                    .map_err(|_| super::emitter::CallError::Failed),
+                Err(_) => Err(super::emitter::CallError::Failed),
+            }
+        } else {
+            bounded(timeout_ms, self.config.timer.as_deref(), async {
+                (b.handler)(call).await
             })
             .await
-        })
-        .await;
+        };
         let invalid = |_| Failure::new(SubstitutedFor::VerdictInvalid);
         let raw = match raw {
             Ok(RawHookOutcome::RawJson(s)) => Json::from_raw_str(&s).map_err(invalid)?,
@@ -84,7 +97,6 @@ impl HookEmitter {
             Ok(RawHookOutcome::TimedOut) => {
                 return Err(Failure::new(SubstitutedFor::InterceptorTimeout))
             }
-            #[cfg(feature = "tokio-timeout")]
             Err(super::emitter::CallError::Timeout) => {
                 return Err(Failure::new(SubstitutedFor::InterceptorTimeout))
             }

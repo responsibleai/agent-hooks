@@ -75,15 +75,18 @@ pub struct ControlFailureNotice {
     pub point: InterceptionPoint,
 }
 
-type Handler = dyn Fn(RawHookCall) -> BoxFuture<'static, RawHookOutcome> + Send + Sync;
+pub(super) type RawHandler =
+    dyn Fn(RawHookCall) -> BoxFuture<'static, RawHookOutcome> + Send + Sync;
+pub(super) type TimeoutTimer = dyn Fn(u64) -> BoxFuture<'static, ()> + Send + Sync;
 type Notifier = dyn Fn(&ControlFailureNotice) -> WireResult<()> + Send + Sync;
-type Sink = dyn Fn(&InterceptionRecord) -> WireResult<()> + Send + Sync;
+pub(super) type Sink = dyn Fn(&InterceptionRecord) -> WireResult<()> + Send + Sync;
 type Redactor = dyn Fn(Json) -> WireResult<Json> + Send + Sync;
 
 pub(super) struct RuntimeBinding {
     point_mask: u8,
+    pub managed: bool,
     pub options: BindingOptions,
-    pub handler: Box<Handler>,
+    pub handler: Box<RawHandler>,
 }
 
 const _: () = assert!(InterceptionPoint::ALL.len() <= u8::BITS as usize);
@@ -107,12 +110,14 @@ pub struct HookEmitterBuilder {
     pub(super) provider: Option<Arc<dyn IdentityProvider>>,
     pub(super) default_timeout: Option<u64>,
     pub(super) approval_timeout: Option<Option<u64>>,
+    pub(super) timer: Option<Arc<TimeoutTimer>>,
     pub(super) on_error: OnError,
     pub(super) posture: ToolSeamHostError,
     pub(super) resolver: Option<Box<dyn RawApprovalResolver>>,
     pub(super) redactor: Option<Box<Redactor>>,
     pub(super) notifier: Option<Box<Notifier>>,
-    pub(super) sink: Option<Box<Sink>>,
+    pub(super) sink: Option<Arc<Sink>>,
+    pub(super) max_buffered_records: Option<u64>,
 }
 
 impl Default for HookEmitterBuilder {
@@ -126,12 +131,14 @@ impl Default for HookEmitterBuilder {
             provider: Some(Arc::new(JcsSha256IdentityProvider)),
             default_timeout: Some(5000),
             approval_timeout: None,
+            timer: None,
             on_error: OnError::Deny,
             posture: ToolSeamHostError::Continue,
             resolver: None,
             redactor: None,
             notifier: None,
             sink: None,
+            max_buffered_records: None,
         }
     }
 }
@@ -232,9 +239,35 @@ impl HookEmitterBuilder {
         mut self,
         f: impl Fn(&InterceptionRecord) -> WireResult<()> + Send + Sync + 'static,
     ) -> Self {
-        self.sink = Some(Box::new(f));
+        self.sink = Some(Arc::new(f));
         self
     }
+
+    /// Sets the in-memory record buffer cap (`None` is unbounded; `Some(n)` must
+    /// lie in `1..=MAX_SAFE_INTEGER`). The buffer grows lazily and never
+    /// preallocates `max`.
+    pub fn with_max_buffered_records(mut self, max: impl Into<Option<u64>>) -> Self {
+        self.max_buffered_records = max.into();
+        self
+    }
+
+    /// Installs an asynchronous sleep timer used to enforce numeric interceptor
+    /// and approval-resolver deadlines (enabling runtime-agnostic timeout
+    /// enforcement even without the `tokio-timeout` Cargo feature).
+    pub fn with_timeout_timer<F, Fut>(mut self, timer: F) -> Self
+    where
+        F: Fn(u64) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        self.timer = Some(Arc::new(move |ms| Box::pin(timer(ms))));
+        self
+    }
+
+    pub(super) fn with_shared_timeout_timer(mut self, timer: Option<Arc<TimeoutTimer>>) -> Self {
+        self.timer = timer;
+        self
+    }
+
     pub fn with_approval_redactor(
         mut self,
         f: impl Fn(Json) -> WireResult<Json> + Send + Sync + 'static,
@@ -261,9 +294,37 @@ impl HookEmitterBuilder {
         }
     }
 
+    /// Register a managed raw handler (§7) that owns its own deadline and cleanup.
+    /// The emitter passes the resolved `timeout_ms` on [`RawHookCall`] and does not
+    /// wrap the handler in a second outer timer.
+    pub fn on_managed_raw<F, Fut, O>(
+        self,
+        point: impl Into<Option<InterceptionPoint>>,
+        options: BindingOptions,
+        f: F,
+    ) -> Self
+    where
+        F: Fn(RawHookCall) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = O> + Send + 'static,
+        O: Into<RawHookOutcome>,
+    {
+        let points = match point.into() {
+            Some(p) => vec![p],
+            None => InterceptionPoint::ALL.to_vec(),
+        };
+        self.on_managed_boxed_raw_at(
+            &points,
+            options,
+            Box::new(move |call| {
+                let fut = f(call);
+                Box::pin(async move { fut.await.into() })
+            }),
+        )
+    }
+
     /// Register a single handler for all points selected by a binding's `at` list.
     pub(super) fn on_raw_at<F, Fut, O>(
-        mut self,
+        self,
         points: &[InterceptionPoint],
         options: BindingOptions,
         f: F,
@@ -273,15 +334,66 @@ impl HookEmitterBuilder {
         Fut: Future<Output = O> + Send + 'static,
         O: Into<RawHookOutcome>,
     {
-        self.bindings.push(RuntimeBinding {
-            point_mask: points.iter().fold(0, |mask, &p| mask | point_bit(p)),
+        self.on_boxed_raw_at(
+            points,
             options,
-            handler: Box::new(move |call| {
+            Box::new(move |call| {
                 let fut = f(call);
                 Box::pin(async move { fut.await.into() })
             }),
+        )
+    }
+
+    pub(super) fn on_boxed_raw_at(
+        mut self,
+        points: &[InterceptionPoint],
+        options: BindingOptions,
+        handler: Box<RawHandler>,
+    ) -> Self {
+        self.bindings.push(RuntimeBinding {
+            point_mask: points.iter().fold(0, |mask, &p| mask | point_bit(p)),
+            managed: false,
+            options,
+            handler,
         });
         self
+    }
+
+    pub(super) fn on_managed_boxed_raw_at(
+        mut self,
+        points: &[InterceptionPoint],
+        options: BindingOptions,
+        handler: Box<RawHandler>,
+    ) -> Self {
+        self.bindings.push(RuntimeBinding {
+            point_mask: points.iter().fold(0, |mask, &p| mask | point_bit(p)),
+            managed: true,
+            options,
+            handler,
+        });
+        self
+    }
+
+    pub(super) fn wrap_typed<R, S, F, Fut, E>(f: F) -> Arc<RawHandler>
+    where
+        R: HookRequest,
+        S: Serialize,
+        F: Fn(R) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<S, E>> + Send + 'static,
+    {
+        let f = Arc::new(f);
+        Arc::new(move |call: RawHookCall| {
+            let f = f.clone();
+            Box::pin(async move {
+                match decode(&call.request) {
+                    Ok(r) => match f(r).await {
+                        Ok(v) => encode(&v).map_or(RawHookOutcome::Invalid, RawHookOutcome::Json),
+                        Err(_) => RawHookOutcome::Failed,
+                    },
+                    Err(_) => RawHookOutcome::Invalid,
+                }
+            })
+        })
     }
 
     fn typed<R, S, F, Fut, E>(self, options: BindingOptions, f: F) -> Self
@@ -291,22 +403,18 @@ impl HookEmitterBuilder {
         F: Fn(R) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<S, E>> + Send + 'static,
     {
-        let f = Arc::new(f);
-        self.on_raw(R::POINT, options, move |call| {
-            let f = f.clone();
-            async move {
-                match decode(&call.request) {
-                    Ok(r) => match f(r).await {
-                        Ok(v) => encode(&v).map_or(RawHookOutcome::Invalid, RawHookOutcome::Json),
-                        Err(_) => RawHookOutcome::Failed,
-                    },
-                    Err(_) => RawHookOutcome::Invalid,
-                }
-            }
-        })
+        let handler = Self::wrap_typed(f);
+        self.on_boxed_raw_at(&[R::POINT], options, Box::new(move |call| handler(call)))
     }
 
     pub fn build(self) -> WireResult<HookEmitter> {
+        self.build_with_declaration(None)
+    }
+
+    pub(super) fn build_with_declaration(
+        self,
+        resolved_declaration: Option<ResolvedDeclaration>,
+    ) -> WireResult<HookEmitter> {
         let name = self
             .provider
             .as_ref()
@@ -335,6 +443,12 @@ impl HookEmitterBuilder {
             return Err(WireError("unknown runtime setting"));
         }
         let bad_timeout = |ms: Option<u64>| ms.is_some_and(|n| !(1..=3_600_000).contains(&n));
+        if self
+            .max_buffered_records
+            .is_some_and(|n| !(1..=MAX_SAFE_INTEGER).contains(&n))
+        {
+            return Err(WireError("invalid max_buffered_records bound"));
+        }
         if bad_timeout(self.default_timeout)
             || bad_timeout(self.approval_timeout.flatten())
             || self.bindings.iter().any(|b| {
@@ -348,9 +462,14 @@ impl HookEmitterBuilder {
         {
             return Err(WireError("invalid binding options or timeout"));
         }
+        let sink = self.sink.clone();
+        let max_buffered = self.max_buffered_records;
         Ok(HookEmitter {
             config: self,
             provider_name: name,
+            resolved_declaration,
+            record_sink: std::sync::RwLock::new(sink),
+            record_buffer: std::sync::Mutex::new(super::record::RecordBuffer::new(max_buffered)),
         })
     }
 }
