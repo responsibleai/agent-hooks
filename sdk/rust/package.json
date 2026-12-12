@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "build": "cargo build --locked --workspace --release",
-    "generate": "pnpm --filter @agent-hooks/emitter-rust run build && node -e \"require('node:fs').rmSync('core/src/contracts/draft/mod.rs',{force:true})\" && tsp compile ../../spec/draft/schema/src/main.tsp --config tspconfig.yaml"
+    "generate": "node scripts/generate.mjs",
+    "test:scripts": "node --test scripts/generate.test.mjs",
+    "test:draft": "node --test --test-name-pattern=\"spec/draft\" scripts/generate.test.mjs"
   },
   "devDependencies": {
     "@agent-hooks/emitter-rust": "workspace:*"
