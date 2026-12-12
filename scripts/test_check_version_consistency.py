@@ -94,7 +94,6 @@ class ReleaseTagTest(unittest.TestCase):
                     "sdk/rust/Cargo.toml": version,
                     "sdk/python/pyproject.toml": python_version,
                     "sdk/typescript/packages/agent-hooks/package.json": version,
-                    "sdk/typescript/packages/contracts/package.json": version,
                 },
             ),
             contextlib.redirect_stdout(output),

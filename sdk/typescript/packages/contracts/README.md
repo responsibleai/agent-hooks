@@ -4,10 +4,11 @@
 from the Agent Hooks TypeSpec specification. It has no native module, runtime
 dependencies, runtime enums, or copied JSON Schemas.
 
-Install the contracts package without installing the native SDK:
+Once a preview is published, install it without the native SDK by selecting
+the preview channel (`alpha`, `beta`, or `rc`) or an exact version:
 
 ```bash
-npm install @responsibleai/agent-hooks-contracts
+npm install @responsibleai/agent-hooks-contracts@beta
 ```
 
 The draft contract is exposed separately from any future released versions:

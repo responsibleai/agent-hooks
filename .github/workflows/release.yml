@@ -19,7 +19,7 @@
 #            on the package (repo responsibleai/agent-hooks, workflow
 #            release.yml, environment release) at
 #            npmjs.com > package > Settings > Trusted Publisher.
-#            No token; every package (contracts, loader and each platform)
+#            No token; every package (the loader and each platform)
 #            needs its own trusted publisher. A brand-new
 #            platform package cannot be configured before its first
 #            publish, so its leg fails soft (see the npm publish step).
@@ -40,7 +40,7 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v-contracts-*"]
   workflow_dispatch:
     inputs:
       track:
@@ -403,8 +403,6 @@ jobs:
             --cwd "$GITHUB_WORKSPACE" --package-json-path sdk/typescript/packages/agent-hooks/package.json \
             --npm-dir sdk/typescript/npm -d sdk/typescript/artifacts
           pnpm --filter @responsibleai/agent-hooks exec tsc
-          pnpm --filter @responsibleai/agent-hooks-contracts build
-          (cd packages/contracts && npm pack)
           (cd packages/agent-hooks && npm pack)
         working-directory: sdk/typescript
       - name: Compute the npm dist-tags and rehearse the publish
@@ -427,7 +425,7 @@ jobs:
             echo "NPM_VERSION=$V"
             echo "NPM_CHANNEL=$CHANNEL"
           } >> "$GITHUB_ENV"
-          for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc packages/contracts packages/agent-hooks; do
+          for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc packages/agent-hooks; do
             (cd "$dir" && npm publish --dry-run --access public --tag latest)
           done
         working-directory: sdk/typescript
@@ -441,7 +439,7 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            sdk/typescript/packages/*/*.tgz
+            sdk/typescript/packages/agent-hooks/*.tgz
             sdk/typescript/npm/**/*.node
       - name: Publish to npm (platform packages, then the loader package)
         if: needs.spec-gate.outputs.publish == 'true'
@@ -475,7 +473,7 @@ jobs:
             fs.writeFileSync(path, JSON.stringify(p, null, 2) + "\n");
           '
           channel_packages=()
-          for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc packages/contracts packages/agent-hooks; do
+          for dir in npm/linux-x64-gnu npm/linux-arm64-gnu npm/darwin-x64 npm/darwin-arm64 npm/win32-x64-msvc packages/agent-hooks; do
             name=$(node --input-type=module -e 'import { readFileSync } from "node:fs"; console.log(JSON.parse(readFileSync(process.argv[1], "utf8")).name)' "$dir/package.json")
             if [[ "$dir" == npm/* ]] && ! ls "$dir"/*.node >/dev/null 2>&1; then
               echo "::error::$name has no native artifact"; exit 1
@@ -485,12 +483,11 @@ jobs:
               channel_packages+=("$name")
             elif (cd "$dir" && npm publish --access public --tag latest); then
               channel_packages+=("$name")
-            elif [[ "$dir" == npm/* || "$dir" == packages/contracts ]] && ! npm view "$name" name >/dev/null 2>&1; then
+            elif [[ "$dir" == npm/* ]] && ! npm view "$name" name >/dev/null 2>&1; then
               # npm trusted publishing cannot be configured for a package
               # that has never been published. Fail soft for new platform
-              # packages and the independent contracts package so the
-              # existing runtime can still ship. Bootstrap the new package
-              # manually, then rerun this workflow (idempotent).
+              # packages so the existing runtime can still ship. Bootstrap
+              # the new package manually, then rerun this workflow (idempotent).
               echo "::warning::$name@$V first publish failed — bootstrap the new package on npmjs.com (one-time token publish), configure its trusted publisher, then rerun"
             else
               exit 1

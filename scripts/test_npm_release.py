@@ -19,7 +19,6 @@ DIRS = [
     "npm/darwin-x64",
     "npm/darwin-arm64",
     "npm/win32-x64-msvc",
-    "packages/contracts",
     "packages/agent-hooks",
 ]
 NAMES = ["@synthetic/package-" + str(i) for i in range(len(DIRS))]
@@ -106,7 +105,7 @@ class NpmReleaseTest(unittest.TestCase):
                 PATH=str(bindir) + ":/usr/bin:/bin",
                 V=version,
                 NPM_CHANNEL=channel,
-                PACKAGE_STATES=json.dumps(dict(zip(NAMES, states))),
+                PACKAGE_STATES=json.dumps(dict(zip(NAMES, states, strict=True))),
                 CALL_LOG=str(root / "calls.jsonl"),
                 TAG_FAIL=tag_fail,
             )
@@ -184,15 +183,13 @@ class NpmReleaseTest(unittest.TestCase):
         self.run_case(["existing"] * len(DIRS), stable=True)
 
     def test_mixed_eligibility(self):
-        self.run_case(
-            ["existing", "fresh", "soft", "fresh", "existing", "fresh", "fresh"]
-        )
+        self.run_case(["existing", "fresh", "soft", "fresh", "existing", "fresh"])
 
     def test_existing_publish_failure(self):
         self.run_case(["hard"] + ["existing"] * (len(DIRS) - 1), status=1)
 
     def test_soft_first_publication(self):
-        self.run_case(["soft"] * 6 + ["fresh"])
+        self.run_case(["soft"] * (len(DIRS) - 1) + ["fresh"])
 
     def test_missing_artifact(self):
         self.run_case(["fresh"] * len(DIRS), missing=True, status=1)

@@ -84,10 +84,9 @@ def read_versions(root: Path = ROOT) -> dict[str, str]:
     assert m, "no version in sdk/python/pyproject.toml"
     versions["sdk/python/pyproject.toml"] = m.group(1)
 
-    for package in ("agent-hooks", "contracts"):
-        path = f"sdk/typescript/packages/{package}/package.json"
-        pkg = json.loads((root / path).read_text(encoding="utf-8"))
-        versions[path] = pkg["version"]
+    path = "sdk/typescript/packages/agent-hooks/package.json"
+    pkg = json.loads((root / path).read_text(encoding="utf-8"))
+    versions[path] = pkg["version"]
 
     return versions
 
