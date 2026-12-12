@@ -2506,12 +2506,10 @@ fn validate_interception_record(raw: &RawValue, path: &str, errors: &mut Vec<Val
         Some(comp_raw) => match Object::parse(comp_raw) {
             Ok(comp) => match comp.get("profile") {
                 None => true,
-                Some(prof_raw) => String::decode(prof_raw).is_ok_and(|p| {
-                    matches!(
-                        p.as_str(),
-                        "sequential/run_all" | "parallel/strictest" | "parallel/unanimous"
-                    )
-                }),
+                Some(prof_raw) => matches!(
+                    String::decode(prof_raw).as_deref(),
+                    Ok("sequential/run_all" | "parallel/strictest" | "parallel/unanimous")
+                ),
             },
             Err(_) => false,
         },
