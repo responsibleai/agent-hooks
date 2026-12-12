@@ -67,6 +67,9 @@ if (!result.Proceeds) Console.WriteLine($"denied: {result.Verdict.Reason}");
   flow at the wire JSON level. `HookEmitter.SpecVersion` exposes the wire
   version of the compiled specification bundle (`"agent-hooks/0.8"` for this
   release).
+- In wire JSON, `usage` counters belong to `post_model_call` and `summary`
+  counters belong to `agent_shutdown`. At other points, members with those
+  names are extension metadata and are not validated as counters.
 - When you read a typed request from JSON and write it back, the SDK keeps
   the original `timestamp` text so the request identity stays the same.
   If you assign `Timestamp`, the SDK formats it the same way it would on a new request.
