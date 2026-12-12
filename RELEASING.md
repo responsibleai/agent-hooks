@@ -174,6 +174,52 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    git push origin spec/X.Y
    ```
 
+## Release Node contracts
+
+`@responsibleai/agent-hooks-contracts` exposes only draft types and releases
+independently of the native loader and platform packages. Set an `alpha`,
+`beta`, or `rc` preview version in `sdk/typescript/packages/contracts/package.json`.
+The SDK release workflow does not run on contracts tags or publish these types.
+Merge the independent workflow and removal of the old npm path together.
+
+1. Once that combined change is on `main`, dispatch **Release Node contracts**
+   (`release-node-contracts.yml`) from `main` with `publish=false`. Record the
+   successful run's commit and tested tarball SHA-256.
+2. Before granting registry trust, a maintainer sets up the GitHub
+   `release-contracts` environment with deployments restricted to the `main`
+   branch and no tags. Leave the native SDKs' `release` environment unchanged.
+   Verify the `v*` tag rules and configure the public SSH signing keys in the
+   `RELEASE_ALLOWED_SIGNERS` repository variable (OpenSSH `allowed_signers`
+   format).
+
+   If npm requires a first manual publication, handle it separately: use only
+   an unexpired artifact from a successful `publish=false` dispatch of this
+   workflow on official `main` at or after the combined change. Record its run
+   and artifact IDs and commit. Verify the tarball SHA-256 against the run log;
+   publish those exact bytes on the matching preview channel with scripts
+   disabled. Compare npm's `dist.integrity` with the downloaded tarball's
+   `sha512-<base64 digest>` and check the channel. Record this bootstrap as an
+   untagged release without Actions provenance. Use a new version for the
+   first automated release after bootstrap.
+
+   Configure npm trusted publishing for repository `responsibleai/agent-hooks`,
+   workflow `release-node-contracts.yml`, environment `release-contracts`, with
+   direct publish allowed. No dist-tag management permission or stored token
+   is needed.
+3. Check that `main` still points at the rehearsed commit. Create and push
+   its SSH-signed annotated tag `v-contracts-node-<SemVer version>`, then
+   dispatch on `main` with `publish=true`. The tag alone does not publish.
+   If `main` moves before dispatch, record the unused tag and rehearse a
+   new preview version. Never move the tag.
+4. Verify npm's `dist.integrity` against the publish run's tarball and check the
+   matching `alpha`, `beta`, or `rc` dist-tag. This workflow does not update
+   `latest`. If the registry response is lost or the version exists, check
+   the published integrity before taking further action; never retry blindly.
+   To stop future releases, disable the workflow or remove its npm trust.
+   If an uploaded preview is broken, a maintainer can deprecate that version
+   and restore or remove the affected npm preview dist-tag without touching
+   `latest`. Publish the correction as a new version.
+
 ## Release the SDKs
 
 This is the coordinated `legacy` track. For NuGet, use
@@ -187,8 +233,9 @@ This is the coordinated `legacy` track. For NuGet, use
    - `sdk/rust/Cargo.toml` and `sdk/rust/Cargo.lock`
    - `sdk/python/Cargo.toml`, `sdk/python/Cargo.lock`,
      `sdk/python/pyproject.toml`
-   - `sdk/typescript/Cargo.toml`, `sdk/typescript/Cargo.lock`,
-     `sdk/typescript/package.json`,
+   - `sdk/typescript/packages/agent-hooks/Cargo.toml`,
+     `sdk/typescript/packages/agent-hooks/Cargo.lock`,
+     `sdk/typescript/packages/agent-hooks/package.json`,
      `sdk/typescript/npm/*/package.json`
    - install pins in `README.md` and the participating SDKs' READMEs
 

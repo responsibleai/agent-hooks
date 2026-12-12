@@ -72,7 +72,12 @@ specific to an older contract or the draft.
 
 Rust, Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on
 this repository, for example `v0.1.0-alpha.5`. The release workflow
-(`.github/workflows/release.yml`) never publishes NuGet from this tag.
+(`.github/workflows/release.yml`) runs on `v*` tags except `v-contracts-*`
+and never publishes NuGet from this tag.
+
+The draft-only Node contracts package has its own SemVer preview version and
+`v-contracts-node-<version>` tag. Its version is not tied to the native loader
+or a numbered specification. See [Releasing](RELEASING.md#release-node-contracts).
 
 The three version manifests carry the same version at all times, each
 in its own spelling:
@@ -81,7 +86,7 @@ in its own spelling:
 | --- | --- | --- |
 | Rust `agent-hooks-sdk` | `sdk/rust/Cargo.toml` | SemVer, `0.1.0-alpha.5` |
 | Python `agent-hooks-sdk` | `sdk/python/pyproject.toml` | PEP 440, `0.1.0a5` |
-| TypeScript `@responsibleai/agent-hooks` | `sdk/typescript/package.json` | SemVer |
+| TypeScript `@responsibleai/agent-hooks` | `sdk/typescript/packages/agent-hooks/package.json` | SemVer |
 
 `scripts/check-version-consistency.py` (CI `lint` job) fails when
 they disagree. In the release workflow, `--release-tag TAG` also requires
