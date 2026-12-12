@@ -125,6 +125,30 @@ jobs:
       # The required set: the tests marked draft run in draft-tests.
       - run: pytest sdk/python/tests -p no:agent_hooks_ctk -m "not draft" -v
 
+  python-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.10" }
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Build and install the pure-Python contracts wheel
+        working-directory: sdk/python/packages/agent-hooks-contracts
+        run: |
+          uv pip install --system -r requirements-dev.lock
+          python -m hatchling build -t wheel
+          uv pip install --system --no-deps dist/*.whl
+      - name: Check contract types and behavior without the native SDK
+        working-directory: sdk/python/packages/agent-hooks-contracts
+        run: |
+          mypy --strict src tests
+          pytest tests -q
+          ruff check src tests
+          ruff format --check src tests
+      - uses: ./.github/actions/setup
+      - name: Check Python emitter regressions
+        run: pnpm --filter @agent-hooks/python-emitter test
+
   typescript:
     runs-on: ubuntu-latest
     steps:

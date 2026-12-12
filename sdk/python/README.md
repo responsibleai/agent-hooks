@@ -20,6 +20,10 @@ pip install --pre "agent-hooks-sdk[ctk]"
 
 ## Host (framework adapter) usage
 
+For the independently generated draft wire types, see
+[Draft contract types](#draft-contract-types). The existing `agent_hooks`
+runtime API below is unchanged.
+
 ```python
 from agent_hooks import (
     SPEC_VERSION_0_1,
@@ -43,6 +47,30 @@ except InterceptionBlocked as e:
     return tool_error(e.result.verdict.reason)
 result = invoke_tool(ctx["tool_call"]["args"])  # post-transform args
 ```
+
+## Draft contract types
+
+The separate [contracts distribution](packages/agent-hooks-contracts/README.md)
+provides draft-only `TypedDict` models and literal unions generated with Alloy
+Python and the TypeSpec emitter framework. It installs independently of this
+Rust-backed SDK:
+
+```bash
+pip install ./sdk/python/packages/agent-hooks-contracts
+```
+
+```python
+from agent_hooks_contracts.generated.draft import PreToolHookResponse
+response: PreToolHookResponse = {
+    "verdict": {"decision": "transform", "transform": {"args": {"reviewed": True}}}
+}
+```
+
+The emitter lives in `emitters/python/`, and `pnpm generate` at the repository
+root runs the shared `spec/draft` TypeSpec compilation. Committed output is
+versioned under `agent_hooks_contracts/generated/draft/`; there is no implicit
+default version. This package is not bundled into the native SDK wheel.
+The existing runtime, released 0.1 API, and schema mirrors are unchanged.
 
 ## Failure handling
 

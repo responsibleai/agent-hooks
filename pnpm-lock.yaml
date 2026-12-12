@@ -259,6 +259,9 @@ importers:
       '@agent-hooks/emitter-rust':
         specifier: workspace:*
         version: link:emitters/rust
+      '@agent-hooks/python-emitter':
+        specifier: workspace:*
+        version: link:emitters/python
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.11)
@@ -339,6 +342,31 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  emitters/python:
+    dependencies:
+      '@alloy-js/core':
+        specifier: 0.25.0
+        version: 0.25.0
+      '@alloy-js/python':
+        specifier: 0.6.0
+        version: 0.6.0
+      '@typespec/emitter-framework':
+        specifier: 0.22.0
+        version: 0.22.0(@alloy-js/core@0.25.0)(@alloy-js/csharp@0.26.0)(@alloy-js/python@0.6.0)(@alloy-js/typescript@0.25.0)(@typespec/compiler@1.18.0(@types/node@26.6.11))
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.6.11
+      '@typespec/compiler':
+        specifier: 1.18.0
+        version: 1.18.0(@types/node@26.6.11)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
 
   emitters/reference-docs:
     dependencies:
@@ -448,6 +476,9 @@ importers:
       '@agent-hooks/emitter-csharp':
         specifier: workspace:*
         version: link:../../emitters/csharp
+      '@agent-hooks/python-emitter':
+        specifier: workspace:*
+        version: link:../../emitters/python
       '@typespec/compiler':
         specifier: 'catalog:'
         version: 1.18.0(@types/node@26.6.11)
@@ -6694,6 +6725,14 @@ snapshots:
       yargs: 18.2.0
     transitivePeerDependencies:
       - '@types/node'
+
+  '@typespec/emitter-framework@0.22.0(@alloy-js/core@0.25.0)(@alloy-js/csharp@0.26.0)(@alloy-js/python@0.6.0)(@alloy-js/typescript@0.25.0)(@typespec/compiler@1.18.0(@types/node@26.6.11))':
+    dependencies:
+      '@alloy-js/core': 0.25.0
+      '@alloy-js/csharp': 0.26.0
+      '@alloy-js/python': 0.6.0
+      '@alloy-js/typescript': 0.25.0
+      '@typespec/compiler': 1.18.0(@types/node@26.6.11)
 
   '@typespec/emitter-framework@0.22.0(@alloy-js/core@0.26.0)(@alloy-js/csharp@0.26.0)(@alloy-js/python@0.6.0)(@alloy-js/typescript@0.25.0)(@typespec/compiler@1.18.0(@types/node@26.6.11))':
     dependencies:

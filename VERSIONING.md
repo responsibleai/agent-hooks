@@ -72,7 +72,12 @@ specific to an older contract or the draft.
 
 Rust, Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on
 this repository, for example `v0.1.0-alpha.5`. The release workflow
-(`.github/workflows/release.yml`) never publishes NuGet from this tag.
+(`.github/workflows/release.yml`) runs on `v*` tags except `v-contracts-*`
+and never publishes NuGet from this tag.
+
+The draft-only Python contracts distribution has its own PEP 440 preview
+version and `v-contracts-python-<version>` tag. Its version is not tied to
+the runtime wheel or a numbered specification. See [Releasing](RELEASING.md#release-python-contracts).
 
 The three version manifests carry the same version at all times, each
 in its own spelling:

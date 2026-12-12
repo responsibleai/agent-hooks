@@ -1,0 +1,143 @@
+name: Release Python contracts
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the signed main candidate to PyPI (off for rehearsals)
+        type: boolean
+        default: false
+      expected_version:
+        description: Optional exact PEP 440 version assertion
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-contracts-python
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      filename: ${{ steps.package.outputs.filename }}
+      digest: ${{ steps.digest.outputs.sha256 }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Validate version and authorize a publish run
+        id: package
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          PUBLISH: ${{ inputs.publish }}
+          RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
+        run: python scripts/contracts_release.py python
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.10" }
+      - name: Build and test the installed universal wheel
+        working-directory: sdk/python/packages/agent-hooks-contracts
+        env:
+          FILENAME: ${{ steps.package.outputs.filename }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -eu
+          python -m pip install --no-cache-dir -r requirements-dev.lock
+          dist="$RUNNER_TEMP/python-contracts"
+          wheel="$dist/$FILENAME"
+          python -m hatchling build -t wheel -d "$dist"
+          wheels=("$dist"/*.whl)
+          test "${#wheels[@]}" -eq 1
+          test "${wheels[0]}" = "$wheel"
+          python - "$wheel" "$VERSION" <<'PY'
+          from email.parser import BytesParser
+          from pathlib import PurePosixPath
+          from sys import argv
+          from zipfile import ZipFile
+
+          from packaging.requirements import Requirement
+
+          with ZipFile(argv[1]) as wheel:
+              names = wheel.namelist()
+              info = f"agent_hooks_contracts-{argv[2]}.dist-info"
+              parser = BytesParser()
+              metadata = parser.parsebytes(wheel.read(f"{info}/METADATA"))
+              wheel_info = parser.parsebytes(wheel.read(f"{info}/WHEEL"))
+              dependencies = map(Requirement, metadata.get_all("Requires-Dist", []))
+              runtime_dependencies = [dep for dep in dependencies if str(dep.marker) != 'extra == "dev"']
+              if (
+                  metadata["Name"] != "agent-hooks-contracts"
+                  or metadata["Version"] != argv[2]
+                  or metadata["Requires-Python"] != ">=3.10"
+                  or runtime_dependencies != [Requirement("typing-extensions>=4.3.0")]
+                  or wheel_info["Root-Is-Purelib"] != "true"
+                  or wheel_info.get_all("Tag") != ["py3-none-any"]
+                  or "agent_hooks_contracts/py.typed" not in names
+                  or any(PurePosixPath(name).suffix in {".pyd", ".dll", ".dylib", ".so"} for name in names)
+              ):
+                  raise SystemExit("Unexpected Python contracts wheel contents or metadata.")
+          PY
+          python -m pip install --no-deps "$wheel"
+          consumer="$RUNNER_TEMP/python-consumer"
+          cp -R tests "$consumer"
+          cd "$consumer"
+          python -m pytest -q
+          python -m mypy --strict --warn-unreachable typing_contract.py
+      - name: Record candidate digest
+        id: digest
+        working-directory: ${{ runner.temp }}/python-contracts
+        env:
+          FILENAME: ${{ steps.package.outputs.filename }}
+        run: |
+          set -eu
+          checksum=$(sha256sum "$FILENAME")
+          printf '%s\n' "$checksum"
+          printf 'sha256=%s\n' "${checksum%% *}" >> "$GITHUB_OUTPUT"
+      - name: Upload tested wheel
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-contracts-candidate
+          path: ${{ runner.temp }}/python-contracts/${{ steps.package.outputs.filename }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: candidate
+    if: >-
+      inputs.publish && github.repository == 'responsibleai/agent-hooks' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-contracts
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          path: candidate
+          merge-multiple: true
+      - name: Verify the candidate digest
+        env:
+          FILENAME: ${{ needs.candidate.outputs.filename }}
+          SHA256: ${{ needs.candidate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cd candidate
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$SHA256" "$FILENAME" | sha256sum --check --strict
+          mkdir ../dist
+          mv -- "$FILENAME" ../dist/
+      - name: Publish the verified wheel to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1
+        with:
+          packages-dir: dist/
+          attestations: true
