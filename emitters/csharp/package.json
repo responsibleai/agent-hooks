@@ -29,7 +29,7 @@
     "@babel/preset-typescript": "catalog:",
     "@types/node": "catalog:",
     "@typespec/tspd": "catalog:",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=22"
