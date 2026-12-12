@@ -42,7 +42,8 @@ declaration: HostDeclaration = {
     "bindings": [],
     "surface": {"profiles": {"sequential/run_all": {}}},
 }
-nullable_warning: Warning = {"reason": None}
+warning_with_reason: Warning = {"reason": "rate_limit_near"}
+null_warning: Warning = {"reason": None}  # type: ignore[typeddict-item]
 null_input: Input = {"role": "user", "content": None}
 
 # Missing and null are distinct, including when a required value is unknown.
@@ -75,8 +76,6 @@ record: InterceptionRecord = {
     "input_identity": None,
     "enforced_identity": None,
     "identity_provider": None,
-    "session_id": "session",
-    "sequence": 1,
     "composition": {"profile": "sequential/first_deny"},
     "interceptors_registered": 1,
 }

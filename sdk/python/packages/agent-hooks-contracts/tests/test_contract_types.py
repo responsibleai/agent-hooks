@@ -25,14 +25,14 @@ def test_contract_import_does_not_load_native_sdk() -> None:
 
 def test_union_arguments_are_runtime_types() -> None:
     assert get_args(contract.AgentContext) == (
-        contract.AgentStartupRequest,
-        contract.InputRequest,
-        contract.PreModelCallRequest,
-        contract.PostModelCallRequest,
-        contract.PreToolCallRequest,
-        contract.PostToolCallRequest,
-        contract.OutputRequest,
-        contract.AgentShutdownRequest,
+        contract.AgentStartupContext,
+        contract.InputContext,
+        contract.PreModelCallContext,
+        contract.PostModelCallContext,
+        contract.PreToolCallContext,
+        contract.PostToolCallContext,
+        contract.OutputContext,
+        contract.AgentShutdownContext,
     )
     assert get_args(contract.ApprovalResolution) == (
         contract.ApproveResolution,
