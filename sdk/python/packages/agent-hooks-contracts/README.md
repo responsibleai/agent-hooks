@@ -8,6 +8,10 @@ independently from the repository root:
 pip install ./sdk/python/packages/agent-hooks-contracts
 ```
 
+Once a preview is published to PyPI, install it with
+`pip install --pre agent-hooks-contracts`. It is versioned independently of
+the native SDK.
+
 Select the specification version explicitly:
 
 ```python

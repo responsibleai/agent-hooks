@@ -40,7 +40,7 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v-contracts-*"]
   workflow_dispatch:
     inputs:
       track:
