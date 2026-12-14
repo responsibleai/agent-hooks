@@ -433,8 +433,11 @@ GIT_ENV = {
 class CSharpTrackTest(unittest.TestCase):
     version = "0.8.0-beta.1"
     section = "### C# SDK (NuGet track)\n\n"
-    columns = "| C# SDK tag | Compiled spec edition |\n| --- | --- |\n"
-    row = "| `v-csharp-0.8.0-beta.1` | `0.8` |\n"
+    columns = (
+        "| C# SDK tag | NuGet package version | Compiled spec edition |\n"
+        "| --- | --- | --- |\n"
+    )
+    row = "| `v-csharp-0.8.0-beta.1` | `0.8.0-beta.1` | `0.8` |\n"
     header = "> **Status:** Released · **Version:** `0.8` · **Date:** 2026-12-10\n"
 
     def setUp(self):
@@ -540,6 +543,8 @@ class CSharpTrackTest(unittest.TestCase):
 
     def test_existing_mapping_must_match_exactly_once_on_both_tracks(self):
         for row in (
+            self.row.replace("| `0.8.0-beta.1` |", "| `0.8.0` |"),
+            self.row.replace(" `0.8.0-beta.1` |", ""),
             self.row.replace("`0.8`", "`draft`"),
             self.row.replace("`0.8`", "`0.8`, `draft`"),
             self.row * 2,

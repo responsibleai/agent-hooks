@@ -139,13 +139,14 @@ match the pin. A C# release **or rehearsal** requires a released
 `MAJOR.MINOR` edition and the exact mapping below. It does not depend on the
 legacy SDK versions or their spec tags.
 
-| C# SDK tag | Compiled spec edition |
-| --- | --- |
-| `v-csharp-0.8.0-beta.1` | `0.8` |
+| C# SDK tag | NuGet package version | Compiled spec edition |
+| --- | --- | --- |
+| `v-csharp-0.8.0-beta.1` | `0.8.0-beta.1` | `0.8` |
 
-Add a row with both values in backticks in the version-bump PR, before
+Add a row with all three values in backticks in the version-bump PR, before
 tagging. A mapping records the intended package, not proof of publication.
-See [Release the C# SDK](RELEASING.md#release-the-c-sdk) for the registry check.
+Check the [published versions on NuGet](https://www.nuget.org/packages/ResponsibleAI.AgentHooks#versions-body-tab)
+or see [Release the C# SDK](RELEASING.md#release-the-c-sdk) for the registry check.
 
 ### Go
 

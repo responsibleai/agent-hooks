@@ -113,7 +113,7 @@ def csharp_mapping_rows(root: Path, tag: str) -> list[list[str]]:
             in_table = False
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if cells == ["C# SDK tag", "Compiled spec edition"]:
+        if cells == ["C# SDK tag", "NuGet package version", "Compiled spec edition"]:
             in_table = True
         elif in_table and cells[0] == f"`{tag}`":
             rows.append(cells[1:])
@@ -147,9 +147,10 @@ def check_csharp(
         error(f"C# release tag {release_tag!r} does not match manifest; expected {tag}")
         return 1
     rows = csharp_mapping_rows(root, tag)
-    if (release or rows) and rows != [[f"`{edition}`"]]:
+    if (release or rows) and rows != [[f"`{version}`", f"`{edition}`"]]:
         error(
-            f"VERSIONING.md C# table must have exactly one {tag} row listing `{edition}`"
+            f"VERSIONING.md C# table must have exactly one {tag} row listing "
+            f"NuGet version `{version}` and spec edition `{edition}`"
         )
         return 1
     if release:

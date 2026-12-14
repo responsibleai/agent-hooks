@@ -353,7 +353,7 @@ Then update the supported-versions table in
 1. In `sdk/csharp/Directory.Build.props`, set `<Version>` to the proposed
    NuGet version and `<AgentHooksSpecVersion>` to the released `MAJOR.MINOR`
    bundle. Regenerate the contracts when changing editions. Add the exact
-   tag and edition to the [C# SDK table](VERSIONING.md#c-sdk-nuget-track).
+   tag, NuGet version, and edition to the [C# SDK table](VERSIONING.md#c-sdk-nuget-track).
    Merge these changes before rehearsing the release. Neither a draft
    edition nor a legacy `v<version>` tag can publish NuGet.
 

@@ -21,8 +21,9 @@ track (`v-csharp-<version>`), compiled against
   `HookEmitter.FromDeclaration*`, `HostRegistry`, and `EmitAsync<TRequest>`.
 - Spec 0.8 contracts and wire validation: embeds all 25 `spec/0.8` JSON Schemas,
   validates wire payloads against generated contracts and TypeSpec constraint
-  attributes, pins `HookEmitter.SpecVersion` to `"agent-hooks/0.8"`, and passes
-  the numbered `conformance/0.8` suite.
+  attributes, and pins `HookEmitter.SpecVersion` to `"agent-hooks/0.8"`.
+  All 113 applicable `conformance/0.8` vectors passed; four were skipped
+  because the reference harness does not declare `incremental_output`.
 - Hook authoring: generated static response factories (`Allow`, `Deny`,
   `Escalate`, and whole-target `Transform*`), per-point interfaces
   (`IAgentStartupHook` through `IAgentShutdownHook`, composed by

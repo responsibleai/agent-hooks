@@ -1,21 +1,26 @@
 // Copyright (c) Microsoft. All rights reserved.
 
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { docsLoader } from "@astrojs/starlight/loaders";
 import { docsSchema } from "@astrojs/starlight/schema";
 import type { Loader, LoaderContext } from "astro/loaders";
 import { defineCollection } from "astro:content";
+import { versioningPage, type RepositoryPage } from "./repository-pages.ts";
 import { specPages } from "./spec.ts";
 
-const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
-const specDir = `${repositoryRoot}spec/`;
+const repositoryRoot = resolve(fileURLToPath(new URL("../../", import.meta.url)));
+const specDir = join(repositoryRoot, "spec") + sep;
+const versioningPath = join(repositoryRoot, "VERSIONING.md");
 const docsDir = new URL("./content/docs/", import.meta.url);
 
-/** Adds the specification texts under spec/ to the docs pages in src/content/docs/. */
-function docsAndSpecLoader(): Loader {
+function repositoryDocsLoader(): Loader {
   const docs = docsLoader();
-  const loadSpec = async ({ store, parseData, renderMarkdown }: LoaderContext) => {
-    for (const { id, title, body } of specPages(repositoryRoot)) {
+  const loadPages = async (
+    { store, parseData, renderMarkdown }: LoaderContext,
+    pages: RepositoryPage[],
+  ) => {
+    for (const { id, title, body } of pages) {
       store.set({
         id,
         body,
@@ -29,15 +34,24 @@ function docsAndSpecLoader(): Loader {
     name: "agent-hooks-docs",
     async load(context) {
       await docs.load(context);
-      await loadSpec(context);
-      context.watcher?.add(specDir);
-      context.watcher?.on("change", (path) => {
-        if (path.startsWith(specDir) && path.endsWith(".md")) void loadSpec(context);
+      await loadPages(context, [...specPages(repositoryRoot), versioningPage(repositoryRoot)]);
+      context.watcher?.add([specDir, versioningPath]);
+      context.watcher?.on("change", async (path) => {
+        const file = resolve(path);
+        try {
+          if (file === versioningPath) {
+            await loadPages(context, [versioningPage(repositoryRoot)]);
+          } else if (file.startsWith(specDir) && file.endsWith(".md")) {
+            await loadPages(context, specPages(repositoryRoot));
+          }
+        } catch (error) {
+          context.logger.error(String(error));
+        }
       });
     },
   };
 }
 
 export const collections = {
-  docs: defineCollection({ loader: docsAndSpecLoader(), schema: docsSchema() }),
+  docs: defineCollection({ loader: repositoryDocsLoader(), schema: docsSchema() }),
 };
