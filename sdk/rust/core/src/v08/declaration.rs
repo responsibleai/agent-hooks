@@ -439,7 +439,8 @@ pub struct BindingDefinition {
     pub id: String,
     /// Registered binding kind name.
     pub kind: String,
-    /// Opaque binding configuration (`{}` when omitted, `null` when explicitly `null`).
+    /// Opaque configuration in RFC 8785 form (`{}` when omitted, `null` when
+    /// explicit). The resolved declaration itself retains the original JSON.
     pub config: Json,
     /// Resolved interception points this binding runs at (in §3 lifecycle order).
     pub at: Vec<InterceptionPoint>,
@@ -470,9 +471,10 @@ impl fmt::Debug for BindingDefinition {
 }
 
 impl BindingDefinition {
-    /// Losslessly parses [`Self::config`] into a `serde_json::Value`.
+    /// Parses canonical JSON into a `serde_json::Value`. A large binary64 number
+    /// may have integer spelling in RFC 8785 even though it needs a float here.
     pub fn config_value(&self) -> Result<serde_json::Value, WireError> {
-        self.config.to_value()
+        self.config.to_value_lossy()
     }
 }
 
@@ -514,6 +516,8 @@ impl RawInterceptor for Box<dyn RawInterceptor> {
 /// explicit subset of per-point hook implementations. During declaration
 /// loading, every point in the binding's resolved `at` set must be covered or
 /// the binding is refused with [`DeclarationErrorCode::BindingRejected`].
+/// For a hook that owns deadline and cleanup, use [`HostRegistry::add_managed_kind`]
+/// and return a [`RawHookOutcome`] instead.
 pub struct TypedHook {
     handlers: [Option<Arc<RawHandler>>; 8],
 }
@@ -1176,48 +1180,6 @@ impl HostRegistry {
                 factory: KindFactory::SyncHook(Arc::new(move |def| factory(def).map_err(|_| ()))),
                 validate_config: Some(wrap_validator(validate_config)),
                 managed: false,
-            },
-        )?;
-        Ok(self)
-    }
-
-    /// Registers a synchronous factory instantiating a managed [`TypedHook`] (§7).
-    pub fn add_managed_hook_kind<F, E>(
-        mut self,
-        kind: impl Into<String>,
-        factory: F,
-    ) -> Result<Self, RegistryError>
-    where
-        F: Fn(&BindingDefinition) -> Result<TypedHook, E> + Send + Sync + 'static,
-    {
-        self.insert_kind(
-            kind.into(),
-            KindRegistration {
-                factory: KindFactory::SyncHook(Arc::new(move |def| factory(def).map_err(|_| ()))),
-                validate_config: None,
-                managed: true,
-            },
-        )?;
-        Ok(self)
-    }
-
-    /// Registers a synchronous managed [`TypedHook`] factory with a `validate_config` callback (§7).
-    pub fn add_managed_hook_kind_with_validator<V, Ev, F, E>(
-        mut self,
-        kind: impl Into<String>,
-        validate_config: V,
-        factory: F,
-    ) -> Result<Self, RegistryError>
-    where
-        V: Fn(&BindingDefinition) -> Result<(), Ev> + Send + Sync + 'static,
-        F: Fn(&BindingDefinition) -> Result<TypedHook, E> + Send + Sync + 'static,
-    {
-        self.insert_kind(
-            kind.into(),
-            KindRegistration {
-                factory: KindFactory::SyncHook(Arc::new(move |def| factory(def).map_err(|_| ()))),
-                validate_config: Some(wrap_validator(validate_config)),
-                managed: true,
             },
         )?;
         Ok(self)
@@ -2338,7 +2300,6 @@ fn prepare(text: &str, registry: &HostRegistry) -> Result<Prepared, DeclarationE
     let mut builder = HookEmitterBuilder::new()
         .with_enforcement_mode(resolved_mode.clone())
         .with_tool_seam_host_error(resolved_posture.clone())
-        .with_default_on_error(default_on_error.clone())
         .with_composition_profile(resolved_profile.clone())
         .with_on_approval(resolved_on_approval.clone())
         .with_conflict_resolution(resolved_conflict.clone())
@@ -2454,7 +2415,7 @@ fn prepare(text: &str, registry: &HostRegistry) -> Result<Prepared, DeclarationE
     let mut prepared_bindings = Vec::with_capacity(binding_objs.len());
     let mut resolved_bindings = Vec::with_capacity(binding_objs.len());
 
-    for binding in &binding_objs {
+    for (index, binding) in binding_objs.iter().enumerate() {
         let id = binding
             .get("id")
             .and_then(|v| String::decode(v).ok())
@@ -2483,10 +2444,19 @@ fn prepare(text: &str, registry: &HostRegistry) -> Result<Prepared, DeclarationE
             .clone()
             .unwrap_or_else(|| default_on_error.clone());
 
+        let factory_config = JsonCanonicalizer::canonicalize(&config)
+            .and_then(|text| Json::from_raw_str(&text))
+            .map_err(|_| {
+                DeclarationError::single(
+                    DeclarationErrorCode::InvalidField,
+                    &format!("/bindings/{index}/config"),
+                    "binding config cannot be canonicalized",
+                )
+            })?;
         let definition = BindingDefinition {
             id: id.clone(),
             kind: kind.clone(),
-            config: config.clone(),
+            config: factory_config,
             at: at_points.clone(),
             timeout_ms: binding_timeout_ms,
             on_error: binding_resolved_on_error.clone(),

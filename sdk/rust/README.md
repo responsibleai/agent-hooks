@@ -58,6 +58,21 @@ lengths, list constraints, RFC 3339 timestamps, and `InterceptionRecord` `allOf`
 rules) or grant runtime policy authority. Use `ValidateWire::from_wire_json` /
 `to_wire_json` / `validate_wire` for full schema-checked JSON interop.
 
+Imperative `v08` bindings deny on failure unless each explicitly sets
+`BindingOptions::on_error` to `Continue` and a notifier confirms delivery.
+Declaration bindings can inherit their document's failure posture. Emitter-owned
+numeric deadlines require `tokio-timeout` (with a time-enabled Tokio runtime) or
+`with_timeout_timer`; a fault in either timer never substitutes an allow.
+Managed raw bindings receive the resolved deadline and report timeout or
+cancellation only after cleanup. Ordinary typed bindings use the emitter's timer.
+
+Imperative emitters return each audit record and deliver it to any configured
+sink without retaining a copy by default. Call `with_max_buffered_records` to
+opt in; declarations use `configuration.records.max_buffered` and its spec
+default. Declaration kind validators and factories receive canonical JSON config
+so equivalent declarations run identically, while the resolved declaration
+keeps the original config JSON.
+
 Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
 (or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
 [Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).

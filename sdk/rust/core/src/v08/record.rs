@@ -5,7 +5,7 @@ use super::wire::{decode, Members, WireResult};
 use super::*;
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 
 pub(super) struct RecordBuffer {
     records: VecDeque<InterceptionRecord>,
@@ -136,48 +136,40 @@ impl HookEmitter {
         if let Some(sink) = sink {
             let _ = catch_unwind(AssertUnwindSafe(|| sink(&record)));
         }
-        self.record_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(record.clone());
+        if let Some(mut buffer) = self.record_buffer() {
+            buffer.push(record.clone());
+        }
         record
     }
 
-    /// Configured in-memory record buffer limit (`None` is unbounded).
-    pub fn max_buffered_records(&self) -> Option<u64> {
+    fn record_buffer(&self) -> Option<MutexGuard<'_, RecordBuffer>> {
         self.record_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .max_buffered
+            .as_ref()
+            .map(|buffer| buffer.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Configured finite limit. Returns `None` for disabled or unbounded retention.
+    pub fn max_buffered_records(&self) -> Option<u64> {
+        self.record_buffer().and_then(|buffer| buffer.max_buffered)
     }
 
     /// Snapshot of currently buffered interception records in emission order.
     pub fn buffered_records(&self) -> Vec<InterceptionRecord> {
-        self.record_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .records
-            .iter()
-            .cloned()
-            .collect()
+        self.record_buffer()
+            .map(|buffer| buffer.records.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     /// Drains and returns all currently buffered interception records (§7.7.7).
     pub fn drain_buffered_records(&self) -> Vec<InterceptionRecord> {
-        self.record_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .records
-            .drain(..)
-            .collect()
+        self.record_buffer()
+            .map(|mut buffer| buffer.records.drain(..).collect())
+            .unwrap_or_default()
     }
 
     /// Number of oldest buffered records evicted due to `max_buffered` cap.
     pub fn dropped_records(&self) -> u64 {
-        self.record_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .dropped
+        self.record_buffer().map_or(0, |buffer| buffer.dropped)
     }
 
     /// Replaces the record delivery sink (allowed even on a sealed emitter, §7.7.7).

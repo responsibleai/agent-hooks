@@ -68,6 +68,10 @@ the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
+- Rust: the opt-in `v08` feature adds Spec 0.8 wire validation, typed and
+  raw hook dispatch, and sealed host declarations. The numbered conformance
+  suite tests the buffered profile. The default Rust SDK and FFI protocols
+  are unchanged by this feature.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain

@@ -24,9 +24,11 @@
 //! / [`HookEmitter::from_declaration_file`] / [`HookEmitter::from_declaration`].
 //! [`HookEmitter::emit`] and [`HookEmitter::emit_raw`] use the same validation,
 //! composition, approval, identity and audit path. Interceptors receive owned
-//! snapshots. Hosts without `tokio-timeout` must bound their own I/O; with it,
-//! emit inside a Tokio runtime with time enabled to enforce configured
-//! asynchronous deadlines.
+//! snapshots. Numeric emitter-owned deadlines require a custom timeout timer or
+//! `tokio-timeout` and a Tokio runtime with time enabled. Without either timer,
+//! ordinary imperative bindings default to no emitter deadline and the host
+//! must bound its own I/O. Managed raw bindings receive the resolved deadline
+//! and own cancellation and cleanup.
 //!
 //! ```
 //! use agent_hooks::v08::*;

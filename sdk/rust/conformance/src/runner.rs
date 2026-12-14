@@ -65,6 +65,8 @@ pub async fn run_vector(v: &Vector) -> Result<Status> {
         let (run, observed) = if let Ok(emitter) = load {
             let run = harness::run(&emitter, &v.scenario).await?;
             let observed = scripts.capture.take();
+            check_delivery(&run.emitted_records, &observed.records)
+                .map_err(|e| format!("{path}: {e}"))?;
             check_buffer(&emitter, &observed, v)?;
             (run, observed)
         } else {
@@ -77,6 +79,7 @@ pub async fn run_vector(v: &Vector) -> Result<Status> {
                     outcome: "error",
                     final_output: Value::Null,
                     tool_invocations: vec![],
+                    emitted_records: vec![],
                 },
                 observed,
             )
@@ -96,6 +99,26 @@ pub async fn run_vector(v: &Vector) -> Result<Status> {
         }
     }
     Ok(Status::Passed)
+}
+
+fn check_delivery(
+    emitted: &[(InterceptionPoint, InterceptionRecord)],
+    delivered: &[InterceptionRecord],
+) -> Result<()> {
+    if delivered.len() != emitted.len() {
+        return Err(format!(
+            "expected one record per emission: {} emissions, {} sink deliveries",
+            emitted.len(),
+            delivered.len()
+        )
+        .into());
+    }
+    for (i, ((point, returned), sink)) in emitted.iter().zip(delivered).enumerate() {
+        if sink.interception_point.as_str() != point.as_str() || returned != sink {
+            return Err(format!("sink record {i} does not match the {point} emission").into());
+        }
+    }
+    Ok(())
 }
 
 fn check_buffer(emitter: &HookEmitter, observed: &Observed, v: &Vector) -> Result<()> {
@@ -118,4 +141,24 @@ fn check_buffer(emitter: &HookEmitter, observed: &Observed, v: &Vector) -> Resul
         return Err("record buffer differs from expected suffix of sink deliveries".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn delivery_check_rejects_missing_records_without_interceptor_calls() {
+        let vector: Vector = serde_json::from_str(include_str!(
+            "../../../../conformance/0.8/vectors/AH-CTK-061-zero-interceptor.json"
+        ))
+        .unwrap();
+        let emitter = HookEmitter::builder().build().unwrap();
+        let run = harness::run(&emitter, &vector.scenario).await.unwrap();
+        let error = check_delivery(&run.emitted_records, &[]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "expected one record per emission: 2 emissions, 0 sink deliveries"
+        );
+    }
 }

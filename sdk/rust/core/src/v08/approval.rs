@@ -1,6 +1,6 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-use super::emitter::bounded;
+use super::emitter::{bounded, CallError, TIMER_FAILURE_DETAIL};
 use super::wire::{decode, encode, member, Members, WireResult};
 use super::*;
 use std::{
@@ -118,16 +118,16 @@ impl HookEmitter {
         }
         let limit = self
             .config
-            .approval_timeout
-            .unwrap_or(self.config.default_timeout);
+            .resolve_timeout_ms(self.config.approval_timeout, false);
         let resolution = match bounded(limit, self.config.timer.as_deref(), async {
             resolver.resolve(raw).await
         })
         .await
         {
             Ok(Ok(raw)) => raw,
-            Err(super::emitter::CallError::Timeout) => return Some(failed(Some("timeout"))),
-            _ => return Some(failed(None)),
+            Err(CallError::Timeout) => return Some(failed(Some("timeout"))),
+            Err(CallError::TimerFault) => return Some(failed(Some(TIMER_FAILURE_DETAIL))),
+            Ok(Err(_)) | Err(CallError::Failed) => return Some(failed(None)),
         };
         let Ok(fields) = decode::<Members>(&resolution) else {
             return Some(failed(None));

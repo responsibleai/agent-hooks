@@ -24,6 +24,7 @@ pub struct BindingOptions {
     pub name: Option<String>,
     /// `None` inherits the default; `Some(None)` explicitly disables the timeout.
     pub timeout_ms: Option<Option<u64>>,
+    /// Omit to deny on failure (§6.3.1).
     pub on_error: Option<OnError>,
 }
 
@@ -108,16 +109,15 @@ pub struct HookEmitterBuilder {
     pub(super) conflict: ConflictResolution,
     pub(super) on_approval: OnApproval,
     pub(super) provider: Option<Arc<dyn IdentityProvider>>,
-    pub(super) default_timeout: Option<u64>,
+    default_timeout: Option<Option<u64>>,
     pub(super) approval_timeout: Option<Option<u64>>,
     pub(super) timer: Option<Arc<TimeoutTimer>>,
-    pub(super) on_error: OnError,
     pub(super) posture: ToolSeamHostError,
     pub(super) resolver: Option<Box<dyn RawApprovalResolver>>,
     pub(super) redactor: Option<Box<Redactor>>,
     pub(super) notifier: Option<Box<Notifier>>,
     pub(super) sink: Option<Arc<Sink>>,
-    pub(super) max_buffered_records: Option<u64>,
+    record_buffer_limit: Option<Option<u64>>,
 }
 
 impl Default for HookEmitterBuilder {
@@ -129,16 +129,15 @@ impl Default for HookEmitterBuilder {
             conflict: ConflictResolution::Deny,
             on_approval: OnApproval::Stop,
             provider: Some(Arc::new(JcsSha256IdentityProvider)),
-            default_timeout: Some(5000),
+            default_timeout: None,
             approval_timeout: None,
             timer: None,
-            on_error: OnError::Deny,
             posture: ToolSeamHostError::Continue,
             resolver: None,
             redactor: None,
             notifier: None,
             sink: None,
-            max_buffered_records: None,
+            record_buffer_limit: None,
         }
     }
 }
@@ -193,7 +192,6 @@ impl HookEmitterBuilder {
     setting!(with_enforcement_mode, mode, Mode);
     setting!(with_composition_profile, profile, CompositionProfile);
     setting!(with_on_approval, on_approval, OnApproval);
-    setting!(with_default_on_error, on_error, OnError);
     setting!(with_tool_seam_host_error, posture, ToolSeamHostError);
 
     /// Sets `on_transform_conflict` in [`CompositionProfile::ParallelStrictest`]
@@ -220,8 +218,10 @@ impl HookEmitterBuilder {
         self.with_shared_identity_provider(None)
     }
 
+    /// Sets the default deadline. Without an override, managed calls and
+    /// builds with an SDK timer default to 5000 ms; other calls are unbounded.
     pub fn with_default_timeout_ms(mut self, ms: impl Into<Option<u64>>) -> Self {
-        self.default_timeout = ms.into();
+        self.default_timeout = Some(ms.into());
         self
     }
     pub fn with_approval_timeout_ms(mut self, ms: impl Into<Option<u64>>) -> Self {
@@ -243,11 +243,11 @@ impl HookEmitterBuilder {
         self
     }
 
-    /// Sets the in-memory record buffer cap (`None` is unbounded; `Some(n)` must
-    /// lie in `1..=MAX_SAFE_INTEGER`). The buffer grows lazily and never
-    /// preallocates `max`.
+    /// Enables in-memory record retention. `None` is unbounded; a numeric limit
+    /// must lie in `1..=MAX_SAFE_INTEGER` and never preallocates storage.
+    /// Without this setting records are returned and delivered, but not retained.
     pub fn with_max_buffered_records(mut self, max: impl Into<Option<u64>>) -> Self {
-        self.max_buffered_records = max.into();
+        self.record_buffer_limit = Some(max.into());
         self
     }
 
@@ -266,6 +266,20 @@ impl HookEmitterBuilder {
     pub(super) fn with_shared_timeout_timer(mut self, timer: Option<Arc<TimeoutTimer>>) -> Self {
         self.timer = timer;
         self
+    }
+
+    fn has_timeout_timer(&self) -> bool {
+        self.timer.is_some() || cfg!(feature = "tokio-timeout")
+    }
+
+    pub(super) fn resolve_timeout_ms(
+        &self,
+        override_ms: Option<Option<u64>>,
+        managed: bool,
+    ) -> Option<u64> {
+        override_ms
+            .or(self.default_timeout)
+            .unwrap_or_else(|| (managed || self.has_timeout_timer()).then_some(5000))
     }
 
     pub fn with_approval_redactor(
@@ -437,19 +451,19 @@ impl HookEmitterBuilder {
             || !self.profile.is_known()
             || !self.conflict.is_known()
             || !self.on_approval.is_known()
-            || !self.on_error.is_known()
             || !self.posture.is_known()
         {
             return Err(WireError("unknown runtime setting"));
         }
         let bad_timeout = |ms: Option<u64>| ms.is_some_and(|n| !(1..=3_600_000).contains(&n));
         if self
-            .max_buffered_records
+            .record_buffer_limit
+            .flatten()
             .is_some_and(|n| !(1..=MAX_SAFE_INTEGER).contains(&n))
         {
             return Err(WireError("invalid max_buffered_records bound"));
         }
-        if bad_timeout(self.default_timeout)
+        if bad_timeout(self.default_timeout.flatten())
             || bad_timeout(self.approval_timeout.flatten())
             || self.bindings.iter().any(|b| {
                 bad_timeout(b.options.timeout_ms.flatten())
@@ -462,14 +476,33 @@ impl HookEmitterBuilder {
         {
             return Err(WireError("invalid binding options or timeout"));
         }
+        let approval_timeout = if self.resolver.is_some() {
+            self.resolve_timeout_ms(self.approval_timeout, false)
+        } else {
+            self.approval_timeout.flatten()
+        };
+        if !self.has_timeout_timer()
+            && (approval_timeout.is_some()
+                || self.bindings.iter().any(|b| {
+                    !b.managed
+                        && self
+                            .resolve_timeout_ms(b.options.timeout_ms, false)
+                            .is_some()
+                }))
+        {
+            return Err(WireError("numeric SDK timeout requires a timeout timer"));
+        }
         let sink = self.sink.clone();
-        let max_buffered = self.max_buffered_records;
+        let record_buffer = self
+            .record_buffer_limit
+            .map(super::record::RecordBuffer::new)
+            .map(std::sync::Mutex::new);
         Ok(HookEmitter {
             config: self,
             provider_name: name,
             resolved_declaration,
             record_sink: std::sync::RwLock::new(sink),
-            record_buffer: std::sync::Mutex::new(super::record::RecordBuffer::new(max_buffered)),
+            record_buffer,
         })
     }
 }

@@ -30,7 +30,7 @@ pub struct HookEmitter {
     pub(super) provider_name: Option<String>,
     pub(super) resolved_declaration: Option<ResolvedDeclaration>,
     pub(super) record_sink: RwLock<Option<Arc<Sink>>>,
-    pub(super) record_buffer: Mutex<RecordBuffer>,
+    pub(super) record_buffer: Option<Mutex<RecordBuffer>>,
 }
 
 impl std::fmt::Debug for HookEmitter {
@@ -49,7 +49,10 @@ impl std::fmt::Debug for HookEmitter {
 pub(super) enum CallError {
     Failed,
     Timeout,
+    TimerFault,
 }
+
+pub(super) const TIMER_FAILURE_DETAIL: &str = "timeout timer failed";
 
 pub(super) async fn bounded<T>(
     timeout_ms: Option<u64>,
@@ -59,24 +62,32 @@ pub(super) async fn bounded<T>(
     let work = AssertUnwindSafe(work).catch_unwind();
     if let Some(ms) = timeout_ms {
         if let Some(sleep_fn) = timer {
-            let sleep =
-                catch_unwind(AssertUnwindSafe(|| sleep_fn(ms))).map_err(|_| CallError::Failed)?;
+            let sleep = catch_unwind(AssertUnwindSafe(|| sleep_fn(ms)))
+                .map_err(|_| CallError::TimerFault)?;
             let sleep = AssertUnwindSafe(sleep).catch_unwind();
             let work = pin!(work);
             let sleep = pin!(sleep);
             return match select(work, sleep).await {
                 Either::Left((res, _)) => res.map_err(|_| CallError::Failed),
                 Either::Right((Ok(()), _)) => Err(CallError::Timeout),
-                Either::Right((Err(_), _)) => Err(CallError::Failed),
+                Either::Right((Err(_), _)) => Err(CallError::TimerFault),
             };
         }
         #[cfg(feature = "tokio-timeout")]
         {
-            return tokio::time::timeout(std::time::Duration::from_millis(ms), work)
+            let timed = catch_unwind(AssertUnwindSafe(|| {
+                tokio::time::timeout(std::time::Duration::from_millis(ms), work)
+            }))
+            .map_err(|_| CallError::TimerFault)?;
+            return AssertUnwindSafe(timed)
+                .catch_unwind()
                 .await
+                .map_err(|_| CallError::TimerFault)?
                 .map_err(|_| CallError::Timeout)?
                 .map_err(|_| CallError::Failed);
         }
+        #[cfg(not(feature = "tokio-timeout"))]
+        return Err(CallError::TimerFault);
     }
     work.await.map_err(|_| CallError::Failed)
 }
