@@ -2,6 +2,9 @@
 resolver = "2"
 members = ["core", "ffi"]
 
+[workspace.metadata.agent-hooks]
+spec_version = "0.8"
+
 [workspace.package]
 version = "0.1.0-beta.4"
 edition = "2021"
