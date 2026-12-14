@@ -213,6 +213,7 @@ impl Scripts {
         let mut builder = HookEmitter::builder()
             .with_tool_seam_host_error(surface.tool_seam_host_error().clone())
             .with_on_control_failure(self.capture.notifier())
+            .with_max_buffered_records(None)
             .with_record_sink(self.capture.sink());
         if let Some(mode) = &vector.mode {
             builder = builder.with_enforcement_mode(mode.clone());

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 use super::builder::RuntimeBinding;
-use super::emitter::bounded;
+use super::emitter::{bounded, CallError, TIMER_FAILURE_DETAIL};
 use super::verdict::gate;
 use super::*;
 use futures_util::future::join_all;
@@ -44,17 +44,23 @@ impl Outcome {
     }
 }
 
-struct Failure {
-    cause: SubstitutedFor,
-    cancelled: bool,
+enum Failure {
+    Interceptor(SubstitutedFor),
+    Cancelled,
+    TimerFault,
 }
 
 impl Failure {
-    fn new(cause: SubstitutedFor) -> Self {
-        Self {
-            cause,
-            cancelled: false,
-        }
+    fn deny(&self) -> HookVerdict {
+        let (reason, detail) = match self {
+            Self::Interceptor(cause) => (cause.as_str(), None),
+            Self::Cancelled => (HostErrorReason::InterceptorFailed.as_str(), None),
+            Self::TimerFault => (
+                HostErrorReason::InterceptorFailed.as_str(),
+                Some(TIMER_FAILURE_DETAIL),
+            ),
+        };
+        HookVerdict::failure(reason, detail, false)
     }
 }
 
@@ -65,7 +71,9 @@ impl HookEmitter {
         state: &Json,
         b: &RuntimeBinding,
     ) -> Result<HookVerdict, Failure> {
-        let timeout_ms = b.options.timeout_ms.unwrap_or(self.config.default_timeout);
+        let timeout_ms = self
+            .config
+            .resolve_timeout_ms(b.options.timeout_ms, b.managed);
         let call = RawHookCall {
             point,
             request: state.clone(),
@@ -78,8 +86,8 @@ impl HookEmitter {
                 Ok(fut) => AssertUnwindSafe(fut)
                     .catch_unwind()
                     .await
-                    .map_err(|_| super::emitter::CallError::Failed),
-                Err(_) => Err(super::emitter::CallError::Failed),
+                    .map_err(|_| CallError::Failed),
+                Err(_) => Err(CallError::Failed),
             }
         } else {
             bounded(timeout_ms, self.config.timer.as_deref(), async {
@@ -87,26 +95,21 @@ impl HookEmitter {
             })
             .await
         };
-        let invalid = |_| Failure::new(SubstitutedFor::VerdictInvalid);
+        let invalid = |_| Failure::Interceptor(SubstitutedFor::VerdictInvalid);
         let raw = match raw {
             Ok(RawHookOutcome::RawJson(s)) => Json::from_raw_str(&s).map_err(invalid)?,
             Ok(RawHookOutcome::Json(v)) => v,
             Ok(RawHookOutcome::Invalid) => {
-                return Err(Failure::new(SubstitutedFor::VerdictInvalid))
+                return Err(Failure::Interceptor(SubstitutedFor::VerdictInvalid))
             }
-            Ok(RawHookOutcome::TimedOut) => {
-                return Err(Failure::new(SubstitutedFor::InterceptorTimeout))
+            Ok(RawHookOutcome::TimedOut) | Err(CallError::Timeout) => {
+                return Err(Failure::Interceptor(SubstitutedFor::InterceptorTimeout))
             }
-            Err(super::emitter::CallError::Timeout) => {
-                return Err(Failure::new(SubstitutedFor::InterceptorTimeout))
+            Ok(RawHookOutcome::Failed) | Err(CallError::Failed) => {
+                return Err(Failure::Interceptor(SubstitutedFor::InterceptorFailed))
             }
-            Ok(RawHookOutcome::Cancelled) => {
-                return Err(Failure {
-                    cause: SubstitutedFor::InterceptorFailed,
-                    cancelled: true,
-                })
-            }
-            _ => return Err(Failure::new(SubstitutedFor::InterceptorFailed)),
+            Ok(RawHookOutcome::Cancelled) => return Err(Failure::Cancelled),
+            Err(CallError::TimerFault) => return Err(Failure::TimerFault),
         };
         gate(point, &raw).map_err(invalid)
     }
@@ -122,33 +125,28 @@ impl HookEmitter {
         let verdict = match result {
             Ok(v) => v,
             Err(failure) => {
-                let mut v = HookVerdict::failure(failure.cause.as_str(), None, false);
-                if !failure.cancelled
-                    && b.options.on_error.as_ref().unwrap_or(&self.config.on_error)
-                        == &OnError::Continue
+                let mut v = failure.deny();
+                if let (Failure::Interceptor(cause), Some(OnError::Continue), Some(notify)) =
+                    (failure, &b.options.on_error, &self.config.notifier)
                 {
-                    if let Some(notify) = &self.config.notifier {
-                        let label = b
-                            .options
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| format!("interceptor-{i}"));
-                        let message =
-                            format!("{label}: {}; host continued", failure.cause.as_str());
-                        let notice = ControlFailureNotice {
-                            index: i,
-                            label,
-                            reason: failure.cause.clone(),
-                            message,
-                            point,
-                        };
-                        if matches!(
-                            catch_unwind(AssertUnwindSafe(|| notify(&notice))),
-                            Ok(Ok(()))
-                        ) {
-                            v = HookVerdict::substitute(&notice.message);
-                            substituted_for = Some(failure.cause);
-                        }
+                    let label = b
+                        .options
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| format!("interceptor-{i}"));
+                    let notice = ControlFailureNotice {
+                        index: i,
+                        message: format!("{label}: {}; host continued", cause.as_str()),
+                        label,
+                        reason: cause,
+                        point,
+                    };
+                    if matches!(
+                        catch_unwind(AssertUnwindSafe(|| notify(&notice))),
+                        Ok(Ok(()))
+                    ) {
+                        v = HookVerdict::substitute(&notice.message);
+                        substituted_for = Some(notice.reason);
                     }
                 }
                 v

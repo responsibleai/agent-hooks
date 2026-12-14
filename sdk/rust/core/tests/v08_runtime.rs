@@ -43,6 +43,13 @@ fn options(name: &str) -> BindingOptions {
     }
 }
 
+fn failure_options(name: &str, posture: OnError) -> BindingOptions {
+    BindingOptions {
+        on_error: Some(posture),
+        ..options(name)
+    }
+}
+
 fn response(v: Value) -> String {
     json!({"verdict":v}).to_string()
 }
@@ -458,11 +465,12 @@ async fn identity_domain_failure_in_a_transform_is_postfold_not_a_gate_failure()
 async fn postfold_identity_failure_keeps_continuation_warnings_but_drops_permit_labels() {
     let b = HookEmitter::builder()
         .with_identity_provider(provider(1))
-        .with_default_on_error(OnError::Continue)
         .with_on_control_failure(|_| Ok(()))
-        .on_raw(PreToolCall, options("flaky"), |_| async {
-            RawHookOutcome::Failed
-        });
+        .on_raw(
+            PreToolCall,
+            failure_options("flaky", OnError::Continue),
+            |_| async { RawHookOutcome::Failed },
+        );
     let transform = response(json!({
         "decision":"transform", "transform":{"args":{"x":2}},
         "result_labels":["transformed"], "warnings":[{"message":"from transform"}]
@@ -807,11 +815,12 @@ async fn parallel_cancelled_slots_are_non_continuable_denies_not_automatic_winne
     ] {
         let b = HookEmitter::builder()
             .with_composition_profile(profile)
-            .with_default_on_error(OnError::Continue)
             .with_on_control_failure(|_| Ok(()));
-        let b = bind(b, Input, first).on_raw(Input, options("cancelled"), |_| async {
-            RawHookOutcome::Cancelled
-        });
+        let b = bind(b, Input, first).on_raw(
+            Input,
+            failure_options("cancelled", OnError::Continue),
+            |_| async { RawHookOutcome::Cancelled },
+        );
         let r = run(b, Input).await;
         reason(&r, expected);
         assert!(!r.proceeds);
@@ -893,13 +902,20 @@ async fn shutdown_preserves_liftable_denies_without_consulting_or_continuing() {
         let calls = Arc::new(AtomicUsize::new(0));
         let count = calls.clone();
         let b = HookEmitter::builder()
-            .with_default_on_error(posture)
             .with_on_control_failure(|_| Ok(()))
             .with_approval_handler(move |r| {
                 count.fetch_add(1, SeqCst);
                 std::future::ready(Ok(r.approve()))
             });
-        let r = run(bind(b, AgentShutdown, ESCALATE), AgentShutdown).await;
+        let r = run(
+            b.on_raw(
+                AgentShutdown,
+                failure_options("shutdown", posture),
+                |_| async { ESCALATE },
+            ),
+            AgentShutdown,
+        )
+        .await;
         assert_eq!(calls.load(SeqCst), 0);
         reason(&r, "ask");
         assert!(r.verdict.is_liftable);
@@ -924,7 +940,6 @@ async fn reject_unresolved_error_and_panic_are_fail_closed_even_with_continue() 
         (3, "host_error:approval_resolver_failed"),
     ] {
         let b = HookEmitter::builder()
-            .with_default_on_error(OnError::Continue)
             .with_on_control_failure(|_| Ok(()))
             .with_approval_handler(move |r| async move {
                 match case {
@@ -934,7 +949,15 @@ async fn reject_unresolved_error_and_panic_are_fail_closed_even_with_continue() 
                     _ => panic!("{SECRET}"),
                 }
             });
-        let r = run(bind(b, PreToolCall, ESCALATE), PreToolCall).await;
+        let r = run(
+            b.on_raw(
+                PreToolCall,
+                failure_options("approval", OnError::Continue),
+                |_| async { ESCALATE },
+            ),
+            PreToolCall,
+        )
+        .await;
         reason(&r, expected);
         assert_eq!(r.record.resolved_by, Some(ResolvedBy::Rejection));
         assert_eq!(
@@ -1147,9 +1170,8 @@ async fn failures_continue_only_after_successful_notification_and_never_on_cance
         let expect_notice = notification != 0
             && posture == OnError::Continue
             && !matches!(outcome, RawHookOutcome::Cancelled);
-        let mut b = HookEmitter::builder()
-            .with_default_on_error(posture)
-            .on_raw(Input, options("flaky"), move |_| {
+        let mut b =
+            HookEmitter::builder().on_raw(Input, failure_options("flaky", posture), move |_| {
                 std::future::ready(outcome.clone())
             });
         if notification != 0 {
@@ -1197,7 +1219,6 @@ async fn failures_continue_only_after_successful_notification_and_never_on_cance
 #[tokio::test]
 async fn binding_overrides_and_panics_do_not_escape_or_leak_details() {
     let b = HookEmitter::builder()
-        .with_default_on_error(OnError::Deny)
         .with_on_control_failure(|_| Ok(()))
         .with_composition_profile(CompositionProfile::SequentialRunAll)
         .on_raw(
@@ -1269,6 +1290,121 @@ async fn projection_failures_use_the_same_sink_and_valid_allowlist() {
             Some("host_error:context_invalid")
         );
     }
+    assert!(e.drain_buffered_records().is_empty());
+}
+
+#[tokio::test]
+async fn timer_faults_are_not_interceptor_failures_and_drop_pending_work() {
+    struct DropProbe(Arc<AtomicUsize>);
+
+    impl Drop for DropProbe {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, SeqCst);
+        }
+    }
+
+    for during_poll in [false, true] {
+        let dropped = Arc::new(AtomicUsize::new(0));
+        let notices = Arc::new(AtomicUsize::new(0));
+        let probe = dropped.clone();
+        let notice_count = notices.clone();
+        let b = HookEmitter::builder()
+            .with_timeout_timer(move |_| {
+                assert!(during_poll, "timer construction fault");
+                std::future::poll_fn(|_| panic!("timer poll fault"))
+            })
+            .with_on_control_failure(move |_| {
+                notice_count.fetch_add(1, SeqCst);
+                Ok(())
+            })
+            .on_raw(
+                Input,
+                failure_options("bounded", OnError::Continue),
+                move |_| {
+                    let probe = DropProbe(probe.clone());
+                    async move {
+                        let _probe = probe;
+                        std::future::pending::<RawHookOutcome>().await
+                    }
+                },
+            );
+        let r = tokio::time::timeout(std::time::Duration::from_secs(2), run(b, Input))
+            .await
+            .expect("timer fault should settle the emission");
+        reason(&r, "host_error:interceptor_failed");
+        assert!(!r.proceeds);
+        assert_eq!(
+            r.record.verdict.message.as_deref(),
+            Some("timeout timer failed")
+        );
+        assert!(r.record.verdicts.unwrap()[0].substituted_for.is_none());
+        assert_eq!(notices.load(SeqCst), 0);
+        assert_eq!(dropped.load(SeqCst), usize::from(during_poll));
+    }
+}
+
+#[cfg(not(feature = "tokio-timeout"))]
+#[tokio::test]
+async fn numeric_deadlines_require_a_timer_unless_the_hook_is_managed() {
+    for builder in [
+        bind(
+            HookEmitter::builder().with_default_timeout_ms(3),
+            Input,
+            ALLOW,
+        ),
+        HookEmitter::builder().on_raw(
+            Input,
+            BindingOptions {
+                timeout_ms: Some(Some(3)),
+                ..Default::default()
+            },
+            |_| async { ALLOW },
+        ),
+        HookEmitter::builder()
+            .with_approval_timeout_ms(3)
+            .with_approval_resolver(Approver),
+    ] {
+        assert_eq!(
+            builder.build().unwrap_err().message(),
+            "numeric SDK timeout requires a timeout timer"
+        );
+    }
+
+    let b = HookEmitter::builder().on_managed_raw(
+        Input,
+        BindingOptions {
+            timeout_ms: Some(Some(3)),
+            ..Default::default()
+        },
+        |call| async move {
+            assert_eq!(call.timeout_ms, Some(3));
+            ALLOW
+        },
+    );
+    assert!(run(b, Input).await.proceeds);
+}
+
+#[cfg(feature = "tokio-timeout")]
+#[test]
+fn tokio_runtime_without_time_denies_without_unwinding() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let b = HookEmitter::builder()
+        .with_on_control_failure(|_| Ok(()))
+        .on_raw(
+            Input,
+            failure_options("bounded", OnError::Continue),
+            |_| async { ALLOW },
+        );
+    let r = runtime.block_on(run(b, Input));
+    reason(&r, "host_error:interceptor_failed");
+    assert!(!r.proceeds);
+    assert_eq!(
+        r.record.verdict.message.as_deref(),
+        Some("timeout timer failed")
+    );
+    assert!(r.record.verdicts.unwrap()[0].substituted_for.is_none());
 }
 
 #[cfg(feature = "tokio-timeout")]
@@ -1293,16 +1429,40 @@ async fn resolver_deadline_is_independent_and_not_continuable() {
     let b = HookEmitter::builder()
         .with_default_timeout_ms(None)
         .with_approval_timeout_ms(2)
-        .with_default_on_error(OnError::Continue)
         .with_on_control_failure(|_| Ok(()))
         .with_approval_handler(|_| std::future::pending());
-    let r = run(bind(b, Input, ESCALATE), Input).await;
+    let r = run(
+        b.on_raw(
+            Input,
+            failure_options("approval", OnError::Continue),
+            |_| async { ESCALATE },
+        ),
+        Input,
+    )
+    .await;
     reason(&r, "host_error:approval_resolver_failed");
     assert_eq!(r.verdict.message.as_deref(), Some("timeout"));
     assert_eq!(r.record.verdict.message.as_deref(), Some("timeout"));
     assert_eq!(r.record.decided_by, Some(None));
     assert_eq!(r.record.resolved_by, Some(ResolvedBy::Rejection));
     assert!(r.verdict.warnings.is_empty());
+}
+
+#[tokio::test]
+async fn approval_timer_setup_fault_keeps_the_request_denied() {
+    let b = HookEmitter::builder()
+        .with_default_timeout_ms(None)
+        .with_approval_timeout_ms(2)
+        .with_timeout_timer(|_| -> std::future::Ready<()> { panic!("no timer") })
+        .with_approval_resolver(Approver);
+    let r = run(bind(b, Input, ESCALATE), Input).await;
+    reason(&r, "host_error:approval_resolver_failed");
+    assert!(!r.proceeds);
+    assert_eq!(
+        r.record.verdict.message.as_deref(),
+        Some("timeout timer failed")
+    );
+    assert_eq!(r.record.resolved_by, Some(ResolvedBy::Rejection));
 }
 
 #[tokio::test]

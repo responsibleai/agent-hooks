@@ -2288,6 +2288,65 @@ fn finite_decimal_underflow_vs_overflow_step_precedence_finding_13() {
     assert_no_secret_leak(&err_v);
 }
 
+#[tokio::test]
+async fn equal_declarations_use_identical_factory_config_and_records() {
+    let registry = timed_registry(buffered_surface())
+        .add_kind("example.policy", |def| {
+            let config = def.config_value()?;
+            if def.config.as_raw_str()
+                != r#"{"large":100000000000000000000,"limit":1,"type":"local"}"#
+                || config["limit"].as_u64() != Some(1)
+                || config["large"].as_f64() != Some(1e20)
+            {
+                return Err(WireError::new("unsupported policy configuration"));
+            }
+            Ok(|_call: RawHookCall| async { ALLOW_RAW })
+        })
+        .unwrap();
+    let doc = format!(
+        r#"{{"spec":"{SPEC_VERSION}","bindings":[{{"id":"policy","kind":"example.policy","config":{{ "type": "local", "limit": 1.0, "large": 1e20 }}}}]}}"#,
+    );
+    let typed = HostDeclaration {
+        bindings: vec![Binding {
+            id: Reference::new("policy").unwrap(),
+            kind: "example.policy".into(),
+            config: Some(
+                Json::from_value(&json!({"limit": 1, "type": "local", "large": 1e20})).unwrap(),
+            ),
+            at: None,
+            timeout_ms: None,
+            on_error: None,
+            additional: BTreeMap::new(),
+        }],
+        ..Default::default()
+    };
+    let scratch = ScratchDir::new("canonical-factory-config");
+    let path = scratch.path("decl.json");
+    fs::write(&path, &doc).unwrap();
+    let emitters = [
+        HookEmitter::from_declaration_str(&doc, &registry).unwrap(),
+        HookEmitter::from_declaration_file(&path, &registry).unwrap(),
+        HookEmitter::from_declaration(&typed, &registry).unwrap(),
+    ];
+    let resolved = emitters[0].declaration().unwrap();
+    assert_eq!(
+        resolved.as_declaration().bindings[0]
+            .config
+            .as_ref()
+            .unwrap()
+            .as_raw_str(),
+        r#"{ "type": "local", "limit": 1.0, "large": 1e20 }"#
+    );
+    let mut records = Vec::new();
+    for emitter in &emitters {
+        assert_eq!(emitter.declaration().unwrap(), resolved);
+        let result = emitter.emit(pre_tool_request(json!({}))).await;
+        assert!(result.proceeds);
+        records.push(serde_json::to_string(&result.record).unwrap());
+    }
+    assert_eq!(records, vec![records[0].clone(); emitters.len()]);
+}
+
 #[test]
 fn inherited_host_profiles_resolved_for_omitted_and_empty_surface_finding_7() {
     let custom_profiles = ProfileSupport {
