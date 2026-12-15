@@ -39,6 +39,10 @@ name = "v08_contracts"
 required-features = ["v08"]
 
 [[test]]
+name = "v08_declarations"
+required-features = ["v08"]
+
+[[test]]
 name = "v08_wire_validation"
 required-features = ["v08"]
 
