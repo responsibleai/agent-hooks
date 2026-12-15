@@ -1,7 +1,8 @@
 // Copyright (c) Microsoft. All rights reserved.
 
 use super::wire::{
-    decode, encode, is_finite_json_float, member, visit_numbers, Members, WireResult,
+    decode, encode, is_finite_json_float, is_json_integer, member, parse_json_int_parts,
+    visit_numbers, Members, WireResult, MAX_SAFE_INTEGER,
 };
 use super::{parse_strict_safe_int, validate_wire_json, InterceptionPoint, Json, WireError};
 use serde_json::{value::RawValue, Value};
@@ -47,11 +48,14 @@ impl JsonCanonicalizer {
     }
 }
 
+const SAFE_INT_ERROR: WireError =
+    WireError("integer exceeds the safe range; string-encode large identifiers (spec §4.3)");
+
 fn domain_number(token: &str) -> WireResult<f64> {
     if !token.contains(['.', 'e', 'E']) {
-        return parse_strict_safe_int(token).map(|n| n as f64).map_err(|_| {
-            WireError("integer exceeds the safe range; string-encode large identifiers (spec §4.3)")
-        });
+        return parse_strict_safe_int(token)
+            .map(|n| n as f64)
+            .map_err(|_| SAFE_INT_ERROR);
     }
     if !is_finite_json_float(token) {
         return Err(WireError("number is outside the finite binary64 domain"));
@@ -59,8 +63,28 @@ fn domain_number(token: &str) -> WireResult<f64> {
     token.parse().map_err(|_| WireError("invalid number"))
 }
 
-pub(super) fn check_domain(raw: &Json) -> WireResult<()> {
-    visit_numbers(raw.as_raw_str(), |token| domain_number(token).map(|_| ()))
+pub(super) fn check_finite_floats(raw: &Json) -> WireResult<()> {
+    visit_numbers(raw.as_raw_str(), |token| {
+        if token.contains(['.', 'e', 'E']) && !is_finite_json_float(token) {
+            Err(WireError("number is outside the finite binary64 domain"))
+        } else {
+            Ok(())
+        }
+    })
+}
+
+// §10.2 requires rejecting any mathematically integral number outside ±(2^53 - 1)
+// in the identity projection regardless of JSON spelling (e.g. `9007199254740993.0` or `1e20`).
+fn check_projection_safe_integers(raw: &Json) -> WireResult<()> {
+    visit_numbers(raw.as_raw_str(), |token| {
+        if is_json_integer(token) {
+            let (_, magnitude) = parse_json_int_parts(token).map_err(|_| SAFE_INT_ERROR)?;
+            if magnitude > u128::from(MAX_SAFE_INTEGER) {
+                return Err(SAFE_INT_ERROR);
+            }
+        }
+        Ok(())
+    })
 }
 
 // Inspect numeric tokens before conversion. Rust's correctly rounded binary64
@@ -117,7 +141,10 @@ pub fn compute_context_identity(
         };
         projection.insert(field.key.into(), value);
     }
-    let bytes = JsonCanonicalizer::canonicalize(&encode(&projection)?)?;
+    let projected = encode(&projection)?;
+    check_finite_floats(&projected)?;
+    check_projection_safe_integers(&projected)?;
+    let bytes = JsonCanonicalizer::canonicalize(&projected)?;
     let mut identity = String::with_capacity(71);
     identity.push_str("sha256:");
     for byte in Sha256::digest(bytes.as_bytes()) {

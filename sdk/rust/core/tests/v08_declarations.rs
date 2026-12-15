@@ -2596,3 +2596,76 @@ async fn typed_member_by_member_declaration_matches_json_and_file_records_findin
     assert_eq!(seq_records[0], seq_records[1]);
     assert_eq!(seq_records[0], seq_records[2]);
 }
+
+#[tokio::test]
+async fn managed_binding_timeout_loads_without_sdk_timer_unless_explicitly_disabled() {
+    let seen_def_timeout = Arc::new(Mutex::new(None::<u64>));
+    let seen_call_timeout = Arc::new(Mutex::new(None::<u64>));
+    let managed_doc = format!(
+        r#"{{
+          "spec": "{SPEC_VERSION}",
+          "configuration": {{
+            "timeouts": {{ "interceptor_ms": null, "approval_resolver_ms": null }}
+          }},
+          "bindings": [
+            {{ "id": "m", "kind": "example.managed", "timeout_ms": 50 }}
+          ]
+        }}"#
+    );
+
+    #[cfg(not(feature = "tokio-timeout"))]
+    {
+        let dt = seen_def_timeout.clone();
+        let ct = seen_call_timeout.clone();
+        let reg = HostRegistry::new(HostSurface::buffered())
+            .add_managed_kind("example.managed", move |def| {
+                *dt.lock().unwrap() = def.timeout_ms;
+                let ct = ct.clone();
+                Ok::<_, WireError>(move |call: RawHookCall| {
+                    *ct.lock().unwrap() = call.timeout_ms;
+                    async { ALLOW_RAW }
+                })
+            })
+            .unwrap()
+            .add_kind("example.regular", |_| {
+                Ok::<_, WireError>(|_call: RawHookCall| async { ALLOW_RAW })
+            })
+            .unwrap();
+        assert!(!reg.supports_timeouts());
+        let emitter = HookEmitter::from_declaration_str(&managed_doc, &reg).unwrap();
+        let res = emitter.emit(pre_tool_request(json!({}))).await;
+        assert!(res.proceeds);
+        assert_eq!(*seen_def_timeout.lock().unwrap(), Some(50));
+        assert_eq!(*seen_call_timeout.lock().unwrap(), Some(50));
+
+        // Unmanaged and unknown kinds with numeric `timeout_ms` still fail Step 6 without a timer.
+        for kind in ["example.regular", "example.unknown"] {
+            let doc = format!(
+                r#"{{
+                  "spec": "{SPEC_VERSION}",
+                  "configuration": {{
+                    "timeouts": {{ "interceptor_ms": null, "approval_resolver_ms": null }}
+                  }},
+                  "bindings": [
+                    {{ "id": "b", "kind": "{kind}", "timeout_ms": 50 }}
+                  ]
+                }}"#
+            );
+            let err = HookEmitter::from_declaration_str(&doc, &reg).unwrap_err();
+            assert_eq!(err.code, DeclarationErrorCode::SurfaceUnsupported);
+            assert_eq!(err.pointer(), Some("/bindings/0/timeout_ms"));
+        }
+    }
+    #[cfg(feature = "tokio-timeout")]
+    let _ = (&seen_def_timeout, &seen_call_timeout);
+
+    // Explicit `without_timeout_support()` still refuses managed numeric `timeout_ms`.
+    let restricted = HostRegistry::new(HostSurface::buffered().without_timeout_support())
+        .add_managed_kind("example.managed", |_| {
+            Ok::<_, WireError>(|_call: RawHookCall| async { ALLOW_RAW })
+        })
+        .unwrap();
+    let err = HookEmitter::from_declaration_str(&managed_doc, &restricted).unwrap_err();
+    assert_eq!(err.code, DeclarationErrorCode::SurfaceUnsupported);
+    assert_eq!(err.pointer(), Some("/bindings/0/timeout_ms"));
+}

@@ -150,7 +150,7 @@ impl HookEmitter {
                 let result = (|| {
                     ApprovalResolution::validate_wire(resolution.as_raw_str())
                         .map_err(|_| WireError("invalid resolution verdict"))?;
-                    super::canonical::check_domain(&resolution)?;
+                    super::canonical::check_finite_floats(&resolution)?;
                     super::verdict::check_evidence(&decode(raw)?)?;
                     HookVerdict::parse(raw.clone())
                 })();

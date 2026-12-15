@@ -14,6 +14,7 @@ pub(super) struct Outcome {
     pub slots: Vec<VerdictSlot>,
     pub truncated: Option<bool>,
     pub resolved_by: Option<ResolvedBy>,
+    pub transformed: bool,
 }
 
 impl Outcome {
@@ -24,6 +25,7 @@ impl Outcome {
             slots: Vec::new(),
             truncated: None,
             resolved_by: None,
+            transformed: false,
         }
     }
 
@@ -34,6 +36,7 @@ impl Outcome {
             slots: Vec::new(),
             truncated: None,
             resolved_by: None,
+            transformed: false,
         }
     }
 
@@ -192,20 +195,25 @@ impl HookEmitter {
             for (i, b) in bindings.iter().enumerate() {
                 let (v, slot) = self.settle(point, i, b, self.call(point, state, b).await);
                 out.slots.push(slot);
-                if v.decision == Decision::Transform && self.fold(point, state, &v).is_err() {
-                    let failure = HookVerdict::failure(
-                        HostErrorReason::TransformInvalid.as_str(),
-                        None,
-                        false,
-                    );
-                    if !first {
-                        let slot = &mut out.slots[i];
-                        slot.decision = Decision::Deny;
-                        slot.reason = failure.reason.clone();
+                if v.decision == Decision::Transform {
+                    match self.fold(point, state, &v) {
+                        Ok(changed) => out.transformed |= changed,
+                        Err(_) => {
+                            let failure = HookVerdict::failure(
+                                HostErrorReason::TransformInvalid.as_str(),
+                                None,
+                                false,
+                            );
+                            if !first {
+                                let slot = &mut out.slots[i];
+                                slot.decision = Decision::Deny;
+                                slot.reason = failure.reason.clone();
+                            }
+                            out.truncated = Some(i + 1 < bindings.len());
+                            pool.push(v);
+                            return out.finish(failure, None, &pool);
+                        }
                     }
-                    out.truncated = Some(i + 1 < bindings.len());
-                    pool.push(v);
-                    return out.finish(failure, None, &pool);
                 }
                 pool.push(v.clone());
                 if first && v.decision == Decision::Deny {
@@ -279,12 +287,21 @@ impl HookEmitter {
                 top[0]
             };
             let v = pool[i].clone();
-            if parallel && max == 1 && self.fold(point, state, &v).is_err() {
-                return out.finish(
-                    HookVerdict::failure(HostErrorReason::TransformInvalid.as_str(), None, false),
-                    None,
-                    &pool,
-                );
+            if parallel && max == 1 {
+                match self.fold(point, state, &v) {
+                    Ok(changed) => out.transformed |= changed,
+                    Err(_) => {
+                        return out.finish(
+                            HookVerdict::failure(
+                                HostErrorReason::TransformInvalid.as_str(),
+                                None,
+                                false,
+                            ),
+                            None,
+                            &pool,
+                        );
+                    }
+                }
             }
             (v, (max > 0).then_some(i))
         };

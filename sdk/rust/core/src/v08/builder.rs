@@ -117,7 +117,7 @@ pub struct HookEmitterBuilder {
     pub(super) redactor: Option<Box<Redactor>>,
     pub(super) notifier: Option<Box<Notifier>>,
     pub(super) sink: Option<Arc<Sink>>,
-    record_buffer_limit: Option<Option<u64>>,
+    pub(super) record_buffer_limit: Option<Option<u64>>,
 }
 
 impl Default for HookEmitterBuilder {
@@ -235,6 +235,16 @@ impl HookEmitterBuilder {
         self.notifier = Some(Box::new(f));
         self
     }
+    /// Installs a synchronous audit record sink.
+    ///
+    /// Sinks execute one record at a time per emitter in buffer retention order.
+    /// Waiting for an in-flight sink blocks the calling thread (including async
+    /// runtime workers), so keep callbacks fast and non-blocking (offload slow
+    /// I/O via `try_send`) and never wait on another thread or lock held by code
+    /// that emits or records on this emitter. Same-thread re-entrant records are
+    /// queued FIFO up to 16 re-entrant sink calls per emission; overflow and
+    /// thread-teardown records skip the sink and are retained when buffering is
+    /// enabled.
     pub fn with_record_sink(
         mut self,
         f: impl Fn(&InterceptionRecord) -> WireResult<()> + Send + Sync + 'static,
@@ -426,7 +436,7 @@ impl HookEmitterBuilder {
     }
 
     pub(super) fn build_with_declaration(
-        self,
+        mut self,
         resolved_declaration: Option<ResolvedDeclaration>,
     ) -> WireResult<HookEmitter> {
         let name = self
@@ -492,7 +502,7 @@ impl HookEmitterBuilder {
         {
             return Err(WireError("numeric SDK timeout requires a timeout timer"));
         }
-        let sink = self.sink.clone();
+        let sink = self.sink.take();
         let record_buffer = self
             .record_buffer_limit
             .map(super::record::RecordBuffer::new)
@@ -501,6 +511,7 @@ impl HookEmitterBuilder {
             config: self,
             provider_name: name,
             resolved_declaration,
+            record_delivery: std::sync::Mutex::new(()),
             record_sink: std::sync::RwLock::new(sink),
             record_buffer,
         })

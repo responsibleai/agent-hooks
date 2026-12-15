@@ -61,7 +61,7 @@ pub use declaration::{
     RawInterceptor, RegistryError, ResolvedDeclaration, TypedHook, MAX_DECLARATION_BYTES,
     MAX_DECLARATION_DEPTH,
 };
-pub use emitter::{EmitResult, HookEmitter, RawEmitResult};
+pub use emitter::{EmitResult, HookEmitter, RawEmitResult, INVALID_ENVELOPE_POINT};
 pub use generated::Mode as EnforcementMode;
 pub use generated::*;
 pub use verdict::HookVerdict;

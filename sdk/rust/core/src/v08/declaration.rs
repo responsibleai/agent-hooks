@@ -1352,7 +1352,17 @@ impl HostRegistry {
         self
     }
 
-    /// Registers the sink that receives every emitted [`InterceptionRecord`].
+    /// Installs the audit record sink used by emitters constructed from this
+    /// registry.
+    ///
+    /// Sinks run synchronously, one record at a time per emitter (the sink
+    /// closure is shared across emitters built from the same registry), in
+    /// buffer retention order. A slow sink blocks calling threads on that
+    /// emitter (including async runtime workers) and must not wait on another
+    /// thread or lock held by code that records on the same emitter. Same-thread
+    /// re-entrant records are queued FIFO up to 16 re-entrant sink calls per
+    /// emission; overflow and thread-teardown records skip the sink and are
+    /// retained when buffering is enabled.
     pub fn with_record_sink<F>(mut self, sink: F) -> Self
     where
         F: Fn(&InterceptionRecord) -> Result<(), WireError> + Send + Sync + 'static,
@@ -2217,6 +2227,7 @@ fn prepare(text: &str, registry: &HostRegistry) -> Result<Prepared, DeclarationE
         interceptor_timeout_ms,
         approval_timeout_ms,
         registry.supports_timeouts(),
+        &registry.kinds,
         &default_on_error,
         &binding_objs,
         registry.notifier.is_some(),
@@ -3248,6 +3259,7 @@ fn check_host_support(
     interceptor_timeout_ms: Option<u64>,
     approval_timeout_ms: Option<u64>,
     supports_timeouts: bool,
+    kinds: &HashMap<String, KindRegistration>,
     default_on_error: &OnError,
     bindings: &[Object],
     has_notifier: bool,
@@ -3497,10 +3509,18 @@ fn check_host_support(
         for (index, binding) in bindings.iter().enumerate() {
             if let Some(raw_timeout) = binding.get("timeout_ms") {
                 if raw_timeout.get() != "null" {
-                    findings.push(DeclarationFinding::new(
-                        &format!("/bindings/{index}/timeout_ms"),
-                        detail,
-                    ));
+                    let managed = host.allows_timeouts()
+                        && binding
+                            .get("kind")
+                            .and_then(|v| String::decode(v).ok())
+                            .and_then(|k| kinds.get(&k))
+                            .is_some_and(|reg| reg.managed);
+                    if !managed {
+                        findings.push(DeclarationFinding::new(
+                            &format!("/bindings/{index}/timeout_ms"),
+                            detail,
+                        ));
+                    }
                 }
             }
         }
