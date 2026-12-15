@@ -193,24 +193,25 @@ public sealed partial class HookEmitter
         var schema = Points.RequestSchema(point);
         var errors = Schemas.DetailedErrors(request, schema);
         if (errors.Count == 0)
-            return IntegerFieldProblem(request);
+            return IntegerFieldProblem(request, point);
         var primary = errors.FirstOrDefault(e => e.Pointer.Length > 0);
         if (primary.Message is null) primary = errors[0];
         var pointer = Schemas.SanitizePointer(primary.Pointer, schema);
         return JsonCanonicalizer.Truncate($"${pointer.Replace('/', '.')}: {primary.Message} (see spec §4)");
     }
 
-    private static string? IntegerFieldProblem(JsonObject request)
+    private static string? IntegerFieldProblem(JsonObject request, InterceptionPoint point)
     {
-        if (CheckOptionalInt64(request, "usage", "prompt_tokens") is { } promptProblem)
-            return promptProblem;
-        if (CheckOptionalInt64(request, "usage", "completion_tokens") is { } completionProblem)
-            return completionProblem;
-        if (CheckOptionalInt64(request, "summary", "tool_calls") is { } toolCallsProblem)
-            return toolCallsProblem;
-        if (CheckOptionalInt64(request, "summary", "errors") is { } errorsProblem)
-            return errorsProblem;
-        return null;
+        return point switch
+        {
+            InterceptionPoint.PostModelCall =>
+                CheckOptionalInt64(request, "usage", "prompt_tokens") ??
+                CheckOptionalInt64(request, "usage", "completion_tokens"),
+            InterceptionPoint.AgentShutdown =>
+                CheckOptionalInt64(request, "summary", "tool_calls") ??
+                CheckOptionalInt64(request, "summary", "errors"),
+            _ => null,
+        };
 
         static string? CheckOptionalInt64(JsonObject root, string container, string property) =>
             root[container] is JsonObject obj &&

@@ -622,11 +622,14 @@ public sealed class HookEmitterTests
     }
 
     [Theory]
-    [InlineData("9223372036854775808", true)]
-    [InlineData("9223372036854775808", false)]
-    [InlineData("1.0", true)]
-    [InlineData("1.0", false)]
-    public async Task RawWireIntegerOverflowOrFractionalTokenFailsClosedWithoutThrowing(string token, bool useDefaultIdentity)
+    [InlineData("post-model-call-with-usage", "usage", "prompt_tokens", "9223372036854775808", true)]
+    [InlineData("post-model-call-with-usage", "usage", "prompt_tokens", "9223372036854775808", false)]
+    [InlineData("post-model-call-with-usage", "usage", "prompt_tokens", "1.0", true)]
+    [InlineData("post-model-call-with-usage", "usage", "prompt_tokens", "1.0", false)]
+    [InlineData("agent-shutdown", "summary", "tool_calls", "9223372036854775808", true)]
+    [InlineData("agent-shutdown", "summary", "errors", "1.0", false)]
+    public async Task RawWireIntegerOverflowOrFractionalCounterFailsClosedWithoutThrowing(
+        string example, string container, string counter, string number, bool useDefaultIdentity)
     {
         var calls = 0;
         var records = new List<InterceptionRecord>();
@@ -637,8 +640,8 @@ public sealed class HookEmitterTests
             builder.WithIdentityProvider(null);
         var emitter = builder.Build();
 
-        var raw = JsonNode.Parse(File.ReadAllText(Example("AgentContext/post-model-call-with-usage.json")))!.AsObject();
-        raw["usage"]!["prompt_tokens"] = JsonNode.Parse(token);
+        var raw = JsonNode.Parse(File.ReadAllText(Example($"AgentContext/{example}.json")))!.AsObject();
+        raw[container]![counter] = JsonNode.Parse(number);
         var result = await emitter.EmitAsync(raw);
 
         Assert.False(result.Proceeds);
@@ -647,6 +650,26 @@ public sealed class HookEmitterTests
         var record = Assert.Single(records);
         Assert.Same(result.Record, record);
         Assert.Null(record.InputIdentity);
+    }
+
+    [Theory]
+    [InlineData("post-model-call", "summary", "errors")]
+    [InlineData("agent-shutdown", "usage", "prompt_tokens")]
+    [InlineData("input", "summary", "tool_calls")]
+    public async Task RawRequestsIgnoreCountersFromOtherPoints(string example, string container, string counter)
+    {
+        var calls = 0;
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => { calls++; return Task.FromResult<HookOutcome>(Allow()); })
+            .Build();
+        var raw = JsonNode.Parse(File.ReadAllText(Example($"AgentContext/{example}.json")))!.AsObject();
+        raw[container] = new JsonObject { [counter] = new JsonArray("adapter-note") };
+
+        var result = await emitter.EmitAsync(raw);
+
+        Assert.True(result.Proceeds, result.Verdict.Message);
+        Assert.Equal(1, calls);
+        Assert.Equal(VerdictDecision.Allow, result.Verdict.Decision);
     }
 
     [Fact]
