@@ -73,6 +73,10 @@ default. Declaration kind validators and factories receive canonical JSON config
 so equivalent declarations run identically, while the resolved declaration
 keeps the original config JSON.
 
+In `sequential/first_deny`, a lone `allow` keeps its full evidence in the
+host verdict. The audit record keeps only `artefact` and
+`verification_pointers`, and `decided_by` is `null`.
+
 Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
 (or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
 [Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).

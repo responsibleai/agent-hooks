@@ -660,6 +660,60 @@ async fn zero_bindings_are_point_local_and_fail_closed_even_when_only_evaluating
 }
 
 #[tokio::test]
+async fn first_deny_preserves_lone_allow_evidence_without_naming_a_winner() {
+    let projected = json!({
+        "artefact": "urn:proof",
+        "verification_pointers": {"p": "urn:ref"},
+    });
+    let mut evidence = projected.clone();
+    evidence["future"] = SECRET.into();
+    let builder =
+        HookEmitter::builder().with_composition_profile(CompositionProfile::SequentialFirstDeny);
+    let r = run(
+        bind(
+            builder,
+            Input,
+            response(json!({"decision": "allow", "evidence": evidence})),
+        ),
+        Input,
+    )
+    .await;
+
+    assert!(r.proceeds);
+    assert_eq!(r.verdict.decision, Decision::Allow);
+    assert_eq!(serde_json::to_value(&r.verdict.evidence).unwrap(), evidence);
+    assert_eq!(r.verdict.raw.to_value().unwrap()["evidence"], evidence);
+    let record = assert_record(&r.record);
+    assert_eq!(record["verdict"]["evidence"], projected);
+    assert_eq!(record.get("decided_by"), Some(&Value::Null));
+}
+
+#[tokio::test]
+async fn first_deny_multiple_allows_keep_label_union_without_choosing_evidence() {
+    let mut builder =
+        HookEmitter::builder().with_composition_profile(CompositionProfile::SequentialFirstDeny);
+    for (label, artefact) in [("first", "urn:first"), ("second", "urn:second")] {
+        builder = bind(
+            builder,
+            Input,
+            response(json!({
+                "decision": "allow",
+                "result_labels": [label],
+                "evidence": {"artefact": artefact},
+            })),
+        );
+    }
+
+    let r = run(builder, Input).await;
+    assert!(r.proceeds);
+    assert_eq!(r.verdict.decision, Decision::Allow);
+    assert_eq!(r.verdict.result_labels, ["first", "second"]);
+    assert!(r.verdict.evidence.is_none());
+    assert!(r.record.verdict.evidence.is_none());
+    assert_eq!(r.record.decided_by, Some(None));
+}
+
+#[tokio::test]
 async fn first_deny_short_circuits_but_run_all_collects_warnings_and_decisive_slot() {
     for profile in [
         CompositionProfile::SequentialFirstDeny,
