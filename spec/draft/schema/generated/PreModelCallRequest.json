@@ -12,15 +12,7 @@
             "$ref": "#/$defs/payloadTimestamp"
         },
         "trace": {
-            "type": "object",
-            "properties": {
-                "trace_id": {
-                    "type": "string"
-                },
-                "span_id": {
-                    "type": "string"
-                }
-            },
+            "$ref": "#/$defs/Trace",
             "description": "Correlation identifiers; not authentication or authorization evidence."
         },
         "interception_point": {
@@ -63,6 +55,18 @@
             "type": "string",
             "format": "date-time",
             "description": "Context timestamp whose original wire spelling contributes to payload identity."
+        },
+        "Trace": {
+            "type": "object",
+            "properties": {
+                "trace_id": {
+                    "type": "string"
+                },
+                "span_id": {
+                    "type": "string"
+                }
+            },
+            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
         },
         "Extensions": {
             "type": "object",

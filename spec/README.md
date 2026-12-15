@@ -5,17 +5,18 @@ string `agent-hooks/MAJOR.MINOR`. Released versions live in
 `spec/<MAJOR.MINOR>/`; the working text lives in [`draft/`](draft/) and
 is the version `draft`, wire string `agent-hooks/draft`.
 
-| Version | Status | Wire version | Specification | Schemas |
-| --- | --- | --- | --- | --- |
-| [0.1](0.1/) | Released 2026-10-22 | `agent-hooks/0.1` | [AGENT-HOOKS-0.1.md](0.1/AGENT-HOOKS-0.1.md) | [schema/](0.1/schema/) |
-| [draft](draft/) | Draft | `agent-hooks/draft` | [AGENT-HOOKS-DRAFT.md](draft/AGENT-HOOKS-DRAFT.md) | [schema/](draft/schema/) |
+| Version | Status | Release date | Wire version | Specification | Schemas |
+| --- | --- | --- | --- | --- | --- |
+| [0.8](0.8/) | Released | 2026-12-10 | `agent-hooks/0.8` | [AGENT-HOOKS-0.8.md](0.8/AGENT-HOOKS-0.8.md) | [schema/](0.8/schema/) |
+| [0.1](0.1/) | Superseded | 2026-10-22 | `agent-hooks/0.1` | [AGENT-HOOKS-0.1.md](0.1/AGENT-HOOKS-0.1.md) | [schema/](0.1/schema/) |
+| [draft](draft/) | Draft | — | `agent-hooks/draft` | [AGENT-HOOKS-DRAFT.md](draft/AGENT-HOOKS-DRAFT.md) | [schema/](draft/schema/) |
 
 0.1 is the text the SDKs shipped against at the `v0.1.0-beta.3` tag,
 read in unchanged except for its header line. The draft is the version
 `draft`. It changes without notice and is never claimed. A cut copies
 it to a numbered version and the numbered copy gets its own wire
-string. The SDKs support 0.1 and the draft side by side; a host selects
-one by its wire string ([VERSIONING.md](../VERSIONING.md)).
+string. The 0.8 release does not change the specification versions
+the SDKs support ([VERSIONING.md](../VERSIONING.md)).
 
 Each folder is a complete specification bundle with the same layout:
 
@@ -24,18 +25,18 @@ Each folder is a complete specification bundle with the same layout:
   `**Status:** Released · **Version:** \`X.Y\` · **Date:** YYYY-MM-DD`
   for a version and `**Status:** Draft · **Version:** \`DRAFT\`` with a
   date for the draft. Alpha and beta never appear in a header.
-- `DECLARATION-VERSIONS.md` (released bundles only): host declaration
-  contract versions; the draft versions its declaration by `spec`
+- `DECLARATION-VERSIONS.md` (0.1 only): host declaration contract
+  versions; 0.8 and the draft version their declarations by `spec`
 - `declaration-errors.json` and `reserved-reasons.json` (frozen 0.1
-  only): hand-maintained inventories. The draft defines these
+  only): hand-maintained inventories. 0.8 and the draft define these
   vocabularies as TypeSpec enums instead, generated to
   `schema/generated/DeclarationErrorCode.json`, `HostErrorReason.json`
   and `HostWarningReason.json`
-- `schema/`: the normative JSON Schemas, generated from TypeSpec in the
-  draft and the original TypeScript in the frozen 0.1 bundle. Both keep
-  source under `src/` and output under `generated/`. The draft uses native
+- `schema/`: the normative JSON Schemas, generated from TypeSpec in 0.8
+  and the draft, and from TypeScript in the frozen 0.1 bundle. All keep
+  source under `src/` and output under `generated/`. TypeSpec bundles use
   `<Type>.json` documents, including per-hook `*Request.json` roots;
-  0.1 retains its derived `strict-contexts/` schemas. Both keep examples under
+  0.1 retains its derived `strict-contexts/` schemas. All keep examples under
   `examples/<Type>/<example>.json`, and the path grammar. See
   [`draft/schema/README.md`](draft/schema/README.md) for how to edit,
   generate and check TypeSpec bundles. 0.1 retains its original TypeScript source

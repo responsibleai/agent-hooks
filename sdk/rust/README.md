@@ -20,6 +20,41 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
+## Opt-in `agent-hooks/0.8` contracts (`v08` feature)
+
+The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
+TypeScript, and Go bindings untouched) exposes the flat public namespace
+[`agent_hooks::v08`](core/src/v08/mod.rs), generated from the edition pinned by
+`[workspace.metadata.agent-hooks].spec_version` in [`Cargo.toml`](Cargo.toml)
+(`0.8`).
+
+It provides:
+
+- wire structs, tagged unions (`AgentContext`, `ApprovalResolution`, `Surface`,
+  per-point verdict unions), open and closed enums, `PayloadTimestamp`, and
+  raw-token-preserving `Json` with strict Serde codecs (rejecting duplicate keys,
+  unpaired surrogates, collisions with `additional`, and nesting deeper than 127);
+- ergonomic response factories (`allow()`, `deny(reason)`, `escalate(reason)`
+  omitted on `AgentShutdownHookResponse`, whole-target `transform_*` factories,
+  fluent `.with_*` builders) and `ApprovalRequest::{approve, reject, unresolved}`;
+- per-point `#[async_trait]` hook traits, composite `Interceptor`,
+  `ApprovalResolver`, and blanket `Arc<T>` / `Box<T>` forwarding impls;
+- §3/§5/§10.2 `InterceptionPointMetadata` (`points.rs`);
+- zero-dependency raw-wire schema validation (`validate_wire_json`,
+  `ValidateWire::{validate_wire, from_wire_json, to_wire_json}`,
+  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`.
+
+Plain `serde_json::{from_str, to_string}` calls run structural codecs (required
+members, fixed literals, numeric bounds, duplicate keys, depth <= 127, and
+prohibited keys) and do not replace full schema validation (patterns, string
+lengths, list constraints, RFC 3339 timestamps, and `InterceptionRecord` `allOf`
+rules) or grant runtime policy authority. Use `ValidateWire::from_wire_json` /
+`to_wire_json` / `validate_wire` for full schema-checked JSON interop.
+
+Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
+(or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
+[Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).
+
 ## Host usage
 
 ```rust

@@ -100,8 +100,8 @@ drift remains advisory. See [Contributing](../../../CONTRIBUTING.md#schema-sourc
 
 `spec/draft/main.tsp` imports this source and drives the experimental,
 Rust-independent contracts in `sdk/csharp/src/AgentHooks/Generated/`. From the repository root, run
-`pnpm generate` and commit the generated `Generated/Draft/Enums.g.cs`, `Generated/Draft/Models.g.cs`,
-`Generated/Draft/Hooks.g.cs`, and `Generated/Draft/Points.g.cs` alongside source changes. The emitter clears its output directory
+`pnpm generate` and commit the generated `Generated/Enums.g.cs`, `Generated/Models.g.cs`,
+`Generated/Hooks.g.cs`, and `Generated/Points.g.cs` alongside source changes. The emitter clears its output directory
 before writing, and CI runs `pnpm generate && pnpm check-for-changed-files` to catch missing, stale,
 and untracked generated files. Do not edit the generated C# by hand.
 This targets the draft only, not the frozen 0.1 bundle; the managed .NET SDK in `sdk/csharp` builds on these contracts.
@@ -111,9 +111,13 @@ package. Its `emitters/csharp/src/emitter.tsx` uses `@typespec/emitter-framework
 TypeSpec context, model/enum declarations, properties, documentation and type
 references. Only declarations reachable from `@jsonSchema` roots or hook
 operations are emitted; spread-only helpers do not become standalone contracts.
-Some declarations get C#-only names (`CSHARP_NAMES`) because the TypeSpec name
+A schema root that only spreads a union variant, such as
+`model PreToolCallRequest { ...PreToolCallContext }`, replaces that variant, so
+`PreToolCallRequest` implements `IAgentContext`.
+`TransformVerdict<PreToolHookTransform>` is named `PreToolTransformVerdict`.
+Some declarations get C#-only names (`spec/draft/csharp-names.tsp`) because the TypeSpec name
 collides with a common .NET type or is too generic outside the spec, for example
-`Trace` → `TraceContext` and `Decision` → `VerdictDecision`. Schema and wire names
+`Trace` → `HookTraceContext` and `Decision` → `VerdictDecision`. Schema and wire names
 are unchanged, and `TypeNameCollisionTests` fails on any new `CS0104` ambiguity.
 Optional properties map to C# nullable types and are omitted when
 null. Optional nullable unions use `Optional<T?>`, and optional `unknown` uses

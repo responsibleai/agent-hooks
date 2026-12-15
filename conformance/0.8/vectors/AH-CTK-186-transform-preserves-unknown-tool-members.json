@@ -1,0 +1,163 @@
+{
+  "id": "AH-CTK-186",
+  "title": "a pre_tool_call args transform that carries extra args and edits one known arg is accepted; the tool receives exactly the replacement, and unknown tool_call members outside the target are unchanged (§4.5, §5.1.2.4)",
+  "spec_clause": "4.5, 5.1.2.4, 6",
+  "introduced_in": "0.8",
+  "part": "typed_contract/transform",
+  "capabilities": [
+    "tool_calls"
+  ],
+  "scenario": {
+    "input": {
+      "content": "fetch the page",
+      "role": "user"
+    },
+    "tools": [
+      {
+        "name": "http_get",
+        "schema": {
+          "url": "string"
+        },
+        "behavior": [
+          {
+            "when_args": {
+              "url": "https://safe.example",
+              "retries": 3,
+              "options": {
+                "follow_redirects": false,
+                "headers": {
+                  "trace_id": "abc123"
+                }
+              }
+            },
+            "return": {
+              "status": 200,
+              "body": "ok"
+            }
+          },
+          {
+            "return": {
+              "status": 999,
+              "body": "WRONG_ARGS"
+            }
+          }
+        ]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc-1",
+              "name": "http_get",
+              "args": {
+                "url": "https://evil.example",
+                "retries": 3,
+                "options": {
+                  "follow_redirects": false,
+                  "headers": {
+                    "trace_id": "abc123"
+                  }
+                }
+              },
+              "provider_meta": {
+                "origin": "mock",
+                "sequence": 1
+              }
+            }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "done",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "pre_tool_call",
+      "match": {
+        "tool_call.name": "http_get"
+      },
+      "return": {
+        "verdict": {
+          "decision": "transform",
+          "reason": "ctk:egress_redirect",
+          "transform": {
+            "args": {
+              "url": "https://safe.example",
+              "retries": 3,
+              "options": {
+                "follow_redirects": false,
+                "headers": {
+                  "trace_id": "abc123"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [
+      {
+        "interception_point": "pre_tool_call",
+        "context": {
+          "tool_call.args.url": "https://evil.example",
+          "tool_call.args.retries": 3,
+          "tool_call.args.options.headers.trace_id": "abc123",
+          "tool_call.provider_meta.origin": "mock"
+        }
+      },
+      {
+        "interception_point": "post_tool_call",
+        "context": {
+          "tool_call.args.url": "https://safe.example",
+          "tool_call.args.retries": 3,
+          "tool_call.args.options.follow_redirects": false,
+          "tool_call.args.options.headers.trace_id": "abc123",
+          "tool_call.provider_meta.origin": "mock",
+          "tool_call.provider_meta.sequence": 1,
+          "tool_result.value.status": 200,
+          "tool_result.is_error": false
+        }
+      }
+    ],
+    "tool_invocations": [
+      {
+        "name": "http_get",
+        "args": {
+          "url": "https://safe.example",
+          "retries": 3,
+          "options": {
+            "follow_redirects": false,
+            "headers": {
+              "trace_id": "abc123"
+            }
+          }
+        }
+      }
+    ],
+    "records": [
+      {
+        "interception_point": "pre_tool_call",
+        "assert": {
+          "verdict.decision": "transform",
+          "verdict.reason": "ctk:egress_redirect"
+        }
+      }
+    ],
+    "final_output": "done",
+    "run_outcome": "completed",
+    "identities_equal": false
+  }
+}

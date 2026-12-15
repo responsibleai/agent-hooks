@@ -34,13 +34,10 @@
   breaking draft change leaves 0.1 alone. SDK draft support is experimental
   and may lag the latest specification draft; update its packaged schemas
   together with the matching implementation, not independently. A host
-  reaches it by naming `agent-hooks/draft`. Prose links cite the
-  released text, `spec/0.1/`, and the draft for what 0.1 does not
-  define.
-- **The gating tests target the newest released version.** Each
-  reference suite runs the released set of vectors under 0.1 and skips
-  the 17 draft-only vectors (`introduced_in: draft`) with the reason
-  `draft-only vector; see #188`. Those vectors and the SDK tests that
+  reaches it by naming `agent-hooks/draft`. Prose links cite the latest
+  [released text](spec/0.8/AGENT-HOOKS-0.8.md) unless a reference is
+  specific to an older version or the draft.
+- The draft vectors (`introduced_in: draft`) and the SDK tests that
   read draft-only files (the draft's inventories, examples and schemas)
   run in the advisory `draft-tests` job, never in a required one, so a
   draft change cannot turn a required check red. Mark such a test the

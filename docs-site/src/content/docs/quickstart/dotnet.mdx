@@ -5,9 +5,7 @@ description: Run a typed C# policy that blocks a tool call in a .NET 8 console a
 
 import { Steps, LinkCard } from '@astrojs/starlight/components';
 
-Use **.NET 8 or later**. The managed SDK targets the **draft** specification.
-
-The SDK is a fully managed .NET 8 package. Install the latest prerelease:
+Use **.NET 8 or later**. The managed SDK targets the **v0.8** specification.
 
 <Steps>
 
@@ -16,7 +14,7 @@ The SDK is a fully managed .NET 8 package. Install the latest prerelease:
    ```sh
    dotnet new console -n HookDemo --framework net8.0
    cd HookDemo
-   dotnet add package ResponsibleAI.AgentHooks --prerelease
+   dotnet add package ResponsibleAI.AgentHooks --version 0.8.0-beta.1
    ```
 
 2. **Replace `Program.cs`.**

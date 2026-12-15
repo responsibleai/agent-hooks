@@ -1,0 +1,9 @@
+{
+  "spec": "agent-hooks/0.8",
+  "interception_point": "input",
+  "timestamp": "2026-10-30T16:00:01Z",
+  "input": {
+    "content": "Find the document retention policy.",
+    "role": "user"
+  }
+}

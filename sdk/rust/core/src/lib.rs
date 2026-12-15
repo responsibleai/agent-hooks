@@ -69,6 +69,8 @@ mod jcs;
 mod path;
 mod response;
 mod types;
+#[cfg(feature = "v08")]
+pub mod v08;
 mod verdict;
 
 #[cfg(feature = "ctk")]

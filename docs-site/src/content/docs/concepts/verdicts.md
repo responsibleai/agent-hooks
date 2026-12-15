@@ -66,6 +66,6 @@ is `transform`, an `approval` block is permitted only on `deny`, a
 `evidence` is capped at 10,240 canonical bytes. Anything malformed, and
 any interceptor that throws or times out, becomes a synthesized deny
 with a reserved reason such as `host_error:verdict_invalid` or
-`host_error:interceptor_failed` by default. In the draft, an explicitly
+`host_error:interceptor_failed` by default. In v0.8, an explicitly
 configured `on_error: continue` can substitute an allow after host
 notification; unanimous disagreement approval can also permit the action.

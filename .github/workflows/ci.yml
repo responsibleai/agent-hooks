@@ -37,7 +37,9 @@ jobs:
             fi
             version=$(basename "$spec_dir")
             if [ "$version" != draft ]; then
-              schemas+=("conformance/$version/vectors.schema.json")
+              grammar="conformance/$version/schema/generated/vectors.schema.json"
+              [ -f "$grammar" ] || grammar="conformance/$version/vectors.schema.json"
+              schemas+=("$grammar")
             fi
             echo "Validating ${#schemas[@]} schemas under $root"
             for f in "${schemas[@]}"; do
@@ -59,6 +61,13 @@ jobs:
         run: node --test conformance/scripts/vector-schema.test.mjs
       - name: Test draft schema openness boundaries
         run: node --test spec/scripts/schema-openness.test.mjs
+      - name: Test C# spec-bundle generator
+        run: pnpm --dir sdk/csharp run test:scripts
+      - name: Test Rust spec-bundle generator and emitter
+        run: |
+          pnpm --filter @agent-hooks/emitter-rust run build
+          pnpm --filter @agent-hooks/emitter-rust run test
+          AGENT_HOOKS_SKIP_DRAFT_CARGO=1 pnpm --dir sdk/rust run test:scripts
       - name: Validate each released conformance suite
         run: |
           set -e
@@ -70,7 +79,9 @@ jobs:
             root="${spec_dir}schema/generated"
             [ -d "$root" ] || root="${spec_dir}schema"
             [ -d "$root" ] || continue
-            if [ ! -f "$suite/vectors.schema.json" ] || [ ! -d "$suite/vectors" ]; then
+            grammar="$suite/schema/generated/vectors.schema.json"
+            [ -f "$grammar" ] || grammar="$suite/vectors.schema.json"
+            if [ ! -f "$grammar" ] || [ ! -d "$suite/vectors" ]; then
               echo "::error::missing released suite at $suite"
               exit 1
             fi
@@ -82,7 +93,7 @@ jobs:
             mapfile -t refs < <(find "$root" -name '*.json' -not -path '*/src/*' -not -path '*/examples/*' | sort | sed 's/^/-r=/')
             echo "Validating $suite/vectors against $root"
             pnpm exec ajv validate --spec=draft2020 -c ajv-formats \
-              -s "$suite/vectors.schema.json" "${refs[@]}" \
+              -s "$grammar" "${refs[@]}" \
               -d "$suite/vectors/*.json"
             validated=$((validated + 1))
           done
@@ -260,31 +271,27 @@ jobs:
         working-directory: sdk/csharp
       - run: dotnet build --no-restore -warnaserror
         working-directory: sdk/csharp
-      - name: Test
-        # The required set: the Category=draft tests run in draft-tests.
+      - name: Test pinned C# contract and conformance
+        # Excludes Category=draft tests (advisory, for next-spec work).
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
+      - name: Read C# package version metadata
+        id: csharp-meta
+        run: python3 scripts/check-version-consistency.py --github-output "$GITHUB_OUTPUT"
       - name: Verify NuGet package shape
         shell: bash
+        env:
+          VERSION: ${{ steps.csharp-meta.outputs.csharp_version }}
+          EDITION: ${{ steps.csharp-meta.outputs.csharp_spec_version }}
         run: |
-          dotnet pack src/AgentHooks --no-restore -c Release -o dist -warnaserror
-          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
-          pkg=$(find dist -name '*.nupkg')
-          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
-            echo "::error::unexpected native runtime in $pkg"
-            exit 1
-          fi
-          for required in README.md lib/net8.0/AgentHooks.xml; do
-            unzip -Z1 "$pkg" | grep -qx "$required" ||
-              { echo "::error::$pkg is missing $required"; exit 1; }
-          done
-          dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
-          test "$dlls" = "lib/net8.0/AgentHooks.dll" ||
-            { echo "::error::$pkg must contain only lib/net8.0/AgentHooks.dll (found: $dlls)"; exit 1; }
-          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
-            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
-          rm -rf dist
-        working-directory: sdk/csharp
+          rm -rf sdk/csharp/dist
+          dotnet pack sdk/csharp/src/AgentHooks --no-restore -c Release -o sdk/csharp/dist -warnaserror
+          python3 scripts/verify_csharp_package.py \
+            --nupkg "sdk/csharp/dist/ResponsibleAI.AgentHooks.${VERSION}.nupkg" \
+            --expected-version "$VERSION" \
+            --expected-spec "$EDITION" \
+            --expected-commit "$(git rev-parse HEAD)"
+          rm -rf sdk/csharp/dist
 
   go:
     runs-on: ubuntu-latest
@@ -338,7 +345,7 @@ jobs:
         with: { dotnet-version: "8.0.x" }
       - run: dotnet restore
         working-directory: sdk/csharp
-      - name: Test
+      - name: Test pinned C# contract and conformance
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
 
@@ -346,9 +353,9 @@ jobs:
   # under the draft, including IDs also present in the released suite,
   # and does not block the required 0.1 SDK checks. It also runs SDK
   # tests that read draft-only files (the draft's inventories, examples
-  # and schemas). Draft vector schema validation and the .NET draft suite
-  # are enforced: if either fails, the Summary step fails the job. The other
-  # SDK steps stay advisory.
+  # and schemas). The Summary step enforces draft vector schema validation,
+  # and the Rust draft contract codecs. C# runs its pinned released contract
+  # in dotnet and dotnet-xplat; the other SDK steps stay advisory.
   # Every step continues on error so all outcomes reach the step summary.
   # Binding tests to a draft revision is #188.
   draft-tests:
@@ -361,8 +368,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with: { dotnet-version: "8.0.x" }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: "1.22" }
       - name: Draft suite vectors validate against the draft schemas
@@ -374,13 +379,17 @@ jobs:
           mapfile -t refs < <(find spec/draft/schema/generated -name '*.json' | sort | sed 's/^/-r=/')
           data=()
           for v in "${vectors[@]}"; do data+=(-d "$v"); done
-          pnpm exec ajv validate --spec=draft2020 -c ajv-formats -s conformance/schema/generated/vectors.schema.json "${refs[@]}" "${data[@]}"
+          pnpm exec ajv validate --spec=draft2020 -c ajv-formats -s conformance/draft/schema/generated/vectors.schema.json "${refs[@]}" "${data[@]}"
           echo "validated ${#vectors[@]} draft vectors against spec/draft"
       - name: Rust draft suite tests
         id: rust
         continue-on-error: true
         run: cargo test --locked --workspace --all-features -- draft_
         working-directory: sdk/rust
+      - name: Test the complete Rust draft contract
+        id: rust_contracts
+        continue-on-error: true
+        run: pnpm --dir sdk/rust run test:draft
       - name: Build ffi cdylib
         id: ffi
         continue-on-error: true
@@ -402,13 +411,6 @@ jobs:
           pnpm exec tsc
           node --test test/draft/*.mjs
         working-directory: sdk/typescript
-      - name: .NET draft suite tests
-        id: dotnet
-        continue-on-error: true
-        run: |
-          dotnet restore
-          dotnet test test/AgentHooks.Tests/ --nologo --filter "Category=draft"
-        working-directory: sdk/csharp
       - name: Go draft suite tests
         id: go
         continue-on-error: true
@@ -422,10 +424,10 @@ jobs:
         env:
           VECTORS: ${{ steps.vectors.outcome }}
           RUST: ${{ steps.rust.outcome }}
+          RUST_CONTRACTS: ${{ steps.rust_contracts.outcome }}
           FFI: ${{ steps.ffi.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           TYPESCRIPT: ${{ steps.typescript.outcome }}
-          DOTNET: ${{ steps.dotnet.outcome }}
           GO: ${{ steps.go.outcome }}
         run: |
           {
@@ -437,7 +439,7 @@ jobs:
             echo "| Step | Outcome |"
             echo "| --- | --- |"
             echo "| Draft suite vectors against the draft schemas | $VECTORS |"
-            echo "| .NET Category=draft tests | $DOTNET |"
+            echo "| Full Rust draft contract | $RUST_CONTRACTS |"
             echo
             echo "### Advisory (non-blocking)"
             echo
@@ -459,8 +461,8 @@ jobs:
             echo "::error::draft vector schema validation did not succeed (enforced); see the vectors step"
             exit 1
           fi
-          if [ "$DOTNET" != "success" ]; then
-            echo "::error::the .NET draft suite did not succeed (enforced); see the .NET step"
+          if [ "$RUST_CONTRACTS" != "success" ]; then
+            echo "::error::the Rust draft contract suite did not succeed (enforced); see the contract step"
             exit 1
           fi
 

@@ -6,7 +6,6 @@ using Xunit;
 
 namespace ResponsibleAI.AgentHooks;
 
-[Trait("Category", "draft")]
 public sealed class HookAuthorTests
 {
     [Theory]

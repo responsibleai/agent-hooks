@@ -18,10 +18,9 @@ The host hands the resolver a request:
 }
 ```
 
-The resolver returns `approve`, `reject`, or `unresolved`. An approval
-carries `allow` in the draft; in 0.1 it may instead carry a
-`transform`. A rejection carries a deny, and an unresolved decision
-fails closed as `host_error:approval_unresolved`.
+In [v0.8](../../spec/0.8/), the resolver returns `approve` with an `allow`
+verdict, `reject` with a `deny` verdict, or `unresolved`, which fails closed
+as `host_error:approval_unresolved`. An approval cannot supply a transform.
 
 Two rules make the seam safe:
 

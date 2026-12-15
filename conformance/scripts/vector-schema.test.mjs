@@ -9,7 +9,7 @@ import addFormats from "ajv-formats";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const schemaDir = path.join(root, "spec", "draft", "schema", "generated");
-const vectorPath = path.join(root, "conformance", "schema", "generated", "vectors.schema.json");
+const vectorPath = path.join(root, "conformance", "draft", "schema", "generated", "vectors.schema.json");
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 for (const name of await readdir(schemaDir)) {

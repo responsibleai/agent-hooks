@@ -241,7 +241,7 @@
                     "type": "string"
                 }
             },
-            "description": "W3C Trace Context identifiers echoed from the context's optional trace block\n(§4.5, §10.3)."
+            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
         },
         "CompositionProfile": {
             "anyOf": [

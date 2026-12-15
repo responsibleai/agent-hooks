@@ -292,8 +292,9 @@ def check_conformance(root: Path, versions: set[str]) -> list[str]:
         suite = conformance / version
         rel_suite = suite.relative_to(root).as_posix()
         schema_path = (
-            conformance / "schema/generated/vectors.schema.json"
+            suite / "schema/generated/vectors.schema.json"
             if version == "draft"
+            or (suite / "schema/generated/vectors.schema.json").is_file()
             else suite / "vectors.schema.json"
         )
         schema = load(schema_path)

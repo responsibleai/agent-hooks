@@ -1,17 +1,16 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-using System.Runtime.CompilerServices;
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace ResponsibleAI.AgentHooks;
 
-/// <summary>The draft CTK vectors against the in-tree reference harness.</summary>
-[Trait("Category", "draft")]
-public sealed class ConformanceTests
+/// <summary>The CTK vectors for the compiled specification bundle against the in-tree reference harness.</summary>
+public sealed class ConformanceTests(ITestOutputHelper output, ConformanceTests.Summary summary) : IClassFixture<ConformanceTests.Summary>
 {
-    private static string VectorsDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "../../../../conformance/draft/vectors"));
+    private static string VectorsDirectory() => TestBundle.ConformanceVectorsDirectory();
 
     /// <summary>The reference harness buffers caller-bound output and does not declare incremental_output (§12.1).</summary>
     private static readonly HashSet<string> CapabilitySkips = ["AH-CTK-110", "AH-CTK-111", "AH-CTK-112", "AH-CTK-113"];
@@ -32,6 +31,8 @@ public sealed class ConformanceTests
     {
         var vector = All[id];
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
+        output.WriteLine($"Suite: conformance/{TestBundle.Name}/vectors; vector: {id}; status: {result.Status}; detail: {result.Detail}");
+        summary.Record(id, result.Skipped ? "skipped" : result.Passed ? "passed" : Stale.ContainsKey(id) ? "stale" : "failed");
 
         Assert.Equal(CapabilitySkips.Contains(id), result.Skipped);
         if (result.Skipped) return;
@@ -163,5 +164,27 @@ public sealed class ConformanceTests
 
         var result = await Runner.RunVectorAsync(new ReferenceHarness(), vector);
         Assert.True(result.Passed, string.Join("\n", result.Failures));
+    }
+
+    /// <summary>Reports one conformance summary line to the test log after every vector has run.</summary>
+    public sealed class Summary(IMessageSink sink) : IDisposable
+    {
+        private readonly ConcurrentDictionary<string, string> _outcomes = new(StringComparer.Ordinal);
+
+        internal void Record(string id, string outcome) => _outcomes[id] = outcome;
+
+        public void Dispose()
+        {
+            if (_outcomes.IsEmpty) return;
+            string[] Ids(string outcome) => [.. _outcomes.Where(o => o.Value == outcome).Select(o => o.Key).Order(StringComparer.Ordinal)];
+            var skipped = Ids("skipped");
+            var failed = Ids("failed");
+            var line = $"Conformance (conformance/{TestBundle.Name}/vectors): {All.Count} vectors, {_outcomes.Count} run, "
+                + $"{Ids("passed").Length} passed, {skipped.Length} skipped"
+                + (skipped.Length > 0 ? $" (capability: {string.Join(", ", skipped)})" : "")
+                + $", {Ids("stale").Length} stale, {failed.Length} failed"
+                + (failed.Length > 0 ? $" ({string.Join(", ", failed)})" : "");
+            sink.OnMessage(new Xunit.Sdk.DiagnosticMessage(line));
+        }
     }
 }

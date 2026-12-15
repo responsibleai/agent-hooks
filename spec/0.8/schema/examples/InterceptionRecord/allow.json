@@ -1,0 +1,17 @@
+{
+  "interception_point": "output",
+  "mode": "enforce",
+  "verdict": {
+    "decision": "allow"
+  },
+  "input_identity": null,
+  "enforced_identity": null,
+  "identity_provider": null,
+  "timestamp": "2026-10-30T16:00:06Z",
+  "decided_by": null,
+  "composition": {
+    "profile": "sequential/first_deny",
+    "on_approval": "resume"
+  },
+  "interceptors_registered": 1
+}

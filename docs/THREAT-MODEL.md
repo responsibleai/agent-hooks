@@ -4,7 +4,7 @@
 > contract (three-verdict model, composition profiles, identity
 > provider seam) including the approval-redaction and record-sink
 > mechanisms. Companion to [`SECURITY.md`](../SECURITY.md) and
-> [spec §1.4](../spec/0.1/AGENT-HOOKS-0.1.md#14-trust-model-and-non-goals).
+> [spec §1.4](../spec/0.8/AGENT-HOOKS-0.8.md#14-trust-model-and-non-goals).
 > Every threat row names its mitigation (spec clause) and how that
 > mitigation is verified today. Rows marked **GAP** lack passing automated
 > verification; they are collected in [§4](#4-gaps) with their current status.

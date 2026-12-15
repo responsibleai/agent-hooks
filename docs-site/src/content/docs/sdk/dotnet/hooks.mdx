@@ -48,7 +48,7 @@ Replace incoming content while retaining its role and other input metadata:
 ```csharp
 var emitter = HookEmitter.CreateBuilder()
     .OnInput((request, _) => Task.FromResult(
-        AgentInputHookResponse.TransformInput(new AgentInput
+        InputHookResponse.TransformInput(new AgentInput
         {
             Role = request.Input.Role,
             Content = JsonSerializer.SerializeToElement("[redacted input]"),
@@ -105,11 +105,8 @@ var emitter = HookEmitter.CreateBuilder()
         if (request.ToolCall.Name != "search")
             return Task.FromResult(PreToolHookResponse.Allow());
 
-        var args = new JsonObject();
-        foreach (var (key, value) in request.ToolCall.Args)
-            args[key] = value?.DeepClone();
-        args["query"] = "[redacted query]";
-        return Task.FromResult(PreToolHookResponse.TransformArgs(args));
+        request.ToolCall.Args["query"] = "[redacted query]";
+        return Task.FromResult(PreToolHookResponse.TransformArgs(request.ToolCall.Args));
     })
     .OnPostToolCall((_, _) => Task.FromResult(
         PostToolHookResponse.TransformValue(
@@ -129,11 +126,11 @@ Check buffered output before returning it to the caller:
 var emitter = HookEmitter.CreateBuilder()
     .OnOutput((request, _) => Task.FromResult(
         request.Output.Content.ToString().Contains("secret-token", StringComparison.Ordinal)
-            ? AgentOutputHookResponse.TransformOutput(new AgentOutput
+            ? OutputHookResponse.TransformOutput(new AgentOutput
             {
                 Content = JsonSerializer.SerializeToElement("[redacted output]"),
             })
-            : AgentOutputHookResponse.Allow()))
+            : OutputHookResponse.Allow()))
     .Build();
 ```
 

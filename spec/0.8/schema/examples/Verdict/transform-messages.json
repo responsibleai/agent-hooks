@@ -1,0 +1,12 @@
+{
+  "decision": "transform",
+  "reason": "public_sources_only",
+  "transform": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Find the public document retention policy."
+      }
+    ]
+  }
+}

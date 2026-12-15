@@ -1,14 +1,13 @@
 # agent-hooks
 
-> Status: Beta. Spec: the SDKs support two specification versions,
-> [0.1](spec/0.1/AGENT-HOOKS-0.1.md), the released specification, wire
-> string `agent-hooks/0.1`, and the [draft](spec/draft/AGENT-HOOKS-DRAFT.md),
-> wire string `agent-hooks/draft`, which changes without notice and is
-> never claimed. A host names the version it emits; there is no default.
+> Status: Beta. The latest released specification is
+> [0.8](spec/0.8/AGENT-HOOKS-0.8.md), wire string `agent-hooks/0.8`.
+> This specification release does not change SDK support for
+> [0.1](spec/0.1/AGENT-HOOKS-0.1.md) and the [draft](spec/draft/AGENT-HOOKS-DRAFT.md).
+> A host names the version it emits; there is no default.
 > Host declaration contract: `1.0` under 0.1
-> ([version table](spec/0.1/DECLARATION-VERSIONS.md)). The SDKs accept
-> `agent-hooks-declaration/1.1` under the draft; the proposed draft
-> drops the separate declaration version and selects the format by
+> ([version table](spec/0.1/DECLARATION-VERSIONS.md)). The 0.8
+> specification drops the separate declaration version and selects the format by
 > `spec` ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md)).
 
 Agent Hooks is the interception contract between an agent host and the
@@ -23,7 +22,7 @@ is trusted, interceptors run in-process with full data access, and the
 eight points do not promise complete mediation. It is a control plane,
 not a telemetry plane: every verdict binds the host, and passive
 observation is out of scope. See [SECURITY.md](SECURITY.md) and
-[spec §1.4](spec/0.1/AGENT-HOOKS-0.1.md#14-trust-model-and-non-goals).
+[spec §1.4](spec/0.8/AGENT-HOOKS-0.8.md#14-trust-model-and-non-goals).
 
 ## Points and verdicts
 
@@ -214,11 +213,12 @@ surface. There are no tiers. The report lists what ran, per part. A
 host may present its surface as a host declaration document, and a
 claim may cite that file. Claims live in
 [`conformance/CLAIMS.md`](conformance/CLAIMS.md). A conformance claim
-is not a security certification. The gating tests run the released
-vectors under 0.1, the newest released version; the 17 draft-only
-vectors, the working test set for the next version, and the tests that
-read draft-only files run in an advisory job. A claim names a released
-version, and every runner refuses a report that names the draft.
+is not a security certification. Required SDK checks still use the
+released 0.1 suite; the advisory job runs the draft vectors and tests
+that read draft-only files. The [0.8 suite](conformance/0.8/) is frozen
+with the specification, not an SDK test target in this release. A
+claim names a released version, and every runner refuses a report
+that names the draft.
 Binding tests to a draft revision is #188.
 
 ## Install
@@ -255,19 +255,17 @@ rules: `host_warning:*` is reserved, declaration 1.1 is accepted and
 `on_error: continue` exists under the draft only. The draft is never
 claimed. See [VERSIONING.md](VERSIONING.md),
 [spec/0.1/DECLARATION-VERSIONS.md](spec/0.1/DECLARATION-VERSIONS.md)
-and, for the proposed draft declaration format,
+and, for the declaration format adopted in 0.8,
 [P-193](docs/proposals/P-193-host-declaration-spec-versioning.md).
 
 ## Read next
 
-- [`spec/README.md`](spec/README.md): specification versions. The
-  released specification is 0.1,
-  [`spec/0.1/AGENT-HOOKS-0.1.md`](spec/0.1/AGENT-HOOKS-0.1.md), the text
-  the SDKs shipped against at `v0.1.0-beta.3`. The draft,
+- [`spec/README.md`](spec/README.md): specification versions. The latest
+  release is [Agent Hooks 0.8](spec/0.8/AGENT-HOOKS-0.8.md). The draft,
   [`spec/draft/AGENT-HOOKS-DRAFT.md`](spec/draft/AGENT-HOOKS-DRAFT.md), is
   the working text and the version `draft` (`agent-hooks/draft`); its
   [`schema/`](spec/draft/schema/) separates the
-  TypeScript source from the generated JSON Schemas in
+  TypeSpec source from the generated JSON Schemas in
   [`generated/`](spec/draft/schema/generated/).
 - [`docs/IMPLEMENTING.md`](docs/IMPLEMENTING.md): what it means to
   implement Agent Hooks in a harness or gateway.

@@ -1,88 +1,63 @@
 # Changelog
 
-User-visible changes, in two kinds of section: a specification
-version ("Specification X.Y", one per `spec/<X.Y>/` folder) and an SDK
-release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
+User-visible changes, in three kinds of section: a specification
+version ("Specification X.Y", one per `spec/<X.Y>/` folder), a coordinated
+SDK release (one per root `v<version>` tag), and a C# SDK release (one per
+`v-csharp-<version>` tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
+
+## C# SDK 0.8.0-beta.1 (2026-12-10, tag `v-csharp-0.8.0-beta.1`)
+
+First standalone NuGet release of `ResponsibleAI.AgentHooks` on the C# release
+track (`v-csharp-<version>`), compiled against
+[Specification 0.8](spec/0.8/AGENT-HOOKS-0.8.md) (`agent-hooks/0.8`).
+
+- Breaking: rebuilt as a pure managed .NET 8 SDK with zero external NuGet
+  dependencies (`JsonSchema.Net` and Rust/FFI native assets are removed). All
+  public types and generated 0.8 contracts ship in one assembly
+  (`ResponsibleAI.AgentHooks.dll`) and one namespace
+  (`ResponsibleAI.AgentHooks`). The 0.1 FFI API (`Spec`,
+  `InterceptionEmitter`, `Verdict`, `AgentContextBuilder`, `DraftHandlers`,
+  record buffering) is removed in favor of `HookEmitter.CreateBuilder()`,
+  `HookEmitter.FromDeclaration*`, `HostRegistry`, and `EmitAsync<TRequest>`.
+- Spec 0.8 contracts and wire validation: embeds all 25 `spec/0.8` JSON Schemas,
+  validates wire payloads against generated contracts and TypeSpec constraint
+  attributes, pins `HookEmitter.SpecVersion` to `"agent-hooks/0.8"`, and passes
+  the numbered `conformance/0.8` suite.
+- Hook authoring: generated static response factories (`Allow`, `Deny`,
+  `Escalate`, and whole-target `Transform*`), per-point interfaces
+  (`IAgentStartupHook` through `IAgentShutdownHook`, composed by
+  `IInterceptor`), `HookEmitterBuilder.AddHook`, and constructible request
+  types.
+- Breaking naming and API refinements since earlier previews:
+  - Single namespace `ResponsibleAI.AgentHooks` (drop `AgentHooks` / `Draft.`
+    prefixes).
+  - Domain-specific and collision-free contract names (`AgentInput`,
+    `AgentOutput`, `AgentInputRequest`, `AgentOutputRequest`,
+    `AgentShutdownSummary`, `ModelMessage`, `ModelInfo`, `ModelResponse`,
+    `TokenUsage`, `VerdictDecision`, `VerdictWarning`, `VerdictEvidence`,
+    `EnforcementMode`, `InterceptorBinding`, `SurfaceCapability`,
+    `IHostSurface`, `ApprovalOutcome`, `HostInfo`, `HookTraceContext`,
+    `HostConfiguration`, `ExtensionData`), deduplicated `*Request` /
+    `IAgentContext` types, and `<Point>TransformVerdict` names.
+  - `I`-prefixed union interfaces (`IAgentContext`, `IHostSurface`,
+    `IApprovalResolution`, `INonTransformVerdict`, `I*HookResponseVerdict`).
+  - Renamed utilities: `JsonCanonicalizer` (was `Jcs`), `HookSerializer`
+    (was `ContractSerializer`), `IApprovalResolver.ResolveAsync`,
+    `InterceptionPointMetadata`, internal `HostErrors` (use `HostErrorReason` /
+    `HostWarningReason` + `ToWire()`).
+  - `HookEmitter.GetDeclaration()` (was `Declaration`), immutable
+    `JsonElement` `HookVerdict.Raw`, sync `HostRegistry.AddKind` /
+    `AddHookKind` factory overloads, `DateTimeOffset` timestamps, reduced
+    context/record fields per P-270 (`RecordHostFailure(point, detail,
+    timestamp)`), inherited host streaming posture on omitted `surface`, and
+    static read-only `HookEmitter.SpecVersion` /
+    `JsonCanonicalizer.ProviderName` properties.
 
 ## Unreleased SDK (next tag v0.1.0-beta.4)
 
-- Breaking (C#): all public SDK types now live in the single
-  `ResponsibleAI.AgentHooks` namespace, and generated contracts are compiled
-  into `AgentHooks.dll` instead of a separate `AgentHooks.Contracts.dll`.
-  Replace prior `using AgentHooks;` and contracts imports with
-  `using ResponsibleAI.AgentHooks;`, remove `Draft.` prefixes, and recompile.
-  If a host type still conflicts with an application import, use a `using`
-  alias or qualify it (for example,
-  `using AgentHost = global::ResponsibleAI.AgentHooks.HostInfo;`).
-- Breaking (C#): give generic generated types domain-specific names. Agent
-  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
-  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
-  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
-  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
-  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
-  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
-  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
-  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
-  schema names are unchanged.
-- Breaking (C#): rename generated types whose names collided with common .NET
-  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
-  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
-  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
-  references and recompile; JSON names and schema names are unchanged. These
-  names avoid conflicts with common framework imports; for any remaining name
-  conflict, use a `using` alias or a `global::ResponsibleAI.AgentHooks.TypeName`
-  reference.
-- Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
-  to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
-  Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
-  `HostErrors` is now internal; use generated `HostErrorReason` /
-  `HostWarningReason` values and `ToWire()` for string reasons. Update callers
-  and recompile; wire values and behavior are unchanged.
-- Breaking (C#): generated union interfaces now use the `I` prefix:
-  `IAgentContext`, `ISurface`, `IApprovalResolution`, `INonTransformVerdict`,
-  and the six `I*HookResponseVerdict` interfaces. Update type references and
-  recompile; JSON names, discriminators, and schema names are unchanged.
-- Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
-  each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
-  `JsonElement` snapshot instead of a mutable `JsonObject`.
-- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
-  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
-  methods themselves are synchronous, so the `Async` suffix was misleading.
-- Breaking (C#): the draft context no longer carries `sequence`, `session`,
-  or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
-  `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
-  `sessionId` and `sequence` parameters, and records no longer carry them.
-- Breaking (C#, binary only): `HookEmitter.SpecVersion` and
-  `Jcs.ProviderName` are now static read-only properties instead of
-  `const` fields, so assemblies compiled against one SDK version no longer
-  inline a stale value. Recompile dependents; source is unchanged unless the
-  value was used where a constant is required (`case`, attribute argument,
-  default parameter value).
-
-- C#: hook authoring at all eight points generated from the spec. Each
-  generated response type has `Allow()`, `Deny(reason, message?)` and, where
-  the point transforms, a whole-target `Transform<Member>` factory, e.g.
-  `PreToolHookResponse.TransformArgs(args)`. `IInterceptor` now composes
-  generated per-point interfaces (`IPreToolCallHook`, …), and
-  `HookEmitterBuilder.AddHook(hook, options)` binds each one a class
-  implements. Adapted from #202 with `Task<T>` handlers and constructible
-  generated requests instead of public test factories.
-
-- Breaking (C#): the .NET SDK is rebuilt as a draft-only managed SDK with
-  generated contracts compiled into the `AgentHooks` assembly, shipped inside
-  the single `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
-  `HookEmitter.CreateBuilder()` binds typed per-point handlers
-  (`OnPreToolCall`, ...) or `IHookInterceptor`s with per-binding
-  `BindingOptions` (name, `on_error`, timeout); `HookEmitter.FromDeclaration`
-  loads draft host declarations against a `HostRegistry`. `EmitAsync<TRequest>`
-  returns the effective typed request, wire verdict and generated
-  `InterceptionRecord`; records go to a sink callback. The 0.1 API (`Spec`,
-  `InterceptionEmitter`, `Verdict`, `AgentContextBuilder`, `DraftHandlers`,
-  record buffering) is removed.
-
 Spec: 0.1 and draft. The Rust, Python, TypeScript, and Go SDKs support
-both specification versions side by side (the C# SDK above is
-draft-only): `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in the
+both specification versions side by side (the C# SDK now ships on its own
+NuGet track above): `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in the
 Rust, Python, TypeScript, and Go cores (`SupportedSpecVersions` in Go),
 with the wire strings `SPEC_VERSION_0_1` (`agent-hooks/0.1`) and
 `SPEC_VERSION_DRAFT` (`agent-hooks/draft`; `SpecVersion01` and
@@ -179,55 +154,49 @@ version is refused as before.
 
 ## Unreleased specification
 
-- Proposed required-context reduction
-  ([P-270](docs/proposals/P-270-hooks-required-context.md), Draft): the
-  draft context requires only `spec`, `timestamp`, and
+## Specification 0.8 — 2026-12-10
+
+- The 0.8 bundle with wire string
+  `agent-hooks/0.8`, its own JSON Schema IDs under `schema/v0.8/`, and
+  117 vectors in [`conformance/0.8/`](conformance/0.8/).
+- Breaking (C#): remove duplicate generated contracts. Use `HookTraceContext`
+  instead of `ContextMetadataTrace`, and the eight `*Request` types instead of
+  the `*Context` types (`PreToolCallContext` → `PreToolCallRequest`); the
+  request types now implement `IAgentContext`. Rename the transform verdicts
+  `TransformVerdict<Point>HookTransform` → `<Point>TransformVerdict` (for
+  example, `PreToolTransformVerdict`). JSON names and schema names are unchanged.
+- Breaking (Rust): the context `trace` field is now the shared `Trace` type;
+  `AgentStartupContextTrace` is removed. Draft schemas reference `Trace` via
+  `$ref` instead of inlining it; accepted JSON is unchanged.
+- Required-context reduction
+  ([P-270](docs/proposals/P-270-hooks-required-context.md)): the
+  context requires only `spec`, `timestamp`, and
   `interception_point`. It removes `sequence`, `session.*`, `agent.*`,
   `tenant.*`, `actor.*`, and `budgets.*`; records drop
-  `session_id` and `sequence`, so draft `jcs-sha256` context identities
+  `session_id` and `sequence`, so `jcs-sha256` context identities
   change. Authenticated identity comes from verified tokens outside hook
-  context. Released 0.1 is unchanged.
-- Proposed host declaration redesign
-  ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md),
-  Draft): the draft uses `spec` as its
-  sole format selector, publishes one declaration schema, removes
-  `surface.declaration_versions`, and drops record declaration stamping.
-  Released 0.1 is unchanged. SDK/CTK implementation remains deferred;
-  the draft schemas and normative text are not a runtime support claim.
-- Records no longer carry `declaration` (§7.7.8), so a record no longer
-  distinguishes a file-configured emitter from a code-configured one.
-  `spec` still identifies the record's contract. Configuration origin is
-  visible only through the RECOMMENDED load-time log of the spec version,
-  document `id` and `jcs-sha256` digest, outside the record stream.
-
-The draft, `spec/draft/AGENT-HOOKS-DRAFT.md`, holds these changes since
-0.1. The next release number depends on the accepted changes, including
-this breaking proposal. The draft is the
-version `draft`, wire string `agent-hooks/draft`; it changes without
-notice and is never claimed. The SDKs implement the preceding draft
-beside 0.1; the declaration redesign above is not yet implemented.
-
-- The draft's wire string is `agent-hooks/draft` (§4.1): the context
-  schema pins `spec` to that constant, and every draft example, the
-  conformance vectors, the golden fixtures and the reference
-  declarations carry it. The host declaration's `spec` member is
-  REQUIRED (§7.7.3, §7.7.6): a document names the specification
-  version it is written for, and the loader reads it by that version's
-  rules. The proposed draft removes the independent declaration selector;
-  a missing or unknown spec is `declaration_error:spec_unsupported`.
-- Spec §7.7.4 (draft) states that `incremental_output` requires both
-  model points and `model_calls`, not only `buffered_output: false`:
-  incremental mediation happens at `post_model_call` (§12.1). The §7.7.6
-  consistency step lists the rule. The Rust loader refuses a document
-  that names `incremental_output` without `model_calls` as
-  `declaration_error:inconsistent`, and a host surface that names it
-  without both model points as `declaration_error:surface_unsupported`.
-  The other SDKs load through the Rust core and inherit both findings.
-  Vector `AH-CTK-160` pins the refusal, and a Rust test loads every
-  draft host declaration example through the loader; it found two draft
-  examples whose stated profile set did not admit the default
-  `on_approval`, now fixed by stating the composition.
-- Spec §6.3.1 adds one failure posture knob, `on_error`, with the
+  context.
+- Host declarations use `spec` as their sole format selector
+  ([P-193](docs/proposals/P-193-host-declaration-spec-versioning.md)).
+  A missing or unsupported version is `declaration_error:spec_unsupported`.
+  The contract removes `surface.declaration_versions` and record
+  `declaration` stamping; the recommended load-time log carries the
+  spec version, document `id` and `jcs-sha256` digest.
+- Hook-specific request and response contracts
+  ([P-183](docs/proposals/P-183-hook-specific-type-contracts.md))
+  define the allowed transformations for each interception point.
+  Optional verdict and record metadata omit absent values instead of
+  using null where it has no defined meaning
+  ([P-213](docs/proposals/P-213-optional-metadata-without-null.md)).
+- Objects and value sets are open by default
+  ([P-333](docs/proposals/P-333-schema-openness.md)). The schema keeps
+  `decision`, `outcome`, and `interception_point` closed as variant
+  selectors; §4.5 defines receiver behavior for
+  unknown members and values.
+- `incremental_output` requires `model_calls` and both model points
+  (§7.7.4); incremental mediation happens at `post_model_call` (§12.1).
+- Spec §6.3.1 adds the failure posture knob `on_error`
+  ([P-008](docs/proposals/P-008-failure-posture.md)), with the
   values `deny` (the default) and `continue`. It covers the three
   interceptor failures of §6.3 (raise or panic, timeout, invalid
   verdict) and nothing else: context, cancellation, transform,
@@ -247,33 +216,17 @@ beside 0.1; the declaration redesign above is not yet implemented.
   `cancelled`, `failed`); it receives the resolved bound, cleans up
   before it reports `timeout`, and a `cancelled` outcome is never a
   timeout and never continues.
-- Host declaration (`spec/draft/schema/generated/host-declaration.schema.json`): the binding
-  envelope gains the OPTIONAL member `on_error` and `configuration`
-  gains `failure.on_error`, the document default bindings inherit.
-  The proposed resolved form fills `on_error` on every binding and
-  `failure.on_error` for every draft document. The SDK implementation
-  still uses declaration contracts 1.0 and 1.1. Sealing covers the
-  failure posture in both designs.
-- Interception record (§10.3, `spec/draft/schema/generated/interception-record.schema.json`):
-  the per-verdict summary gains `substituted_for`, present iff the
-  slot is the substituted allow, carrying the `host_error:*` reason
-  the deny would have had; `verdicts` is required on any record where
-  a substitution happened. `decided_by` follows the pure-allow rule
-  for a substituted allow.
-- New closed file `spec/draft/reserved-warnings.json` (§11.1), first entry
-  `host_warning:control_failed`. Interceptors MUST NOT emit
-  `host_warning:*` warning reasons; the §5 gate and
-  `spec/draft/schema/generated/verdict.schema.json` reject them as
-  `host_error:verdict_invalid`.
-- Schema source and generated output: the draft's JSON Schemas are
-  generated from TypeScript under `spec/draft/schema/src/` into
-  `spec/draft/schema/generated/`, with the per-point context schemas in
-  `strict-contexts/`, and carry `$id` values under `schema/draft/`.
-  0.1 keeps its schemas flat under `spec/0.1/schema/` with `$id` values
-  under `schema/v0.1/`.
-- Standalone JSON examples for every schema under
-  `spec/draft/schema/examples/<Type>/`, validated against the draft's
-  own schemas in CI.
+- The host declaration binding's optional `on_error` overrides
+  `configuration.failure.on_error`, the document default. The
+  interception record (§10.3) requires `verdicts` for a substitution,
+  with `substituted_for` carrying the original denial reason. §11.1
+  reserves `host_warning:control_failed` for the host; an interceptor
+  emitting a `host_warning:*` reason fails the §5 gate.
+- The [JSON Schemas](spec/0.8/schema/generated/) are generated from
+  [TypeSpec](spec/0.8/schema/src/). The
+  [schema reference](spec/0.8/REFERENCE.md) and standalone
+  [JSON examples](spec/0.8/schema/examples/) for every schema ship with
+  the bundle; CI validates the examples against the 0.8 schemas.
 
 ## Specification 0.1 — 2026-10-22
 

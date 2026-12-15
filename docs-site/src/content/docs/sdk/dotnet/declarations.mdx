@@ -18,7 +18,7 @@ Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespace
 
    ```json title="agent-hooks.json"
    {
-     "spec": "agent-hooks/draft",
+     "spec": "agent-hooks/0.8",
      "configuration": {
        "mode": "enforce",
        "composition": { "profile": "sequential/first_deny" },
@@ -200,7 +200,7 @@ Use `IsDefined` before reading an optional's `Value`; reading an absent value
 throws.
 
 :::caution[Unknown declaration data is not a typo check]
-The draft treats object members and most string value sets as open. Unknown
+v0.8 treats object members and most string value sets as open. Unknown
 members are ignored, so a misspelled property does not necessarily fail
 validation. Unknown `mode` and `on_error` values fail safely to `enforce` and
 `deny`; use only values defined by the spec version you target. Some unknown
@@ -229,6 +229,14 @@ var registry = new HostRegistry(surface);
 A document's optional `surface` must fit the code's surface. It cannot grant
 capabilities your adapter lacks. Startup, input, output, and shutdown are the
 floor points; model/tool pairs follow the declared capabilities.
+
+When `surface` is omitted, the SDK inherits the host's output posture. For
+unbuffered output, include `SurfaceCapability.Streaming` and set
+`HostSurface.ExposureBound` to the bound your adapter enforces (1–512
+characters). Incremental mediation also requires `IncrementalOutput` and
+`ModelCalls`. The SDK records the bound; your adapter enforces it. With an
+explicit `surface`, `buffered_output` defaults to `true`; setting it to
+`false` requires an explicit `exposure_bound`.
 
 ## Register named runtime seams
 
@@ -260,7 +268,7 @@ findings). Validation stops at the first failing stage:
 
 Common causes include unsupported spec versions, invalid known fields,
 unsupported surface or composition settings, an unregistered resolver or
-factory, or a factory rejecting its config. Unknown object members are ignored;
-see the caution above.
-See [draft host declarations](../../../spec/draft/#77-host-declaration-document) for
-the complete document contract.
+factory, or a factory rejecting its config. If an explicit `surface` omits
+`capabilities`, consistency findings about that list identify it as inherited
+from the host. See [v0.8 host declarations](../../../spec/0.8/#77-host-declaration-document)
+for the complete document contract.

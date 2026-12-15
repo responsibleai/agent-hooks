@@ -1,0 +1,61 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://responsibleai.github.io/agent-hooks/schema/v0.8/ApprovalRequest.json",
+    "type": "object",
+    "properties": {
+        "context_identity": {
+            "anyOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "interception_point": {
+            "$ref": "#/$defs/OpenInterceptionPoint"
+        },
+        "verdict": {
+            "$ref": "#/$defs/LiftableDeny"
+        },
+        "context": {
+            "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/AgentContext.json",
+            "description": "The AgentContext as presented to the resolver. MAY be redacted per host policy."
+        }
+    },
+    "required": [
+        "context_identity",
+        "interception_point",
+        "verdict"
+    ],
+    "description": "What the host hands the resolver (§9).",
+    "title": "Agent Hooks approval request",
+    "$defs": {
+        "OpenInterceptionPoint": {
+            "anyOf": [
+                {
+                    "$ref": "https://responsibleai.github.io/agent-hooks/schema/v0.8/InterceptionPoint.json"
+                },
+                {
+                    "type": "string"
+                }
+            ],
+            "description": "An interception point in a value position (§4.5): any string validates.\nRequest and record discriminators use the closed InterceptionPoint."
+        },
+        "LiftableDeny": {
+            "type": "object",
+            "properties": {
+                "decision": {
+                    "type": "string",
+                    "const": "deny"
+                }
+            },
+            "required": [
+                "decision"
+            ],
+            "unevaluatedProperties": {},
+            "description": "The liftable deny being consulted: an interceptor's (passes §5,\nverdict.schema.json) or the host-synthesized §7.5 shape, whose reason is a\nreserved host_error:* string that §5 forbids interceptors to emit — so this\nmember is validated against the §5 schema only when its reason is not\nhost_error:*."
+        }
+    }
+}

@@ -100,7 +100,7 @@ released version, and every runner refuses a conformance report that names
 ### Typed hook contract (draft suite)
 
 The draft vector contract follows AGENT-HOOKS-DRAFT §5.
-`conformance/schema/generated/vectors.schema.json` references the generated
+`conformance/draft/schema/generated/vectors.schema.json` references the generated
 schemas in `spec/draft/schema/generated` rather than copying them. Existing
 vectors still need migration from the released format:
 

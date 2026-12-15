@@ -25,6 +25,12 @@ public sealed record HostSurface(IReadOnlySet<SurfaceCapability> Capabilities, T
         SurfaceCapability.MultiTurn, SurfaceCapability.Int64Json, SurfaceCapability.BigintJson,
     });
 
+    /// <summary>
+    /// Gets or initializes the exposure bound the host enforces for unbuffered caller-bound output (§12.1a).
+    /// A declaration that omits <c>surface</c> inherits this bound and resolves to unbuffered output.
+    /// </summary>
+    public string? ExposureBound { get; init; }
+
     /// <summary>Gets the §3.2 floor interception points plus the model and tool point pairs implied by <see cref="Capabilities" />.</summary>
     public IReadOnlySet<InterceptionPoint> InterceptionPoints => Points.All
         .Where(p => p switch
@@ -269,7 +275,7 @@ public sealed class DeclarationException(string code, IReadOnlyList<DeclarationF
 public sealed partial class HookEmitter
 {
     /// <summary>
-    /// Validates and resolves a draft host declaration JSON document (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a host declaration JSON document (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -284,7 +290,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Validates and resolves a draft host declaration file on disk (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a host declaration file on disk (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -302,7 +308,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Validates and resolves a typed draft <see cref="HostDeclaration" /> (§7.7.6) without instantiating interceptors.
+    /// Validates and resolves a typed <see cref="HostDeclaration" /> (§7.7.6) without instantiating interceptors.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface, named components, and optional config validators.</param>
@@ -319,7 +325,7 @@ public sealed partial class HookEmitter
         return ValidateDeclaration(Declarations.SerializeDeclaration(declaration), registry);
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a host declaration JSON document (§7.7).</summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -339,7 +345,7 @@ public sealed partial class HookEmitter
         return Declarations.Load(json, registry).Build();
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a host declaration file on disk (§7.7).</summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -356,7 +362,7 @@ public sealed partial class HookEmitter
         return FromDeclaration(Declarations.ReadDocument(path), registry);
     }
 
-    /// <summary>Builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7).</summary>
+    /// <summary>Builds a <see cref="HookEmitter" /> from a typed <see cref="HostDeclaration" /> (§7.7).</summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
     /// <param name="registry">The registry supplying the host surface and named components referenced by the declaration.</param>
     /// <returns>An immutable, thread-safe <see cref="HookEmitter" /> configured according to the declaration.</returns>
@@ -374,7 +380,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration JSON document (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a host declaration JSON document (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="json">The declaration JSON text (at most 1 MiB, valid I-JSON with nesting depth at most 32).</param>
@@ -392,7 +398,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a draft host declaration file on disk (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a host declaration file on disk (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="path">Path to a regular UTF-8 declaration file without a byte order mark and at most 1 MiB in size.</param>
@@ -413,7 +419,7 @@ public sealed partial class HookEmitter
     }
 
     /// <summary>
-    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed draft <see cref="HostDeclaration" /> (§7.7),
+    /// Asynchronously builds a <see cref="HookEmitter" /> from a typed <see cref="HostDeclaration" /> (§7.7),
     /// supporting both synchronous and asynchronous kind factories.
     /// </summary>
     /// <param name="declaration">The typed host declaration contract instance.</param>
@@ -451,6 +457,7 @@ public sealed partial class HookEmitter
 internal static class Declarations
 {
     internal const int MaxDocumentBytes = 1 << 20;
+    private const int MaxExposureBoundCharacters = 512;
     private static readonly InterceptionPoint[] Floor =
         [InterceptionPoint.AgentStartup, InterceptionPoint.Input, InterceptionPoint.Output, InterceptionPoint.AgentShutdown];
     private static readonly string[] Knobs = ["on_approval", "on_transform_conflict", "on_disagreement"];
@@ -711,7 +718,10 @@ internal static class Declarations
         var surface = doc["surface"] as JsonObject;
         var points = Set<InterceptionPoint>(surface?["interception_points"], InterceptionPointExtensions.TryParseWire) ?? host.InterceptionPoints.ToHashSet();
         var caps = Set<SurfaceCapability>(surface?["capabilities"], SurfaceCapabilityExtensions.TryParseWire) ?? host.Capabilities.ToHashSet();
-        var buffered = surface?["buffered_output"] is not JsonValue b || b.GetValue<bool>();
+        var exposureBound = surface is null ? host.ExposureBound : Str(surface["exposure_bound"]);
+        var buffered = surface is null
+            ? exposureBound is null && !caps.Contains(SurfaceCapability.IncrementalOutput)
+            : surface["buffered_output"] is not JsonValue b || b.GetValue<bool>();
         var profiles = surface?["profiles"] as JsonObject;
         var cfg = doc["configuration"] as JsonObject;
         var composition = cfg?["composition"] as JsonObject;
@@ -752,7 +762,13 @@ internal static class Declarations
         foreach (var cap in caps.Where(c => !host.Capabilities.Contains(c)).Select(c => c.ToWire()))
             f.Bad("/surface/capabilities", $"the host does not have capability {cap}");
         if (!buffered && !host.Capabilities.Contains(SurfaceCapability.Streaming))
-            f.Bad("/surface/buffered_output", "the host buffers caller-bound output and cannot declare false");
+            f.Bad("/surface/buffered_output", surface is null
+                ? "the document omits surface; the host must support streaming to resolve unbuffered output"
+                : "the host buffers caller-bound output and cannot declare false");
+        if (surface is null && !buffered &&
+            (exposureBound is null or { Length: 0 or > MaxExposureBoundCharacters * 2 } ||
+            !UnicodeValidation.IsValidString(exposureBound) || exposureBound.EnumerateRunes().Count() > MaxExposureBoundCharacters))
+            f.Bad("/surface/exposure_bound", $"the document omits surface; the host must supply an exposure bound of 1 to {MaxExposureBoundCharacters} valid Unicode characters (see spec §7.7.4)");
         var postureKnown = WireEnum.Parse<ToolSeamHostError>(postureRaw, ToolSeamHostErrorExtensions.TryParseWire);
         var posture = postureKnown ?? ToolSeamHostError.Continue;
         if ((postureRaw is null || postureKnown is not null) && posture != host.ToolSeamPosture)
@@ -816,7 +832,7 @@ internal static class Declarations
                 f.Bad($"/bindings/{i}/kind", $"no factory is registered for kind {Str(bindings[i]["kind"])}");
         f.Refuse("kind_unknown");
 
-        var resolved = Resolved(doc, points, caps, buffered, builder, bindings, interceptorTimeout);
+        var resolved = Resolved(doc, points, caps, buffered, exposureBound, builder, bindings, interceptorTimeout);
         return new(builder, points, bindings, interceptorTimeout, resolved);
     }
 
@@ -844,13 +860,13 @@ internal static class Declarations
         var model = Pair(points, InterceptionPoint.PreModelCall, InterceptionPoint.PostModelCall, "model", f);
         var tool = Pair(points, InterceptionPoint.PreToolCall, InterceptionPoint.PostToolCall, "tool", f);
         if (caps.Contains(SurfaceCapability.ModelCalls) != model)
-            f.Bad("/surface/capabilities", "model_calls is listed iff both model points are listed (see spec §3.2)");
+            BadCapabilities("model_calls is listed iff both model points are listed (see spec §3.2)");
         if (caps.Contains(SurfaceCapability.ToolCalls) != tool)
-            f.Bad("/surface/capabilities", "tool_calls is listed iff both tool points are listed (see spec §3.2)");
+            BadCapabilities("tool_calls is listed iff both tool points are listed (see spec §3.2)");
         if (caps.Contains(SurfaceCapability.IncrementalOutput))
         {
-            if (buffered) f.Bad("/surface/capabilities", "incremental_output requires buffered_output: false (see spec §12.1)");
-            if (!model) f.Bad("/surface/capabilities", "incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
+            if (buffered) BadCapabilities("incremental_output requires buffered_output: false (see spec §12.1)");
+            if (!model) BadCapabilities("incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
         }
         // Knob and support-list checks depend on a recognized profile; the rest are profile-independent.
         if (profile is not null)
@@ -883,6 +899,11 @@ internal static class Declarations
             foreach (var point in Set<InterceptionPoint>(bindings[i]!["at"], InterceptionPointExtensions.TryParseWire)?.Where(p => !points.Contains(p)) ?? [])
                 f.Bad($"/bindings/{i}/at", $"{Points.Wire(point)} is not in surface.interception_points");
         }
+
+        void BadCapabilities(string detail) =>
+            f.Bad("/surface/capabilities", doc["surface"] is JsonObject surface && !surface.ContainsKey("capabilities")
+                ? $"the document omits surface.capabilities and inherits the host's capabilities; {detail}"
+                : detail);
 
         static bool Pair(HashSet<InterceptionPoint> points, InterceptionPoint pre, InterceptionPoint post, string noun, Findings f)
         {
@@ -955,7 +976,7 @@ internal static class Declarations
             : throw new DeclarationException("declaration_error:invalid_field", [new("", $"{key} must be an integer without a fraction or exponent (see spec §7.7.3)")]);
 
     private static JsonObject Resolved(
-        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered,
+        JsonObject doc, HashSet<InterceptionPoint> points, HashSet<SurfaceCapability> caps, bool buffered, string? exposureBound,
         HookEmitterBuilder b, List<JsonObject> bindings, TimeSpan interceptorTimeout)
     {
         static JsonNode? Ms(TimeSpan t) => t == System.Threading.Timeout.InfiniteTimeSpan ? null : (long)t.TotalMilliseconds;
@@ -987,7 +1008,7 @@ internal static class Declarations
             }
             resolvedSurface["profiles"] = resolvedProfiles;
         }
-        if (!buffered && Str(doc["surface"]?["exposure_bound"]) is { } exposureBound)
+        if (!buffered && exposureBound is not null)
             resolvedSurface["exposure_bound"] = exposureBound;
 
         var resolved = new JsonObject { ["spec"] = HookEmitter.SpecVersion };

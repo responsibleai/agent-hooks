@@ -2,11 +2,11 @@
 
 What a harness or gateway maintainer takes on to expose the contract.
 
-This guide is informative. The normative text is
-[spec/0.1/AGENT-HOOKS-0.1.md](../spec/0.1/AGENT-HOOKS-0.1.md); section numbers
-below point into it. What 0.1 does not yet define, such as the failure
-posture `on_error` (§6.3.1) and the reserved warnings (§11.1), is in the
-working draft, [spec/draft/AGENT-HOOKS-DRAFT.md](../spec/draft/AGENT-HOOKS-DRAFT.md).
+The latest normative text is [Agent Hooks 0.8](../spec/0.8/AGENT-HOOKS-0.8.md).
+This informative guide describes SDK integration using
+[0.1](../spec/0.1/AGENT-HOOKS-0.1.md) and draft features such as
+`on_error` (§6.3.1) and reserved warnings (§11.1), both now in 0.8.
+Use the specification version your SDK supports.
 Read it with
 [conformance/HARNESS.md](../conformance/HARNESS.md), which covers the
 test side in detail.
@@ -76,10 +76,10 @@ The document has its own version, `agent-hooks-declaration/1.1`
 member. It moves independently
 of the wire version and of package versions
 ([spec/0.1/DECLARATION-VERSIONS.md](../spec/0.1/DECLARATION-VERSIONS.md)).
-The proposed draft removes this separate version and selects the
+0.8 removes this separate version and selects the
 format by `spec` alone
-([P-193](proposals/P-193-host-declaration-spec-versioning.md)); the
-SDKs do not implement that yet.
+([P-193](proposals/P-193-host-declaration-spec-versioning.md)).
+This specification release does not change SDK support.
 The document also names the specification version it is written for
 in `spec` (`agent-hooks/0.1` or `agent-hooks/draft`), and the loader
 reads it by that version's rules. The SDKs require the member under

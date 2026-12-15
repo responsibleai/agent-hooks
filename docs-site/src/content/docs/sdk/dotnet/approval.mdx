@@ -55,9 +55,9 @@ use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
 
    Invoke `BuildWithApproval(builder, yourApprovalCallback)` with the builder
    from step 1. This is an integration seam, not an auto-approving resolver.
-   The typed `request.Context` is an `IAgentContext` union: for a tool call, match
-   `PreToolCallContext` (not `PreToolCallRequest`) to inspect the
-   potentially redacted `ToolCall`. When present, the escalation reason is a
+   The typed `request.Context` is an `IAgentContext` union: match
+   `PreToolCallRequest` to inspect the potentially redacted `ToolCall`.
+   When present, the escalation reason is a
    `JsonElement` in `request.Verdict.AdditionalProperties`; use
    `TryGetValue("reason", out var reason)` to read it.
 

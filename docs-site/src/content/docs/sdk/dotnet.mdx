@@ -6,7 +6,7 @@ description: Integrate typed Agent Hooks policies into a .NET host.
 import { CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
 
 `ResponsibleAI.AgentHooks` is a fully managed **.NET 8** SDK for the
-[draft specification](../../spec/draft/). Use it to intercept agent actions,
+[v0.8 specification](../../spec/0.8/). Use it to intercept agent actions,
 enforce policies, transform payloads, request approval, and emit audit records.
 No native libraries are required.
 
@@ -22,21 +22,14 @@ No native libraries are required.
 The host is trusted and hooks run in-process with full payload access. The SDK
 does not instrument your framework: **your adapter must emit each supported
 point, honor `Proceeds`, and consume the effective `Request`.**
-See the [trust model](../../spec/draft/#14-trust-model-and-non-goals).
+See the [trust model](../../spec/0.8/#14-trust-model-and-non-goals).
 :::
 
 ## Packages and namespaces
 
-Install the current prerelease from NuGet.org with
-`dotnet add package ResponsibleAI.AgentHooks --prerelease`. See the
-[quickstart](../quickstart/dotnet.mdx) for a runnable example.
-
-The managed SDK and generated draft contracts ship in one assembly and use one
-namespace:
-
-| Assembly | Namespace | Use |
-| --- | --- | --- |
-| `AgentHooks.dll` | `ResponsibleAI.AgentHooks` | Runtime, generated requests, responses, verdicts, records, declarations, and typed hook interfaces. |
+The [quickstart](../quickstart/dotnet.mdx) installs `ResponsibleAI.AgentHooks`
+`0.8.0-beta.1`. The runtime and generated v0.8 contracts ship in one assembly,
+`ResponsibleAI.AgentHooks.dll`, and use the `ResponsibleAI.AgentHooks` namespace.
 
 Use this prelude for the C# snippets throughout these guides:
 
@@ -101,8 +94,8 @@ results to your framework's error path. The `execute` callback should represent
 tool failures as a `ToolResult` with
 `IsError = true` so they also pass through the post-call check.
 Carry applicable `Trace` and `Extensions` into the post-call request, updating
-them if the host changes their values. Preserve the tool call's id so the two
-records can be correlated.
+them if the host changes their values. Preserve the tool call's ID to pair
+the requests; use trace identifiers to correlate audit records.
 
 </TabItem>
 <TabItem label="Model calls">
@@ -199,7 +192,7 @@ Optional `Trace` and namespaced `Extensions` carry host context and metadata.
 When deserializing and reserializing a typed request, the SDK preserves the
 original timestamp text; assigning a new `Timestamp` uses the SDK's standard
 format.
-`HookEmitter.SpecVersion` exposes the wire version (`agent-hooks/draft`).
+`HookEmitter.SpecVersion` exposes the wire version (`agent-hooks/0.8`).
 
 | When to emit | Request | Additional required payload |
 | --- | --- | --- |

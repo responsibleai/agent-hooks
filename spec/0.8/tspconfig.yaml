@@ -1,0 +1,11 @@
+# Copyright (c) Microsoft. All rights reserved.
+
+# JSON Schema output generated from this bundle's TypeSpec source.
+# C# contracts are generated for the edition pinned in sdk/csharp/Directory.Build.props
+# via `pnpm generate` (or `pnpm --filter @agent-hooks/sdk-csharp run generate`).
+emit:
+  - "@typespec/json-schema"
+options:
+  "@typespec/json-schema":
+    emitter-output-dir: "{project-root}/schema/generated"
+    file-type: json

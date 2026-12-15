@@ -3,12 +3,17 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ResponsibleAI.AgentHooks;
 
 // RFC 3339 date-times: UTC values serialize with "Z" rather than "+00:00".
 internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
 {
+    private static readonly Regex Rfc3339Pattern = new(
+        @"^(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})[Tt](?<hour>[0-9]{2}):(?<minute>[0-9]{2}):(?<second>[0-9]{2})(?:\.(?<fraction>[0-9]+))?(?<zone>[Zz]|[+-][0-9]{2}:[0-9]{2})\z",
+        RegexOptions.CultureInvariant);
+
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         return Parse(reader.TokenType == JsonTokenType.String ? reader.GetString() : null);
@@ -16,9 +21,67 @@ internal sealed class DateTimeJsonConverter : JsonConverter<DateTimeOffset>
 
     internal static DateTimeOffset Parse(string? text)
     {
-        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+        if (!TryParse(text, out var value))
             throw new JsonException("Expected an RFC 3339 date-time string.");
         return value;
+    }
+
+    internal static bool TryParse(string? text, out DateTimeOffset value)
+    {
+        value = default;
+        if (text is null) return false;
+        var match = Rfc3339Pattern.Match(text);
+        if (!match.Success) return false;
+
+        int Part(string name) => int.Parse(match.Groups[name].Value, CultureInfo.InvariantCulture);
+
+        var year = Part("year");
+        var month = Part("month");
+        var day = Part("day");
+        var hour = Part("hour");
+        var minute = Part("minute");
+        var second = Part("second");
+        if (year == 0 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)
+            || hour > 23 || minute > 59 || second > 60)
+            return false;
+
+        if (second != 60 && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
+            return true;
+
+        var zone = match.Groups["zone"].Value;
+        var offsetMinutes = 0;
+        if (zone is not ("Z" or "z"))
+        {
+            var zoneHour = int.Parse(zone.AsSpan(1, 2), CultureInfo.InvariantCulture);
+            var zoneMinute = int.Parse(zone.AsSpan(4, 2), CultureInfo.InvariantCulture);
+            if (zoneHour > 23 || zoneMinute > 59) return false;
+            offsetMinutes = (zoneHour * 60 + zoneMinute) * (zone[0] == '+' ? 1 : -1);
+        }
+
+        long fractionalTicks = 0;
+        var fraction = match.Groups["fraction"].Value;
+        for (var i = 0; i < Math.Min(fraction.Length, 7); i++)
+            fractionalTicks = fractionalTicks * 10 + fraction[i] - '0';
+        for (var i = fraction.Length; i < 7; i++)
+            fractionalTicks *= 10;
+
+        var local = new DateTime(year, month, day, hour, minute, Math.Min(second, 59), DateTimeKind.Unspecified)
+            .AddTicks(fractionalTicks);
+        var utcTicks = local.Ticks - (long)offsetMinutes * TimeSpan.TicksPerMinute;
+        if (second == 60)
+        {
+            if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks) return false;
+            var precedingUtcSecond = new DateTime(utcTicks, DateTimeKind.Utc);
+            if (precedingUtcSecond.Day != DateTime.DaysInMonth(precedingUtcSecond.Year, precedingUtcSecond.Month)
+                || precedingUtcSecond.Hour != 23 || precedingUtcSecond.Minute != 59 || precedingUtcSecond.Second != 59)
+                return false;
+            utcTicks += TimeSpan.TicksPerSecond;
+        }
+
+        // A clamped value would represent a different instant, so leave it invalid.
+        if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks) return false;
+        value = new DateTimeOffset(utcTicks, TimeSpan.Zero);
+        return true;
     }
 
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
@@ -74,9 +137,27 @@ internal sealed class OptionalJsonConverterFactory : JsonConverterFactory
 
 internal delegate bool TryParseEnumWire<T>(string? wire, out T value) where T : struct, Enum;
 
-internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryParseEnumWire<T> tryParse) : JsonConverter<T>
+/// <summary>Wire-value metadata of a closed string enum, for validation without deserialization.</summary>
+internal interface IWireEnumConverter
+{
+    bool IsWireValue(string wire);
+}
+
+/// <summary>Discriminator metadata of a discriminated union, for validation without deserialization.</summary>
+internal interface IDiscriminatedUnionConverter
+{
+    string Discriminator { get; }
+
+    IReadOnlyDictionary<(JsonValueKind Kind, string Value), Type> Variants { get; }
+
+    Type? DefaultVariant { get; }
+}
+
+internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryParseEnumWire<T> tryParse) : JsonConverter<T>, IWireEnumConverter
     where T : struct, Enum
 {
+    public bool IsWireValue(string wire) => tryParse(wire, out _);
+
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String || !tryParse(reader.GetString(), out var value))
@@ -97,7 +178,9 @@ internal abstract class StringEnumJsonConverter<T>(Func<T, string> toWire, TryPa
     }
 }
 
-internal abstract class ExtensibleStringJsonConverter<T>(Func<string, T> create, Func<T, string> toWire) : JsonConverter<T>
+internal interface IWireStringConverter;
+
+internal abstract class ExtensibleStringJsonConverter<T>(Func<string, T> create, Func<T, string> toWire) : JsonConverter<T>, IWireStringConverter
     where T : struct
 {
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -121,9 +204,15 @@ internal abstract class ExtensibleStringJsonConverter<T>(Func<string, T> create,
 }
 
 internal abstract class DiscriminatedUnionJsonConverter<T>(
-    string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>
+    string discriminator, IReadOnlyDictionary<(JsonValueKind, string), Type> variants, Type? defaultVariant) : JsonConverter<T>, IDiscriminatedUnionConverter
     where T : class
 {
+    public string Discriminator => discriminator;
+
+    public IReadOnlyDictionary<(JsonValueKind Kind, string Value), Type> Variants => variants;
+
+    public Type? DefaultVariant => defaultVariant;
+
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);

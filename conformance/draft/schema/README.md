@@ -25,7 +25,7 @@ is not a spec value (`host_declaration`, tool `schema`, `when_args`) stays a
 plain `Record<unknown>`. Types with their own
 `@jsonSchema` (such as `InterceptionPoint` and `DeclarationErrorCode`) are
 referenced by their spec schema identities. The emitter also writes the imported
-spec schemas into `conformance/schema/generated/`;
+spec schemas into `conformance/draft/schema/generated/`;
 `pnpm generate` deletes them so only `vectors.schema.json` remains. If you run
 `pnpm exec tsp compile conformance/draft` directly, delete every file except
 `vectors.schema.json` from that folder afterward.

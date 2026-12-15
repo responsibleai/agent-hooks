@@ -31,9 +31,8 @@ remaining conformant.
   policy deny or a failed interceptor.
 - `on_transform_conflict: deny | approval` (`parallel/strictest`): two
   transforms produced against the same snapshot cannot compose, so a
-  conflict is denied or handed to the seam. In 0.1 the resolver may
-  return a transform; in the draft it may only allow the original
-  snapshot or reject.
+  conflict is denied or handed to the seam. In v0.8 the resolver can
+  approve the original snapshot or reject it, but cannot supply a transform.
 
 ## Deliberately rejected policies
 

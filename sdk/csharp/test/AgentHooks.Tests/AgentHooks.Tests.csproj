@@ -11,4 +11,8 @@
     <ProjectReference Include="../../src/AgentHooks/AgentHooks.csproj" />
     <ProjectReference Include="../../src/AgentHooks.Conformance/AgentHooks.Conformance.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Enables diagnostic messages so the conformance summary reaches the dotnet test log. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
