@@ -43,7 +43,7 @@
   draft change cannot turn a required check red. Mark such a test the
   way its suite filters: a `draft_only_` name prefix in Rust
   (`cargo test -- --skip draft_only`), the `draft` pytest marker
-  (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
+  (`-m "not draft"`), a file under `sdk/typescript/packages/agent-hooks/test/draft/`,
   `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
   a `TestDraftOnly` name prefix in Go (`-skip DraftOnly`). The local
   commands below run both sets. Binding tests to a draft revision is
@@ -195,6 +195,44 @@ against `origin/main` to see which instances change verdict.
 See [`spec/draft/schema/README.md`](spec/draft/schema/README.md) for the layout and
 the mapping to unchanged published URLs.
 
+## JavaScript and TypeScript modules
+
+Use ES modules throughout the repository. Set `"type": "module"` in package
+manifests, use `import`/`export`, and include `.js` extensions in SDK-relative
+TypeScript imports so the compiled output runs directly in Node.js. Native
+binding builds must use napi-rs's `--esm` option.
+
+## TypeScript contract types
+
+`emitters/typescript` is a TypeSpec emitter package implemented with Alloy JSX
+and the TypeSpec emitter framework. `spec/draft/main.tsp` loads the existing
+draft source; `spec/draft/tspconfig.yaml` runs the emitter and directs its
+committed output to
+`sdk/typescript/packages/contracts/src/generated/draft/index.ts`.
+The independent `@responsibleai/agent-hooks-contracts/draft` entry point
+exposes interfaces, discriminated unions and string-literal unions; it has
+no runtime or native dependency.
+
+```bash
+pnpm generate
+pnpm run check:generated  # check schemas without rewriting, then check contract drift
+```
+
+Generation builds the emitter before running `tsp compile spec/draft`; the
+same compilation can be rerun directly with `pnpm exec tsp compile spec/draft`.
+The SDK receives generated output only. The native runtime and its `./ctk`
+entry point live in `sdk/typescript/packages/agent-hooks`; native platform
+packages stay under `sdk/typescript/npm`. The existing JSON Schema generator
+remains separate internally, but is included in `pnpm generate` and the
+single drift check. Schema checking rejects missing, changed, and orphaned files
+without rewriting them. Contract checking regenerates TypeScript and rejects
+tracked changes and untracked output files.
+
+Commit TypeSpec edits and generated contract types together; do not edit the
+generated TypeScript by hand. No JSON Schema copies are needed in the SDK.
+This POC does not integrate the contract types with the existing SDK runtime.
+The new contract has no 0.1 compatibility requirement or compatibility aliases.
+
 ## Local toolchain setup
 
 With [mise](https://mise.jdx.dev/) installed, run from the repository root:
@@ -228,7 +266,7 @@ cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace
 # Python (rebuild bindings when core changed)
 cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
 # TypeScript (rebuild native when core changed)
-pnpm install && pnpm --dir sdk/typescript test
+pnpm install && pnpm --filter @responsibleai/agent-hooks test
 # .NET (managed-only; no Rust build required)
 cd sdk/csharp && dotnet test
 # Go

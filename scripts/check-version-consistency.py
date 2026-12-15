@@ -35,7 +35,7 @@ SUPPORTED_CONSTANTS = {
     "sdk/rust/core/src/types.rs": (
         r"pub const SUPPORTED_SPEC_VERSIONS: &\[&str\] = &\[([^\]]*)\]"
     ),
-    "sdk/typescript/src/index.ts": (
+    "sdk/typescript/packages/agent-hooks/src/index.ts": (
         r"export const SUPPORTED_SPEC_VERSIONS: readonly string\[\] = "
         r"Object\.freeze\(\[([^\]]*)\]\)"
     ),
@@ -84,8 +84,9 @@ def read_versions(root: Path = ROOT) -> dict[str, str]:
     assert m, "no version in sdk/python/pyproject.toml"
     versions["sdk/python/pyproject.toml"] = m.group(1)
 
-    pkg = json.loads((root / "sdk/typescript/package.json").read_text(encoding="utf-8"))
-    versions["sdk/typescript/package.json"] = pkg["version"]
+    path = "sdk/typescript/packages/agent-hooks/package.json"
+    pkg = json.loads((root / path).read_text(encoding="utf-8"))
+    versions[path] = pkg["version"]
 
     return versions
 
@@ -391,14 +392,14 @@ def check_spec_tag(root: Path, version: str, *, allow_missing: bool = False) -> 
 
 
 def check_no_committed_platform_pins(
-    package_path: Path = ROOT / "sdk/typescript/package.json",
+    package_path: Path = ROOT / "sdk/typescript/packages/agent-hooks/package.json",
 ) -> int:
     """The loader manifest must not pin platform packages; the release
     workflow injects optionalDependencies at publish time."""
     pkg = json.loads(package_path.read_text(encoding="utf-8"))
     if "optionalDependencies" in pkg:
         print(
-            "sdk/typescript/package.json commits optionalDependencies; "
+            "sdk/typescript/packages/agent-hooks/package.json commits optionalDependencies; "
             "platform pins are injected at publish time (see release.yml)",
             file=sys.stderr,
         )

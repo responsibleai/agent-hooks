@@ -1,6 +1,7 @@
 {
   "name": "@responsibleai/agent-hooks-darwin-arm64",
   "version": "0.1.0-beta.4",
+  "type": "module",
   "cpu": [
     "arm64"
   ],
@@ -16,7 +17,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/responsibleai/agent-hooks.git",
-    "directory": "sdk/typescript"
+    "directory": "sdk/typescript/npm/darwin-arm64"
   },
   "os": [
     "darwin"

@@ -1,0 +1,144 @@
+name: Release Node contracts
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the signed main candidate to npm (off for rehearsals)
+        type: boolean
+        default: false
+      expected_version:
+        description: Optional exact SemVer version assertion
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-contracts-node
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      filename: ${{ steps.package.outputs.filename }}
+      channel: ${{ steps.package.outputs.channel }}
+      digest: ${{ steps.digest.outputs.sha256 }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Validate version and authorize a publish run
+        id: package
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          PUBLISH: ${{ inputs.publish }}
+          RELEASE_ALLOWED_SIGNERS: ${{ vars.RELEASE_ALLOWED_SIGNERS }}
+        run: python scripts/contracts_release.py node
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - name: Build standalone contracts with the workspace lock
+        run: |
+          pnpm --filter @responsibleai/agent-hooks-contracts install --frozen-lockfile --ignore-scripts
+          pnpm --filter @responsibleai/agent-hooks-contracts build
+      - name: Pack and test an offline consumer of the tarball
+        env:
+          FILENAME: ${{ steps.package.outputs.filename }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -eu
+          dist="$RUNNER_TEMP/node-contracts"
+          consumer="$RUNNER_TEMP/node-consumer"
+          mkdir "$dist" "$consumer"
+          (cd sdk/typescript/packages/contracts && npm pack --ignore-scripts --pack-destination "$dist")
+          tarball="$dist/$FILENAME"
+          test -f "$tarball"
+          (
+            cd "$consumer"
+            npm install --offline --ignore-scripts --no-audit --no-fund "$tarball"
+            node --input-type=commonjs <<'JS'
+          const p = require("./node_modules/@responsibleai/agent-hooks-contracts/package.json");
+          if (p.name !== "@responsibleai/agent-hooks-contracts" || p.version !== process.env.VERSION ||
+              ["dependencies", "optionalDependencies", "peerDependencies"].some(key => Object.keys(p[key] ?? {}).length)) {
+            throw new Error("Unexpected package identity or runtime dependencies");
+          }
+          JS
+            test -z "$(find node_modules/@responsibleai/agent-hooks-contracts -name '*.node' -print -quit)"
+            node --input-type=module -e 'await import("@responsibleai/agent-hooks-contracts/draft")'
+            cat > consumer.mts <<'TS'
+          import type { PreToolHookResponse } from "@responsibleai/agent-hooks-contracts/draft";
+          const response: PreToolHookResponse = { verdict: { decision: "allow" } };
+          void response;
+          TS
+          )
+          pnpm --filter @responsibleai/agent-hooks-contracts exec tsc --ignoreConfig --noEmit \
+            --strict --skipLibCheck false --module nodenext "$consumer/consumer.mts"
+      - name: Record candidate digest
+        id: digest
+        working-directory: ${{ runner.temp }}/node-contracts
+        env:
+          FILENAME: ${{ steps.package.outputs.filename }}
+        run: |
+          set -eu
+          checksum=$(sha256sum "$FILENAME")
+          printf '%s\n' "$checksum"
+          printf 'sha256=%s\n' "${checksum%% *}" >> "$GITHUB_OUTPUT"
+      - name: Upload tested tarball
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: node-contracts-candidate
+          path: ${{ runner.temp }}/node-contracts/${{ steps.package.outputs.filename }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: candidate
+    if: >-
+      inputs.publish && github.repository == 'responsibleai/agent-hooks' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-contracts
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26.13.1"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          path: candidate
+          merge-multiple: true
+      - name: Verify and publish the tested tarball to npm
+        working-directory: candidate
+        env:
+          CHANNEL: ${{ needs.candidate.outputs.channel }}
+          FILENAME: ${{ needs.candidate.outputs.filename }}
+          SHA256: ${{ needs.candidate.outputs.digest }}
+          NPM_CONFIG_FETCH_RETRIES: "0"
+        run: |
+          set -euo pipefail
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$SHA256" "$FILENAME" | sha256sum --check --strict
+          node --input-type=commonjs - "$(npm --version)" <<'JS'
+          const [major, minor, patch] = process.argv[2].split(".").map(Number);
+          if (!(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))))) {
+            throw new Error("npm trusted publishing requires npm 11.5.1 or later");
+          }
+          JS
+          npm publish "./$FILENAME" --ignore-scripts --access public --tag "$CHANNEL" \
+            --registry https://registry.npmjs.org --provenance
