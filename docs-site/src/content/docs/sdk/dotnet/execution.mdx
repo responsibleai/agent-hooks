@@ -1,0 +1,199 @@
+---
+title: Configure execution
+description: Compose C# policies, evaluate changes safely, and configure timeout and failure behavior.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Examples use the [shared namespace imports](../dotnet.mdx#packages-and-namespaces).
+Register multiple policies at a point to combine their verdicts.
+
+## Compose policies
+
+The default is `SequentialFirstDeny`. Registration order is dispatch order for
+sequential profiles; parallel profiles evaluate independent request copies.
+
+| Profile | Use when | Resolution option |
+| --- | --- | --- |
+| `SequentialFirstDeny` | Stop at the first deny; chain transforms through later policies. | `onApproval`: `Stop` (default) or `Resume` after a lifted deny. |
+| `SequentialRunAll` | Run every policy in order, even after a deny. | None. |
+| `ParallelStrictest` | Evaluate independently and combine using the strictest verdict. | `onTransformConflict`: `Deny` (default) or `Approval`. |
+| `ParallelUnanimous` | Allow only when every policy allows; any non-allow verdict becomes a disagreement. | `onDisagreement`: `Deny` (default) or `Approval`. |
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .WithComposition(CompositionProfile.SequentialFirstDeny)
+    .OnPreToolCall((request, _) => Task.FromResult(
+        request.ToolCall.Name == "shell"
+            ? PreToolHookResponse.Deny("shell_not_permitted")
+            : PreToolHookResponse.Allow()),
+        new BindingOptions { Name = "tool-allowlist" })
+    .OnPreToolCall((request, _) => Task.FromResult(
+        request.ToolCall.Args.Count > 20
+            ? PreToolHookResponse.Deny("too_many_arguments")
+            : PreToolHookResponse.Allow()),
+        new BindingOptions { Name = "argument-limit" })
+    .Build();
+```
+
+For `shell`, the second policy never runs. `SequentialRunAll` collects later
+policy observations even after a deny, though an invalid transform still stops
+the fold. Select another profile on the builder before `Build()`:
+
+<Tabs syncKey="dotnet-composition">
+<TabItem label="Resume after approval">
+
+```csharp
+builder.WithComposition(
+    CompositionProfile.SequentialFirstDeny,
+    onApproval: OnApproval.Resume);
+```
+
+Later policies still run after approval lifts a deny; approval is not a bypass
+for those controls.
+
+</TabItem>
+<TabItem label="Transform conflicts">
+
+```csharp
+builder.WithComposition(
+    CompositionProfile.ParallelStrictest,
+    onTransformConflict: ConflictResolution.Approval);
+```
+
+An approval proceeds with the original snapshot; neither conflicting transform
+is applied. Use sequential composition when the rewrites must both take effect.
+
+</TabItem>
+<TabItem label="Disagreement">
+
+```csharp
+builder.WithComposition(
+    CompositionProfile.ParallelUnanimous,
+    onDisagreement: ConflictResolution.Approval);
+```
+
+Approving the synthesized disagreement can override a plain policy deny or an
+interceptor failure, and does not apply returned transforms. Keep `Deny` when
+those outcomes must block the action.
+
+</TabItem>
+</Tabs>
+
+Only the selected profile's option applies. Approval options need an
+[approval resolver](approval.mdx); without one, the deny stands.
+See [Composition](../../concepts/composition.md) for the exact folding rules.
+
+## Evaluate without enforcing
+
+Run a candidate policy in shadow mode to inspect its decisions before rollout:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .WithMode(EnforcementMode.EvaluateOnly)
+    .OnPreToolCall((_, _) => Task.FromResult(
+        PreToolHookResponse.Deny("candidate_policy_block")))
+    .WithRecordSink(record => Console.WriteLine(record.Verdict.Decision))
+    .Build();
+```
+
+An emission records `Deny` but returns `Proceeds == true`. Transforms are
+validated and recorded, but never applied to `result.Request`; approval is not
+consulted. Switch to `EnforcementMode.Enforce` (the default) to enforce decisions.
+
+:::caution[Do not gate evaluation on the verdict alone]
+Use `result.Proceeds` for host control flow. Checking
+`result.Verdict.Decision == VerdictDecision.Deny` instead would
+accidentally enforce a shadow policy.
+:::
+
+## Timeouts and failure posture
+
+By default, interceptors and approval resolvers have a **5-second timeout**,
+and failures deny. Set emitter defaults and override individual bindings:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .WithTimeouts(
+        interceptor: TimeSpan.FromSeconds(2),
+        approvalResolver: TimeSpan.FromSeconds(30))
+    .WithDefaultOnError(OnError.Deny)
+    .OnPreToolCall(async (_, ct) =>
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
+        return PreToolHookResponse.Allow();
+    }, new BindingOptions
+    {
+        Name = "remote-policy",
+        Timeout = TimeSpan.FromMilliseconds(500),
+    })
+    .Build();
+```
+
+Pass `ct` to real I/O instead of the illustrative delay. Timeouts cancel the
+handler's token; code that ignores cancellation may keep running, so do not
+perform the guarded action inside a policy. Timeouts must be positive or
+`Timeout.InfiniteTimeSpan`. An omitted resolver timeout inherits the interceptor
+timeout.
+
+:::caution[Cancellation and synchronous work]
+Hooks and resolvers must return their tasks promptly. Synchronous work before
+returning a task can exceed the timeout and still allow; a synchronously
+completed handler can also miss a pre-cancelled caller token. Check the caller
+token in your host before executing or releasing the guarded action rather
+than relying on `EmitAsync` alone.
+:::
+
+### Explicitly continue after control failure
+
+Use this only for advisory controls whose failure your host is allowed to
+tolerate:
+
+```csharp
+var emitter = HookEmitter.CreateBuilder()
+    .OnControlFailure(notice =>
+        Console.Error.WriteLine($"{notice.Binding}: {notice.Reason}"))
+    .OnPreToolCall((_, _) =>
+        Task.FromException<PreToolHookResponse>(
+            new InvalidOperationException("advisory service unavailable")),
+        new BindingOptions
+        {
+            Name = "advisory-check",
+            OnError = OnError.Continue,
+        })
+    .Build();
+```
+
+The notifier runs before substitution. Only if it succeeds does the failure
+become an allow carrying `HostWarningReason.ControlFailed` (`host_warning:control_failed`).
+Without a notifier, or if it throws, the original deny stands.
+
+| Outcome | Default | Eligible for `OnError.Continue` |
+| --- | --- | --- |
+| Policy deny | Deny | No |
+| Interceptor timeout, exception, reported failure, invalid verdict | Reserved `HostErrorReason.*` deny | Yes, with successful notification |
+| Observed caller cancellation or `HookOutcome.Cancellation` | Non-continuable failure | No |
+| Invalid request, invalid transform, approval failure, or post-dispatch identity failure | Fail-closed deny | No |
+
+`ControlFailureNotice` contains `Index`, `Binding`, `Reason`, `Message`, and
+`InterceptionPoint`. Binding names are payload-free labels of 1-128 UTF-8 bytes.
+
+:::note[Reserved failure codes]
+`HostErrorReason` contains reserved runtime reason strings. Policy verdict reasons
+are open strings except for the `host_error:` prefix; policy warnings must not
+use `host_error:` or `host_warning:`. Generated `HostErrorReason`,
+`HostWarningReason`, and `DeclarationErrorCode` describe the
+standard vocabularies.
+:::
+
+### Tool-seam host errors
+
+```csharp
+builder.WithToolSeamPosture(ToolSeamHostError.Terminate);
+```
+
+This exposes the selected posture through `emitter.ToolSeamPosture` for your
+adapter to honor. `Continue` (default) continues the agent loop after handling
+a tool-seam host error; it does **not** permit the denied tool action.
+`Terminate` requires ending the session on that host error. Neither setting
+changes a policy deny into an allow.
