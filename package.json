@@ -9,6 +9,7 @@
   "devDependencies": {
     "@agent-hooks/emitter-csharp": "workspace:*",
     "@agent-hooks/emitter-rust": "workspace:*",
+    "@agent-hooks/python-emitter": "workspace:*",
     "@typespec/compiler": "catalog:",
     "@typespec/json-schema": "catalog:",
     "ajv": "catalog:",
@@ -20,7 +21,7 @@
     "check:reference": "pnpm --dir spec/scripts run check:reference",
     "test:reference": "pnpm --dir spec/scripts run test:reference",
     "build": "pnpm -r build",
-    "generate": "pnpm --filter \"@agent-hooks/spec-draft...\" run build && pnpm --filter @agent-hooks/sdk-csharp run generate && pnpm --filter @agent-hooks/sdk-rust run generate && node -e \"require('fs').rmSync('conformance/draft/schema/generated',{recursive:true,force:true})\" && tsp compile conformance/draft && node -e \"const fs=require('fs'),d='conformance/draft/schema/generated';for(const f of fs.readdirSync(d))if(f!=='vectors.schema.json')fs.rmSync(d+'/'+f)\"",
+    "generate": "pnpm --filter @agent-hooks/python-emitter run build && pnpm --filter \"@agent-hooks/spec-draft...\" run build && pnpm --filter @agent-hooks/sdk-csharp run generate && pnpm --filter @agent-hooks/sdk-rust run generate && node -e \"require('fs').rmSync('conformance/draft/schema/generated',{recursive:true,force:true})\" && tsp compile conformance/draft && node -e \"const fs=require('fs'),d='conformance/draft/schema/generated';for(const f of fs.readdirSync(d))if(f!=='vectors.schema.json')fs.rmSync(d+'/'+f)\"",
     "check-for-changed-files": "node scripts/check-for-changed-files.js",
     "check:schema:equivalence": "pnpm --dir spec/scripts run check:schema:equivalence"
   }

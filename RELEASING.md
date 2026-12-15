@@ -174,6 +174,38 @@ MAJOR for a breaking one. Cut it in one spec-only pull request.
    git push origin spec/X.Y
    ```
 
+## Release Python contracts
+
+`agent-hooks-contracts` exposes only draft types. It releases a single
+universal wheel from `sdk/python/packages/agent-hooks-contracts/pyproject.toml`,
+independently of `agent-hooks-sdk`. Use a PEP 440 preview version such as
+`0.1.0b4`. The SDK release workflow does not run on contracts tags.
+
+1. After the contracts and workflow changes are reviewed and merged, dispatch
+   **Release Python contracts** (`release-python-contracts.yml`) on `main`
+   with `publish=false` and the expected version. Record the passing run's
+   commit, tested wheel, and SHA-256. No PyPI credentials are used.
+2. Before granting registry trust, a maintainer sets up the GitHub
+   `release-contracts` environment with deployments restricted to the `main`
+   branch and no tags. Leave the native SDKs' `release` environment unchanged.
+   Verify the `v*` tag rules and configure the public SSH signing keys in the
+   `RELEASE_ALLOWED_SIGNERS` repository variable (OpenSSH `allowed_signers`
+   format). Configure PyPI trusted publishing for project
+   `agent-hooks-contracts`, repository `responsibleai/agent-hooks`, workflow
+   `release-python-contracts.yml`, environment `release-contracts`. Use a pending
+   publisher if the project does not yet exist.
+3. Check that `main` still points at the rehearsed commit. Create and push
+   its SSH-signed annotated tag `v-contracts-python-<PEP440 version>`, then
+   dispatch on `main` with `publish=true`. The tag alone does not publish.
+   If `main` moves before the dispatch, stop. Do not move the tag; record
+   that it did not produce a release and rehearse a new preview version.
+4. Check PyPI lists the expected wheel and its SHA-256 matches the publish
+   run's candidate. On failure or a lost response, check the registry before
+   taking any further action; do not rerun the upload blindly. To stop
+   future releases, disable the workflow or remove its PyPI trust. If an
+   uploaded preview is broken, a maintainer can yank that version in PyPI
+   and publish the correction as a new version.
+
 ## Release the SDKs
 
 This is the coordinated `legacy` track. For NuGet, use
