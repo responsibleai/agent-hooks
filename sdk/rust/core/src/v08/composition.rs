@@ -240,7 +240,11 @@ impl HookEmitter {
                         .expect("recorded transform");
                     return out.finish(v.clone(), Some(i), &pool);
                 }
-                return out.finish(HookVerdict::allow(), None, &pool);
+                let allow = match pool.as_slice() {
+                    [only] => only.clone(),
+                    _ => HookVerdict::allow(),
+                };
+                return out.finish(allow, None, &pool);
             }
         }
 
