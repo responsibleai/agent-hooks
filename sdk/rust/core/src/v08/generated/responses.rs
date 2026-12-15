@@ -240,8 +240,12 @@ impl AgentStartupHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            NonTransformVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            NonTransformVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            NonTransformVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            NonTransformVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
         }
         self
     }
@@ -278,8 +282,12 @@ impl AgentStartupHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            NonTransformVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            NonTransformVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
+            NonTransformVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            NonTransformVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -362,9 +370,15 @@ impl InputHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            InputHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            InputHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
-            InputHookResponseVerdict::Transform(verdict) => verdict.message = Some(message.into()),
+            InputHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            InputHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            InputHookResponseVerdict::Transform(verdict) => {
+                verdict.message = Some(message.into());
+            }
         }
         self
     }
@@ -410,9 +424,15 @@ impl InputHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            InputHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            InputHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            InputHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            InputHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            InputHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            InputHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -495,10 +515,14 @@ impl PreModelHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            PreModelHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            PreModelHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            PreModelHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            PreModelHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
             PreModelHookResponseVerdict::Transform(verdict) => {
-                verdict.message = Some(message.into())
+                verdict.message = Some(message.into());
             }
         }
         self
@@ -545,9 +569,15 @@ impl PreModelHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            PreModelHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            PreModelHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            PreModelHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            PreModelHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PreModelHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PreModelHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -630,10 +660,14 @@ impl PostModelHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            PostModelHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            PostModelHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            PostModelHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            PostModelHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
             PostModelHookResponseVerdict::Transform(verdict) => {
-                verdict.message = Some(message.into())
+                verdict.message = Some(message.into());
             }
         }
         self
@@ -680,9 +714,15 @@ impl PostModelHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            PostModelHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            PostModelHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            PostModelHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            PostModelHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PostModelHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PostModelHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -765,10 +805,14 @@ impl PreToolHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            PreToolHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            PreToolHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            PreToolHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            PreToolHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
             PreToolHookResponseVerdict::Transform(verdict) => {
-                verdict.message = Some(message.into())
+                verdict.message = Some(message.into());
             }
         }
         self
@@ -815,9 +859,15 @@ impl PreToolHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            PreToolHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            PreToolHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            PreToolHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            PreToolHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PreToolHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PreToolHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -900,10 +950,14 @@ impl PostToolHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            PostToolHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            PostToolHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            PostToolHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            PostToolHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
             PostToolHookResponseVerdict::Transform(verdict) => {
-                verdict.message = Some(message.into())
+                verdict.message = Some(message.into());
             }
         }
         self
@@ -950,9 +1004,15 @@ impl PostToolHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            PostToolHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            PostToolHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            PostToolHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            PostToolHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PostToolHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            PostToolHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -1035,9 +1095,15 @@ impl OutputHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            OutputHookResponseVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            OutputHookResponseVerdict::Deny(verdict) => verdict.message = Some(message.into()),
-            OutputHookResponseVerdict::Transform(verdict) => verdict.message = Some(message.into()),
+            OutputHookResponseVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            OutputHookResponseVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            OutputHookResponseVerdict::Transform(verdict) => {
+                verdict.message = Some(message.into());
+            }
         }
         self
     }
@@ -1083,9 +1149,15 @@ impl OutputHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            OutputHookResponseVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            OutputHookResponseVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
-            OutputHookResponseVerdict::Transform(verdict) => verdict.evidence = Some(evidence),
+            OutputHookResponseVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            OutputHookResponseVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            OutputHookResponseVerdict::Transform(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
@@ -1135,8 +1207,12 @@ impl AgentShutdownHookResponse {
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
         match &mut self.verdict {
-            NonTransformVerdict::Allow(verdict) => verdict.message = Some(message.into()),
-            NonTransformVerdict::Deny(verdict) => verdict.message = Some(message.into()),
+            NonTransformVerdict::Allow(verdict) => {
+                verdict.message = Some(message.into());
+            }
+            NonTransformVerdict::Deny(verdict) => {
+                verdict.message = Some(message.into());
+            }
         }
         self
     }
@@ -1173,8 +1249,12 @@ impl AgentShutdownHookResponse {
 
     pub fn with_evidence(mut self, evidence: Evidence) -> Self {
         match &mut self.verdict {
-            NonTransformVerdict::Allow(verdict) => verdict.evidence = Some(evidence),
-            NonTransformVerdict::Deny(verdict) => verdict.evidence = Some(evidence),
+            NonTransformVerdict::Allow(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
+            NonTransformVerdict::Deny(verdict) => {
+                verdict.evidence = Some(evidence);
+            }
         }
         self
     }
