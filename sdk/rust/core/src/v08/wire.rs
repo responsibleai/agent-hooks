@@ -1053,7 +1053,7 @@ pub(super) fn compare_json_numbers(left: &str, right: &str) -> Ordering {
     }
 }
 
-fn parse_json_int_parts(text: &str) -> WireResult<(bool, u128)> {
+pub(super) fn parse_json_int_parts(text: &str) -> WireResult<(bool, u128)> {
     let bytes = text.as_bytes();
     if !matches!(bytes.first(), Some(b'-' | b'0'..=b'9')) {
         return Err(WireError("expected a JSON integer"));

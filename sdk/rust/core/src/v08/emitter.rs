@@ -3,9 +3,7 @@
 use super::builder::{RuntimeBinding, Sink, TimeoutTimer};
 use super::composition::Outcome;
 use super::record::RecordBuffer;
-use super::wire::{
-    decode, encode, is_finite_json_float, member, visit_numbers, Members, WireResult,
-};
+use super::wire::{decode, encode, member, Members, WireResult};
 use super::*;
 use futures_util::future::{select, Either};
 use futures_util::FutureExt;
@@ -24,11 +22,27 @@ pub struct EmitResult<R> {
 
 pub type RawEmitResult = EmitResult<Json>;
 
+/// Sentinel recorded in [`InterceptionRecord::interception_point`] when
+/// [`HookEmitter::emit_raw`] receives malformed JSON or a missing/malformed
+/// `interception_point` value. Contains `:` so it can never collide with a
+/// preserved identifier-shaped point name (`^[a-z][a-z0-9_-]{0,63}$`).
+pub const INVALID_ENVELOPE_POINT: &str = "invalid:envelope";
+
+fn is_valid_point_identifier(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    (1..=64).contains(&bytes.len())
+        && bytes[0].is_ascii_lowercase()
+        && bytes
+            .iter()
+            .all(|&b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+}
+
 /// Immutable, shareable host runtime. Both entry points dispatch owned wire snapshots.
 pub struct HookEmitter {
     pub(super) config: HookEmitterBuilder,
     pub(super) provider_name: Option<String>,
     pub(super) resolved_declaration: Option<ResolvedDeclaration>,
+    pub(super) record_delivery: Mutex<()>,
     pub(super) record_sink: RwLock<Option<Arc<Sink>>>,
     pub(super) record_buffer: Option<Mutex<RecordBuffer>>,
 }
@@ -98,13 +112,8 @@ pub(super) fn validate_request(point: InterceptionPoint, raw: &Json) -> WireResu
     // Check native field ranges as well as schema constraints before a typed
     // or raw handler gets control; keep arbitrary JSON members in token form.
     decode::<AgentContext>(raw)?;
-    visit_numbers(raw.as_raw_str(), |token| {
-        if token.contains(['.', 'e', 'E']) && !is_finite_json_float(token) {
-            Err(WireError("nonrepresentable context float"))
-        } else {
-            Ok(())
-        }
-    })
+    super::canonical::check_finite_floats(raw)
+        .map_err(|_| WireError("nonrepresentable context float"))
 }
 
 impl HookEmitter {
@@ -155,7 +164,7 @@ impl HookEmitter {
                 Some("cannot serialize hook request"),
             );
             let record = self.record(
-                R::POINT,
+                OpenInterceptionPoint::from(R::POINT),
                 &Members::new(),
                 &outcome,
                 None,
@@ -186,6 +195,12 @@ impl HookEmitter {
 
     /// Invalid wire input yields a recorded deny, not a transport exception.
     /// When no JSON snapshot exists, `request` is JSON null.
+    ///
+    /// When `interception_point` is missing, malformed, or not an identifier
+    /// (`^[a-z][a-z0-9_-]{0,63}$`), the audit record uses
+    /// [`INVALID_ENVELOPE_POINT`] rather than fabricating a lifecycle point;
+    /// unknown identifier-shaped point names are preserved via
+    /// [`OpenInterceptionPoint::Other`].
     pub async fn emit_raw(&self, raw_json: &str) -> RawEmitResult {
         let request = Json::from_raw_str(raw_json)
             .unwrap_or_else(|_| Json::from_raw_str("null").expect("literal"));
@@ -203,41 +218,74 @@ impl HookEmitter {
                 .get("interception_point")
                 .and_then(|v| decode(v).ok())
         });
-        let point = parsed.unwrap_or(InterceptionPoint::AgentStartup);
-        let active = parsed.map(|p| self.active(p)).unwrap_or_default();
-        let initial = parsed
-            .ok_or(WireError("missing or invalid interception point"))
-            .and_then(|p| {
-                validate_request(p, &state)?;
-                self.identity(p, &state)
-            });
-        let (input, mut outcome) = match initial {
-            Err(e) => (
+        let record_point = parsed.map(OpenInterceptionPoint::from).unwrap_or_else(|| {
+            fields
+                .get("interception_point")
+                .and_then(|v| decode::<String>(v).ok())
+                .filter(|s| is_valid_point_identifier(s))
+                .map(|s| OpenInterceptionPoint::from_wire(&s))
+                .unwrap_or_else(|| OpenInterceptionPoint::Other(INVALID_ENVELOPE_POINT.to_owned()))
+        });
+        let (active_count, input, mut outcome) = match parsed {
+            None => (
+                0,
                 None,
-                Outcome::failure(HostErrorReason::ContextInvalid.as_str(), Some(e.message())),
+                Outcome::failure(
+                    HostErrorReason::ContextInvalid.as_str(),
+                    Some("missing or invalid interception point"),
+                ),
             ),
-            Ok(input) => (input, self.compose(point, &mut state, &active).await),
-        };
-        let enforced = if input.is_none() || self.config.mode == Mode::EvaluateOnly {
-            input.clone()
-        } else {
-            match self.identity(point, &state) {
-                Ok(id) => id,
-                Err(e) => {
-                    if outcome.verdict.decision != Decision::Deny {
-                        outcome.verdict = HookVerdict::failure(
+            Some(point) => {
+                let active = self.active(point);
+                let initial =
+                    validate_request(point, &state).and_then(|()| self.identity(point, &state));
+                match initial {
+                    Err(e) => (
+                        active.len(),
+                        None,
+                        Outcome::failure(
                             HostErrorReason::ContextInvalid.as_str(),
                             Some(e.message()),
-                            false,
-                        )
-                        .with_unions(std::slice::from_ref(&outcome.verdict));
-                        outcome.decided_by = None;
-                    }
-                    None
+                        ),
+                    ),
+                    Ok(input) => (
+                        active.len(),
+                        input,
+                        self.compose(point, &mut state, &active).await,
+                    ),
                 }
             }
         };
-        let record = self.record(point, &fields, &outcome, input, enforced, active.len());
+        let enforced = match (parsed, &input) {
+            (Some(point), Some(_))
+                if self.config.mode != Mode::EvaluateOnly && outcome.transformed =>
+            {
+                match self.identity(point, &state) {
+                    Ok(id) => id,
+                    Err(e) => {
+                        if outcome.verdict.decision != Decision::Deny {
+                            outcome.verdict = HookVerdict::failure(
+                                HostErrorReason::ContextInvalid.as_str(),
+                                Some(e.message()),
+                                false,
+                            )
+                            .with_unions(std::slice::from_ref(&outcome.verdict));
+                            outcome.decided_by = None;
+                        }
+                        None
+                    }
+                }
+            }
+            _ => input.clone(),
+        };
+        let record = self.record(
+            record_point,
+            &fields,
+            &outcome,
+            input,
+            enforced,
+            active_count,
+        );
         EmitResult {
             proceeds: self.config.mode == Mode::EvaluateOnly
                 || outcome.verdict.decision != Decision::Deny,
@@ -260,7 +308,7 @@ impl HookEmitter {
             fields.insert("timestamp".into(), ts.into());
         }
         self.record(
-            point,
+            OpenInterceptionPoint::from(point),
             &fields,
             &Outcome::failure(HostErrorReason::ContextInvalid.as_str(), detail),
             None,
@@ -274,11 +322,18 @@ impl HookEmitter {
         point: InterceptionPoint,
         state: &mut Json,
         verdict: &HookVerdict,
-    ) -> WireResult<()> {
+    ) -> WireResult<bool> {
         let target = point
             .metadata()
             .transform_target
             .ok_or(WireError("no transform target"))?;
+        fn current_target(state: &Json, path: &[&str]) -> WireResult<Json> {
+            let Some((key, rest)) = path.split_first() else {
+                return Ok(state.clone());
+            };
+            let fields: Members = decode(state)?;
+            current_target(member(&fields, key)?, rest)
+        }
         fn replace(state: &Json, path: &[&str], value: Json) -> WireResult<Json> {
             let Some((key, rest)) = path.split_first() else {
                 return Ok(value);
@@ -288,12 +343,15 @@ impl HookEmitter {
             fields.insert((*key).into(), next);
             encode(&fields)
         }
-        let candidate = replace(state, target.path, verdict.replacement(point)?)?;
+        let replacement = verdict.replacement(point)?;
+        let unchanged = current_target(state, target.path)? == replacement;
+        let candidate = replace(state, target.path, replacement)?;
         validate_request(point, &candidate)?;
-        if self.config.mode == Mode::Enforce {
+        let changed = self.config.mode == Mode::Enforce && !unchanged;
+        if changed {
             *state = candidate;
         }
-        Ok(())
+        Ok(changed)
     }
 }
 

@@ -143,8 +143,12 @@ pub(super) fn gate(point: InterceptionPoint, response: &Json) -> WireResult<Hook
     within_cap(envelope.get("extensions"), 64 * 1024)?;
     let mut fields: Members = decode(&verdict.raw)?;
     check_evidence(&fields)?;
-    // The replacement is context, not response metadata. Its numeric domain
-    // is checked on the actual enforced identity (§10.2, AH-CTK-095).
+    // The replacement is candidate context, not response metadata: its finite-float
+    // check runs during fold validation (`host_error:transform_invalid`, non-continuable
+    // under §5.1.2.4 / §6.3.1), and its safe-integer domain is checked on enforced
+    // identity (§10.2, AH-CTK-095). Outside `extensions` and `evidence`, only finite
+    // floats are enforced here so unknown members with large integers never alter
+    // enforcement (§4.5).
     if verdict.decision == Decision::Transform {
         let target = point
             .metadata()
@@ -154,7 +158,9 @@ pub(super) fn gate(point: InterceptionPoint, response: &Json) -> WireResult<Hook
         transform.remove(target.member);
         fields.insert("transform".into(), encode(&transform)?);
         envelope.insert("verdict".into(), encode(&fields)?);
+        super::canonical::check_finite_floats(&encode(&envelope)?)?;
+    } else {
+        super::canonical::check_finite_floats(response)?;
     }
-    super::canonical::check_domain(&encode(&envelope)?)?;
     Ok(verdict)
 }

@@ -183,16 +183,20 @@ fn provider(n: usize) -> Provider {
 
 #[tokio::test]
 async fn custom_and_unbound_identities_fail_closed_at_the_right_stage() {
+    let transform = response(json!({
+        "decision": "transform",
+        "transform": {"input": {"role": "user", "content": "rewritten"}}
+    }));
     for (n, decision, expected_input, expected_enforced) in [
         (0, Decision::Deny, None, None),
         (1, Decision::Deny, Some("opaque"), None),
-        (2, Decision::Allow, Some("opaque"), Some("opaque")),
+        (2, Decision::Transform, Some("opaque"), Some("opaque")),
     ] {
         let r = run(
             bind(
                 HookEmitter::builder().with_identity_provider(provider(n)),
                 Input,
-                ALLOW,
+                transform.clone(),
             ),
             Input,
         )
@@ -206,9 +210,80 @@ async fn custom_and_unbound_identities_fail_closed_at_the_right_stage() {
             assert_eq!(r.record.decided_by, Some(None));
         }
     }
-    let r = run(
+    // Unchanged requests reuse `input_identity` without invoking the provider a second time (§10.3).
+    struct CountingProvider(AtomicUsize);
+    impl IdentityProvider for CountingProvider {
+        fn provider_name(&self) -> &str {
+            "counting-1"
+        }
+        fn compute(&self, _: InterceptionPoint, _: &Json) -> Result<String, WireError> {
+            let n = self.0.fetch_add(1, SeqCst);
+            Ok(format!("id-{n}"))
+        }
+    }
+    for raw in [
+        ALLOW.to_owned(),
+        response(json!({"decision":"deny","reason":"ordinary"})),
+    ] {
+        let r = run(
+            bind(
+                HookEmitter::builder()
+                    .with_identity_provider(CountingProvider(AtomicUsize::new(0))),
+                Input,
+                raw,
+            ),
+            Input,
+        )
+        .await;
+        assert_eq!(r.record.input_identity.as_deref(), Some("id-0"));
+        assert_eq!(r.record.enforced_identity.as_deref(), Some("id-0"));
+    }
+    // Single-use provider failing on a 2nd call still permits an unchanged allow
+    // and a no-op transform over non-canonical enclosing JSON.
+    let unchanged_allow = run(
         bind(
             HookEmitter::builder().with_identity_provider(provider(1)),
+            Input,
+            ALLOW,
+        ),
+        Input,
+    )
+    .await;
+    assert!(unchanged_allow.proceeds);
+    assert_eq!(
+        unchanged_allow.record.input_identity.as_deref(),
+        Some("opaque")
+    );
+    assert_eq!(
+        unchanged_allow.record.enforced_identity.as_deref(),
+        Some("opaque")
+    );
+    let noop_input = r#"{"content":"same","role":"user"}"#;
+    let non_canonical_req = format!(
+        r#"{{  "timestamp": "{TS}", "spec": "{SPEC_VERSION}", "interception_point": "input", "input": {noop_input} }}"#
+    );
+    let noop_transform =
+        format!(r#"{{"verdict":{{"decision":"transform","transform":{{"input":{noop_input}}}}}}}"#);
+    let noop_emitter = bind(
+        HookEmitter::builder().with_identity_provider(provider(1)),
+        Input,
+        noop_transform,
+    )
+    .build()
+    .unwrap();
+    let noop_res = checked(noop_emitter.emit_raw(&non_canonical_req).await);
+    assert!(noop_res.proceeds);
+    assert_eq!(noop_res.record.input_identity.as_deref(), Some("opaque"));
+    assert_eq!(noop_res.record.enforced_identity.as_deref(), Some("opaque"));
+    // When a folded transform changes the context before a later deny, a post-fold provider
+    // failure keeps the deny reason and clears `enforced_identity`.
+    let r = run(
+        bind(
+            bind(
+                HookEmitter::builder().with_identity_provider(provider(1)),
+                Input,
+                transform,
+            ),
             Input,
             response(json!({"decision":"deny","reason":"ordinary"})),
         ),
@@ -612,8 +687,10 @@ async fn unions_and_payload_free_record_are_separate_from_the_in_process_winner(
     let winner = json!({"decision":"transform","transform":{"args":{"secret":SECRET}},"message":long,
         "warnings":[{"reason":"w","message":long,"ignored":1},{"reason":"w","message":"short"}],
         "result_labels":["z","b"],"evidence":{"artefact":"urn:proof","verification_pointers":{"p":"urn:ref"},"future":SECRET},"future":SECRET});
+    let trace_id = "0123456789abcdef0123456789abcdef";
+    let span_id = "0123456789abcdef";
     let mut v = request(PreToolCall);
-    v["trace"] = json!({"trace_id":"abc","span_id":"def","unknown":SECRET});
+    v["trace"] = json!({"trace_id":trace_id,"span_id":span_id,"unknown":SECRET});
     let emitter = bind(
         bind(HookEmitter::builder(), PreToolCall, response(first)),
         PreToolCall,
@@ -629,7 +706,10 @@ async fn unions_and_payload_free_record_are_separate_from_the_in_process_winner(
     assert_eq!(r.verdict.warnings[0].message, Some(long));
     assert_eq!(r.verdict.result_labels, ["a", "z", "b"]);
     let record = assert_record(&r.record);
-    assert_eq!(record["trace"], json!({"trace_id":"abc","span_id":"def"}));
+    assert_eq!(
+        record["trace"],
+        json!({"trace_id":trace_id,"span_id":span_id})
+    );
     assert_eq!(
         record["verdict"]["evidence"],
         json!({"artefact":"urn:proof","verification_pointers":{"p":"urn:ref"}})
@@ -1611,4 +1691,621 @@ async fn parallel_transforms_conflict_for_identical_and_equivalent_wire_tokens()
         assert_eq!(r.record.decided_by, Some(None));
         assert_eq!(r.request.to_value().unwrap(), request(PreToolCall));
     }
+}
+
+#[tokio::test]
+async fn identity_projection_rejects_out_of_range_integral_floats_without_tightening_canonicalizer()
+{
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let emitter = HookEmitter::builder()
+        .on_raw(PreToolCall, Default::default(), move |_| {
+            seen.fetch_add(1, SeqCst);
+            async { ALLOW }
+        })
+        .build()
+        .unwrap();
+    let mut v = request(PreToolCall);
+    v["tool_call"]["args"] = json!({"id": "NUM"});
+    for token in [
+        "9007199254740992.0",
+        "9007199254740993.0",
+        "-9007199254740993.0",
+        "9007199254740993e0",
+        "1e20",
+        "1e308",
+    ] {
+        let r = checked(
+            emitter
+                .emit_raw(&v.to_string().replace("\"NUM\"", token))
+                .await,
+        );
+        reason(&r, "host_error:context_invalid");
+        assert_eq!(
+            (r.record.input_identity, r.record.enforced_identity),
+            (None, None)
+        );
+    }
+    assert_eq!(calls.load(SeqCst), 0);
+
+    // Safe integral floats and fractional floats remain accepted, as do out-of-range
+    // integral floats outside the required projection.
+    for token in ["9007199254740991.0", "-9007199254740991.0", "0.5", "-0.0"] {
+        let r = checked(
+            emitter
+                .emit_raw(&v.to_string().replace("\"NUM\"", token))
+                .await,
+        );
+        assert!(r.proceeds);
+        assert!(r.record.input_identity.is_some());
+    }
+    let mut outside = request(PreToolCall);
+    outside["extensions"] = json!({"example": {"n": "NUM"}});
+    let r = checked(
+        emitter
+            .emit_raw(&outside.to_string().replace("\"NUM\"", "9007199254740993.0"))
+            .await,
+    );
+    assert!(r.proceeds);
+
+    // Post-fold transform introducing an out-of-range integral float also fails closed.
+    let tf = bind(
+        HookEmitter::builder(),
+        PreToolCall,
+        r#"{"verdict":{"decision":"transform","transform":{"args":{"id":9007199254740993.0}}}}"#,
+    );
+    let r = run(tf, PreToolCall).await;
+    reason(&r, "host_error:context_invalid");
+    assert!(r.record.input_identity.is_some());
+    assert!(r.record.enforced_identity.is_none());
+
+    // Direct `compute_context_identity` reports binary64-domain failure for `1e400`, not safe-int.
+    let overflow_err =
+        compute_context_identity(PreToolCall, &v.to_string().replace("\"NUM\"", "1e400"))
+            .unwrap_err();
+    assert_eq!(
+        overflow_err.message(),
+        "number is outside the finite binary64 domain"
+    );
+}
+
+#[tokio::test]
+async fn trace_projection_keeps_only_valid_w3c_identifiers_even_on_invalid_contexts() {
+    let valid_trace = "0123456789abcdef0123456789abcdef";
+    let valid_span = "0123456789abcdef";
+    let emitter = bind(HookEmitter::builder(), Input, ALLOW).build().unwrap();
+
+    for (trace, expected) in [
+        (
+            json!({"trace_id": SECRET, "span_id": "0123456789ABCDEF"}),
+            None,
+        ),
+        (
+            json!({"trace_id": "0".repeat(32), "span_id": "0".repeat(16)}),
+            None,
+        ),
+        (
+            json!({"trace_id": valid_trace, "span_id": "not-hex"}),
+            Some(json!({"trace_id": valid_trace})),
+        ),
+        (
+            json!({"trace_id": "abc", "span_id": valid_span}),
+            Some(json!({"span_id": valid_span})),
+        ),
+    ] {
+        let mut ok_req = request(Input);
+        ok_req["trace"] = trace.clone();
+        let r_ok = checked(emitter.emit_raw(&ok_req.to_string()).await);
+        assert!(r_ok.proceeds);
+        assert_eq!(assert_record(&r_ok.record).get("trace").cloned(), expected);
+
+        let mut bad_req = request(Input);
+        bad_req["input"] = Value::Null;
+        bad_req["trace"] = trace;
+        let r_bad = checked(emitter.emit_raw(&bad_req.to_string()).await);
+        reason(&r_bad, "host_error:context_invalid");
+        assert_eq!(assert_record(&r_bad.record).get("trace").cloned(), expected);
+    }
+}
+
+#[test]
+fn concurrent_record_delivery_and_retention_preserve_order_without_blocking_sink_updates() {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    };
+    use std::time::Duration;
+
+    let (a_in_sink_tx, a_in_sink_rx) = mpsc::channel::<()>();
+    let (release_a_tx, release_a_rx) = mpsc::channel::<()>();
+    let release_a_rx = Arc::new(Mutex::new(release_a_rx));
+    let (b_hook_done_tx, b_hook_done_rx) = mpsc::channel::<()>();
+    let b_hook_done_tx = Arc::new(Mutex::new(Some(b_hook_done_tx)));
+    let delivered = Arc::new(Mutex::new(Vec::<Option<String>>::new()));
+    let sink_active = Arc::new(AtomicBool::new(false));
+    let overlap_seen = Arc::new(AtomicBool::new(false));
+    let second_sink_hits = Arc::new(AtomicUsize::new(0));
+
+    let delivered_sink1 = delivered.clone();
+    let active1 = sink_active.clone();
+    let overlap1 = overlap_seen.clone();
+    let a_in_sink_tx = Arc::new(Mutex::new(Some(a_in_sink_tx)));
+    let emitter = Arc::new(
+        HookEmitter::builder()
+            .with_default_timeout_ms(None)
+            .with_max_buffered_records(Some(1))
+            .on_raw(PreToolCall, Default::default(), move |call| {
+                let b_tx = b_hook_done_tx.clone();
+                async move {
+                    if call.request.as_raw_str().contains(r#""tag":"B""#) {
+                        if let Some(tx) = b_tx.lock().unwrap().take() {
+                            let _ = tx.send(());
+                        }
+                    }
+                    ALLOW
+                }
+            })
+            .with_record_sink(move |rec| {
+                if active1.swap(true, Ordering::SeqCst) {
+                    overlap1.store(true, Ordering::SeqCst);
+                }
+                delivered_sink1
+                    .lock()
+                    .unwrap()
+                    .push(rec.input_identity.clone());
+                if let Some(tx) = a_in_sink_tx.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                let _ = release_a_rx
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(30));
+                active1.store(false, Ordering::SeqCst);
+                Ok(())
+            })
+            .build()
+            .unwrap(),
+    );
+
+    let mut req_a = request(PreToolCall);
+    req_a["tool_call"]["args"] = json!({"tag": "A"});
+    let mut req_b = request(PreToolCall);
+    req_b["tool_call"]["args"] = json!({"tag": "B"});
+
+    let e_a = emitter.clone();
+    let s_a = req_a.to_string();
+    let h_a = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        rt.block_on(async move { checked(e_a.emit_raw(&s_a).await) })
+    });
+
+    a_in_sink_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("A did not enter sink");
+
+    // Buffer reads, drains, and sink replacement must remain non-blocking while A is in the sink.
+    assert!(emitter.buffered_records().is_empty());
+    assert!(emitter.drain_buffered_records().is_empty());
+    let delivered_sink2 = delivered.clone();
+    let active2 = sink_active.clone();
+    let overlap2 = overlap_seen.clone();
+    let hits2 = second_sink_hits.clone();
+    emitter.set_record_sink(move |rec| {
+        if active2.swap(true, Ordering::SeqCst) {
+            overlap2.store(true, Ordering::SeqCst);
+        }
+        hits2.fetch_add(1, SeqCst);
+        delivered_sink2
+            .lock()
+            .unwrap()
+            .push(rec.input_identity.clone());
+        active2.store(false, Ordering::SeqCst);
+        Ok(())
+    });
+
+    let e_b = emitter.clone();
+    let s_b = req_b.to_string();
+    let h_b = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        rt.block_on(async move { checked(e_b.emit_raw(&s_b).await) })
+    });
+
+    // Wait until B has finished its interceptor, confirm B is blocked on delivery while A
+    // holds the delivery lock, then release A.
+    b_hook_done_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("B hook did not complete");
+    std::thread::sleep(Duration::from_millis(20));
+    assert!(
+        !h_b.is_finished(),
+        "B must wait for A's sink+buffer delivery to finish"
+    );
+    let _ = release_a_tx.send(());
+
+    h_a.join().unwrap();
+    h_b.join().unwrap();
+
+    assert!(!overlap_seen.load(Ordering::SeqCst));
+    assert_eq!(second_sink_hits.load(SeqCst), 1);
+    let sink_order = delivered.lock().unwrap().clone();
+    assert_eq!(sink_order.len(), 2);
+    assert_eq!(emitter.dropped_records(), 1);
+    let retained: Vec<_> = emitter
+        .buffered_records()
+        .into_iter()
+        .map(|r| r.input_identity)
+        .collect();
+    assert_eq!(retained, vec![sink_order[1].clone()]);
+}
+
+#[test]
+fn record_sink_reentrant_record_host_failure_stays_ordered_bounded_and_deadlock_free() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    // Case 1: sink stays installed, holds its own Mutex, and calls `record_host_failure`
+    // on every call — must neither deadlock on its own mutex, stack-overflow, nor invert
+    // `[outer, nested...]` sink vs buffer ordering.
+    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let emitter = Arc::new(
+        HookEmitter::builder()
+            .with_default_timeout_ms(None)
+            .with_max_buffered_records(None)
+            .on_raw(Input, Default::default(), |_| async { ALLOW })
+            .build()
+            .unwrap(),
+    );
+    let sink_state = Arc::new(Mutex::new(Vec::<Decision>::new()));
+    let sink_state_cb = sink_state.clone();
+    let em_for_sink = emitter.clone();
+    emitter.set_record_sink(move |rec| {
+        // Holding an internal sink mutex across `record_host_failure` would self-deadlock
+        // if re-entrant records invoked the sink synchronously before the outer call returned.
+        let mut seen = sink_state_cb.lock().unwrap();
+        seen.push(rec.verdict.decision.clone());
+        let _ = em_for_sink.record_host_failure(Input, Some("sink export failed"), None);
+        Ok(())
+    });
+
+    let em_run = emitter.clone();
+    let handle = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let r = checked(em_run.emit_raw(&request(Input).to_string()).await);
+            assert!(r.proceeds);
+        });
+        let _ = done_tx.send(());
+    });
+
+    done_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("re-entrant record_host_failure inside installed sink deadlocked");
+    handle.join().unwrap();
+
+    let sink_decisions = sink_state.lock().unwrap().clone();
+    let buf_decisions: Vec<_> = emitter
+        .buffered_records()
+        .into_iter()
+        .map(|r| r.verdict.decision)
+        .collect();
+    // Outer `Allow` comes first in both sink and buffer, followed by bounded nested `Deny` records.
+    assert_eq!(sink_decisions.first(), Some(&Decision::Allow));
+    assert_eq!(buf_decisions.first(), Some(&Decision::Allow));
+    assert_eq!(
+        sink_decisions.len(),
+        17,
+        "sink={sink_decisions:?}, buf={buf_decisions:?}"
+    );
+    assert_eq!(buf_decisions.len(), 18);
+    assert_eq!(buf_decisions[17], Decision::Deny);
+    assert_eq!(
+        &buf_decisions[..sink_decisions.len()],
+        sink_decisions.as_slice()
+    );
+
+    // Case 2: an in-flight sink whose last Arc is dropped on replacement panics in Drop,
+    // and a sink that panics with a payload whose Drop also panics — records must still
+    // be buffered and emit() must return cleanly.
+    struct PanickingDrop;
+    impl Drop for PanickingDrop {
+        fn drop(&mut self) {
+            panic!("sink destructor fault");
+        }
+    }
+    let emitter2 = Arc::new(
+        HookEmitter::builder()
+            .with_default_timeout_ms(None)
+            .with_max_buffered_records(None)
+            .on_raw(Input, Default::default(), |_| async { ALLOW })
+            .build()
+            .unwrap(),
+    );
+    let em2_for_sink = emitter2.clone();
+    let guard = PanickingDrop;
+    emitter2.set_record_sink(move |_| {
+        let _ = &guard;
+        // Drop emitter2's reference so this in-flight call owns the final Arc<Sink>.
+        em2_for_sink.clear_record_sink();
+        Ok(())
+    });
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let res = rt.block_on(async { checked(emitter2.emit_raw(&request(Input).to_string()).await) });
+    assert!(res.proceeds);
+    assert_eq!(emitter2.buffered_records().len(), 1);
+
+    // Case 3: an ordinary sink panic payload is freed (no leak), while a panic
+    // payload whose own Drop panics remains contained without losing the record.
+    struct CountOnDrop(Arc<AtomicUsize>);
+    impl Drop for CountOnDrop {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, SeqCst);
+        }
+    }
+    let payload_drops = Arc::new(AtomicUsize::new(0));
+    let payload_drops_cb = payload_drops.clone();
+    emitter2.set_record_sink(move |_| {
+        std::panic::panic_any(CountOnDrop(payload_drops_cb.clone()));
+    });
+    let res_ordinary =
+        rt.block_on(async { checked(emitter2.emit_raw(&request(Input).to_string()).await) });
+    assert!(res_ordinary.proceeds);
+    assert_eq!(payload_drops.load(SeqCst), 1);
+    assert_eq!(emitter2.buffered_records().len(), 2);
+
+    emitter2.set_record_sink(|_| std::panic::panic_any(PanickingDrop));
+    let res2 = rt.block_on(async { checked(emitter2.emit_raw(&request(Input).to_string()).await) });
+    assert!(res2.proceeds);
+    assert_eq!(emitter2.buffered_records().len(), 3);
+
+    // Case 4: a single sink call bursting >16 re-entrant records preserves exact FIFO
+    // emission order in the buffer and retains the newest record under `Some(1)`.
+    for limit in [None, Some(1u64)] {
+        let burst_emitter = Arc::new(
+            HookEmitter::builder()
+                .with_default_timeout_ms(None)
+                .with_max_buffered_records(limit)
+                .on_raw(Input, Default::default(), |_| async { ALLOW })
+                .build()
+                .unwrap(),
+        );
+        let sink_calls = Arc::new(AtomicUsize::new(0));
+        let sink_calls_cb = sink_calls.clone();
+        let em_burst = burst_emitter.clone();
+        burst_emitter.set_record_sink(move |rec| {
+            if sink_calls_cb.fetch_add(1, SeqCst) == 0 && rec.verdict.decision == Decision::Allow {
+                for n in 1..=20u32 {
+                    let tag = format!("burst-{n:02}");
+                    let _ = em_burst.record_host_failure(Input, Some(&tag), None);
+                }
+            }
+            Ok(())
+        });
+        let res_burst = rt
+            .block_on(async { checked(burst_emitter.emit_raw(&request(Input).to_string()).await) });
+        assert!(res_burst.proceeds);
+        assert_eq!(sink_calls.load(SeqCst), 17);
+        let buffered = burst_emitter.buffered_records();
+        if limit.is_none() {
+            assert_eq!(buffered.len(), 21);
+            assert_eq!(buffered[0].verdict.decision, Decision::Allow);
+            for (n, rec) in buffered.iter().enumerate().skip(1) {
+                assert_eq!(
+                    rec.verdict.message.as_deref(),
+                    Some(format!("burst-{n:02}").as_str())
+                );
+            }
+        } else {
+            assert_eq!(buffered.len(), 1);
+            assert_eq!(buffered[0].verdict.message.as_deref(), Some("burst-20"));
+            assert_eq!(burst_emitter.dropped_records(), 20);
+        }
+    }
+}
+
+#[test]
+fn clearing_or_replacing_record_sink_drops_captured_resources_immediately() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    struct DropProbe {
+        drops: Arc<AtomicUsize>,
+        on_drop: Option<Box<dyn FnOnce() + Send + Sync>>,
+    }
+    impl Drop for DropProbe {
+        fn drop(&mut self) {
+            self.drops.fetch_add(1, SeqCst);
+            if let Some(f) = self.on_drop.take() {
+                f();
+            }
+        }
+    }
+
+    let (tx1, rx1) = mpsc::channel::<()>();
+    let drops1 = Arc::new(AtomicUsize::new(0));
+    let probe1 = DropProbe {
+        drops: drops1.clone(),
+        on_drop: None,
+    };
+    let emitter = Arc::new(
+        HookEmitter::builder()
+            .with_record_sink(move |_| {
+                let _ = (&tx1, &probe1);
+                Ok(())
+            })
+            .build()
+            .unwrap(),
+    );
+
+    assert_eq!(drops1.load(SeqCst), 0);
+    assert!(matches!(rx1.try_recv(), Err(mpsc::TryRecvError::Empty)));
+
+    emitter.clear_record_sink();
+    assert_eq!(drops1.load(SeqCst), 1);
+    assert!(matches!(
+        rx1.try_recv(),
+        Err(mpsc::TryRecvError::Disconnected)
+    ));
+
+    // A sink destructor calling back into sink management must not deadlock on record_sink.write().
+    let (tx2, rx2) = mpsc::channel::<()>();
+    let drops2 = Arc::new(AtomicUsize::new(0));
+    let em_for_drop = emitter.clone();
+    let probe2 = DropProbe {
+        drops: drops2.clone(),
+        on_drop: Some(Box::new(move || {
+            em_for_drop.clear_record_sink();
+        })),
+    };
+    emitter.set_record_sink(move |_| {
+        let _ = (&tx2, &probe2);
+        Ok(())
+    });
+    assert_eq!(drops2.load(SeqCst), 0);
+
+    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let em_replace = emitter.clone();
+    let handle = std::thread::spawn(move || {
+        em_replace.set_record_sink(|_| Ok(()));
+        let _ = done_tx.send(());
+    });
+    done_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("dropping old sink inside set_record_sink deadlocked");
+    handle.join().unwrap();
+
+    assert_eq!(drops2.load(SeqCst), 1);
+    assert!(matches!(
+        rx2.try_recv(),
+        Err(mpsc::TryRecvError::Disconnected)
+    ));
+}
+
+#[tokio::test]
+async fn invalid_raw_envelopes_never_fabricate_agent_startup_records() {
+    let emitter = bind(HookEmitter::builder(), AgentStartup, ALLOW)
+        .build()
+        .unwrap();
+
+    for raw in [
+        "{".to_owned(),
+        "{}".to_owned(),
+        r#"{"interception_point":123}"#.to_owned(),
+        r#"{"interception_point":""}"#.to_owned(),
+        format!(r#"{{"interception_point":"{SECRET}"}}"#),
+        format!(r#"{{"interception_point":"{INVALID_ENVELOPE_POINT}"}}"#),
+    ] {
+        let r = checked(emitter.emit_raw(&raw).await);
+        reason(&r, "host_error:context_invalid");
+        assert_eq!(r.record.interceptors_registered, 0);
+        assert_ne!(
+            r.record.interception_point,
+            OpenInterceptionPoint::AgentStartup
+        );
+        assert_eq!(
+            r.record.interception_point,
+            OpenInterceptionPoint::Other(INVALID_ENVELOPE_POINT.into())
+        );
+    }
+
+    let r = checked(
+        emitter
+            .emit_raw(r#"{"spec":"agent-hooks/0.8","interception_point":"future_point"}"#)
+            .await,
+    );
+    reason(&r, "host_error:context_invalid");
+    assert_eq!(r.record.interceptors_registered, 0);
+    assert_eq!(
+        r.record.interception_point,
+        OpenInterceptionPoint::Other("future_point".into())
+    );
+}
+
+#[tokio::test]
+async fn unknown_response_and_resolution_members_ignore_out_of_range_integers() {
+    let ok_response = r#"{"verdict":{"decision":"allow","future":9007199254740992},"future_root":18446744073709551616}"#;
+    let r = run(bind(HookEmitter::builder(), Input, ok_response), Input).await;
+    assert!(r.proceeds);
+    assert_eq!(r.verdict.decision, Decision::Allow);
+
+    let ok_resolution = Json::from_raw_str(
+        r#"{"outcome":"approve","context_identity":null,"verdict":{"decision":"allow","future":9007199254740992},"future_root":18446744073709551616}"#,
+    )
+    .unwrap();
+    let resolved = run(
+        bind(
+            HookEmitter::builder()
+                .without_identity_provider()
+                .with_raw_approval_resolver(move |_| {
+                    let res = ok_resolution.clone();
+                    async move { Ok(res) }
+                }),
+            Input,
+            ESCALATE,
+        ),
+        Input,
+    )
+    .await;
+    assert!(resolved.proceeds);
+    assert_eq!(resolved.record.resolved_by, Some(ResolvedBy::Approval));
+
+    // Document-wide finite-float checks and canonical metadata caps remain enforced.
+    for bad_response in [
+        r#"{"verdict":{"decision":"allow","future":1e400}}"#,
+        r#"{"verdict":{"decision":"allow","evidence":{"n":9007199254740992}}}"#,
+        r#"{"verdict":{"decision":"allow"},"extensions":{"ns":{"n":9007199254740992}}}"#,
+    ] {
+        let r = run(bind(HookEmitter::builder(), Input, bad_response), Input).await;
+        reason(&r, "host_error:verdict_invalid");
+    }
+    for bad_resolution in [
+        r#"{"outcome":"approve","context_identity":null,"verdict":{"decision":"allow","future":1e400}}"#,
+        r#"{"outcome":"approve","context_identity":null,"verdict":{"decision":"allow","evidence":{"n":9007199254740992}}}"#,
+    ] {
+        let bad = Json::from_raw_str(bad_resolution).unwrap();
+        let r = run(
+            bind(
+                HookEmitter::builder()
+                    .without_identity_provider()
+                    .with_raw_approval_resolver(move |_| {
+                        let res = bad.clone();
+                        async move { Ok(res) }
+                    }),
+                Input,
+                ESCALATE,
+            ),
+            Input,
+        )
+        .await;
+        reason(&r, "host_error:verdict_invalid");
+    }
+
+    // A non-finite float inside a transform replacement remains a non-continuable
+    // `host_error:transform_invalid` (never substituted under `on_error: continue`, §5.1.2.4 / §6.3.1).
+    let notices = Arc::new(AtomicUsize::new(0));
+    let seen_notices = notices.clone();
+    let bad_tf = HookEmitter::builder()
+        .with_on_control_failure(move |_| {
+            seen_notices.fetch_add(1, SeqCst);
+            Ok(())
+        })
+        .on_raw(
+            PreToolCall,
+            failure_options("tf", OnError::Continue),
+            |_| async {
+                r#"{"verdict":{"decision":"transform","transform":{"args":{"x":1e400}}}}"#
+            },
+        );
+    let r = run(bad_tf, PreToolCall).await;
+    assert!(!r.proceeds);
+    reason(&r, "host_error:transform_invalid");
+    assert_eq!(r.record.decided_by, Some(None));
+    assert_eq!(notices.load(SeqCst), 0);
 }
