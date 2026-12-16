@@ -18,8 +18,9 @@ the identity-provider seam, and the CTK runner.
 # Module path: github.com/responsibleai/agent-hooks/sdk/go
 # (private repo — requires a Rust toolchain to build the native lib)
 git clone https://github.com/responsibleai/agent-hooks && cd agent-hooks
-cargo build --release --manifest-path sdk/rust/Cargo.toml -p agent-hooks-ffi
-cd sdk/go && CGO_ENABLED=1 go build ./...
+bash sdk/go/dev.sh build:native
+# Set CGO_LDFLAGS and the platform loader path as described below.
+cd sdk/go && CGO_ENABLED=1 bash ./dev.sh build
 ```
 
 ## Usage
@@ -134,6 +135,34 @@ configured in code carry no such member. Bindings run per point:
 `RegisterAt` offers the same per-point binding in code, and
 `interceptors_registered`, `verdicts[].index` and `decided_by` count
 the interceptors bound at the emitted point.
+
+## Local development
+
+The repository's `dev.sh` commands need Bash, Go, Rust and a C toolchain,
+not Node.js or pnpm. From the repository root:
+
+```bash
+bash sdk/go/dev.sh build:native
+export CGO_ENABLED=1
+export CGO_LDFLAGS="-L$(pwd)/sdk/rust/target/release -lagent_hooks_ffi"
+# Set the loader path for your OS (see Native library deployment below).
+export LD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release"   # Linux
+export DYLD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release" # macOS
+bash sdk/go/dev.sh lint
+bash sdk/go/dev.sh test -v
+bash sdk/go/dev.sh test:draft -v
+```
+
+`build:native` uses the pinned Rust workspace toolchain and accepts Cargo
+arguments, such as `--target <triple>`. For Windows, use Git Bash and
+`--target x86_64-pc-windows-gnu` with a matching GNU C toolchain; point
+`CGO_LDFLAGS` and `PATH` at `sdk/rust/target/<triple>/release`.
+`build` runs `go build ./...`; `test` builds and runs all tests except
+`TestDraftSuite*`, matching required CI and release. `test:draft` runs
+only that advisory draft suite. `lint` checks gofmt and runs go vet.
+CI, release and CodeQL call these same commands, leaving platform loader
+configuration to the caller. Standalone consumers can continue to use
+`cargo build`, `go build` and `go test` directly.
 
 ## Native library deployment
 

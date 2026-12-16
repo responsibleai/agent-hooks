@@ -48,18 +48,17 @@ jobs:
         with: { toolchain: stable }
       - if: matrix.language == 'go'
         name: Build ffi cdylib (cgo dependency)
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+        run: bash ./dev.sh build:native
+        working-directory: sdk/go
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
       - if: matrix.language == 'go'
         name: Manual build for the Go extractor
-        # The Go modules live under sdk/go, not the repo root.
-        run: |
-          cd sdk/go/agenthooks && go build ./...
-          cd ../conformance && go build ./...
+        # The Go module lives under sdk/go, not the repo root.
+        run: bash ./dev.sh build
+        working-directory: sdk/go
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

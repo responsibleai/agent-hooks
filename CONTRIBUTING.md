@@ -45,7 +45,7 @@
   (`cargo test -- --skip draft_only`), the `draft` pytest marker
   (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
   `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
-  a `TestDraftOnly` name prefix in Go (`-skip DraftOnly`). The local
+  a `TestDraftSuite` name prefix in Go (`-skip DraftSuite`). The local
   commands below run both sets. Binding tests to a draft revision is
   #188.
 - **All five SDKs.** A contract change is not done until Rust core,
@@ -227,13 +227,29 @@ The protected Windows FFI build still uses its separate pinned nightly.
 cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace -- -D warnings
 # Python (rebuild bindings when core changed)
 cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
-# TypeScript (rebuild native when core changed)
+# TypeScript (release native build; test:debug matches CI's debug build)
 pnpm install && pnpm --dir sdk/typescript test
+pnpm --dir sdk/typescript test:draft
 # .NET (managed-only; no Rust build required)
 cd sdk/csharp && dotnet test
-# Go
-cd sdk/go && CGO_ENABLED=1 go test ./...
+# Go (from the repository root; no pnpm required)
+bash sdk/go/dev.sh build:native
+export CGO_ENABLED=1
+export CGO_LDFLAGS="-L$(pwd)/sdk/rust/target/release -lagent_hooks_ffi"
+export LD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release"   # Linux
+export DYLD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release" # macOS
+# Windows (Git Bash): add sdk/rust/target/<triple>/release to PATH;
+# build:native --target <triple> and CGO_LDFLAGS must use the same triple.
+bash sdk/go/dev.sh lint
+bash sdk/go/dev.sh test
+bash sdk/go/dev.sh test:draft
 ```
+
+TypeScript's `test:unit` runs the required suite without rebuilding, after
+`build:debug` or `build`. Go's `test` builds and runs the required suite;
+`test:draft` selects the advisory draft suite. CI and release use these same
+SDK commands. See the [Go SDK README](sdk/go/README.md#local-development)
+for cross-platform native-library setup.
 
 ## Style
 
