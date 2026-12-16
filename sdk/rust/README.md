@@ -22,6 +22,13 @@ cargo add agent-hooks-sdk
 
 ## Opt-in `agent-hooks/0.8` contracts and runtime (`v08` feature)
 
+The `0.8.0-beta.1` candidate requires Rust 1.88 or later. Once it is
+published to crates.io, opt into Spec 0.8 with:
+
+```bash
+cargo add agent-hooks-sdk@0.8.0-beta.1 --features v08
+```
+
 The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
 TypeScript, and Go bindings untouched) exposes the flat public namespace
 [`agent_hooks::v08`](core/src/v08/mod.rs), generated from the edition pinned by

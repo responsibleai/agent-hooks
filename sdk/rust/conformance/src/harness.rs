@@ -222,7 +222,7 @@ async fn call_tool(
     let clause = tool
         .behavior
         .iter()
-        .find(|b| b.when_args.as_ref().map_or(true, |v| v == &args))
+        .find(|b| b.when_args.as_ref().is_none_or(|v| v == &args))
         .ok_or_else(|| format!("no matching behavior for tool {name}"))?;
     tools.push(json!({"name": name, "args": args}));
     let result = object([

@@ -1,7 +1,7 @@
 # Versioning
 
-Three release trains share this repository: the specification, the
-coordinated Rust/Python/TypeScript/Go SDKs, and the C# SDK.
+Four release trains share this repository: the specification, the
+coordinated Python/TypeScript/Go SDKs, the Rust SDK, and the C# SDK.
 Each has its own version, tag and procedure in
 [RELEASING.md](RELEASING.md).
 
@@ -70,22 +70,22 @@ specific to an older contract or the draft.
 
 ### Coordinated SDKs (legacy track)
 
-Rust, Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on
-this repository, for example `v0.1.0-alpha.5`. The release workflow
-(`.github/workflows/release.yml`) never publishes NuGet from this tag.
+Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on this
+repository, for example `v0.1.0-alpha.5`. Python, TypeScript and Go still
+build against the local Rust core. The release workflow never publishes
+to crates.io or NuGet from this tag.
 
-The three version manifests carry the same version at all times, each
-in its own spelling:
+The Python and TypeScript distribution manifests carry the same legacy
+version in their own spelling. The Rust workspace version is independent.
 
 | Surface | File | Spelling |
 | --- | --- | --- |
-| Rust `agent-hooks-sdk` | `sdk/rust/Cargo.toml` | SemVer, `0.1.0-alpha.5` |
 | Python `agent-hooks-sdk` | `sdk/python/pyproject.toml` | PEP 440, `0.1.0a5` |
 | TypeScript `@responsibleai/agent-hooks` | `sdk/typescript/package.json` | SemVer |
 
 `scripts/check-version-consistency.py` (CI `lint` job) fails when
 they disagree. In the release workflow, `--release-tag TAG` also requires
-the root tag to be exactly `v` followed by the SemVer manifest version.
+the root tag to be exactly `v` followed by the TypeScript manifest version.
 This check runs for tag pushes and manual runs on tags, including dry
 runs; manual branch runs do not require a release tag.
 
@@ -126,6 +126,27 @@ version in the table below lists the same entries; with
 released entry. The first job of the release workflow reruns the
 script for the selected track and validates released vectors and schema
 examples against their respective bundles, on dry runs too.
+
+### Rust SDK (crates.io track)
+
+`agent-hooks-sdk` releases to crates.io only from `v-rust-<version>`.
+Its canonical SemVer still comes from `sdk/rust/Cargo.toml`'s workspace
+version. The crate version is not the specification version. The
+`workspace.metadata.agent-hooks.spec_version` pin and the table below
+must match the edition exercised by the numbered Rust conformance suite.
+Enable the `v08` Cargo feature to use that edition. The default 0.1
+and experimental draft API and the FFI are unchanged.
+
+| Rust SDK tag | Opt-in spec edition |
+| --- | --- |
+| `v-rust-0.8.0-beta.1` | `0.8` |
+
+A mapping records the intended package, not proof of publication. The
+Rust track requires an ancestral tag for its opt-in numbered edition.
+The historical `spec/0.1` marker may be absent only after verifying the
+released 0.1 compatibility bundle; if present, it must also be ancestral.
+The legacy track still requires *all* its released spec tags. See
+[Release the Rust SDK](RELEASING.md#release-the-rust-sdk).
 
 ### C# SDK (NuGet track)
 
@@ -176,7 +197,7 @@ decision, recorded in [RELEASING.md](RELEASING.md).
 Three versions move independently: the specification version, which
 is the wire version (`agent-hooks/X.Y` or `agent-hooks/draft`, above),
 the host declaration contract version (`agent-hooks-declaration/X.Y`,
-spec §7.7.2) and the package version (the root tag). The Rust core
+spec §7.7.2) and the package version (the SDK tag). The Rust core
 exports `DECLARATION_VERSION` and `SUPPORTED_DECLARATION_VERSIONS` next
 to `SPEC_VERSION_0_1`, `SPEC_VERSION_DRAFT` and
 `SUPPORTED_SPEC_VERSIONS`, and `SpecVersion::declaration_versions()`
