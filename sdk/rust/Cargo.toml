@@ -6,9 +6,9 @@ members = ["core", "ffi", "conformance"]
 spec_version = "0.8"
 
 [workspace.package]
-version = "0.1.0-beta.4"
+version = "0.8.0-beta.1"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/responsibleai/agent-hooks"
 

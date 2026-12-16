@@ -1,9 +1,10 @@
 # Changelog
 
-User-visible changes, in three kinds of section: a specification
+User-visible changes, in four kinds of section: a specification
 version ("Specification X.Y", one per `spec/<X.Y>/` folder), a coordinated
-SDK release (one per root `v<version>` tag), and a C# SDK release (one per
-`v-csharp-<version>` tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
+SDK release (one per root `v<version>` tag), a C# SDK release (one per
+`v-csharp-<version>` tag), and a Rust SDK release (one per
+`v-rust-<version>` tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
 ## C# SDK 0.8.0-beta.1 (2026-12-10, tag `v-csharp-0.8.0-beta.1`)
 
@@ -53,7 +54,18 @@ track (`v-csharp-<version>`), compiled against
     static read-only `HookEmitter.SpecVersion` /
     `JsonCanonicalizer.ProviderName` properties.
 
-## Unreleased SDK (next tag v0.1.0-beta.4)
+## Unreleased Rust SDK (candidate `v-rust-0.8.0-beta.1`)
+
+- The opt-in `v08` feature adds Spec 0.8 wire validation, typed and raw
+  hook dispatch, and sealed host declarations. The numbered conformance
+  suite tests the buffered profile. The default Rust SDK and FFI
+  protocols are unchanged.
+- The [Rust release track](RELEASING.md#release-the-rust-sdk) rehearses the
+  all-feature crate and publishes it to crates.io from a Rust tag only.
+- The crate now declares Rust 1.88, the minimum required by its existing
+  SHA-2 dependency.
+
+## Unreleased SDK (next legacy tag `v0.1.0-beta.4`)
 
 Spec: 0.1 and draft. The Rust, Python, TypeScript, and Go SDKs support
 both specification versions side by side (the C# SDK now ships on its own
@@ -68,10 +80,6 @@ the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
-- Rust: the opt-in `v08` feature adds Spec 0.8 wire validation, typed and
-  raw hook dispatch, and sealed host declarations. The numbered conformance
-  suite tests the buffered profile. The default Rust SDK and FFI protocols
-  are unchanged by this feature.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain

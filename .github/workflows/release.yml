@@ -1,7 +1,8 @@
 # Tag-driven release pipeline.
 #
-# A protected v-csharp-<version> tag releases only NuGet; a v<version>
-# tag releases the legacy SDKs. Branch dispatches are rehearsals only.
+# Protected v-csharp-<version> and v-rust-<version> tags release only NuGet
+# and crates.io respectively. A v<version> tag releases the legacy SDKs.
+# Branch dispatches are rehearsals only.
 # A dry run uploads build artifacts but never attests or publishes.
 #
 # Publishing setup (one-time, per registry):
@@ -46,14 +47,14 @@ on:
       track:
         description: SDK release track (must match the tag on a tag dispatch)
         type: choice
-        options: [csharp, legacy]
+        options: [csharp, rust, legacy]
         default: csharp
       dry_run:
         description: Build and verify the selected track without publishing
         type: boolean
         default: true
       expected_version:
-        description: Optional assertion on the C# package version
+        description: Optional assertion on the C# or Rust package version
         type: string
         default: ""
 
@@ -77,6 +78,7 @@ jobs:
       publish: ${{ steps.route.outputs.publish }}
       csharp_version: ${{ steps.versions.outputs.csharp_version }}
       csharp_spec_version: ${{ steps.versions.outputs.csharp_spec_version }}
+      rust_version: ${{ steps.versions.outputs.rust_version }}
     steps:
       - name: Resolve release track
         id: route
@@ -90,6 +92,7 @@ jobs:
             push:tag|workflow_dispatch:tag)
               case "$GITHUB_REF_NAME" in
                 v-csharp-*) track=csharp ;;
+                v-rust-*) track=rust ;;
                 v*) track=legacy ;;
                 *) echo "::error::Not an SDK release tag"; exit 1 ;;
               esac ;;
@@ -100,7 +103,7 @@ jobs:
           esac
           publish=false
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            [[ ( $track == csharp || $track == legacy ) && $REQUESTED_TRACK == "$track" ]] ||
+            [[ ( $track == csharp || $track == rust || $track == legacy ) && $REQUESTED_TRACK == "$track" ]] ||
               { echo "::error::Selected track does not match the ref"; exit 1; }
             if [[ $track == legacy && -n $EXPECTED_VERSION ]]; then
               echo "::error::expected_version cannot be used with the legacy track"; exit 1
@@ -299,49 +302,141 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: python-dist, path: dist/* }
 
-  rust:
-    if: needs.spec-gate.outputs.track == 'legacy'
+  rust-candidate:
+    if: needs.spec-gate.outputs.track == 'rust'
     runs-on: ubuntu-latest
     needs: spec-gate
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PACKAGE: agent-hooks-sdk-${{ needs.spec-gate.outputs.rust_version }}.crate
+    outputs:
+      digest: ${{ steps.hash.outputs.digest }}
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with: { toolchain: "1.95.0" }
+      - name: Run numbered spec 0.8 conformance
+        run: cargo +1.95.0 test --locked -p agent-hooks-conformance --test conformance_0_8 -- --nocapture
+        working-directory: sdk/rust
+      - name: Verify the crate and compare Cargo's actual dry-publish archive
+        shell: bash
+        working-directory: sdk/rust
+        run: |
+          cargo +1.95.0 package --locked --all-features --registry crates-io -p agent-hooks-sdk
+          cargo +1.95.0 publish --locked --all-features --no-verify --registry crates-io \
+            -p agent-hooks-sdk --dry-run --target-dir "$RUNNER_TEMP/rust-rehearsal"
+          # Pinned Cargo stages the publish archive in tmp-crate, not package/.
+          cmp "target/package/$PACKAGE" "$RUNNER_TEMP/rust-rehearsal/package/tmp-crate/$PACKAGE"
+      - name: Record candidate digest
+        id: hash
+        working-directory: sdk/rust/target/package
+        run: |
+          sha256sum "$PACKAGE" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: archive
+        with:
+          name: rust-crate-candidate-${{ github.run_attempt }}
+          path: |
+            sdk/rust/target/package/${{ env.PACKAGE }}
+            sdk/rust/target/package/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: sdk/rust
+          artifact-name: sbom-rust-${{ github.run_attempt }}.spdx.json
+          upload-release-assets: false
+
+  rust-publish:
+    needs: [spec-gate, rust-candidate]
+    if: needs.spec-gate.outputs.track == 'rust' && needs.spec-gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: release
     permissions:
       contents: read
       id-token: write
       attestations: write
+    env:
+      VERSION: ${{ needs.spec-gate.outputs.rust_version }}
+      PACKAGE: agent-hooks-sdk-${{ needs.spec-gate.outputs.rust_version }}.crate
+      DIGEST: ${{ needs.rust-candidate.outputs.digest }}
     steps:
+      - name: Require an identified candidate from this run
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ needs.rust-candidate.outputs.artifact_id }}
+        run: |
+          [[ $ARTIFACT_ID =~ ^[1-9][0-9]*$ && $DIGEST =~ ^[0-9a-f]{64}$ ]] ||
+            { echo "::error::Missing or invalid Rust candidate identity"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
-        with: { toolchain: stable }
-      - name: Package (verifies the publishable crate)
-        run: cargo package --locked -p agent-hooks-sdk
+        with: { persist-credentials: false }
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with: { toolchain: "1.95.0" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.rust-candidate.outputs.artifact_id }}
+          path: ${{ runner.temp }}/rust-candidate
+      - name: Match the candidate and the publish command's dry-run archive
         working-directory: sdk/rust
-      - name: SBOM
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          path: sdk/rust
-          artifact-name: sbom-rust.spdx.json
-      - name: Attest build provenance
-        if: needs.spec-gate.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: sdk/rust/target/package/*.crate
+        shell: bash
+        run: |
+          candidate="$RUNNER_TEMP/rust-candidate"
+          (
+            cd "$candidate"
+            printf '%s  %s\n' "$DIGEST" "$PACKAGE" | cmp - SHA256SUMS.txt
+            sha256sum --strict -c SHA256SUMS.txt
+          )
+          cargo +1.95.0 publish --locked --all-features --no-verify --registry crates-io \
+            -p agent-hooks-sdk --dry-run
+          cmp "target/package/tmp-crate/$PACKAGE" "$candidate/$PACKAGE"
+      - name: Check for an already published candidate
+        id: registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          published=$(curl -fsS --max-time 30 --max-filesize 2097152 \
+            -H 'Cache-Control: no-cache' https://index.crates.io/ag/en/agent-hooks-sdk |
+            python3 scripts/check_rust_crate_index.py "$VERSION" "$DIGEST")
+          if [[ $published == true ]]; then
+            echo "::notice::agent-hooks-sdk $VERSION is already published with the candidate checksum"
+          fi
+          printf 'published=%s\n' "$published" >> "$GITHUB_OUTPUT"
       - name: Authenticate to crates.io (trusted publishing)
-        if: needs.spec-gate.outputs.publish == 'true'
+        if: steps.registry.outputs.published == 'false'
         id: cratesio-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
       - name: Publish to crates.io
-        if: needs.spec-gate.outputs.publish == 'true'
-        # Idempotent: skip when this version already exists (sparse index).
+        if: steps.registry.outputs.published == 'false'
+        shell: bash
         run: |
-          V=$(cargo pkgid -p agent-hooks-sdk | sed 's/.*[#@]//')
-          if curl -sf https://index.crates.io/ag/en/agent-hooks-sdk | grep -q "\"vers\":\"$V\""; then
-            echo "agent-hooks-sdk $V already on crates.io — skipping"
-          else
-            cargo publish --locked -p agent-hooks-sdk
+          if ! cargo +1.95.0 publish --locked --all-features --no-verify --registry crates-io \
+            -p agent-hooks-sdk; then
+            echo "::error::Cargo did not confirm publication; reconcile the registry before retrying"
+            exit 1
           fi
         working-directory: sdk/rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.cratesio-auth.outputs.token }}
+      - name: Confirm published crate checksum
+        if: steps.registry.outputs.published == 'false'
+        shell: bash
+        run: |
+          published=$(curl -fsS --max-time 30 --max-filesize 2097152 \
+            -H 'Cache-Control: no-cache' https://index.crates.io/ag/en/agent-hooks-sdk |
+            python3 scripts/check_rust_crate_index.py "$VERSION" "$DIGEST")
+          [[ $published == true ]] ||
+            { echo "::error::Registry has not confirmed the upload; reconcile before retrying"; exit 1; }
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/rust-candidate/${{ env.PACKAGE }}
 
   typescript-build:
     if: needs.spec-gate.outputs.track == 'legacy'
