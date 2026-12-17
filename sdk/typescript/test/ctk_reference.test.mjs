@@ -54,6 +54,13 @@ test("reference declaration uses the released specification", () => {
   assert.deepEqual(REFERENCE_DECLARATION.surface.declaration_versions, ["agent-hooks-declaration/1.0"]);
 });
 
+test("legacy SDK regressions", async () => {
+  for (const v of loadVectors(resolve(here, "../../testdata/legacy-0.1"))) {
+    const r = await runVector(new ReferenceHarness(SPEC_VERSION_0_1), v);
+    assert.equal(r.status, "pass", `${r.id}: ${r.failures.join("\n")}`);
+  }
+});
+
 for (const v of vectors) {
   test(`ctk ${v.id} ${v.title}`, async () => {
     const r = await runVector(new ReferenceHarness(SPEC_VERSION_0_1), v);

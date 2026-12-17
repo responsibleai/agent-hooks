@@ -1,0 +1,32 @@
+{
+  "id": "AH-CTK-999-local-scalar",
+  "title": "0.1 rejected scalar output replacement retains the input identity",
+  "spec_clause": "10.3",
+  "part": "identity_provider",
+  "capabilities": ["model_calls"],
+  "scenario": {
+    "input": {"role": "user", "content": "color"},
+    "model_script": [
+      {"respond": {"content": "blue", "tool_calls": [], "finish_reason": "stop"}}
+    ]
+  },
+  "interceptor_script": [
+    {"at": "output", "return": {"decision": "transform", "transform": {"path": "$target", "value": "navy"}}}
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [{"interception_point": "output", "context": {"output.content": "blue"}}],
+    "records": [{
+      "interception_point": "output",
+      "assert": {
+        "verdict.decision": "deny",
+        "verdict.reason": "host_error:context_invalid",
+        "identity_provider": "jcs-sha256",
+        "enforced_identity": null
+      }
+    }],
+    "identities_equal": false,
+    "run_outcome": "blocked",
+    "final_output": null
+  }
+}

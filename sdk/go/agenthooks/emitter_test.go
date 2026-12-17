@@ -561,6 +561,115 @@ func (tr tracking) Intercept(context.Context, AgentContext) (Verdict, error) {
 	return tr.v, nil
 }
 
+func TestInvalidOutputAfterDispatchRetainsInputIdentity(t *testing.T) {
+	actx := NewAgentContextBuilder(SpecVersion01, "control", "test", "scalar").Output("blue")
+	want, err := ContextIdentity(actx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := NewInterceptionEmitter(SpecVersion01, Enforce, nil)
+	ran := false
+	e.Register(tracking{transformVerdict("$target", "navy"), &ran})
+	var delivered InterceptionRecord
+	e.SetRecordSink(func(r InterceptionRecord) { delivered = r })
+	rec := emit(t, e, actx)
+	if !ran || rec.Proceeds() || rec.Verdict.Reason != string(ErrContextInvalid) {
+		t.Fatalf("expected post-dispatch context rejection, ran=%v verdict=%+v", ran, rec.Verdict)
+	}
+	for _, r := range []InterceptionRecord{rec, delivered} {
+		if r.InputIdentity == nil || *r.InputIdentity != want || r.EnforcedIdentity != nil {
+			t.Fatalf("expected pre-dispatch identity %s and no enforced identity, got %+v", want, r)
+		}
+	}
+}
+
+func TestVersionMismatchRejectsPreDispatchWithoutIdentities(t *testing.T) {
+	t.Run("jcs", func(t *testing.T) {
+		e := NewInterceptionEmitter(SpecVersion01, Enforce, nil)
+		ran := false
+		e.Register(tracking{AllowVerdict, &ran})
+		var delivered InterceptionRecord
+		e.SetRecordSink(func(r InterceptionRecord) { delivered = r })
+		actx := NewAgentContextBuilder(SpecVersionDraft, "control", "test", "mismatch-jcs").Output("blue")
+		rec := emit(t, e, actx)
+		if ran || rec.Proceeds() || rec.Verdict.Decision != Deny || rec.Verdict.Reason != string(ErrContextInvalid) {
+			t.Fatalf("expected pre-dispatch version mismatch deny, ran=%v verdict=%+v", ran, rec.Verdict)
+		}
+		for _, r := range []InterceptionRecord{rec, delivered} {
+			if r.IdentityProvider == nil || *r.IdentityProvider != JCSSHA256 {
+				t.Fatalf("expected identity_provider=%s, got %+v", JCSSHA256, r.IdentityProvider)
+			}
+			if r.InputIdentity != nil || r.EnforcedIdentity != nil {
+				t.Fatalf("expected nil identities on version mismatch, got input=%v enforced=%v", r.InputIdentity, r.EnforcedIdentity)
+			}
+		}
+	})
+	t.Run("custom", func(t *testing.T) {
+		e := NewInterceptionEmitter(SpecVersion01, Enforce, nil)
+		providerCalls := 0
+		if _, err := e.SetIdentityProvider(&IdentityProvider{
+			Name: "host-hash",
+			Compute: func(AgentContext) (string, error) {
+				providerCalls++
+				return "host:blue", nil
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		ran := false
+		e.Register(tracking{AllowVerdict, &ran})
+		var delivered InterceptionRecord
+		e.SetRecordSink(func(r InterceptionRecord) { delivered = r })
+		actx := NewAgentContextBuilder(SpecVersionDraft, "control", "test", "mismatch-custom").Output("blue")
+		rec := emit(t, e, actx)
+		if ran || providerCalls != 0 || rec.Proceeds() || rec.Verdict.Decision != Deny || rec.Verdict.Reason != string(ErrContextInvalid) {
+			t.Fatalf("expected pre-dispatch deny with no provider call, ran=%v providerCalls=%d verdict=%+v", ran, providerCalls, rec.Verdict)
+		}
+		for _, r := range []InterceptionRecord{rec, delivered} {
+			if r.IdentityProvider == nil || *r.IdentityProvider != "host-hash" {
+				t.Fatalf("expected identity_provider=host-hash, got %+v", r.IdentityProvider)
+			}
+			if r.InputIdentity != nil || r.EnforcedIdentity != nil {
+				t.Fatalf("expected nil identities on version mismatch, got input=%v enforced=%v", r.InputIdentity, r.EnforcedIdentity)
+			}
+		}
+	})
+}
+
+func TestPreDispatchProviderFailureFirstErrorThenValidHasNoEnforcedIdentity(t *testing.T) {
+	e := NewInterceptionEmitter(SpecVersion01, Enforce, nil)
+	calls := 0
+	if _, err := e.SetIdentityProvider(&IdentityProvider{
+		Name: "host-hash",
+		Compute: func(AgentContext) (string, error) {
+			calls++
+			if calls == 1 {
+				return "", errors.New("provider unavailable")
+			}
+			return "host:blue", nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ran := false
+	e.Register(tracking{AllowVerdict, &ran})
+	var delivered InterceptionRecord
+	e.SetRecordSink(func(r InterceptionRecord) { delivered = r })
+	actx := NewAgentContextBuilder(SpecVersion01, "control", "test", "flaky").Output("blue")
+	rec := emit(t, e, actx)
+	if ran || rec.Proceeds() || rec.Verdict.Decision != Deny || rec.Verdict.Reason != string(ErrContextInvalid) {
+		t.Fatalf("expected pre-dispatch provider failure deny, ran=%v verdict=%+v", ran, rec.Verdict)
+	}
+	for _, r := range []InterceptionRecord{rec, delivered} {
+		if r.IdentityProvider == nil || *r.IdentityProvider != "host-hash" {
+			t.Fatalf("expected identity_provider=host-hash, got %+v", r.IdentityProvider)
+		}
+		if r.InputIdentity != nil || r.EnforcedIdentity != nil {
+			t.Fatalf("expected nil identities after pre-dispatch provider failure, got input=%v enforced=%v", r.InputIdentity, r.EnforcedIdentity)
+		}
+	}
+}
+
 func TestEnvelopeMissingConditionalFailsClosedPreDispatch(t *testing.T) {
 	e := NewInterceptionEmitter(SpecVersionDraft, Enforce, nil)
 	ran := false
