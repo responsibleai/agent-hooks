@@ -45,6 +45,16 @@ fn reference_declaration_uses_released_specification() {
 }
 
 #[tokio::test]
+async fn legacy_sdk_regressions() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/legacy-0.1");
+    for vector in load_vectors(dir).expect("load SDK regressions") {
+        let mut harness = ReferenceHarness::new(SpecVersion::V0_1);
+        let result = run_vector(&mut harness, &vector).await;
+        assert_eq!(result.status, "pass", "{:?}", result.failures);
+    }
+}
+
+#[tokio::test]
 async fn ctk_reference_released_set_under_0_1() {
     let vectors = load_vectors(VECTORS).expect("load vectors");
     assert!(

@@ -51,6 +51,22 @@ func TestReferenceDeclarationUsesReleasedSpecification(t *testing.T) {
 	}
 }
 
+func TestLegacySDKRegressions(t *testing.T) {
+	vectors, err := LoadVectors(filepath.Join("..", "..", "testdata", "legacy-0.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vectors {
+		r, err := RunVector(context.Background(), NewReferenceHarness(agenthooks.SpecVersion01), v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Status != "pass" {
+			t.Fatalf("%s: %s %v", r.ID, r.Status, r.Failures)
+		}
+	}
+}
+
 func TestReferenceHarnessConformance(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "conformance", "0.1", "vectors")
 	vectors, err := LoadVectors(dir)

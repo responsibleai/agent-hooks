@@ -74,6 +74,7 @@ import {
   OnError,
   RegistrationError,
   RegistrationOptions,
+  SPEC_VERSION_0_1,
   SPEC_VERSION_DRAFT,
   Verdict,
   VerdictSummary,
@@ -849,7 +850,14 @@ export class InterceptionEmitter {
             `$.spec: this emitter runs ${this.spec}; the context names another version (see spec §4)`,
           );
         }
-        inputIdentity = this.identityOf(ctx);
+        const identity = this.identityOf(ctx);
+        if (this.spec === SPEC_VERSION_0_1 && this.identity !== null && typeof identity !== "string") {
+          throw new AgentHooksCoreError(
+            HostError.ContextInvalid,
+            "identity provider failed: TypeError (see spec §10.1)",
+          );
+        }
+        inputIdentity = identity;
       } catch (e) {
         // §10.1/§10.2: envelope invalid, value domain rejected, or the
         // provider itself failed. Fail closed before any interceptor
@@ -903,6 +911,11 @@ export class InterceptionEmitter {
       record.identity_provider = providerName;
     } else {
       record = finalize(ctx, outcome.combined, this.mode, meta);
+      // The core sees only the post-fold envelope. Retain the 0.1 input
+      // identity computed here before dispatch (§10.3).
+      if (this.spec === SPEC_VERSION_0_1 && record.input_identity !== inputIdentity) {
+        record.input_identity = inputIdentity;
+      }
     }
     return this.deliver(record);
   }

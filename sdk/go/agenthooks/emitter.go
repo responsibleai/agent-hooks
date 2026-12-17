@@ -681,14 +681,23 @@ func (e *InterceptionEmitter) EmitUnchecked(ctx context.Context, actx AgentConte
 			// interceptor runs.
 			outcome = dispatchOutcome{combined: coreErrVerdict(idErr, ErrContextInvalid)}
 			inputID = nil
+			decided = true
 		} else {
 			outcome = e.dispatch(ctx, actx)
 		}
 	}
 
+	declared := e.identity.name()
+	finalizeProvider := declared
+	if decided {
+		// Do not let finalize compute an enforced identity for an
+		// emission rejected before dispatch (§10.1/§10.3); restore the
+		// declared provider name on the record below.
+		finalizeProvider = nil
+	}
 	opts := map[string]any{
 		"input_identity":          inputID,
-		"identity_provider":       e.identity.name(),
+		"identity_provider":       finalizeProvider,
 		"decided_by":              outcome.decidedBy,
 		"composition":             e.composition,
 		"verdicts":                outcome.verdicts,
@@ -701,7 +710,7 @@ func (e *InterceptionEmitter) EmitUnchecked(ctx context.Context, actx AgentConte
 		// never defaulted.
 		opts["declaration"] = *d
 	}
-	if e.identity != nil && e.identity.Compute != nil {
+	if !decided && e.identity != nil && e.identity.Compute != nil {
 		// Custom providers only: finalize cannot invoke the host
 		// function, so pass the post-composition identity explicitly
 		// (§10.3). The default provider's is computed core-side.
@@ -728,6 +737,14 @@ func (e *InterceptionEmitter) EmitUnchecked(ctx context.Context, actx AgentConte
 	var rec InterceptionRecord
 	if err := json.Unmarshal([]byte(recJSON), &rec); err != nil {
 		return InterceptionRecord{}, err
+	}
+	if decided {
+		rec.IdentityProvider = declared
+	}
+	// §10.3: finalize can reject the post-fold envelope and clear both
+	// identities. Only the pre-dispatch identity is still valid then.
+	if e.spec == SpecVersion01 && rec.InputIdentity == nil && inputID != nil {
+		rec.InputIdentity = inputID
 	}
 	return e.deliver(rec), nil
 }
