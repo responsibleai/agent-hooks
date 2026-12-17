@@ -58,8 +58,8 @@ public sealed partial class HookEmitter
             }
         }
 
-        var (combined, decidedBy) = lastTransform is { } t ? (t.Verdict, (int?)t.Index) : (Verdicts.Allow(), null);
-        return new(Verdicts.WithUnions(combined, pool), decidedBy, slots, false, resolvedBy);
+        var combined = lastTransform?.Verdict ?? (pool.Count == 1 ? pool[0] : Verdicts.Allow());
+        return new(Verdicts.WithUnions(combined, pool), lastTransform?.Index, slots, false, resolvedBy);
     }
 
     private async Task<Outcome> RunAllAsync(InterceptionPoint point, JsonObject state, Binding[] active, CancellationToken ct)
