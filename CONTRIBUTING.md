@@ -225,11 +225,15 @@ The protected Windows FFI build still uses its separate pinned nightly.
 cd sdk/rust && cargo test --workspace --all-features && cargo clippy --workspace -- -D warnings
 # Python (rebuild bindings when core changed)
 cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff check
-# TypeScript (rebuild native when core changed)
+# TypeScript (release native build; test:debug matches CI's debug build)
 pnpm install && pnpm --dir sdk/typescript test
+pnpm --dir sdk/typescript test:draft
 # .NET (managed-only; no Rust build required)
 cd sdk/csharp && dotnet test
 ```
+
+TypeScript's `test:unit` runs the required suite without rebuilding, after
+`build:debug` or `build`. CI and release use these same SDK commands.
 
 ## Style
 
