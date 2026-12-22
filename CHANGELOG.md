@@ -67,19 +67,21 @@ track (`v-csharp-<version>`), compiled against
 
 ## Unreleased SDK (next legacy tag `v0.1.0-beta.4`)
 
-Spec: 0.1 and draft. The Rust, Python, TypeScript, and Go SDKs support
+Spec: 0.1 and draft. The Rust, Python, and TypeScript SDKs support
 both specification versions side by side (the C# SDK now ships on its own
 NuGet track above): `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in the
-Rust, Python, TypeScript, and Go cores (`SupportedSpecVersions` in Go),
+Rust, Python, and TypeScript cores,
 with the wire strings `SPEC_VERSION_0_1` (`agent-hooks/0.1`) and
-`SPEC_VERSION_DRAFT` (`agent-hooks/draft`; `SpecVersion01` and
-`SpecVersionDraft` in Go). The version a context or a document names
+`SPEC_VERSION_DRAFT` (`agent-hooks/draft`). The version a context or a document names
 selects the rules it is checked by: the envelope, the strict per-point
 check, the identity rules, the reserved reasons (`host_warning:*` under
 the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
+- Removed: the Go SDK (`sdk/go`). It is not maintained before 1.0 and
+  has no known users; earlier releases stay reachable by commit. The
+  C ABI crate (`agent-hooks-ffi`) remains.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain
@@ -99,9 +101,7 @@ version is refused as before.
   `AgentContextBuilder(spec=..., agent_id=..., framework=..., session_id=...)`
   and `InterceptionEmitter(spec=..., ...)`; .NET
   `new AgentContextBuilder(spec, agentId, framework, sessionId)` and
-  `new InterceptionEmitter(spec, mode, resolver, timeout)`; Go
-  `NewAgentContextBuilder(spec, agentID, framework, sessionID)` and
-  `NewInterceptionEmitter(spec, mode, resolver)`. The declaration
+  `new InterceptionEmitter(spec, mode, resolver, timeout)`. The declaration
   builder takes the version too and fills the contract version from it
   (1.0 under 0.1, 1.1 under the draft).
 - A host declaration document must name its spec version; documents
@@ -122,7 +122,7 @@ version is refused as before.
   again. Binding tests to a draft revision is #188.
 - Every CTK runner has the per-part conformance report as a function
   (`conformance_report` in Rust and Python, `conformanceReport` in
-  TypeScript, `Runner.Report` in .NET, `Report` in Go). It takes the
+  TypeScript, `Runner.Report` in .NET). It takes the
   specification version the claim names and refuses `agent-hooks/draft`
   with one line: the vectors under `conformance/` are the working test
   set for the next version, and no claim names the draft. The Python

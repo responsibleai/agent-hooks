@@ -1,6 +1,6 @@
 # Releasing
 
-The specification (`spec/<MAJOR.MINOR>`), coordinated Python/TypeScript/Go
+The specification (`spec/<MAJOR.MINOR>`), coordinated Python/TypeScript
 SDKs (`v<version>`), Rust SDK (`v-rust-<version>`) and C# SDK
 (`v-csharp-<version>`) have independent release tracks
 ([VERSIONING.md](VERSIONING.md)). All SDK tag formats match the existing
@@ -202,12 +202,12 @@ This is the coordinated `legacy` track. For crates.io, use
    of its last change; no SDK tag edits it.
 
    An SDK release does not cut a specification version.
-   `SUPPORTED_SPEC_VERSIONS` in the Rust, TypeScript, Python and Go
+   `SUPPORTED_SPEC_VERSIONS` in the Rust, TypeScript and Python
    cores names the `spec/<entry>/`
    folders whose contexts the SDK accepts, released versions and the
    draft (`["0.1", "draft"]` today). The draft entry is how an SDK
    carries text no released version holds; a host that wants it names
-   `agent-hooks/draft`. Add or drop an entry in all four cores together,
+   `agent-hooks/draft`. Add or drop an entry in all three cores together,
    with its rules in the Rust core's `SpecVersion`. The C# SDK selects
    one compiled bundle separately and has no such list.
 
@@ -243,8 +243,7 @@ This is the coordinated `legacy` track. For crates.io, use
 
 3. Dry run: Actions, `release`, Run workflow with `track: legacy` and
    `dry_run: true` on `main`. This builds the coordinated artifacts (five Python wheels and the
-   sdist, five napi bindings, and the Go
-   build and tests). It uploads the build
+   sdist and five napi bindings). It uploads the build
    artifacts to the run, publishes nothing and attests nothing. The legacy
    registry jobs still require the `release` environment. If its branch
    policy excludes `main`, rehearse on an eligible legacy tag instead.
@@ -275,37 +274,11 @@ on tags, including dry runs; manual branch dry runs do not require a tag.
   channel tag from its label: `alpha` for `-alpha.N`, `beta` for
   `-beta.N`, `rc` for `-rc.N`, `next` for any other label. Stable
   versions carry only `latest`.
-- Go: nothing. The `go` job builds and tests `sdk/go` as a consumer
-  would see it. See the next section.
 
 Each registry leg produces build provenance and an SBOM. Every legacy leg
 skips versions and files that already exist, so a rerun after a
 partial failure is safe, and a non-dry dispatch on the tag ref appends
 missing artifacts. The workflow creates no GitHub Release object.
-
-### Go module tag
-
-Go resolves a subdirectory module's versions from tags prefixed with
-that directory. The module `github.com/responsibleai/agent-hooks/sdk/go`
-therefore needs a `sdk/go/v<version>` tag per release; the root tag
-does not reach it. No such tag has been pushed for any release, so the
-module proxy lists no versions and consumers pin by commit hash.
-
-Whether to add this tag as a release step is still open. If adopted,
-push it after the root tag, pointing at the same commit:
-
-```bash
-git tag -s sdk/go/v<version> v<version>^{} -m "agent-hooks Go SDK <version>"
-git push origin sdk/go/v<version>
-```
-
-This tag is outside the `release-tags-restricted` ruleset
-(`refs/tags/v*` only) and starts no workflow. It only makes the version
-visible to `go get` and the module proxy. Today any collaborator with
-write access can push `sdk/go/v0.1.0`, Go consumers will resolve it as
-a release, and proxy.golang.org caches it for good; so before the first
-push, extend the ruleset (or add one) to `refs/tags/sdk/go/v*`, and
-keep the rule that the Go tag points at the root tag's commit.
 
 ### After the release
 
@@ -315,7 +288,6 @@ Check each registry shows the version:
 curl -sf https://pypi.org/pypi/agent-hooks-sdk/json | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)["releases"]))'
 npm view @responsibleai/agent-hooks versions
 npm dist-tag ls @responsibleai/agent-hooks
-go list -m -versions github.com/responsibleai/agent-hooks/sdk/go
 ```
 
 Check the npm dist-tags. The workflow publishes under `latest` and,
@@ -437,8 +409,8 @@ Then update the supported-versions table in
    ```
 
    The `v08` feature enables the 0.8 API; default Rust and FFI callers keep
-   their existing behavior. This tag does not publish Python, TypeScript,
-   Go or C#.
+   their existing behavior. This tag does not publish Python, TypeScript
+   or C#.
 
 ## Release the C# SDK
 

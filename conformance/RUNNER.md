@@ -105,8 +105,8 @@ released suite, and do not block the required 0.1 SDK checks.
 Each runner has the grouping as a function that takes the
 specification version the claim names and the results:
 `conformance_report(spec, results)` in Rust and Python,
-`conformanceReport` in TypeScript, `Runner.Report` in .NET, `Report`
-in Go. It returns the parts in name order with their counts and
+`conformanceReport` in TypeScript, and `Runner.Report` in .NET.
+It returns the parts in name order with their counts and
 totals. It refuses `agent-hooks/draft` with one line because the draft
 is not a released conformance claim. The default SDK self-test runs only the
 0.1 suite; draft-only checks are selected separately.
