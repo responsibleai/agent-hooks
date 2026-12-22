@@ -255,12 +255,12 @@ underlying framework exposes the data; their absence is conformant.
 #### `pre_model_call`
 
 [`PreModelCallRequest`](REFERENCE.md#agenthooks-premodelcallrequest) ·
-[Example with available tools](schema/examples/AgentContext/pre-model-call-with-tools.json)
+[Example](schema/examples/AgentContext/pre-model-call-with-tools.json)
 
 #### `post_model_call`
 
 [`PostModelCallRequest`](REFERENCE.md#agenthooks-postmodelcallrequest) ·
-[Example with token usage](schema/examples/AgentContext/post-model-call-with-usage.json)
+[Example](schema/examples/AgentContext/post-model-call-with-usage.json)
 
 Each model-requested tool call MAY carry an `id`; it is not required in the
 model response. The subsequent tool hooks require nonempty `tool_call.id` and
@@ -274,7 +274,7 @@ model response. The subsequent tool hooks require nonempty `tool_call.id` and
 #### `post_tool_call`
 
 [`PostToolCallRequest`](REFERENCE.md#agenthooks-posttoolcallrequest) ·
-[Example of a tool error](schema/examples/AgentContext/post-tool-call-error.json)
+[Example](schema/examples/AgentContext/post-tool-call-error.json)
 
 `tool_call.args` at `post_tool_call` MUST reflect the arguments actually passed
 to the tool, i.e., the post-`transform` value when a `transform` verdict was
@@ -488,11 +488,11 @@ members. The permitted decision is determined by the hook response (§5.2).
 
 ##### 5.1.2.2 Allow Verdict Data
 [`AllowVerdict`](REFERENCE.md#agenthooks-allowverdict) ·
-[Example with a warning](schema/examples/Verdict/allow-with-warning.json)
+[Example](schema/examples/Verdict/allow-with-warning.json)
 
 ##### 5.1.2.3 Deny Verdict
 [`DenyVerdict`](REFERENCE.md#agenthooks-denyverdict) ·
-[Example of a liftable deny](schema/examples/Verdict/deny-with-approval.json)
+[Example](schema/examples/Verdict/deny-with-approval.json)
 
 ##### 5.1.2.4 Transform Verdict
 [`TransformVerdict`](REFERENCE.md#agenthooks-transformverdict) takes the
@@ -525,48 +525,47 @@ not a transform format for these responses. No automatic path-to-whole-value
 conversion is defined.
 
 ### 5.2 Hook-specific response shapes
-The links below pair each generated response schema with a complete JSON
-example. Transform examples show the replacement for the target in §3.
+See §3 for the transform target at each interception point.
 
 #### 5.2.1 `agent_startup`
 
 [`AgentStartupHookResponse`](REFERENCE.md#agenthooks-agentstartuphookresponse) ·
-[Example allowing startup](schema/examples/AgentStartupHookResponse/allow.json)
+[Example](schema/examples/AgentStartupHookResponse/allow.json)
 
 #### 5.2.2 `input`
 
 [`InputHookResponse`](REFERENCE.md#agenthooks-inputhookresponse) ·
-[Example replacing the input](schema/examples/InputHookResponse/transform.json)
+[Example](schema/examples/InputHookResponse/transform.json)
 
 #### 5.2.3 `pre_model_call`
 
 [`PreModelHookResponse`](REFERENCE.md#agenthooks-premodelhookresponse) ·
-[Example replacing the message chain](schema/examples/PreModelHookResponse/transform.json)
+[Example](schema/examples/PreModelHookResponse/transform.json)
 
 #### 5.2.4 `post_model_call`
 
 [`PostModelHookResponse`](REFERENCE.md#agenthooks-postmodelhookresponse) ·
-[Example replacing the model response](schema/examples/PostModelHookResponse/transform.json)
+[Example](schema/examples/PostModelHookResponse/transform.json)
 
 #### 5.2.5 `pre_tool_call`
 
 [`PreToolHookResponse`](REFERENCE.md#agenthooks-pretoolhookresponse) ·
-[Example replacing the tool arguments](schema/examples/PreToolHookResponse/transform.json)
+[Example](schema/examples/PreToolHookResponse/transform.json)
 
 #### 5.2.6 `post_tool_call`
 
 [`PostToolHookResponse`](REFERENCE.md#agenthooks-posttoolhookresponse) ·
-[Example replacing the tool result value](schema/examples/PostToolHookResponse/transform.json)
+[Example](schema/examples/PostToolHookResponse/transform.json)
 
 #### 5.2.7 `output`
 
 [`OutputHookResponse`](REFERENCE.md#agenthooks-outputhookresponse) ·
-[Example replacing the output](schema/examples/OutputHookResponse/transform.json)
+[Example](schema/examples/OutputHookResponse/transform.json)
 
 #### 5.2.8 `agent_shutdown`
 
 [`AgentShutdownHookResponse`](REFERENCE.md#agenthooks-agentshutdownhookresponse) ·
-[Example allowing shutdown](schema/examples/AgentShutdownHookResponse/allow.json)
+[Example](schema/examples/AgentShutdownHookResponse/allow.json)
 
 ### 5.3 Evidence
 
@@ -593,8 +592,9 @@ action that did not proceed (a `deny` that was not lifted).
 
 ### 5.5 Response Extensions
 
-See the [`Extensions` shape](REFERENCE.md#agenthooks-extensions) and an
-[allowed response carrying extensions](schema/examples/AgentStartupHookResponse/allow-with-extensions.json).
+[`Extensions`](REFERENCE.md#agenthooks-extensions) ·
+[Example](schema/examples/AgentStartupHookResponse/allow-with-extensions.json)
+
 The namespaces `acs`, `ctk`, and `agent_hooks` are reserved and MUST NOT
 be used for provider-specific data (§4.4). Values are opaque provider-defined
 data and MUST satisfy the I-JSON value domain (§4.3). Integer literals outside
@@ -1074,8 +1074,9 @@ silently ignored rather than refused. Members whose
 order carries no meaning are sets; `bindings` is an ordered list.
 
 See [`HostDeclaration`](REFERENCE.md#agenthooks-hostdeclaration) and its
-[`Configuration`](REFERENCE.md#agenthooks-configuration) for fields and defaults,
-and the [document policy example](schema/examples/HostDeclaration/document-policy.json).
+[`Configuration`](REFERENCE.md#agenthooks-configuration) for fields and defaults.
+
+[Example](schema/examples/HostDeclaration/document-policy.json)
 
 `extensions` is kept verbatim and never read by the loader, which checks the key
 grammar only and does not check namespaces; the reserved namespaces of
@@ -1122,7 +1123,9 @@ the bound itself never blocks canonicalisation.
 #### 7.7.4 Surface
 
 [`Surface`](REFERENCE.md#agenthooks-surface) is the §13.1 declared surface in
-file form. See the [declaration for a host that streams output](schema/examples/HostDeclaration/streaming-document-policy.json).
+file form.
+
+[Example](schema/examples/HostDeclaration/streaming-document-policy.json)
 
 The surface MUST satisfy the §3.2 floor (`agent_startup`, `input`,
 `output`, `agent_shutdown` present; model and tool points omitted only
@@ -1349,12 +1352,13 @@ host consults a registered **approval resolver** exactly when the
 composition profile in effect says to (§7.4–§7.6), and never at
 `agent_shutdown` (§6.1a) or in `evaluate_only` mode (§8).
 
-See [`ApprovalRequest`](REFERENCE.md#agenthooks-approvalrequest) and
-[`ApprovalResolution`](REFERENCE.md#agenthooks-approvalresolution) for the wire
-shapes. A [collection-access request](schema/examples/ApprovalRequest/collection-access.json)
-can receive an [approval](schema/examples/ApprovalResolution/approve-allow.json),
-a [rejection](schema/examples/ApprovalResolution/reject.json), or an
-[unresolved outcome](schema/examples/ApprovalResolution/unresolved.json).
+[`ApprovalRequest`](REFERENCE.md#agenthooks-approvalrequest) ·
+[Example](schema/examples/ApprovalRequest/collection-access.json)
+
+[`ApprovalResolution`](REFERENCE.md#agenthooks-approvalresolution) ·
+[Example](schema/examples/ApprovalResolution/approve-allow.json) ·
+[Example](schema/examples/ApprovalResolution/reject.json) ·
+[Example](schema/examples/ApprovalResolution/unresolved.json)
 
 - `approve` substitutes the permit per §7.6 and does not transform the hook context.
 - `reject` leaves the triggering deny (or the resolver's deny) as the combined verdict.
@@ -1549,9 +1553,11 @@ projected. A host MUST NOT persist the unprojected verdict in place
 of the record.
 
 See [`InterceptionRecord`](REFERENCE.md#agenthooks-interceptionrecord) for the
-wire shape and field meanings. The examples show an [allow](schema/examples/InterceptionRecord/allow.json),
-an [approved transform](schema/examples/InterceptionRecord/approved-transform.json),
-and [continuation after an interceptor timeout](schema/examples/InterceptionRecord/continued-after-timeout.json).
+wire shape and field meanings.
+
+[Example](schema/examples/InterceptionRecord/allow.json) ·
+[Example](schema/examples/InterceptionRecord/approved-transform.json) ·
+[Example](schema/examples/InterceptionRecord/continued-after-timeout.json)
 
 **Identity and attribution.** Both identities are `null` when the provider is
 `null` or the emission was rejected before dispatch. In the latter case the
