@@ -147,10 +147,10 @@ not a security certification.
 | --- | --- |
 | **Host** | An agent framework, SDK, or runtime that executes an agent loop and dispatches to interceptors at each interception point. |
 | **Interceptor** | A component registered with the host that receives a `HooksRequest` and returns its matching `HooksResponse`. |
-| **Interception point** | One of the eight named lifecycle positions in §3. |
+| **Interception point** | One of the eight named lifecycle positions in §3, defined by the [`InterceptionPoint` enum](REFERENCE.md#agenthooks-interceptionpoint). |
 | **`HooksRequest`** | The JSON payload the host constructs at an interception point per §4. |
 | **`HooksResponse`** | The JSON object an interceptor returns per §5, containing required `verdict` and optional `extensions`. |
-| **Verdict** | The decision content of a `HooksResponse`: `allow`, `deny`, or (where permitted) `transform`, with its decision metadata |
+| **Verdict** | The decision content of a `HooksResponse`: `allow`, `deny`, or (where permitted) `transform`, with its decision metadata. See the [verdict types](REFERENCE.md#reference-verdicts). |
 | **Action** | The host operation immediately following a `pre_*` interception point or immediately preceding a `post_*` interception point (a model call, a tool invocation, emitting output). |
 | **Permit verdict** | A verdict whose `decision` is `allow` or `transform`. |
 | **Block verdict** | A verdict whose `decision` is `deny` (with or without an `approval` block). |
