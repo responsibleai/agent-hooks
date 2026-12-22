@@ -1030,6 +1030,7 @@ impl InterceptionEmitter {
                 Err((e, detail)) => (None, Some(DispatchOutcome::synthesized(e, Some(detail)))),
             }
         };
+        let rejected_before_dispatch = outcome.is_some();
         let outcome = match outcome {
             Some(o) => o,
             None => self.dispatch(ctx).await,
@@ -1037,9 +1038,16 @@ impl InterceptionEmitter {
 
         let meta = FinalizeMeta {
             input_identity,
-            identity_provider: self.identity.name(),
+            // §10.3: no composition occurred on rejection. Keep finalize
+            // from hashing a well-formed but mismatched envelope; restore
+            // the declared provider on the record before delivery.
+            identity_provider: if rejected_before_dispatch {
+                None
+            } else {
+                self.identity.name()
+            },
             enforced_identity: match &self.identity {
-                IdentityProvider::Custom { .. } if !envelope_invalid => {
+                IdentityProvider::Custom { .. } if !rejected_before_dispatch => {
                     self.identity.compute(ctx).ok().flatten()
                 }
                 _ => None, // finalize computes (default) or leaves null
@@ -1069,7 +1077,19 @@ impl InterceptionEmitter {
             resolved_by: outcome.resolved_by,
             interceptors_registered: self.active(ctx).len() as u32,
         };
-        let record = finalize(ctx, outcome.combined, self.mode, meta);
+        // Only the emitter has validated the pre-dispatch envelope. Public
+        // finalize sees just the post-fold context and cannot trust metadata
+        // when that envelope is invalid. Keep the 0.1 input binding (§10.3).
+        let verified_input = if self.spec == SpecVersion::V0_1 && !meta.unchanged_since_input {
+            meta.input_identity.clone()
+        } else {
+            None
+        };
+        let mut record = finalize(ctx, outcome.combined, self.mode, meta);
+        if rejected_before_dispatch {
+            record.identity_provider = self.identity.name();
+        }
+        record.input_identity = record.input_identity.or(verified_input);
         self.deliver(record)
     }
 
@@ -1952,6 +1972,104 @@ mod tests {
             decision: Decision::Deny,
             ..Verdict::allow()
         }
+    }
+
+    #[tokio::test]
+    async fn version_rejection_has_no_identity() {
+        let mut e = InterceptionEmitter::new(SpecVersion::V0_1, EnforcementMode::Enforce, None);
+        e.register(Box::new(Scripted(Verdict::allow())));
+        let mut ctx =
+            AgentContextBuilder::new(SpecVersion::Draft, "a", "x", "s").output(json!("blue"));
+        let r = e.emit_unchecked(&mut ctx).await;
+        assert_eq!(r.verdict.decision, Decision::Deny);
+        assert_eq!(
+            r.verdict.reason.as_deref(),
+            Some("host_error:context_invalid")
+        );
+        assert!(r.verdicts.is_empty());
+        assert_eq!(r.identity_provider.as_deref(), Some(JCS_SHA256));
+        assert!(r.input_identity.is_none() && r.enforced_identity.is_none());
+    }
+
+    #[tokio::test]
+    async fn provider_rejection_has_no_identity_even_if_retry_would_succeed() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let spec = SpecVersion::V0_1;
+        let mut e = InterceptionEmitter::new(spec, EnforcementMode::Enforce, None);
+        e.register(Box::new(Scripted(Verdict::allow())));
+        let first = AtomicBool::new(true);
+        let provider = IdentityProvider::custom("host-hash", move |_| {
+            if first.swap(false, Ordering::SeqCst) {
+                panic!("provider unavailable");
+            }
+            "host:blue".into()
+        })
+        .unwrap();
+        e.set_identity_provider(provider).unwrap();
+        let mut ctx = AgentContextBuilder::new(spec, "a", "x", "s").output(json!("blue"));
+        let r = e.emit_unchecked(&mut ctx).await;
+        assert_eq!(r.verdict.decision, Decision::Deny);
+        assert_eq!(
+            r.verdict.reason.as_deref(),
+            Some("host_error:context_invalid")
+        );
+        assert!(r.verdicts.is_empty());
+        assert_eq!(r.identity_provider.as_deref(), Some("host-hash"));
+        assert!(r.input_identity.is_none() && r.enforced_identity.is_none());
+
+        let next = e.emit_unchecked(&mut ctx).await;
+        assert!(next.proceeds());
+        assert_eq!(next.input_identity.as_deref(), Some("host:blue"));
+        assert_eq!(next.enforced_identity, next.input_identity);
+    }
+
+    #[tokio::test]
+    async fn invalid_output_preserves_only_a_dispatched_input_identity() {
+        let spec = SpecVersion::V0_1;
+        let mut e = InterceptionEmitter::new(spec, EnforcementMode::Enforce, None);
+        e.register(Box::new(Scripted(transform("$target", json!("navy")))));
+        let mut c = AgentContextBuilder::new(spec, "a", "x", "s").output(json!("blue"));
+        let id = canonical::context_identity(&c).unwrap();
+        let r = e.emit_unchecked(&mut c).await;
+        assert!(!r.proceeds());
+        assert_eq!(
+            r.verdict.reason.as_deref(),
+            Some("host_error:context_invalid")
+        );
+        assert_eq!(r.verdicts[0].decision, Decision::Transform);
+        assert!(r.enforced_identity.is_none());
+        assert_eq!(r.input_identity.as_ref(), Some(&id));
+        assert_eq!(e.take_records()[0].input_identity.as_ref(), Some(&id));
+
+        // Replaying the real hash and slot is not proof of dispatch.
+        let meta = FinalizeMeta {
+            input_identity: Some(id),
+            identity_provider: r.identity_provider,
+            interceptors_registered: r.interceptors_registered,
+            verdicts: r.verdicts,
+            decided_by: Some(0),
+            fold_truncated: r.fold_truncated,
+            ..FinalizeMeta::default()
+        };
+        let forged = finalize(
+            &c,
+            transform("$target", json!("navy")),
+            EnforcementMode::Enforce,
+            meta,
+        );
+        assert!(!forged.proceeds());
+        assert_eq!(
+            forged.verdict.reason.as_deref(),
+            Some("host_error:context_invalid")
+        );
+        assert!(forged.input_identity.is_none() && forged.enforced_identity.is_none());
+
+        // The same invalid envelope presented before dispatch has no identity.
+        let rejected = e.emit_unchecked(&mut c).await;
+        assert!(!rejected.proceeds());
+        assert!(rejected.verdicts.is_empty());
+        assert!(rejected.input_identity.is_none() && rejected.enforced_identity.is_none());
     }
 
     #[tokio::test]
