@@ -528,13 +528,6 @@ MUST NOT be returned at `agent_startup` or `agent_shutdown`.
 - Shape/type failures at the response gate yield `host_error:verdict_invalid`
   per §6.3. 
 
-**Legacy history (informative):** Earlier draft and released artifacts used
-`{path, value?}` transforms with `$target` / `$policy_target` roots and the
-grammar in [path-grammar.abnf](schema/path-grammar.abnf). The current draft hook
-response schemas use only the six whole-member payloads in §5.2; the grammar is
-not a transform format for these responses. No automatic path-to-whole-value
-conversion is defined.
-
 ### 5.2 Hook-specific response shapes
 See §3 for the transform target at each interception point.
 
