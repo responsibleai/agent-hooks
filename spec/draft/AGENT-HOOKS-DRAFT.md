@@ -55,8 +55,10 @@ lifecycle points by returning a verdict the host MUST act on). It defines:
 
 - the closed set of **interception points** at which a host MUST invoke registered
   interceptors,
-- the **`HooksRequest`** JSON payload a host MUST construct at each interception point. Each interception point has a corresponding request shape.
-- the **`HooksResponse`** JSON payload an interceptor MUST return. Each interception point has a corresponding response shape.
+- the [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) JSON payload a host
+  MUST construct at each interception point. Each interception point has a corresponding request shape.
+- the [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) JSON payload an
+  interceptor MUST return. Each interception point has a corresponding response shape.
 - the **obligations** a host MUST honour for each verdict decision,
 - the closed set of **composition profiles** by which a host combines the
   verdicts of multiple interceptors (§7),
@@ -71,7 +73,9 @@ as the Agent Control Specification (ACS).
 This specification is a control plane, not a telemetry plane. It does NOT
 define a passive observation, tracing, or metrics interface. 
 
-Every registered interceptor MUST compute a `Verdict` and return it as part of the `HooksResponse`. An interceptor that has no control decision to make returns
+Every registered interceptor MUST compute a `Verdict` and return it as part of
+the [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). An interceptor that
+has no control decision to make returns
 `{"verdict":{"decision":"allow"}}`.
 
 
@@ -86,11 +90,13 @@ capitals.
 
 [Pure Specification]
 
-- **Determinism.** Given the same `HooksRequest` and the same interceptor state, a
-  interceptor SHOULD return the same `HooksResponse`. A host MUST NOT depend on
+- **Determinism.** Given the same [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+  and the same interceptor state, an interceptor SHOULD return the same
+  [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). A host MUST NOT depend on
   non-determinism for correctness.
-- **Fail closed.** A host that cannot construct a valid `HooksRequest`, cannot
-  reach a registered interceptor, or receives an invalid `HooksResponse` MUST treat the
+- **Fail closed.** A host that cannot construct a valid
+  [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest), cannot reach a registered
+  interceptor, or receives an invalid [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) MUST treat the
   outcome as `deny` with a `host_error:*` reason per §11. The one opening is
   the per-binding failure posture of §6.3: an administrator can set a
   binding's `on_error` to `continue`, and only for the three interceptor
@@ -119,7 +125,7 @@ not a security certification.
   host that skips interception points, ignores verdicts, or
   misreports enforcement mode.
 - Registered interceptors are inside the host process and are fully
-  trusted by the host. They receive the `HooksRequest` payload (which may
+  trusted by the host. They receive the [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) payload (which may
   contain user PII, secrets in tool arguments, and model output) and
   any registered interceptor MAY return `deny` at any interception point, or
   `transform` at the six points permitted by §3. Registering an interceptor is equivalent to
@@ -146,11 +152,11 @@ not a security certification.
 | Term | Definition |
 | --- | --- |
 | **Host** | An agent framework, SDK, or runtime that executes an agent loop and dispatches to interceptors at each interception point. |
-| **Interceptor** | A component registered with the host that receives a `HooksRequest` and returns its matching `HooksResponse`. |
+| **Interceptor** | A component registered with the host that receives a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) and returns its matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). |
 | **Interception point** | One of the eight named lifecycle positions in §3, defined by the [`InterceptionPoint` enum](REFERENCE.md#agenthooks-interceptionpoint). |
-| **`HooksRequest`** | The JSON payload the host constructs at an interception point per §4. |
-| **`HooksResponse`** | The JSON object an interceptor returns per §5, containing required `verdict` and optional `extensions`. |
-| **Verdict** | The decision content of a `HooksResponse`: `allow`, `deny`, or (where permitted) `transform`, with its decision metadata. See the [verdict types](REFERENCE.md#reference-verdicts). |
+| [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) | The JSON payload the host constructs at an interception point per §4. |
+| [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) | The JSON object an interceptor returns per §5, containing required `verdict` and optional `extensions`. |
+| **Verdict** | The decision content of a [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse): `allow`, `deny`, or (where permitted) `transform`, with its decision metadata. See the [verdict types](REFERENCE.md#reference-verdicts). |
 | **Action** | The host operation immediately following a `pre_*` interception point or immediately preceding a `post_*` interception point (a model call, a tool invocation, emitting output). |
 | **Permit verdict** | A verdict whose `decision` is `allow` or `transform`. |
 | **Block verdict** | A verdict whose `decision` is `deny` (with or without an `approval` block). |
@@ -158,7 +164,7 @@ not a security certification.
 | **Composition profile** | The host-declared rule set (§7.2) for how the verdicts of multiple interceptors combine into one combined verdict at one emission. |
 | **Combined verdict** | The single verdict that results from composing all interceptor verdicts (and any approval resolution) at one emission; the verdict §6 obligations apply to. |
 | **Severity** | The total order on verdicts used by aggregation (§7.3): `deny` > liftable deny > `transform` > `allow`. |
-| **Identity provider** | The host-declared function that maps a `HooksRequest` to its `context_identity` string (§10.1). |
+| **Identity provider** | The host-declared function that maps a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) to its `context_identity` string (§10.1). |
 | **Emission** | One invocation of the interception machinery at one interception point: context construction, interceptor dispatch per the profile, and record production. |
 | **CTK** | The Conformance Test Kit defined in §13 and shipped under `conformance/`. |
 
@@ -169,7 +175,8 @@ not a security certification.
 [Pure Specification]
 
 A host MUST emit the following eight interception points. The set is closed;
-a host MUST NOT emit a `HooksRequest` whose `interception_point` is not one of
+a host MUST NOT emit a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+whose `interception_point` is not one of
 these values.
 
 | `interception_point` | Position in the agent loop | Transformable request member | `transform` permitted |
@@ -220,13 +227,14 @@ capabilities to the CTK per §13.2 and MUST still emit `agent_startup`, `input`,
 
 [Pure Specification]
 
-See the generated [`HooksRequest` envelope](REFERENCE.md#agenthooks-hooksrequest)
+See the generated [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) envelope
 and [hook request schemas](REFERENCE.md#reference-hook-requests) for the wire shapes.
 
 ### 4.1 Required core
 
 [`ContextMetadata`](REFERENCE.md#agenthooks-contextmetadata) defines the
-required and optional metadata fields shared by every `HooksRequest`.
+required and optional metadata fields shared by every
+[`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest).
 
 The host validates each request against the specification version it names.
 A host SHOULD populate the optional [trace metadata](REFERENCE.md#agenthooks-trace)
@@ -429,13 +437,13 @@ exists (P-333, Future work), this is the operator's responsibility.
 
 [Pure Specification]
 
-An interceptor MUST return a [`HookResponse`](REFERENCE.md#agenthooks-hookresponse)
+An interceptor MUST return a [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse)
 conforming to the [response schema for the request's interception point](REFERENCE.md#reference-hook-responses).
 A receiver ignores unknown root members (§4.5). The nested verdict follows §5.1
 and the hook-specific constraints in §5.2; response metadata follows §5.5.
 
 ### 5.1 Verdict
-Every `HooksResponse` contains a `verdict` object whose `decision` defines
+Every [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) contains a `verdict` object whose `decision` defines
 whether the action is allowed to proceed. The `decision` MUST be one of
 `allow`, `deny`, or `transform`, subject to §5.2; any other decision is
 treated as `deny` with `host_error:verdict_invalid` (§4.5). Only members defined
@@ -671,7 +679,7 @@ unless the host's own semantics terminate the turn.
 
 ### 6.3 Failure handling
 
-A host that fails to construct a valid `HooksRequest` for an
+A host that fails to construct a valid [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) for an
 interception point — including a context that fails the §4 envelope
 check — MUST treat the emission as
 `{"decision": "deny", "reason": "host_error:context_invalid"}` without
@@ -796,8 +804,9 @@ instead of it.
 
 [Pure Specification]
 
-An interceptor is a callable receiving one `HooksRequest` and returning its
-matching `HooksResponse`. Dispatch and validation MUST use the request's
+An interceptor is a callable receiving one [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+and returning its matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse).
+Dispatch and validation MUST use the request's
 `interception_point`, not a caller-selected generic verdict schema. A host:
 
 - MUST NOT begin the guarded action until composition (per the declared
@@ -814,7 +823,7 @@ matching `HooksResponse`. Dispatch and validation MUST use the request's
 
 A registered interceptor can use a remote service to compute its
 verdict. The in-process callable remains the trusted interceptor (§1.4)
-and returns the §5 `HooksResponse` for the context it received. Delegating
+and returns the §5 [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) for the context it received. Delegating
 computation does not transfer the host's composition or enforcement
 obligations. The failure rules in §6.3 and timeout guidance above still
 apply. Transport selection, service authentication, and protection of
@@ -825,7 +834,7 @@ wraps the interceptor call in its own timer and applies §6.3 on
 breach. An interceptor that runs external work (a child process, an
 HTTP call) MAY own the deadline instead. Such a **managed
 interceptor** returns a typed outcome rather than a bare hook response:
-one of `verdict` (carrying the matching `HooksResponse`), `timeout`, `cancelled` or
+one of `verdict` (carrying the matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse)), `timeout`, `cancelled` or
 `failed`. The SDK emitter provides this outcome type and a
 registration path for it. A managed interceptor:
 
@@ -840,7 +849,8 @@ registration path for it. A managed interceptor:
   reasons (shutdown, the caller went away). A cancelled outcome is
   never a timeout.
 
-The emitter maps the outcomes: `verdict` passes through the `HooksResponse` validation
+The emitter maps the outcomes: `verdict` passes through the
+[`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) validation
 gate
 as any returned value does; `timeout` is the timeout failure of §6.3
 and follows the registration's `on_error`; `failed` is the raise
@@ -1586,7 +1596,7 @@ from those slots and detect skipped interceptors from `interceptors_registered`,
 **Host projection failure.** The reserved reasons of §11 assume an
 emission: a context reached the emitter and something about it or its
 dispatch failed. A fault in the host's **own projection to the wire**
-— the host cannot construct a `HooksRequest` for a point at all
+— the host cannot construct a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) for a point at all
 (e.g. a tool-call argument's property getter throws during to-wire
 conversion at the chat seam) — happens before anything exists to
 emit, and a host without further provision can only fail the action
@@ -1629,7 +1639,7 @@ projection failure). An interceptor MUST NOT emit a
 
 | Reason | Cause |
 | --- | --- |
-| `host_error:context_invalid` | The host could not construct a schema-valid `HooksRequest`, or the `jcs-sha256` provider rejected its value domain (§10.2). |
+| `host_error:context_invalid` | The host could not construct a schema-valid [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest), or the `jcs-sha256` provider rejected its value domain (§10.2). |
 | `host_error:interceptor_failed` | An interceptor raised or returned a non-JSON value. |
 | `host_error:interceptor_timeout` | An interceptor exceeded the host's timeout. |
 | `host_error:verdict_invalid` | An interceptor returned a value that fails the matching hook response schema defined in §5|
@@ -1907,7 +1917,8 @@ not a certification. The companion threat model with
 threat→mitigation→test traceability is `docs/THREAT-MODEL.md`.
 
 
-- An interceptor receives the full `HooksRequest`, which may contain user PII, secrets in
+- An interceptor receives the full [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest),
+  which may contain user PII, secrets in
   tool arguments, or model output. Hosts SHOULD redact known-sensitive fields
   before constructing it when the interceptor's trust level does not
   warrant raw access, and SHOULD document any redaction in
