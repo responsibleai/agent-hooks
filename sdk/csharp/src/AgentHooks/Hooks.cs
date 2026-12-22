@@ -227,7 +227,7 @@ public sealed record HookVerdict(
 public sealed record EmitResult(bool Proceeds, JsonObject Request, HookVerdict Verdict, InterceptionRecord Record);
 
 /// <summary>The outcome of one typed emission; <see cref="Request" /> is what the guarded action must consume.</summary>
-/// <typeparam name="TRequest">The generated draft request contract type.</typeparam>
+/// <typeparam name="TRequest">The generated request contract type.</typeparam>
 /// <param name="Proceeds">
 /// <see langword="true" /> if the guarded action may run (either <see cref="EnforcementMode.EvaluateOnly" /> mode or a
 /// non-deny verdict); <see langword="false" /> if the host must block the action.

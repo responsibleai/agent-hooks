@@ -1,93 +1,75 @@
 # Changelog
 
-User-visible changes, in two kinds of section: a specification
-version ("Specification X.Y", one per `spec/<X.Y>/` folder) and an SDK
-release (one per root tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
+User-visible changes, in four kinds of section: a specification
+version ("Specification X.Y", one per `spec/<X.Y>/` folder), a coordinated
+SDK release (one per root `v<version>` tag), a C# SDK release (one per
+`v-csharp-<version>` tag), and a Rust SDK release (one per
+`v-rust-<version>` tag). Versioning rules: [VERSIONING.md](VERSIONING.md).
 
-## Unreleased SDK (next tag v0.1.0-beta.4)
+## C# SDK 0.8.0-beta.1 (2026-12-10, tag `v-csharp-0.8.0-beta.1`)
 
-- C#: remove the JsonSchema.Net runtime dependency. Wire validation now checks
-  payloads against the generated contracts, using constraint attributes emitted
-  from the draft TypeSpec.
+First standalone NuGet release of `ResponsibleAI.AgentHooks` on the C# release
+track (`v-csharp-<version>`), compiled against
+[Specification 0.8](spec/0.8/AGENT-HOOKS-0.8.md) (`agent-hooks/0.8`).
 
-- Breaking (C#): all public SDK types now live in the single
-  `ResponsibleAI.AgentHooks` namespace, and generated contracts are compiled
-  into `ResponsibleAI.AgentHooks.dll` instead of separate `AgentHooks.dll` and
-  `AgentHooks.Contracts.dll` assemblies.
-  Replace prior `using AgentHooks;` and contracts imports with
-  `using ResponsibleAI.AgentHooks;`, remove `Draft.` prefixes, and recompile.
-  If a host type still conflicts with an application import, use a `using`
-  alias or qualify it (for example,
-  `using AgentHost = global::ResponsibleAI.AgentHooks.HostInfo;`).
-- Breaking (C#): give generic generated types domain-specific names. Agent
-  loop: `Input` → `AgentInput`, `InputRole` → `AgentInputRole`, `Output` →
-  `AgentOutput`, `OutputRequest` → `AgentOutputRequest`, `Summary` →
-  `AgentShutdownSummary`. Model call: `Message` → `ModelMessage`, `Model` →
-  `ModelInfo`, `Response` → `ModelResponse`, `Usage` → `TokenUsage`. Verdict:
-  `Decision` → `VerdictDecision`, `Warning` → `VerdictWarning`. Declaration and
-  approval: `Mode` → `EnforcementMode`, `Binding` → `InterceptorBinding`,
-  `Capability` → `SurfaceCapability`, `ISurface` → `IHostSurface`, `Outcome` →
-  `ApprovalOutcome`. Generated `*Extensions` classes follow. JSON names and
-  schema names are unchanged.
-- Breaking (C#): rename generated types whose names collided with common .NET
-  types (`CS0104`): `Host` → `HostInfo`, `Trace` → `HookTraceContext`, `Evidence` →
-  `VerdictEvidence`, `Configuration` → `HostConfiguration`, `Extensions` →
-  `ExtensionData`, and `InputRequest` → `AgentInputRequest`. Update type
-  references and recompile; JSON names and schema names are unchanged. These
-  names avoid conflicts with common framework imports; for any remaining name
-  conflict, use a `using` alias or a `global::ResponsibleAI.AgentHooks.TypeName`
-  reference.
-- Breaking (C#): rename `Jcs` to `JsonCanonicalizer`, `ContractSerializer`
-  to `HookSerializer`, and `IApprovalResolver.OnResolveAsync` to `ResolveAsync`.
-  Metadata lookups move from `InterceptionPoints` onto `InterceptionPointMetadata`.
-  `HostErrors` is now internal; use generated `HostErrorReason` /
-  `HostWarningReason` values and `ToWire()` for string reasons. Update callers
-  and recompile; wire values and behavior are unchanged.
-- Breaking (C#): generated union interfaces now use the `I` prefix:
-  `IAgentContext`, `ISurface`, `IApprovalResolution`, `INonTransformVerdict`,
-  and the six `I*HookResponseVerdict` interfaces. Update type references and
-  recompile; JSON names, discriminators, and schema names are unchanged.
-- Breaking (C#): `HookEmitter.Declaration` is now `GetDeclaration()`, since
-  each call deserializes a fresh copy; `HookVerdict.Raw` is now an immutable
-  `JsonElement` snapshot instead of a mutable `JsonObject`.
-- Breaking (C#): `HostRegistry.AddKindAsync` / `AddHookKindAsync` are now
-  `AddKind` / `AddHookKind` overloads taking a `(binding, ct)` factory; the
-  methods themselves are synchronous, so the `Async` suffix was misleading.
-- Breaking (C#): the draft context no longer carries `sequence`, `session`,
-  or `agent.id` ([P-270](docs/proposals/P-270-hooks-required-context.md)).
-  `HookEmitter.RecordHostFailure(point, detail, timestamp)` drops its
-  `sessionId` and `sequence` parameters, and records no longer carry them.
-- Breaking (C#, binary only): `HookEmitter.SpecVersion` and
-  `Jcs.ProviderName` are now static read-only properties instead of
-  `const` fields, so assemblies compiled against one SDK version no longer
-  inline a stale value. Recompile dependents; source is unchanged unless the
-  value was used where a constant is required (`case`, attribute argument,
-  default parameter value).
-
-- C#: hook authoring at all eight points generated from the spec. Each
-  generated response type has `Allow()`, `Deny(reason, message?)` and, where
-  the point transforms, a whole-target `Transform<Member>` factory, e.g.
-  `PreToolHookResponse.TransformArgs(args)`. `IInterceptor` now composes
-  generated per-point interfaces (`IPreToolCallHook`, …), and
-  `HookEmitterBuilder.AddHook(hook, options)` binds each one a class
-  implements. Adapted from #202 with `Task<T>` handlers and constructible
-  generated requests instead of public test factories.
-
-- Breaking (C#): the .NET SDK is rebuilt as a draft-only managed SDK with
-  generated contracts compiled into the `ResponsibleAI.AgentHooks` assembly, shipped inside
-  the single `ResponsibleAI.AgentHooks` package; no Rust/FFI or native assets remain.
-  `HookEmitter.CreateBuilder()` binds typed per-point handlers
-  (`OnPreToolCall`, ...) or `IHookInterceptor`s with per-binding
-  `BindingOptions` (name, `on_error`, timeout); `HookEmitter.FromDeclaration`
-  loads draft host declarations against a `HostRegistry`. `EmitAsync<TRequest>`
-  returns the effective typed request, wire verdict and generated
-  `InterceptionRecord`; records go to a sink callback. The 0.1 API (`Spec`,
+- Breaking: rebuilt as a pure managed .NET 8 SDK with zero external NuGet
+  dependencies (`JsonSchema.Net` and Rust/FFI native assets are removed). All
+  public types and generated 0.8 contracts ship in one assembly
+  (`ResponsibleAI.AgentHooks.dll`) and one namespace
+  (`ResponsibleAI.AgentHooks`). The 0.1 FFI API (`Spec`,
   `InterceptionEmitter`, `Verdict`, `AgentContextBuilder`, `DraftHandlers`,
-  record buffering) is removed.
+  record buffering) is removed in favor of `HookEmitter.CreateBuilder()`,
+  `HookEmitter.FromDeclaration*`, `HostRegistry`, and `EmitAsync<TRequest>`.
+- Spec 0.8 contracts and wire validation: embeds all 25 `spec/0.8` JSON Schemas,
+  validates wire payloads against generated contracts and TypeSpec constraint
+  attributes, pins `HookEmitter.SpecVersion` to `"agent-hooks/0.8"`, and passes
+  the numbered `conformance/0.8` suite.
+- Hook authoring: generated static response factories (`Allow`, `Deny`,
+  `Escalate`, and whole-target `Transform*`), per-point interfaces
+  (`IAgentStartupHook` through `IAgentShutdownHook`, composed by
+  `IInterceptor`), `HookEmitterBuilder.AddHook`, and constructible request
+  types.
+- Breaking naming and API refinements since earlier previews:
+  - Single namespace `ResponsibleAI.AgentHooks` (drop `AgentHooks` / `Draft.`
+    prefixes).
+  - Domain-specific and collision-free contract names (`AgentInput`,
+    `AgentOutput`, `AgentInputRequest`, `AgentOutputRequest`,
+    `AgentShutdownSummary`, `ModelMessage`, `ModelInfo`, `ModelResponse`,
+    `TokenUsage`, `VerdictDecision`, `VerdictWarning`, `VerdictEvidence`,
+    `EnforcementMode`, `InterceptorBinding`, `SurfaceCapability`,
+    `IHostSurface`, `ApprovalOutcome`, `HostInfo`, `HookTraceContext`,
+    `HostConfiguration`, `ExtensionData`), deduplicated `*Request` /
+    `IAgentContext` types, and `<Point>TransformVerdict` names.
+  - `I`-prefixed union interfaces (`IAgentContext`, `IHostSurface`,
+    `IApprovalResolution`, `INonTransformVerdict`, `I*HookResponseVerdict`).
+  - Renamed utilities: `JsonCanonicalizer` (was `Jcs`), `HookSerializer`
+    (was `ContractSerializer`), `IApprovalResolver.ResolveAsync`,
+    `InterceptionPointMetadata`, internal `HostErrors` (use `HostErrorReason` /
+    `HostWarningReason` + `ToWire()`).
+  - `HookEmitter.GetDeclaration()` (was `Declaration`), immutable
+    `JsonElement` `HookVerdict.Raw`, sync `HostRegistry.AddKind` /
+    `AddHookKind` factory overloads, `DateTimeOffset` timestamps, reduced
+    context/record fields per P-270 (`RecordHostFailure(point, detail,
+    timestamp)`), inherited host streaming posture on omitted `surface`, and
+    static read-only `HookEmitter.SpecVersion` /
+    `JsonCanonicalizer.ProviderName` properties.
+
+## Unreleased Rust SDK (candidate `v-rust-0.8.0-beta.1`)
+
+- The opt-in `v08` feature adds Spec 0.8 wire validation, typed and raw
+  hook dispatch, and sealed host declarations. The numbered conformance
+  suite tests the buffered profile. The default Rust SDK and FFI
+  protocols are unchanged.
+- The [Rust release track](RELEASING.md#release-the-rust-sdk) rehearses the
+  all-feature crate and publishes it to crates.io from a Rust tag only.
+- The crate now declares Rust 1.88, the minimum required by its existing
+  SHA-2 dependency.
+
+## Unreleased SDK (next legacy tag `v0.1.0-beta.4`)
 
 Spec: 0.1 and draft. The Rust, Python, TypeScript, and Go SDKs support
-both specification versions side by side (the C# SDK above is
-draft-only): `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in the
+both specification versions side by side (the C# SDK now ships on its own
+NuGet track above): `SUPPORTED_SPEC_VERSIONS` is `["0.1", "draft"]` in the
 Rust, Python, TypeScript, and Go cores (`SupportedSpecVersions` in Go),
 with the wire strings `SPEC_VERSION_0_1` (`agent-hooks/0.1`) and
 `SPEC_VERSION_DRAFT` (`agent-hooks/draft`; `SpecVersion01` and
@@ -98,6 +80,8 @@ the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
+- The Go SDK (`sdk/go`) is being removed and will not be supported
+  beyond v0.1.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain

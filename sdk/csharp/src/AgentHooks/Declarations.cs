@@ -860,13 +860,13 @@ internal static class Declarations
         var model = Pair(points, InterceptionPoint.PreModelCall, InterceptionPoint.PostModelCall, "model", f);
         var tool = Pair(points, InterceptionPoint.PreToolCall, InterceptionPoint.PostToolCall, "tool", f);
         if (caps.Contains(SurfaceCapability.ModelCalls) != model)
-            f.Bad("/surface/capabilities", "model_calls is listed iff both model points are listed (see spec §3.2)");
+            BadCapabilities("model_calls is listed iff both model points are listed (see spec §3.2)");
         if (caps.Contains(SurfaceCapability.ToolCalls) != tool)
-            f.Bad("/surface/capabilities", "tool_calls is listed iff both tool points are listed (see spec §3.2)");
+            BadCapabilities("tool_calls is listed iff both tool points are listed (see spec §3.2)");
         if (caps.Contains(SurfaceCapability.IncrementalOutput))
         {
-            if (buffered) f.Bad("/surface/capabilities", "incremental_output requires buffered_output: false (see spec §12.1)");
-            if (!model) f.Bad("/surface/capabilities", "incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
+            if (buffered) BadCapabilities("incremental_output requires buffered_output: false (see spec §12.1)");
+            if (!model) BadCapabilities("incremental_output is mediated at post_model_call and requires model calls (see spec §7.7.4)");
         }
         // Knob and support-list checks depend on a recognized profile; the rest are profile-independent.
         if (profile is not null)
@@ -899,6 +899,11 @@ internal static class Declarations
             foreach (var point in Set<InterceptionPoint>(bindings[i]!["at"], InterceptionPointExtensions.TryParseWire)?.Where(p => !points.Contains(p)) ?? [])
                 f.Bad($"/bindings/{i}/at", $"{Points.Wire(point)} is not in surface.interception_points");
         }
+
+        void BadCapabilities(string detail) =>
+            f.Bad("/surface/capabilities", doc["surface"] is JsonObject surface && !surface.ContainsKey("capabilities")
+                ? $"the document omits surface.capabilities and inherits the host's capabilities; {detail}"
+                : detail);
 
         static bool Pair(HashSet<InterceptionPoint> points, InterceptionPoint pre, InterceptionPoint post, string noun, Findings f)
         {

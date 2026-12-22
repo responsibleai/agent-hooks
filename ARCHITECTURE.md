@@ -3,7 +3,7 @@
 ## Rust core and native C# runtime
 
 `sdk/rust/core` (`agent-hooks-sdk` crate, lib name `agent_hooks`) is the single canonical
-implementation used by the Rust, Python, TypeScript, and Go SDKs.
+implementation used by the Rust, Python, and TypeScript SDKs.
 C# implements the same primitives directly in managed .NET 8, pinned
 against the shared golden fixtures and conformance suites:
 
@@ -54,7 +54,6 @@ string; bindings raise a native exception carrying both.
 | TypeScript | `sdk/typescript/{Cargo.toml,src/native.rs}` | napi-rs, built by `@napi-rs/cli` as `agent-hooks.<platform>.node` |
 | C ABI | `sdk/rust/ffi/` | `libagent_hooks_ffi` cdylib + `include/agent_hooks.h` |
 | C# (independent) | `sdk/csharp/src/AgentHooks/` | Native C#, no C ABI or native assets |
-| Go | `sdk/go/agenthooks/native.go` | cgo over the C ABI |
 
 The C ABI returns a heap-allocated `AhResult{ok, value, error_code}` the
 caller frees with `ah_free_result`.
@@ -132,11 +131,9 @@ implements the primitives independently and asserts the same fixtures in
 
 ## Trade-offs
 
-Every SDK now requires a compiled native artefact per (OS, arch). The
-abi3 stable ABI (Python) and napi (Node) minimize the matrix. Go via cgo
-loses `CGO_ENABLED=0` cross-compilation and pure-static binaries; hosts
-that require pure-Go should vendor the golden vectors and treat the Rust
-core as the reference oracle. This is documented, not hidden.
+Every Rust-backed SDK requires a compiled native artefact per (OS, arch). The
+abi3 stable ABI (Python) and napi (Node) minimize the matrix. This is
+documented, not hidden.
 Per-OS deployment of the native artefact is covered in each SDK's
 README ("Native library deployment").
 

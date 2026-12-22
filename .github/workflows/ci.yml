@@ -63,6 +63,11 @@ jobs:
         run: node --test spec/scripts/schema-openness.test.mjs
       - name: Test C# spec-bundle generator
         run: pnpm --dir sdk/csharp run test:scripts
+      - name: Test Rust spec-bundle generator and emitter
+        run: |
+          pnpm --filter @agent-hooks/emitter-rust run build
+          pnpm --filter @agent-hooks/emitter-rust run test
+          AGENT_HOOKS_SKIP_DRAFT_CARGO=1 pnpm --dir sdk/rust run test:scripts
       - name: Validate each released conformance suite
         run: |
           set -e
@@ -253,6 +258,9 @@ jobs:
       # Both draft_only_* and draft_suite* tests run in draft-tests.
       - run: cargo test --locked --workspace --all-features -- --skip draft_
         working-directory: sdk/rust
+      - name: Test spec 0.8 without the Tokio SDK timer
+        run: cargo test --locked -p agent-hooks-sdk --no-default-features --features v08 --test v08_runtime --test v08_declarations
+        working-directory: sdk/rust
 
   dotnet:
     runs-on: ubuntu-latest
@@ -270,52 +278,25 @@ jobs:
         # Excludes Category=draft tests (advisory, for next-spec work).
         run: dotnet test test/AgentHooks.Tests/ --nologo --filter "Category!=draft"
         working-directory: sdk/csharp
+      - name: Read C# package version metadata
+        id: csharp-meta
+        run: python3 scripts/check-version-consistency.py --github-output "$GITHUB_OUTPUT"
       - name: Verify NuGet package shape
         shell: bash
-        run: |
-          dotnet pack src/AgentHooks --no-restore -c Release -o dist -warnaserror
-          test "$(find dist -name '*.nupkg' | wc -l)" -eq 1
-          pkg=$(find dist -name '*.nupkg')
-          if unzip -Z1 "$pkg" | grep -q '^runtimes/'; then
-            echo "::error::unexpected native runtime in $pkg"
-            exit 1
-          fi
-          for required in README.md lib/net8.0/ResponsibleAI.AgentHooks.xml; do
-            unzip -Z1 "$pkg" | grep -qx "$required" ||
-              { echo "::error::$pkg is missing $required"; exit 1; }
-          done
-          dlls=$(unzip -Z1 "$pkg" | grep '^lib/net8.0/.*\.dll$' || true)
-          test "$dlls" = "lib/net8.0/ResponsibleAI.AgentHooks.dll" ||
-            { echo "::error::$pkg must contain only lib/net8.0/ResponsibleAI.AgentHooks.dll (found: $dlls)"; exit 1; }
-          unzip -p "$pkg" '*.nuspec' | grep -q '<readme>README.md</readme>' ||
-            { echo "::error::$pkg nuspec does not declare <readme>README.md</readme>"; exit 1; }
-          rm -rf dist
-        working-directory: sdk/csharp
-
-  go:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with: { toolchain: stable }
-      - name: Build ffi cdylib
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: "1.22" }
-      - name: Build and test
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::gofmt violations"; exit 1; }
-          go build ./...
-          go vet ./...
-          # The required set: the TestDraftSuite* tests run in draft-tests.
-          go test ./... -skip 'DraftSuite' -v
-        working-directory: sdk/go
         env:
-          CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
-          LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
+          VERSION: ${{ steps.csharp-meta.outputs.csharp_version }}
+          EDITION: ${{ steps.csharp-meta.outputs.csharp_spec_version }}
+        run: |
+          rm -rf sdk/csharp/dist
+          dotnet pack sdk/csharp/src/AgentHooks --no-restore -c Release -o sdk/csharp/dist -warnaserror
+          python3 scripts/verify_csharp_package.py \
+            --nupkg "sdk/csharp/dist/ResponsibleAI.AgentHooks.${VERSION}.nupkg" \
+            --expected-version "$VERSION" \
+            --expected-spec "$EDITION" \
+            --expected-commit "$(git rev-parse HEAD)"
+          rm -rf sdk/csharp/dist
 
-  # Cross-platform build+test of the core and one FFI consumer
+  # Cross-platform build+test of the Rust workspace (core, ffi, conformance).
   # Advisory: not in the required-check set yet — required
   # names must be stable and always-reporting (see CONTRIBUTING.md).
   rust-xplat:
@@ -367,8 +348,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with: { toolchain: stable }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: "1.22" }
       - name: Draft suite vectors validate against the draft schemas
         id: vectors
         continue-on-error: true
@@ -388,13 +367,7 @@ jobs:
       - name: Test the complete Rust draft contract
         id: rust_contracts
         continue-on-error: true
-        run: cargo test --locked -p agent-hooks-sdk --all-features --test draft_contracts
-        working-directory: sdk/rust
-      - name: Build ffi cdylib
-        id: ffi
-        continue-on-error: true
-        run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
+        run: pnpm --dir sdk/rust run test:draft
       - name: Python draft suite tests
         id: python
         continue-on-error: true
@@ -411,24 +384,14 @@ jobs:
           pnpm exec tsc
           node --test test/draft/*.mjs
         working-directory: sdk/typescript
-      - name: Go draft suite tests
-        id: go
-        continue-on-error: true
-        run: go test ./... -run 'DraftSuite' -v
-        working-directory: sdk/go
-        env:
-          CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
-          LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release
       - name: Summary
         if: always()
         env:
           VECTORS: ${{ steps.vectors.outcome }}
           RUST: ${{ steps.rust.outcome }}
           RUST_CONTRACTS: ${{ steps.rust_contracts.outcome }}
-          FFI: ${{ steps.ffi.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           TYPESCRIPT: ${{ steps.typescript.outcome }}
-          GO: ${{ steps.go.outcome }}
         run: |
           {
             echo "## Draft suite tests"
@@ -446,12 +409,10 @@ jobs:
             echo "| Step | Outcome |"
             echo "| --- | --- |"
             echo "| Rust draft_* tests | $RUST |"
-            echo "| FFI build for Go | $FFI |"
             echo "| Python draft tests | $PYTHON |"
             echo "| TypeScript test/draft | $TYPESCRIPT |"
-            echo "| Go draft suite tests | $GO |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for outcome in "$RUST" "$FFI" "$PYTHON" "$TYPESCRIPT" "$GO"; do
+          for outcome in "$RUST" "$PYTHON" "$TYPESCRIPT"; do
             if [ "$outcome" != "success" ]; then
               echo "::warning::a draft advisory SDK step did not succeed; see the job summary (non-blocking)"
               break
@@ -483,7 +444,9 @@ jobs:
           tar -xzf actionlint.tgz actionlint
           ./actionlint -color
       - name: Version surfaces agree across SDK manifests
-        run: python3 scripts/check-version-consistency.py
+        run: |
+          python3 scripts/check-version-consistency.py
+          python3 scripts/check-version-consistency.py --track rust
       - name: Specification version folders are complete and indexed
         run: python3 scripts/check-spec-versions.py
       - name: Repository script regression tests
@@ -579,54 +542,3 @@ jobs:
           pnpm exec tsc
           node --test test/*.mjs
         working-directory: sdk/typescript
-
-  go-xplat:
-    # The Windows leg builds the ffi crate for x86_64-pc-windows-gnu:
-    # cgo links with the GNU toolchain, which cannot consume the
-    # msvc-built cdylib (no import library for mingw gcc). The gnu
-    # target emits libagent_hooks_ffi.dll.a next to the dll, so the
-    # runner's mingw gcc resolves -lagent_hooks_ffi directly.
-    # Advisory: not in the required-check set yet (names must prove stable).
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-        # include only attaches `target` to existing os entries, so the
-        # check names stay `go-xplat (<os>)`.
-        include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: windows-latest, target: x86_64-pc-windows-gnu }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: stable
-          targets: ${{ matrix.target }}
-      - name: Install ${{ matrix.target }} for the pinned toolchain
-        # rust-toolchain.toml pins the toolchain inside sdk/rust; the
-        # setup action installs targets for `stable` only, so the target
-        # must be added in the pinned context.
-        shell: bash
-        run: rustup target add ${{ matrix.target }}
-        working-directory: sdk/rust
-      - name: Build ffi cdylib
-        shell: bash
-        run: cargo build --locked -p agent-hooks-ffi --release --target ${{ matrix.target }}
-        working-directory: sdk/rust
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: "1.22" }
-      - name: Expose native library to the per-OS loader
-        # GITHUB_PATH covers the Windows DLL search path;
-        # DYLD_LIBRARY_PATH below covers the Mach-O loader.
-        shell: bash
-        run: echo "${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release" >> "$GITHUB_PATH"
-      - name: Build and test
-        shell: bash
-        run: |
-          go build ./...
-          go test ./... -skip 'DraftSuite'
-        working-directory: sdk/go
-        env:
-          CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release -lagent_hooks_ffi
-          DYLD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/${{ matrix.target }}/release

@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 namespace ResponsibleAI.AgentHooks;
 
 /// <summary>
-/// Validates wire JSON against the generated draft contracts: member names, requiredness, value types, enums,
+/// Validates wire JSON against the generated contracts: member names, requiredness, value types, enums,
 /// and unions come from the C# declarations; the remaining TypeSpec constraints come from the
 /// <c>Wire*</c> attributes the emitter places on them. Walks the <see cref="JsonElement"/> directly so every
 /// violation is reported and no contract instance is allocated.
