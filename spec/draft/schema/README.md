@@ -38,7 +38,11 @@ reference rewriting or strict-schema derivation.
 
 The same declarations generate the [draft reference](../REFERENCE.md)
 via `pnpm run generate:reference`
-at the repository root. Add `@@category(AgentHooks.MyType, Categories.<member>)`
+at the repository root. Put draft wire-shape documentation in TypeSpec doc
+comments and link to the generated type anchors from the behavioral spec.
+Keep wire examples in `examples/<Type>/` and link to those JSON files
+instead of copying them into the spec.
+Add `@@category(AgentHooks.MyType, Categories.<member>)`
 to `spec/scripts/reference.tsp`, not to schema sources. The shared categories
 live in `emitters/reference-docs/lib/main.tsp`. Every named project model,
 enum, union, and scalar must have a category, including reusable and generic

@@ -64,7 +64,8 @@ export function specPages(root: string): SpecPage[] {
   // The draft links to source files beside it; point them at the published pages.
   const draft = read("draft")
     .replace(/\]\(\.\.\/(\d+\.\d+)\/AGENT-HOOKS-\1\.md\)/g, "](../$1/)")
-    .replaceAll("](REFERENCE.md)", "](reference/)")
+    .replace(/\]\(REFERENCE\.md(#[\w-]+)?\)/g, "](reference/$1)")
+    .replace(/\]\(schema\/(examples\/[\w-]+\/[\w-]+\.json)\)/g, "](../../schema/draft/$1)")
     .replaceAll("](schema/path-grammar.abnf)", "](../../schema/draft/path-grammar.abnf)");
   return [
     releasePage("spec", versions[0]),
@@ -90,8 +91,8 @@ export function specPages(root: string): SpecPage[] {
  * document with an $id in a bundle (outside src/, examples/ and installed
  * node_modules/), each released conformance/<bundle>/schema/generated/vectors.schema.json
  * (flat conformance/<bundle>/vectors.schema.json for older bundles), the
- * draft's conformance/draft/schema/generated/vectors.schema.json, and the
- * bundle's path grammar.
+ * draft's conformance/draft/schema/generated/vectors.schema.json and JSON
+ * examples, and the bundle's path grammar.
  */
 export function schemaFiles(root: string): Map<string, string> {
   const published = new Map<string, string>();
@@ -138,6 +139,15 @@ export function schemaFiles(root: string): Map<string, string> {
     const [prefix] = prefixes;
     const grammar = join(folder, "schema", "path-grammar.abnf");
     if (existsSync(grammar)) publish(`${prefix}/path-grammar.abnf`, grammar);
+    if (bundle === "draft") {
+      const examples = join(folder, "schema", "examples");
+      for (const name of readdirSync(examples, { recursive: true, encoding: "utf8" }).sort()) {
+        const path = name.replaceAll("\\", "/");
+        if (/^[\w-]+\/[\w-]+\.json$/.test(path)) {
+          publish(`${prefix}/examples/${path}`, join(examples, name));
+        }
+      }
+    }
     publishById(
       bundle === "draft"
         ? join(root, "conformance", "draft", "schema", "generated", "vectors.schema.json")

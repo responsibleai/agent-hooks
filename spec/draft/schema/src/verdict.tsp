@@ -22,6 +22,7 @@ model Warning {
   @pattern("^(?!host_error:|host_warning:).*")
   reason?: string;
 
+  /** Human-readable warning text. */
   message?: string;
 }
 
@@ -56,6 +57,7 @@ model VerdictBase {
    */
   warnings?: Warning[];
 
+  /** Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3). */
   evidence?: Evidence;
 
   /**
@@ -68,7 +70,7 @@ model VerdictBase {
 // Example: [allow](../examples/Verdict/allow.json)
 // Example: [with warning](../examples/Verdict/allow-with-warning.json)
 // Example: [with evidence](../examples/Verdict/allow-with-evidence.json)
-/** allow: proceed. Absorbs warn through warnings[] (§5.1). */
+/** allow: proceed with the request unchanged. Warnings may be carried in warnings (§5.1). */
 model AllowVerdict {
   ...VerdictBase;
   decision: Decision.Allow;
@@ -107,7 +109,7 @@ union NonTransformVerdict {
   DenyVerdict,
 }
 /**
- * Interceptor return value (AGENT-HOOKS-0.1 §5). Three decisions: allow (absorbs
+ * Interceptor return value (§5). Three decisions: allow (absorbs
  * warn via warnings[]), deny (absorbs escalate via the approval block), transform.
  * A verdict carries decision content only; composition is host configuration
  * (§7.1).

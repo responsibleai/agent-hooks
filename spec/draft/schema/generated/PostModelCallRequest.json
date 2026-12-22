@@ -9,7 +9,8 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "$ref": "#/$defs/payloadTimestamp"
+            "$ref": "#/$defs/payloadTimestamp",
+            "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
@@ -17,7 +18,8 @@
         },
         "interception_point": {
             "type": "string",
-            "const": "post_model_call"
+            "const": "post_model_call",
+            "description": "Selects the hook-specific request shape."
         },
         "extensions": {
             "$ref": "#/$defs/Extensions"
@@ -29,7 +31,8 @@
             "$ref": "#/$defs/Response"
         },
         "request_id": {
-            "type": "string"
+            "type": "string",
+            "description": "Pairs this response with its pre_model_call when present."
         },
         "usage": {
             "$ref": "#/$defs/Usage"
@@ -54,13 +57,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "Extensions": {
             "type": "object",
@@ -75,13 +80,16 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model identifier."
                 },
                 "vendor": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model provider identifier."
                 },
                 "params": {
-                    "$ref": "#/$defs/JsonObject"
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Parameters supplied to the model."
                 }
             },
             "required": [
@@ -92,15 +100,19 @@
         "Response": {
             "type": "object",
             "properties": {
-                "content": {},
+                "content": {
+                    "description": "Content returned by the model."
+                },
                 "tool_calls": {
                     "type": "array",
                     "items": {
                         "$ref": "#/$defs/ToolCallRequest"
-                    }
+                    },
+                    "description": "Tool calls requested by the model; an empty array when the model requested none."
                 },
                 "finish_reason": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Reason the model finished."
                 }
             },
             "required": [
@@ -115,14 +127,16 @@
             "properties": {
                 "prompt_tokens": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Tokens consumed by the model prompt."
                 },
                 "completion_tokens": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Tokens produced by the model completion."
                 }
             },
-            "description": "Token usage of a model call (§4.3)."
+            "description": "Token usage of a model call (§4.2); either counter may be omitted."
         },
         "JsonObject": {
             "type": "object",
@@ -134,7 +148,8 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model-supplied call identifier, if available; tool hooks require a nonempty identifier before dispatch."
                 },
                 "name": {
                     "type": "string"

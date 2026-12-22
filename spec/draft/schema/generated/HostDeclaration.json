@@ -4,7 +4,8 @@
     "type": "object",
     "properties": {
         "configuration": {
-            "$ref": "#/$defs/Configuration"
+            "$ref": "#/$defs/Configuration",
+            "description": "Defaults to the specification's host configuration defaults (§7.7.3)."
         },
         "bindings": {
             "type": "array",
@@ -37,14 +38,14 @@
         },
         "extensions": {
             "$ref": "#/$defs/Extensions",
-            "description": "Host-specific extras, kept verbatim and never read by the loader. Keys\nfollow the §4.6 namespace rule; the §4.6 reserved namespaces apply."
+            "description": "Host-specific extras, kept verbatim and never read by the loader. Defaults\nto an empty object. The loader checks the §4.4 key grammar; the namespace\nreservations bind the writer, not the loader (§7.7.3)."
         }
     },
     "required": [
         "bindings",
         "spec"
     ],
-    "description": "A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nopen: a loader ignores members this version does not define (§4.5), and they\nnever enter the resolved form. Value sets are open too; §4.5 gives each\nunknown value its fail-safe meaning. This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
+    "description": "A host declaration document (§7.7): one JSON object that\nfixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface\n(§13.1) and its interceptor bindings. The document's spec member selects\nits format and behavior; this file describes agent-hooks/draft. Every object is\nopen: a loader ignores members this version does not define (§4.5), and they\nnever enter the resolved form. Value sets are open too; §4.5 gives each\nunknown value its fail-safe meaning. This schema\nis self-contained so a settings validator can use it alone. Rules it cannot\nexpress (knob consistency, the §3.2 floor, surface against the host's code,\nregistered names) live in the loader (§7.7.6).",
     "title": "Agent Hooks — host declaration document (agent-hooks/draft)",
     "$defs": {
         "Configuration": {
@@ -126,7 +127,7 @@
                 "id",
                 "kind"
             ],
-            "description": "One interceptor binding (§7.7.4)."
+            "description": "One interceptor binding (§7.7.5)."
         },
         "Host": {
             "type": "object",
@@ -192,15 +193,15 @@
                 },
                 "on_approval": {
                     "$ref": "#/$defs/OnApproval",
-                    "description": "Consulted by sequential/first_deny only; refused under any other profile (§7.7.3)."
+                    "description": "Consulted by sequential/first_deny only. Defaults to stop; refused under other profiles (§7.7.3)."
                 },
                 "on_disagreement": {
                     "$ref": "#/$defs/ConflictResolution",
-                    "description": "Consulted by parallel/unanimous only."
+                    "description": "Consulted by parallel/unanimous only. Defaults to deny."
                 },
                 "on_transform_conflict": {
                     "$ref": "#/$defs/ConflictResolution",
-                    "description": "Consulted by parallel/strictest only."
+                    "description": "Consulted by parallel/strictest only. Defaults to deny."
                 }
             },
             "description": "§7.2. A knob the declared profile does not consult is refused, never cleared;\na consulted knob left unset takes the §7.2 default."
@@ -218,7 +219,7 @@
                         }
                     ],
                     "pattern": "^[a-z][a-z0-9_-]{0,63}$",
-                    "description": "§9. A registered approval resolver by reference, or null: liftable denies\nstay denies."
+                    "description": "§9. A registered approval resolver by reference, or null (the default):\nliftable denies stay denies."
                 },
                 "redactor": {
                     "anyOf": [
@@ -230,7 +231,7 @@
                         }
                     ],
                     "pattern": "^[a-z][a-z0-9_-]{0,63}$",
-                    "description": "§9 redaction seam. A registered approval redactor by reference, or null."
+                    "description": "§9 redaction seam. A registered approval redactor by reference, or null (the default)."
                 }
             }
         },
@@ -271,7 +272,7 @@
                     ],
                     "minimum": 1,
                     "maximum": 9007199254740991,
-                    "description": "In-memory record buffer bound; null (the default) is unbounded. The maximum\nis 2^53 - 1 so the resolved document always canonicalises (§4.4)."
+                    "description": "In-memory record buffer bound; null (the default) is unbounded. The maximum\nis 2^53 - 1 so the resolved document always canonicalises (§10.2)."
                 }
             }
         },
