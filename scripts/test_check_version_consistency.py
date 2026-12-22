@@ -317,12 +317,10 @@ class DeclarationTablesTest(unittest.TestCase):
 RUST_TYPES = "pub const SUPPORTED_SPEC_VERSIONS: &[&str] = &[{supported}];\n"
 TS_INDEX = "export const SUPPORTED_SPEC_VERSIONS: readonly string[] = Object.freeze([{supported}]);\n"
 PY_TYPES = "SUPPORTED_SPEC_VERSIONS: Final[tuple[str, ...]] = ({supported},)\n"
-GO_TYPES = "var SupportedSpecVersions = []string{{{supported}}}\n"
 CORES = {
     "sdk/rust/core/src/types.rs": RUST_TYPES,
     "sdk/typescript/src/index.ts": TS_INDEX,
     "sdk/python/python/agent_hooks/_types.py": PY_TYPES,
-    "sdk/go/agenthooks/types.go": GO_TYPES,
 }
 
 
@@ -377,12 +375,12 @@ class SpecVersionsTest(unittest.TestCase):
 
     def test_disagreeing_core_fails(self):
         overrides = {
-            "sdk/go/agenthooks/types.go": GO_TYPES.format(supported='"0.1", "draft"')
+            "sdk/typescript/src/index.ts": TS_INDEX.format(supported='"0.1", "draft"')
         }
         result, output = self.run_check(self.build(overrides=overrides))
         self.assertEqual(result, 1)
         self.assertIn("the SDKs disagree", output)
-        self.assertIn("sdk/go/agenthooks/types.go: 0.1, draft", output)
+        self.assertIn("sdk/typescript/src/index.ts: 0.1, draft", output)
 
     def test_entries_are_released_versions_or_the_draft_with_a_folder(self):
         result, output = self.run_check(
@@ -421,11 +419,11 @@ class SpecVersionsTest(unittest.TestCase):
         self.assertNotIn("\n::error::injected", output)
         # A disagreement lists each core's entries, encoded the same way.
         overrides = {
-            "sdk/go/agenthooks/types.go": GO_TYPES.format(supported=f'"{injected}"')
+            "sdk/typescript/src/index.ts": TS_INDEX.format(supported=f'"{injected}"')
         }
         result, output = self.run_check(self.build(overrides=overrides))
         self.assertEqual(result, 1)
-        self.assertIn("sdk/go/agenthooks/types.go: 0.1%0A::error::injected", output)
+        self.assertIn("sdk/typescript/src/index.ts: 0.1%0A::error::injected", output)
         self.assertNotIn("\n::error::injected", output)
 
     def test_versioning_row_must_match(self):

@@ -3,8 +3,8 @@
 //! agent-hooks: framework-neutral agent control contract.
 //!
 //! This crate is the **canonical implementation** of
-//! [AGENT-HOOKS-0.1](../../../spec/0.1/AGENT-HOOKS-0.1.md). The Python,
-//! TypeScript, and Go SDKs bind to it via FFI so that
+//! [AGENT-HOOKS-0.1](../../../spec/0.1/AGENT-HOOKS-0.1.md). The Python
+//! and TypeScript SDKs bind to it via FFI so that
 //! `canonical_json`, `context_identity`, transform application, verdict
 //! validation, and verdict combination have exactly one implementation.
 //!

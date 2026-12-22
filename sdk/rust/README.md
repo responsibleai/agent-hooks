@@ -6,8 +6,8 @@ The `core/` crate (`agent-hooks-sdk` on crates.io, lib name
 `agent_hooks`) implements every contract primitive — canonical JSON,
 context identity, verdict validation, transform application,
 composition aggregation — and is also a full Rust host SDK. The
-`ffi/` crate exposes the C ABI (`libagent_hooks_ffi`) that the
-Python, TypeScript, and Go wrappers bind.
+`ffi/` crate exposes a C ABI (`libagent_hooks_ffi`) for C-compatible
+hosts; the Python and TypeScript wrappers bind the core directly.
 
 > **Trust model.** agent-hooks is a *cooperative contract*, not a security
 > boundary: the host framework is fully trusted, interceptors run in-process
@@ -29,8 +29,8 @@ published to crates.io, opt into Spec 0.8 with:
 cargo add agent-hooks-sdk@0.8.0-beta.1 --features v08
 ```
 
-The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
-TypeScript, and Go bindings untouched) exposes the flat public namespace
+The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python
+and TypeScript bindings untouched) exposes the flat public namespace
 [`agent_hooks::v08`](core/src/v08/mod.rs), generated from the edition pinned by
 `[workspace.metadata.agent-hooks].spec_version` in [`Cargo.toml`](Cargo.toml)
 (`0.8`).
@@ -212,8 +212,8 @@ let emitter = InterceptionEmitter::from_declaration(decl, &registry)?;
 A refusal is a `DeclarationError` with `class`, `findings` (JSON pointer
 and detail) and, for an unsupported version, `accepted`; `code()` gives
 the namespaced class (`declaration_error:unknown_field`). The same
-checks run for Python, TypeScript and Go, since Python and TypeScript bind
-this crate in-process and Go calls it through the C ABI; the managed C# SDK
+checks run for Python and TypeScript, since they bind
+this crate in-process; the managed C# SDK
 implements them independently.
 
 An emitter built from a declaration is sealed: `register`,
@@ -232,10 +232,10 @@ is on, because the core cannot bound execution without it.
 ## Native artifact notes
 
 Rust hosts consume the `agent-hooks-sdk` crate directly — no dynamic
-library involved. The `ffi/` crate (cdylib `libagent_hooks_ffi`) exists
-for the other native-backed SDKs; build it with
-`cargo build --release -p agent-hooks-ffi` when developing against
-Python/TypeScript/Go locally (their READMEs cover per-OS
+library involved. The `ffi/` crate (cdylib `libagent_hooks_ffi`) exposes
+the core over a C ABI for C-compatible hosts; build it with
+`cargo build --release -p agent-hooks-ffi`. The Python and TypeScript
+SDKs build their own native bindings (their READMEs cover per-OS
 placement).
 
 Windows MSVC builds use the repository's `.cargo/config.toml` to enable
@@ -243,4 +243,4 @@ Control Flow Guard (CFG) instrumentation and linking with
 `-C control-flow-guard=checks`. Run Cargo from this checkout or one of
 its subdirectories so that Cargo discovers the configuration. Do not
 replace it with `nochecks`, which emits metadata without runtime checks.
-The setting does not change non-Windows targets or the GNU cgo build.
+The setting does not change non-Windows or GNU targets.
