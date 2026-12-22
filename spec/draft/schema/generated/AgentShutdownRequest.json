@@ -9,7 +9,8 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "$ref": "#/$defs/payloadTimestamp"
+            "$ref": "#/$defs/payloadTimestamp",
+            "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
@@ -17,7 +18,8 @@
         },
         "interception_point": {
             "type": "string",
-            "const": "agent_shutdown"
+            "const": "agent_shutdown",
+            "description": "Selects the hook-specific request shape."
         },
         "extensions": {
             "$ref": "#/$defs/Extensions"
@@ -44,13 +46,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "Extensions": {
             "type": "object",
@@ -69,15 +73,18 @@
                 },
                 "tool_calls": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Number of tool calls made during the session."
                 },
                 "errors": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Number of errors encountered during the session."
                 },
                 "duration_seconds": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Session duration in seconds."
                 }
             },
             "required": [
@@ -103,7 +110,7 @@
                     "type": "string"
                 }
             ],
-            "description": "Why the agent stopped (§4.2)."
+            "description": "Why the agent stopped. Hosts emit completed, error or cancelled; receivers treat other values as unknown (§4.5)."
         }
     }
 }

@@ -9,7 +9,8 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "$ref": "#/$defs/payloadTimestamp"
+            "$ref": "#/$defs/payloadTimestamp",
+            "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
@@ -17,7 +18,8 @@
         },
         "interception_point": {
             "type": "string",
-            "const": "pre_tool_call"
+            "const": "pre_tool_call",
+            "description": "Selects the hook-specific request shape."
         },
         "extensions": {
             "$ref": "#/$defs/Extensions"
@@ -44,13 +46,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "Extensions": {
             "type": "object",
@@ -66,18 +70,22 @@
             "properties": {
                 "id": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Identifier of the dispatched tool call."
                 },
                 "name": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Name of the tool invoked."
                 },
                 "args": {
-                    "$ref": "#/$defs/JsonObject"
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Arguments for the invocation. At post_tool_call these are the arguments actually passed, after any transform."
                 },
                 "content_hash": {
                     "type": "string",
-                    "pattern": "^sha256:[0-9a-f]{64}$"
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "description": "Host-opaque digest; its preimage is host-defined and it is comparable only within one host. Use context_identity for portable content binding (§10)."
                 }
             },
             "required": [

@@ -55,8 +55,10 @@ lifecycle points by returning a verdict the host MUST act on). It defines:
 
 - the closed set of **interception points** at which a host MUST invoke registered
   interceptors,
-- the **`HooksRequest`** JSON payload a host MUST construct at each interception point. Each interception point has a corresponding request shape.
-- the **`HooksResponse`** JSON payload an interceptor MUST return. Each interception point has a corresponding response shape.
+- the [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) JSON payload a host
+  MUST construct at each interception point. Each interception point has a corresponding request shape.
+- the [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) JSON payload an
+  interceptor MUST return. Each interception point has a corresponding response shape.
 - the **obligations** a host MUST honour for each verdict decision,
 - the closed set of **composition profiles** by which a host combines the
   verdicts of multiple interceptors (§7),
@@ -71,7 +73,9 @@ as the Agent Control Specification (ACS).
 This specification is a control plane, not a telemetry plane. It does NOT
 define a passive observation, tracing, or metrics interface. 
 
-Every registered interceptor MUST compute a `Verdict` and return it as part of the `HooksResponse`. An interceptor that has no control decision to make returns
+Every registered interceptor MUST compute a `Verdict` and return it as part of
+the [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). An interceptor that
+has no control decision to make returns
 `{"verdict":{"decision":"allow"}}`.
 
 
@@ -86,11 +90,13 @@ capitals.
 
 [Pure Specification]
 
-- **Determinism.** Given the same `HooksRequest` and the same interceptor state, a
-  interceptor SHOULD return the same `HooksResponse`. A host MUST NOT depend on
+- **Determinism.** Given the same [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+  and the same interceptor state, an interceptor SHOULD return the same
+  [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). A host MUST NOT depend on
   non-determinism for correctness.
-- **Fail closed.** A host that cannot construct a valid `HooksRequest`, cannot
-  reach a registered interceptor, or receives an invalid `HooksResponse` MUST treat the
+- **Fail closed.** A host that cannot construct a valid
+  [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest), cannot reach a registered
+  interceptor, or receives an invalid [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) MUST treat the
   outcome as `deny` with a `host_error:*` reason per §11. The one opening is
   the per-binding failure posture of §6.3: an administrator can set a
   binding's `on_error` to `continue`, and only for the three interceptor
@@ -119,7 +125,7 @@ not a security certification.
   host that skips interception points, ignores verdicts, or
   misreports enforcement mode.
 - Registered interceptors are inside the host process and are fully
-  trusted by the host. They receive the `HooksRequest` payload (which may
+  trusted by the host. They receive the [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) payload (which may
   contain user PII, secrets in tool arguments, and model output) and
   any registered interceptor MAY return `deny` at any interception point, or
   `transform` at the six points permitted by §3. Registering an interceptor is equivalent to
@@ -146,11 +152,11 @@ not a security certification.
 | Term | Definition |
 | --- | --- |
 | **Host** | An agent framework, SDK, or runtime that executes an agent loop and dispatches to interceptors at each interception point. |
-| **Interceptor** | A component registered with the host that receives a `HooksRequest` and returns its matching `HooksResponse`. |
-| **Interception point** | One of the eight named lifecycle positions in §3. |
-| **`HooksRequest`** | The JSON payload the host constructs at an interception point per §4. |
-| **`HooksResponse`** | The JSON object an interceptor returns per §5, containing required `verdict` and optional `extensions`. |
-| **Verdict** | The decision content of a `HooksResponse`: `allow`, `deny`, or (where permitted) `transform`, with its decision metadata |
+| **Interceptor** | A component registered with the host that receives a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) and returns its matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse). |
+| **Interception point** | One of the eight named lifecycle positions in §3, defined by the [`InterceptionPoint` enum](REFERENCE.md#agenthooks-interceptionpoint). |
+| [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) | The JSON payload the host constructs at an interception point per §4. |
+| [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) | The JSON object an interceptor returns per §5, containing required `verdict` and optional `extensions`. |
+| **Verdict** | The decision content of a [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse): `allow`, `deny`, or (where permitted) `transform`, with its decision metadata. See the [verdict types](REFERENCE.md#reference-verdicts). |
 | **Action** | The host operation immediately following a `pre_*` interception point or immediately preceding a `post_*` interception point (a model call, a tool invocation, emitting output). |
 | **Permit verdict** | A verdict whose `decision` is `allow` or `transform`. |
 | **Block verdict** | A verdict whose `decision` is `deny` (with or without an `approval` block). |
@@ -158,7 +164,7 @@ not a security certification.
 | **Composition profile** | The host-declared rule set (§7.2) for how the verdicts of multiple interceptors combine into one combined verdict at one emission. |
 | **Combined verdict** | The single verdict that results from composing all interceptor verdicts (and any approval resolution) at one emission; the verdict §6 obligations apply to. |
 | **Severity** | The total order on verdicts used by aggregation (§7.3): `deny` > liftable deny > `transform` > `allow`. |
-| **Identity provider** | The host-declared function that maps a `HooksRequest` to its `context_identity` string (§10.1). |
+| **Identity provider** | The host-declared function that maps a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) to its `context_identity` string (§10.1). |
 | **Emission** | One invocation of the interception machinery at one interception point: context construction, interceptor dispatch per the profile, and record production. |
 | **CTK** | The Conformance Test Kit defined in §13 and shipped under `conformance/`. |
 
@@ -169,7 +175,8 @@ not a security certification.
 [Pure Specification]
 
 A host MUST emit the following eight interception points. The set is closed;
-a host MUST NOT emit a `HooksRequest` whose `interception_point` is not one of
+a host MUST NOT emit a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+whose `interception_point` is not one of
 these values.
 
 | `interception_point` | Position in the agent loop | Transformable request member | `transform` permitted |
@@ -220,39 +227,18 @@ capabilities to the CTK per §13.2 and MUST still emit `agent_startup`, `input`,
 
 [Pure Specification]
 
-A `HooksRequest` is a JSON object. Its schema has three field tiers:
-
-- **required** fields are REQUIRED at every interception point.
-- **optional** fields are well-known and OPTIONAL.
-- **namespaced** fields are extensions under `extensions.<namespace>`.
+See the generated [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) envelope
+and [hook request schemas](REFERENCE.md#reference-hook-requests) for the wire shapes.
 
 ### 4.1 Required core
 
-Every `HooksRequest` MUST contain the following required core fields:
+[`ContextMetadata`](REFERENCE.md#agenthooks-contextmetadata) defines the
+required and optional metadata fields shared by every
+[`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest).
 
-```jsonc
-{
-  "spec": "agent-hooks/draft",
-  "interception_point": "<one of §3>",
-  "timestamp": "2026-06-19T14:03:11.123Z"
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `spec` | string | MUST be `agent-hooks/draft`, this version's wire string. A released version's contexts carry its own, `agent-hooks/<major>.<minor>`; a host validates each context by the version it names. |
-| `interception_point` | string | MUST be one of the eight values in §3. |
-| `timestamp` | `payloadTimestamp` (`utcDateTime`) | RFC 3339 UTC instant at which the host constructed the context. Its original string is used for payload identity. |
-
-The following well-known metadata fields are OPTIONAL at every interception
-point:
-
-A host SHOULD populate these fields when the underlying framework exposes the
-data; their absence is conformant.
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `trace.trace_id`, `trace.span_id` | string | W3C Trace Context hexadecimal identifiers. Correlation identifiers only. |
+The host validates each request against the specification version it names.
+A host SHOULD populate the optional [trace metadata](REFERENCE.md#agenthooks-trace)
+when the underlying framework exposes it; its absence is conformant.
 
 Context metadata carries no identity. Agent, tenant, caller, and user
 identity, roles, and authorization claims are established by verified
@@ -263,122 +249,43 @@ identity claims in context metadata or `extensions`.
 
 ### 4.2 Per Hook Fields
 
-Each `interception_point` has its own required fields. A host MUST populate
-the following fields in addition to the required core.
-The host SHOULD populate OPTIONAL fields when the underlying framework
-exposes the data; their absence is conformant.
+The [hook request reference](REFERENCE.md#reference-hook-requests) defines the
+required fields by point. The host SHOULD populate optional fields when the
+underlying framework exposes the data; their absence is conformant.
 
 #### `agent_startup`
 
-```jsonc
-{
-  "agent_init": {
-    "tools_registered": ["string", ...]
-  }
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `agent_init.tools_registered` | array of strings | List of tools registered for the agent. |
+[`AgentStartupRequest`](REFERENCE.md#agenthooks-agentstartuprequest) ·
+[Example](schema/examples/AgentContext/agent-startup.json)
 
 #### `input`
 
-```jsonc
-{
-  "input": {
-    "content": <any JSON>,
-    "role": "user" | "system" | "external"
-  }
-}
-```
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `input.content` | any JSON | Content of the input. |
-| `input.role` | string | MUST be one of `user`, `system`, or `external`. |
+[`InputRequest`](REFERENCE.md#agenthooks-inputrequest) ·
+[Example](schema/examples/AgentContext/input.json)
 
 #### `pre_model_call`
 
-```jsonc
-{
-  "model": { "id": "string" },
-  "messages": [ { "role": "string", "content": <any JSON> }, ... ]
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `model.id` | string | Identifier of the model. |
-| `model.vendor` | string | OPTIONAL model provider identifier. |
-| `model.params` | object | OPTIONAL model parameters. |
-| `messages` | array of objects | Full message chain sent to the model. |
-| `tools` | array of `{name, description?, schema?}` | OPTIONAL tools available to the model. |
-| `request_id` | string | OPTIONAL request identifier; when present, pairs this request with its `post_model_call`. |
+[`PreModelCallRequest`](REFERENCE.md#agenthooks-premodelcallrequest) ·
+[Example](schema/examples/AgentContext/pre-model-call-with-tools.json)
 
 #### `post_model_call`
 
-```jsonc
-{
-  "model": { "id": "string" },
-  "response": {
-    "content": <any JSON>,
-    "tool_calls": [ { "name": "string", "args": {} }, ... ],
-    "finish_reason": "string"
-  }
-}
-```
+[`PostModelCallRequest`](REFERENCE.md#agenthooks-postmodelcallrequest) ·
+[Example](schema/examples/AgentContext/post-model-call-with-usage.json)
 
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `model.id` | string | Identifier of the model. |
-| `model.vendor` | string | OPTIONAL model provider identifier. |
-| `model.params` | object | OPTIONAL model parameters. |
-| `response.content` | any JSON | Content of the model response. |
-| `response.tool_calls` | array of objects | Tool calls requested by the model. MUST be present and MUST be an empty array when the model returned no tool calls. |
-| `response.finish_reason` | string | Reason the model finished. |
-| `request_id` | string | OPTIONAL request identifier; when present, pairs this response with its `pre_model_call`. |
-| `usage` | object | OPTIONAL token-usage metadata. |
-| `usage.prompt_tokens`, `usage.completion_tokens` | integer ≥ 0 | OPTIONAL counters; each member may be omitted. |
-
-`response.tool_calls` MUST be present and MUST be an empty array when the model
-returned no tool calls.
 Each model-requested tool call MAY carry an `id`; it is not required in the
 model response. The subsequent tool hooks require nonempty `tool_call.id` and
 `tool_call.name`; the host MUST construct those before dispatch.
 
 #### `pre_tool_call`
 
-```jsonc
-{
-  "tool_call": { "id": "string", "name": "string", "args": {} }
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `tool_call.id` | string | Identifier of the tool call. |
-| `tool_call.name` | string | Name of the tool. |
-| `tool_call.args` | object | Arguments passed to the tool. |
-| `tool_call.content_hash` | string | OPTIONAL host-opaque `sha256:<64 lowercase hex digits>` value; its preimage is host-defined, so it is only comparable within one host. Portable content binding is provided by `context_identity` (§10). |
+[`PreToolCallRequest`](REFERENCE.md#agenthooks-pretoolcallrequest) ·
+[Example](schema/examples/AgentContext/pre-tool-call.json)
 
 #### `post_tool_call`
 
-```jsonc
-{
-  "tool_call": { "id": "string", "name": "string", "args": {} },
-  "tool_result": { "value": <any JSON>, "is_error": false }
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `tool_call.id` | string | Identifier of the tool call. |
-| `tool_call.name` | string | Name of the tool. |
-| `tool_call.args` | object | Arguments passed to the tool. |
-| `tool_result.value` | any JSON | Result returned by the tool. |
-| `tool_result.is_error` | boolean | Whether the tool result is an error. |
-| `tool_call.content_hash` | string | OPTIONAL host-opaque `sha256:<64 lowercase hex digits>` value; its preimage is host-defined, so it is only comparable within one host. Portable content binding is provided by `context_identity` (§10). |
-| `tool_result.duration_ms` | number ≥ 0 | OPTIONAL tool-call duration in milliseconds. |
+[`PostToolCallRequest`](REFERENCE.md#agenthooks-posttoolcallrequest) ·
+[Example](schema/examples/AgentContext/post-tool-call-error.json)
 
 `tool_call.args` at `post_tool_call` MUST reflect the arguments actually passed
 to the tool, i.e., the post-`transform` value when a `transform` verdict was
@@ -386,31 +293,13 @@ applied at `pre_tool_call`.
 
 #### `output`
 
-```jsonc
-{
-  "output": { "content": <any JSON> }
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `output.content` | any JSON | Content of the output. |
-
+[`OutputRequest`](REFERENCE.md#agenthooks-outputrequest) ·
+[Example](schema/examples/AgentContext/output.json)
 
 #### `agent_shutdown`
 
-```jsonc
-{
-  "summary": { "reason": "completed" | "error" | "cancelled" }
-}
-```
-
-| Field | Type | Constraint |
-| --- | --- | --- |
-| `summary.reason` | string | A host MUST emit one of `completed`, `error`, or `cancelled`; receivers treat any other value as unknown (§4.5). |
-| `summary.tool_calls` | integer ≥ 0 | OPTIONAL number of tool calls made during the session. |
-| `summary.errors` | integer ≥ 0 | OPTIONAL number of errors encountered. |
-| `summary.duration_seconds` | number ≥ 0 | OPTIONAL session duration in seconds. |
+[`AgentShutdownRequest`](REFERENCE.md#agenthooks-agentshutdownrequest) ·
+[Example](schema/examples/AgentContext/agent-shutdown.json)
 
 
 ### 4.3 Value domain
@@ -437,15 +326,8 @@ silently rewritten.
 
 ### 4.4 Namespaced — extensions
 
-```jsonc
-{
-  "extensions": {
-    "<namespace>": <any JSON>
-  }
-}
-```
-
-`<namespace>` MUST match `^[a-z][a-z0-9_]*$`. The namespaces `acs`, `ctk`, and
+See [`Extensions`](REFERENCE.md#agenthooks-extensions) for the namespace key
+grammar. The namespaces `acs`, `ctk`, and
 `agent_hooks` are reserved by this specification. A host MUST pass `extensions`
 through to interceptors verbatim and MUST NOT interpret namespaces it does not
 own.
@@ -555,43 +437,17 @@ exists (P-333, Future work), this is the operator's responsibility.
 
 [Pure Specification]
 
-An interceptor MUST return a `HooksResponse` conforming to the response schema
-for the request's `interception_point`. The response MUST be a JSON object
-containing a required `verdict` and OPTIONAL `extensions` (§5.5); a receiver
-ignores any other root member (§4.5). The nested `verdict` MUST satisfy §5.1 and the
-hook-specific constraints in §5.2.
-
-```json
-{
-  "verdict": {
-    "decision": "allow"
-  },
-  "extensions": {
-    "example_provider": {
-      "request_id": "request-123"
-    }
-  }
-}
-```
-
-| Interception point | HooksResponse type | Transform Verdict Supported|
-| --- | --- | --- |
-| `agent_startup` | `AgentStartupHookResponse` | no |
-| `input` | `InputHookResponse` |  yes |
-| `pre_model_call` | `PreModelHookResponse` | yes |
-| `post_model_call` | `PostModelHookResponse` | yes |
-| `pre_tool_call` | `PreToolHookResponse` | yes |
-| `post_tool_call` | `PostToolHookResponse` | yes |
-| `output` | `OutputHookResponse` | yes |
-| `agent_shutdown` | `AgentShutdownHookResponse` | no |
-
+An interceptor MUST return a [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse)
+conforming to the [response schema for the request's interception point](REFERENCE.md#reference-hook-responses).
+A receiver ignores unknown root members (§4.5). The nested verdict follows §5.1
+and the hook-specific constraints in §5.2; response metadata follows §5.5.
 
 ### 5.1 Verdict
-Every `HooksResponse` contains a `verdict` object whose `decision` defines
+Every [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) contains a `verdict` object whose `decision` defines
 whether the action is allowed to proceed. The `decision` MUST be one of
 `allow`, `deny`, or `transform`, subject to §5.2; any other decision is
 treated as `deny` with `host_error:verdict_invalid` (§4.5). Only members defined
-in §5.1–§5.4 for its decision have meaning; a host ignores any other member,
+by the [verdict type for its decision](REFERENCE.md#reference-verdicts) have meaning; a host ignores any other member,
 including a member another decision defines (a `transform` on an `allow` is
 ignored, never applied).
 
@@ -630,7 +486,7 @@ unconditionally denies, consulting an approver is pointless.
 
 A host that receives a verdict that is not a JSON object, whose `decision` is
 absent or invalid, whose `reason` starts with `host_error:`, whose `transform`
-or `approval` presence violates the constraints above, whose `warnings` is not
+or `approval` presence violates its verdict schema, whose `warnings` is not
 an array of objects, whose `warnings[].reason` starts with `host_warning:`,
 whose `evidence` is not an object, or whose
 `result_labels` is not an array of strings MUST treat it as
@@ -638,77 +494,21 @@ whose `evidence` is not an object, or whose
 
 #### 5.1.2 Verdict DataTypes
 ##### 5.1.2.1 Verdict Base
-Every `Verdict` MUST contain the following required members and MAY contain the following optional members:
-
-```jsonc
-{
-  "decision": "allow" | "deny" | "transform",
-  "reason": "string",
-  "message": "string",
-  "warnings": [ { "reason": "string", "message": "string" }, ... ],
-  "evidence": { "artefact": "string", "verification_pointers": { "<k>": "uri" } },
-  "result_labels": ["string", ...]
-}
-```
-
-| Member | Required | Constraint |
-| --- | --- | --- |
-| `decision` | yes | `allow` or `deny`; also `transform` at the six points permitted by §3. |
-| `reason` | no | MUST NOT start with `host_error:`. Free-form machine identifier. |
-| `message` | no | Free-form human-readable text. |
-| `warnings` | no | Array of `{reason?, message?}` objects. Permitted on any decision. A `reason` MUST NOT start with `host_warning:` (§11.1). See §5.1. |
-| `evidence` | no | See §5.3. Serialized size MUST NOT exceed 10240 bytes. |
-| `result_labels` | no | Array of strings. See §5.4. |
+[`VerdictBase`](REFERENCE.md#agenthooks-verdictbase) documents the common
+members. The permitted decision is determined by the hook response (§5.2).
 
 ##### 5.1.2.2 Allow Verdict Data
-An Allow Verdict is when `decision == "allow"`. There are no additional members on an Allow Verdict.
-
-```jsonc
-{
-  "decision": "allow",
-}
-```
+[`AllowVerdict`](REFERENCE.md#agenthooks-allowverdict) ·
+[Example](schema/examples/Verdict/allow-with-warning.json)
 
 ##### 5.1.2.3 Deny Verdict
-A Deny Verdict is when `decision == "deny"`. Deny Verdicts MAY contain the following optional members in support of creating a Liftable Deny.
-
-```jsonc
-{
-  "decision": "deny",
-  "approval": {}
-}
-```
-
-| Member | Required | Constraint |
-| --- | --- | --- |
-| `approval` | no | JSON object (MAY be empty). Marks the deny as liftable by the approval seam (§9).|
-
+[`DenyVerdict`](REFERENCE.md#agenthooks-denyverdict) ·
+[Example](schema/examples/Verdict/deny-with-approval.json)
 
 ##### 5.1.2.4 Transform Verdict
-A Transform Verdict is when `decision == "transform"`. Transform Verdicts MUST contain the following per interception point payload:
-
-| interception point | `transform` payload | Whole request member replaced |
-| --- | --- | --- |
-| `input` | `{ "input": <Input> }` | `input`, including `content` and `role` |
-| `pre_model_call` | `{ "messages": <Message[]> }` | the complete `messages` array |
-| `post_model_call` | `{ "response": <Response> }` | `response`, including `content`, `tool_calls`, and `finish_reason` |
-| `pre_tool_call` | `{ "args": <object> }` | `tool_call.args` |
-| `post_tool_call` | `{ "value": <any JSON> }` | `tool_result.value` |
-| `output` | `{ "output": <Output> }` | `output`, including `content` |
-
-A Transform Verdict MUST NOT be returned for the `interception points` `agent_startup` and `agent_shutdown`.
-
-The replacement types are the corresponding request member types in §4. For
-example, this is a complete `pre_tool_call` response:
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": { "args": { "query": "redacted" } }
-  }
-}
-```
+[`TransformVerdict`](REFERENCE.md#agenthooks-transformverdict) takes the
+replacement type for the hook (§5.2). The target is listed in §3. A transform
+MUST NOT be returned at `agent_startup` or `agent_shutdown`.
 
 - A host MUST replace the entire indicated member atomically. It MUST NOT merge
   objects, append messages, interpret paths, or treat omitted nested properties
@@ -728,147 +528,48 @@ example, this is a complete `pre_tool_call` response:
 - Shape/type failures at the response gate yield `host_error:verdict_invalid`
   per §6.3. 
 
-**Legacy history (informative):** Earlier draft and released artifacts used
-`{path, value?}` transforms with `$target` / `$policy_target` roots and the
-grammar in [path-grammar.abnf](schema/path-grammar.abnf). The current draft hook
-response schemas use only the six whole-member payloads above; the grammar is
-not a transform format for these responses. No automatic path-to-whole-value
-conversion is defined.
-
 ### 5.2 Hook-specific response shapes
-Every response in this section uses the envelope in §5. The hook-specific
-constraints apply to its nested `verdict`; `extensions` remains optional
-response metadata. The examples below are complete responses.
+See §3 for the transform target at each interception point.
 
 #### 5.2.1 `agent_startup`
 
-`AgentStartupHookResponse` MUST NOT support a `transform` verdict.
+[`AgentStartupHookResponse`](REFERENCE.md#agenthooks-agentstartuphookresponse) ·
+[Example](schema/examples/AgentStartupHookResponse/allow.json)
 
 #### 5.2.2 `input`
 
-An `input` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include `verdict.transform.input`
-with the complete replacement for the request's `input` member, including
-both `content` and `role`.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "input": {
-        "content": "Find the public retention policy.",
-        "role": "user"
-      }
-    }
-  }
-}
-```
+[`InputHookResponse`](REFERENCE.md#agenthooks-inputhookresponse) ·
+[Example](schema/examples/InputHookResponse/transform.json)
 
 #### 5.2.3 `pre_model_call`
 
-A `pre_model_call` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include
-`verdict.transform.messages` with the complete replacement for the request's
-`messages` array.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "messages": [
-        {
-          "role": "user",
-          "content": "Find the public retention policy."
-        }
-      ]
-    }
-  }
-}
-```
+[`PreModelHookResponse`](REFERENCE.md#agenthooks-premodelhookresponse) ·
+[Example](schema/examples/PreModelHookResponse/transform.json)
 
 #### 5.2.4 `post_model_call`
 
-A `post_model_call` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include
-`verdict.transform.response` with the complete replacement for the request's
-`response`, including `content`, `tool_calls`, and `finish_reason`.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "response": {
-        "content": "The public retention period is 30 days.",
-        "tool_calls": [],
-        "finish_reason": "stop"
-      }
-    }
-  }
-}
-```
+[`PostModelHookResponse`](REFERENCE.md#agenthooks-postmodelhookresponse) ·
+[Example](schema/examples/PostModelHookResponse/transform.json)
 
 #### 5.2.5 `pre_tool_call`
 
-A `pre_tool_call` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include `verdict.transform.args`
-with the complete replacement for `tool_call.args`; it does not replace the
-complete `tool_call` object.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "args": {
-        "query": "document retention policy",
-        "collection": "public"
-      }
-    }
-  }
-}
-```
+[`PreToolHookResponse`](REFERENCE.md#agenthooks-pretoolhookresponse) ·
+[Example](schema/examples/PreToolHookResponse/transform.json)
 
 #### 5.2.6 `post_tool_call`
 
-A `post_tool_call` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include `verdict.transform.value`
-with the complete replacement for `tool_result.value`; it does not replace
-`tool_result` or `tool_call`.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "value": {
-        "title": "Public document retention policy",
-        "text": "Public documents are retained for 30 days."
-      }
-    }
-  }
-}
-```
+[`PostToolHookResponse`](REFERENCE.md#agenthooks-posttoolhookresponse) ·
+[Example](schema/examples/PostToolHookResponse/transform.json)
 
 #### 5.2.7 `output`
 
-An `output` response contains a `Verdict` object as defined in §5.1.2. When `verdict.decision` is `transform`, it MUST include `verdict.transform.output`
-with the complete replacement for the request's `output` member, including
-its `content`.
-
-```json
-{
-  "verdict": {
-    "decision": "transform",
-    "transform": {
-      "output": {
-        "content": "Public documents are retained for 30 days."
-      }
-    }
-  }
-}
-```
+[`OutputHookResponse`](REFERENCE.md#agenthooks-outputhookresponse) ·
+[Example](schema/examples/OutputHookResponse/transform.json)
 
 #### 5.2.8 `agent_shutdown`
 
-`AgentShutdownHookResponse` MUST NOT support a `transform` verdict.
+[`AgentShutdownHookResponse`](REFERENCE.md#agenthooks-agentshutdownhookresponse) ·
+[Example](schema/examples/AgentShutdownHookResponse/allow.json)
 
 ### 5.3 Evidence
 
@@ -895,23 +596,10 @@ action that did not proceed (a `deny` that was not lifted).
 
 ### 5.5 Response Extensions
 
-Each `HooksResponse` schema permits an optional `extensions` object.
+[`Extensions`](REFERENCE.md#agenthooks-extensions) ·
+[Example](schema/examples/AgentStartupHookResponse/allow-with-extensions.json)
 
-```jsonc
-{
-  "verdict": {
-    "decision": "allow"
-  },
-  "extensions": {
-    "example_namespace": {
-      "example_key": "example_value"
-    }
-  }
-}
-```
-
-When present, `extensions` MUST be an object. Each namespace key MUST match
-`^[a-z][a-z0-9_]*$`; `acs`, `ctk`, and `agent_hooks` are reserved and MUST NOT
+The namespaces `acs`, `ctk`, and `agent_hooks` are reserved and MUST NOT
 be used for provider-specific data (§4.4). Values are opaque provider-defined
 data and MUST satisfy the I-JSON value domain (§4.3). Integer literals outside
 ±(2^53−1), non-finite numbers, and lone Unicode surrogates MUST be rejected,
@@ -984,7 +672,7 @@ unless the host's own semantics terminate the turn.
 
 ### 6.3 Failure handling
 
-A host that fails to construct a valid `HooksRequest` for an
+A host that fails to construct a valid [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) for an
 interception point — including a context that fails the §4 envelope
 check — MUST treat the emission as
 `{"decision": "deny", "reason": "host_error:context_invalid"}` without
@@ -1109,8 +797,9 @@ instead of it.
 
 [Pure Specification]
 
-An interceptor is a callable receiving one `HooksRequest` and returning its
-matching `HooksResponse`. Dispatch and validation MUST use the request's
+An interceptor is a callable receiving one [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest)
+and returning its matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse).
+Dispatch and validation MUST use the request's
 `interception_point`, not a caller-selected generic verdict schema. A host:
 
 - MUST NOT begin the guarded action until composition (per the declared
@@ -1127,7 +816,7 @@ matching `HooksResponse`. Dispatch and validation MUST use the request's
 
 A registered interceptor can use a remote service to compute its
 verdict. The in-process callable remains the trusted interceptor (§1.4)
-and returns the §5 `HooksResponse` for the context it received. Delegating
+and returns the §5 [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) for the context it received. Delegating
 computation does not transfer the host's composition or enforcement
 obligations. The failure rules in §6.3 and timeout guidance above still
 apply. Transport selection, service authentication, and protection of
@@ -1138,7 +827,7 @@ wraps the interceptor call in its own timer and applies §6.3 on
 breach. An interceptor that runs external work (a child process, an
 HTTP call) MAY own the deadline instead. Such a **managed
 interceptor** returns a typed outcome rather than a bare hook response:
-one of `verdict` (carrying the matching `HooksResponse`), `timeout`, `cancelled` or
+one of `verdict` (carrying the matching [`HooksResponse`](REFERENCE.md#agenthooks-hookresponse)), `timeout`, `cancelled` or
 `failed`. The SDK emitter provides this outcome type and a
 registration path for it. A managed interceptor:
 
@@ -1153,7 +842,8 @@ registration path for it. A managed interceptor:
   reasons (shutdown, the caller went away). A cancelled outcome is
   never a timeout.
 
-The emitter maps the outcomes: `verdict` passes through the `HooksResponse` validation
+The emitter maps the outcomes: `verdict` passes through the
+[`HooksResponse`](REFERENCE.md#agenthooks-hookresponse) validation
 gate
 as any returned value does; `timeout` is the timeout failure of §6.3
 and follows the registration's `on_error`; `failed` is the raise
@@ -1389,19 +1079,12 @@ members this version does not define, so a misspelled member name is
 silently ignored rather than refused. Members whose
 order carries no meaning are sets; `bindings` is an ordered list.
 
-| Member | Type | Required | Default |
-| --- | --- | --- | --- |
-| `$schema` | string | no | absent; ignored by the loader |
-| `spec` | the spec version | yes | none; a loader that supports several versions cannot guess one |
-| `id` | `^[a-z0-9][a-z0-9._-]{0,63}$` | no | absent; an operator label for logs |
-| `host` | `{name, version?}` | no | absent; informative, never checked |
-| `configuration` | object, below | no | all defaults |
-| `surface` | object, §7.7.4 | no | the host's own surface |
-| `bindings` | array of §7.7.5 envelopes, 0 to 256 | yes | none |
-| `extensions` | object, keys `^[a-z][a-z0-9_]*$` | no | `{}` |
+See [`HostDeclaration`](REFERENCE.md#agenthooks-hostdeclaration) and its
+[`Configuration`](REFERENCE.md#agenthooks-configuration) for fields and defaults.
 
-`host.name` MUST match `^[a-z0-9_-]{1,64}$`. `extensions`
-is kept verbatim and never read by the loader, which checks the key
+[Example](schema/examples/HostDeclaration/document-policy.json)
+
+`extensions` is kept verbatim and never read by the loader, which checks the key
 grammar only and does not check namespaces; the reserved namespaces of
 §4.4 bind the writer of the document, not the loader. This differs
 from binding kinds on purpose. A kind is a key the loader resolves, so
@@ -1415,29 +1098,7 @@ are written as JSON integers without a fraction or an exponent
 (`5000`, not `5000.0` or `5e3`); the loader refuses the other forms as
 `invalid_field` even where a schema validator accepts them.
 
-`configuration`:
-
-| Member | Values | Default | Notes |
-| --- | --- | --- | --- |
-| `mode` | `enforce`, `evaluate_only` | `enforce` | §8 |
-| `composition.profile` | the §7.2 profiles | `sequential/first_deny` | |
-| `composition.on_approval` | `stop`, `resume` | `stop` | `sequential/first_deny` only; omitted means `stop`, an unknown value is refused (§4.5) |
-| `composition.on_disagreement` | `deny`, `approval` | `deny` | `parallel/unanimous` only |
-| `composition.on_transform_conflict` | `deny`, `approval` | `deny` | `parallel/strictest` only |
-| `identity_provider` | `"jcs-sha256"`, a registered custom name, `null` | `"jcs-sha256"` | §10.1 name rules; `null` is identity-unbound |
-| `approval.resolver` | a registered name, `null` | `null` | §9; `null` means liftable denies stay denies |
-| `approval.redactor` | a registered name, `null` | `null` | §9 redaction seam |
-| `posture.tool_seam_host_error` | `continue`, `terminate` | `continue` | §13.1; MUST equal the posture the code implements |
-| `failure.on_error` | `deny`, `continue` | `deny` | §6.3.1; the default every binding's `on_error` inherits |
-| `timeouts.interceptor_ms` | integer 1 to 3600000, `null` | `5000` | §7; `null` is unbounded and MUST be written out |
-| `timeouts.approval_resolver_ms` | integer 1 to 3600000, `null` | the value of `interceptor_ms` | §9 |
-| `records.max_buffered` | integer 1 to 9007199254740991, `null` | `null` | in-memory record buffer bound; see Bounds below |
-
-Registered names match `^[a-z][a-z0-9_-]{0,63}$`.
-
-Every member except `spec` and `bindings` is OPTIONAL. Defaults
-are the values this specification already names (§7.2, §8, §10.1,
-§13.1) and fail closed. A knob the declared profile does not consult
+Defaults fail closed. A knob the declared profile does not consult
 MUST be refused, never cleared. A consulted knob left unset takes its
 §7.2 default, and the resolved value is what §10.3 records.
 
@@ -1467,22 +1128,10 @@ the bound itself never blocks canonicalisation.
 
 #### 7.7.4 Surface
 
-`surface` is the §13.1 declared surface in file form:
+[`Surface`](REFERENCE.md#agenthooks-surface) is the §13.1 declared surface in
+file form.
 
-| Member | Type | Default |
-| --- | --- | --- |
-| `interception_points` | set of §3 point names, 4 to 8 | the host's points |
-| `capabilities` | set from the §13.1 capability list | the host's capabilities |
-| `profiles` | map from profile to the knob values supported | the host's profiles |
-| `buffered_output` | boolean | `true` |
-| `exposure_bound` | string, 1 to 512 characters; present iff `buffered_output` is `false` | absent |
-
-`profiles` values are objects whose only members are the knobs that
-profile consults, each a non-empty set of supported values. An absent
-knob member means the default value only. The capability list is the
-`conformance/draft/schema/generated/vectors.schema.json` enum with `buffered_output` removed
-(it is the boolean member above) and `host_declaration` added
-(§7.7.9).
+[Example](schema/examples/HostDeclaration/streaming-document-policy.json)
 
 The surface MUST satisfy the §3.2 floor (`agent_startup`, `input`,
 `output`, `agent_shutdown` present; model and tool points omitted only
@@ -1514,21 +1163,8 @@ bindings only.
 
 #### 7.7.5 Bindings
 
-A binding is the open envelope
-`{id, kind, config?, at?, timeout_ms?, on_error?}`:
-
-| Member | Type | Required | Default |
-| --- | --- | --- | --- |
-| `id` | `^[a-z][a-z0-9_-]{0,63}$`, unique in the array | yes | none |
-| `kind` | `^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`, at most 128 characters | yes | none |
-| `config` | any JSON value | no | `{}` |
-| `at` | set of point names, 1 or more, each in the surface | no | every surface point |
-| `timeout_ms` | integer 1 to 3600000, `null` | no | `configuration.timeouts.interceptor_ms` |
-| `on_error` | `deny`, `continue` | no | `configuration.failure.on_error` |
-
-`on_error` is the binding's failure posture (§6.3.1). It is optional
-under this draft, and a value outside the two is treated as `deny`
-(§4.5).
+See [`Binding`](REFERENCE.md#agenthooks-binding) for the envelope and inherited
+defaults. An unknown binding `on_error` value is treated as `deny` (§4.5).
 
 `kind` is a lookup key into the host's registry and nothing more. It is
 never a path, class name, URL or module the loader interprets. At least
@@ -1722,27 +1358,16 @@ host consults a registered **approval resolver** exactly when the
 composition profile in effect says to (§7.4–§7.6), and never at
 `agent_shutdown` (§6.1a) or in `evaluate_only` mode (§8).
 
-```jsonc
-// ApprovalRequest
-{
-  "context_identity": "<string per §10.1>" | null,
-  "interception_point": "<§3>",
-  "verdict": <the liftable deny Verdict>,
-  "context": <the AgentContext>            // optional; MAY be redacted per host policy
-}
+[`ApprovalRequest`](REFERENCE.md#agenthooks-approvalrequest) ·
+[Example](schema/examples/ApprovalRequest/collection-access.json)
 
-// ApprovalResolution
-{
-  "outcome": "approve" | "reject" | "unresolved",
-  "context_identity": "<string>" | null,   // MUST equal the request's (echo rule)
-  "verdict": <allow for approve; deny for reject> // absent iff unresolved
-}
-```
+[`ApprovalResolution`](REFERENCE.md#agenthooks-approvalresolution) ·
+[Example](schema/examples/ApprovalResolution/approve-allow.json) ·
+[Example](schema/examples/ApprovalResolution/reject.json) ·
+[Example](schema/examples/ApprovalResolution/unresolved.json)
 
-- `approve` MUST carry `{"decision": "allow", ...}`. It substitutes per §7.6
-  and does not transform the hook context.
-- `reject` MUST carry `{"decision": "deny", ...}`. The triggering deny
-  (or the resolver's deny) stands as the combined verdict.
+- `approve` substitutes the permit per §7.6 and does not transform the hook context.
+- `reject` leaves the triggering deny (or the resolver's deny) as the combined verdict.
 - `unresolved` means the resolver could not decide. The host MUST treat it as
   `deny` with `host_error:approval_unresolved`.
 - **Echo rule.** The resolution's `context_identity` MUST equal the
@@ -1933,50 +1558,38 @@ remains available to the host in-process; only the record is
 projected. A host MUST NOT persist the unprojected verdict in place
 of the record.
 
-```jsonc
-{
-  "interception_point": "<§3>",
-  "mode": "enforce" | "evaluate_only",
-  "verdict": <payload-free projection of the combined verdict, §7.3>,
-  "input_identity": "<string>" | null,
-  "enforced_identity": "<string>" | null,
-  "identity_provider": "jcs-sha256" | "<host-defined>" | null,
-  "timestamp": "2026-06-19T14:03:11.123Z",             // absent when the context lacked it
-  "trace": { "trace_id": "<hex>", "span_id": "<hex>" }, // absent when the context carried none
-  "decided_by": 0 | null,
-  "composition": {
-    "profile": "sequential/first_deny" | "sequential/run_all"
-             | "parallel/strictest" | "parallel/unanimous",
-    "on_approval": "stop" | "resume",              // sequential/first_deny only
-    "on_disagreement": "deny" | "approval",        // parallel/unanimous only
-    "on_transform_conflict": "deny" | "approval"   // parallel/strictest only
-  },
-  "verdicts": [ { "index": 0, "decision": "allow", "reason": "string", "name": "string",
-                  "substituted_for": "host_error:interceptor_timeout" }, ... ], // substituted_for present iff a §6.3.1 continuation filled this slot
-  "fold_truncated": false,
-  "resolved_by": "approval" | "rejection",            // absent iff approval was never consulted
-  "interceptors_registered": 0
-}
-```
+See [`InterceptionRecord`](REFERENCE.md#agenthooks-interceptionrecord) for the
+wire shape and field meanings.
 
-| Field | Definition |
-| --- | --- |
-| `input_identity` | Provider output on the context **before** dispatch. `null` iff `identity_provider` is `null` **or the emission was rejected before dispatch** (the envelope failed §4 validation, or the provider rejected/failed per §10.1–§10.2) — in the rejection case the combined verdict is the corresponding `host_error:context_invalid` deny, so a null identity under a declared provider is never ambiguous. |
-| `enforced_identity` | Provider output after composition completes (post-fold in sequential profiles). Equal to `input_identity` when no transform was applied, and always equal in `evaluate_only` mode. |
-| `identity_provider` | The declared provider (§10.1). |
-| `timestamp` | OPTIONAL. The context's RFC 3339 UTC `timestamp`, as an instant — the event time audit/SIEM sinks index on. Absent when the context lacked the field. |
-| `trace` | OPTIONAL. `{trace_id?, span_id?}` echoed from the context's optional `trace` block (§4.1, W3C Trace Context). Payload-free identifiers only; absent when the context carried neither member. Lets a record join the host's distributed trace without out-of-band stitching. |
-| `decided_by` | Registration index of the interceptor whose verdict won the aggregation (§7.3) or whose liftable deny was consulted (§7.6). A §6.3 failure deny (`interceptor_failed`, `interceptor_timeout`, `verdict_invalid`) carries the **failing interceptor's** index, in every profile. A §6.3.1 substituted allow follows the pure-allow rule: it never carries the failing index, and an emission where every verdict is an allow has `decided_by: null`. `null` is reserved for pure-allow combinations, §5.1.2.4 transform-application failures, and profile-synthesized verdicts (`transform_conflict`, `composition_disagreement`, `no_interceptor`, identity-provider rejection). |
-| `composition` | The profile and knobs in effect (§7.1). REQUIRED. Knob members the profile consults MUST be present with their **resolved** values (the §7.2 defaults filled in when the host left them unset); knobs the profile never consults MUST be absent. |
-| `verdicts` | Payload-free per-interceptor summary `{index, decision, reason?, name?, substituted_for?}`. REQUIRED in multi-verdict profiles (`sequential/run_all`, `parallel/*`) and REQUIRED in every profile when any slot was substituted under `on_error: continue`; otherwise OPTIONAL in `sequential/first_deny`. `name` is the host-chosen registration identifier for the interceptor at `index` (§7); it MUST be payload-free. `substituted_for` is present iff the entry is the §6.3.1 substituted allow; its value is the `host_error:*` reason the deny would have carried (`host_error:interceptor_failed`, `host_error:interceptor_timeout` or `host_error:verdict_invalid`). The entry's `decision` is `allow` and its `reason` is absent, so a reader that treats a `host_error:*` reason as a deny is not misled; the cause lives in `substituted_for` alone. An auditor counts continuations by counting entries with `substituted_for`. |
-| `fold_truncated` | `true` iff one or more registered interceptors were never invoked in this emission — a first-deny short-circuit, an approval-stop, or a failed fold-transform (§7.4). Defined for the sequential profiles. |
-| `resolved_by` | Consultation outcome (§7.6): `"approval"` iff a permit resolution substituted for a verdict; `"rejection"` iff the seam was consulted and did **not** lift the deny (reject, unresolved, resolver failure, or echo violation); absent iff the seam was never consulted. A record reader can therefore always answer "was a human consulted, and did they permit?". |
-| `interceptors_registered` | Number of interceptors registered at emission time; with per-point bindings (§7.7.5), the number bound at the emitted point. Together with `verdicts`/`fold_truncated` this makes skipped interceptors detectable from the record alone. |
+[Example](schema/examples/InterceptionRecord/allow.json) ·
+[Example](schema/examples/InterceptionRecord/approved-transform.json) ·
+[Example](schema/examples/InterceptionRecord/continued-after-timeout.json)
+
+**Identity and attribution.** Both identities are `null` when the provider is
+`null` or the emission was rejected before dispatch. In the latter case the
+combined verdict is `deny host_error:context_invalid` (see §4 and §10.1–§10.2).
+The enforced identity equals the input identity when no transform was applied
+and always in `evaluate_only` mode. A §6.3 failure deny carries the failing
+interceptor's `decided_by` index in every profile. A §6.3.1 substituted allow
+does not carry that index; a pure-allow combination has `decided_by: null`.
+Transform-application failures (§5.1.2.4) and profile-synthesized verdicts
+(`transform_conflict`, `composition_disagreement`, `no_interceptor`,
+identity-provider rejection) also have `decided_by: null`.
+
+**Composition and continuation.** The recorded composition MUST include the
+resolved values for exactly the knobs the profile consults. The record MUST
+include `verdicts` in multi-verdict profiles and whenever any slot was
+substituted under `on_error: continue`; it is otherwise optional in
+`sequential/first_deny`. Slot names MUST be payload-free. A substituted slot
+records the failure in `substituted_for` alone, not `reason`, so readers do not
+mistake the substituted allow for a deny. An auditor can count continuations
+from those slots and detect skipped interceptors from `interceptors_registered`,
+`verdicts`, and `fold_truncated`.
 
 **Host projection failure.** The reserved reasons of §11 assume an
 emission: a context reached the emitter and something about it or its
 dispatch failed. A fault in the host's **own projection to the wire**
-— the host cannot construct a `HooksRequest` for a point at all
+— the host cannot construct a [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest) for a point at all
 (e.g. a tool-call argument's property getter throws during to-wire
 conversion at the chat seam) — happens before anything exists to
 emit, and a host without further provision can only fail the action
@@ -1988,7 +1601,7 @@ with reason `host_error:context_invalid` (§11 — the host could not
 construct a schema-valid context) whose OPTIONAL `message` names the
 failure **type or path only**, never the content that failed to
 project (§14); `input_identity` and `enforced_identity` `null` under
-the declared provider (the rejection shape above); `decided_by:
+the declared provider (a pre-dispatch rejection); `decided_by:
 null`, no `verdicts` entries, and `interceptors_registered` reporting
 the registration count — no interceptor ran. `timestamp` is present
 when the host has one. The record is produced
@@ -2019,7 +1632,7 @@ projection failure). An interceptor MUST NOT emit a
 
 | Reason | Cause |
 | --- | --- |
-| `host_error:context_invalid` | The host could not construct a schema-valid `HooksRequest`, or the `jcs-sha256` provider rejected its value domain (§10.2). |
+| `host_error:context_invalid` | The host could not construct a schema-valid [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest), or the `jcs-sha256` provider rejected its value domain (§10.2). |
 | `host_error:interceptor_failed` | An interceptor raised or returned a non-JSON value. |
 | `host_error:interceptor_timeout` | An interceptor exceeded the host's timeout. |
 | `host_error:verdict_invalid` | An interceptor returned a value that fails the matching hook response schema defined in §5|
@@ -2297,7 +1910,8 @@ not a certification. The companion threat model with
 threat→mitigation→test traceability is `docs/THREAT-MODEL.md`.
 
 
-- An interceptor receives the full `HooksRequest`, which may contain user PII, secrets in
+- An interceptor receives the full [`HooksRequest`](REFERENCE.md#agenthooks-hooksrequest),
+  which may contain user PII, secrets in
   tool arguments, or model output. Hosts SHOULD redact known-sensitive fields
   before constructing it when the interceptor's trust level does not
   warrant raw access, and SHOULD document any redaction in

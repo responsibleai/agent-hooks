@@ -145,26 +145,26 @@ model CompositionConfig {
 
   profile?: CompositionProfile = CompositionProfile.SequentialFirstDeny;
 
-  /** Consulted by sequential/first_deny only; refused under any other profile (§7.7.3). */
+  /** Consulted by sequential/first_deny only. Defaults to stop; refused under other profiles (§7.7.3). */
   on_approval?: OnApproval;
 
-  /** Consulted by parallel/unanimous only. */
+  /** Consulted by parallel/unanimous only. Defaults to deny. */
   on_disagreement?: ConflictResolution;
 
-  /** Consulted by parallel/strictest only. */
+  /** Consulted by parallel/strictest only. Defaults to deny. */
   on_transform_conflict?: ConflictResolution;
 }
 
 model ApprovalConfig {
 
   /**
-   * §9. A registered approval resolver by reference, or null: liftable denies
-   * stay denies.
+   * §9. A registered approval resolver by reference, or null (the default):
+   * liftable denies stay denies.
    */
   @pattern("^[a-z][a-z0-9_-]{0,63}$")
   resolver?: string | null;
 
-  /** §9 redaction seam. A registered approval redactor by reference, or null. */
+  /** §9 redaction seam. A registered approval redactor by reference, or null (the default). */
   @pattern("^[a-z][a-z0-9_-]{0,63}$")
   redactor?: string | null;
 }
@@ -188,7 +188,7 @@ model RecordsConfig {
 
   /**
    * In-memory record buffer bound; null (the default) is unbounded. The maximum
-   * is 2^53 - 1 so the resolved document always canonicalises (§4.4).
+   * is 2^53 - 1 so the resolved document always canonicalises (§10.2).
    */
   @minValue(1)
   @maxValue(9007199254740991)
@@ -267,6 +267,7 @@ model ProfileSupport {
   `parallel/unanimous`?: UnanimousSupport;
 }
 
+/** Omitted members inherit the host's own surface (§7.7.4). */
 model SurfaceBase {
   /**
    * Points the host emits; always includes agent_startup, input, output and
@@ -318,7 +319,7 @@ union Surface {
   UnbufferedSurface,
 }
 
-/** One interceptor binding (§7.7.4). */
+/** One interceptor binding (§7.7.5). */
 model Binding {
 
   /** Unique in the array; stamped on verdicts[].name (§10.3). */
@@ -366,7 +367,7 @@ model Binding {
 // Example: [failure posture](../examples/HostDeclaration/failure-posture.json)
 // Example: [streaming](../examples/HostDeclaration/streaming-document-policy.json)
 /**
- * A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that
+ * A host declaration document (§7.7): one JSON object that
  * fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
  * (§13.1) and its interceptor bindings. The document's spec member selects
  * its format and behavior; this file describes agent-hooks/draft. Every object is
@@ -381,6 +382,7 @@ model Binding {
 @jsonSchema
 model HostDeclaration {
 
+  /** Defaults to the specification's host configuration defaults (§7.7.3). */
   configuration?: Configuration;
 
   /**
@@ -417,8 +419,9 @@ model HostDeclaration {
   surface?: Surface;
 
   /**
-   * Host-specific extras, kept verbatim and never read by the loader. Keys
-   * follow the §4.6 namespace rule; the §4.6 reserved namespaces apply.
+   * Host-specific extras, kept verbatim and never read by the loader. Defaults
+   * to an empty object. The loader checks the §4.4 key grammar; the namespace
+   * reservations bind the writer, not the loader (§7.7.3).
    */
   extensions?: Extensions;
 }

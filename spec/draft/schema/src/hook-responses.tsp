@@ -18,12 +18,12 @@ model PostModelHookTransform {
   response: Response;
 }
 
-/** Replaces the complete tool args for the pre-tool hook. */
+/** Replaces tool_call.args in full, leaving the rest of tool_call unchanged. */
 model PreToolHookTransform {
   args: ToolCall.args;
 }
 
-/** Replaces only the value of the tool result. */
+/** Replaces tool_result.value, leaving the rest of tool_result and tool_call unchanged. */
 model PostToolHookTransform {
   value: ToolResult.value;
 }
@@ -35,7 +35,9 @@ model OutputHookTransform {
 
 /** Hook response envelope with a hook-specific verdict. */
 model HookResponse<TVerdict> {
+  /** Decision content for this interception point. */
   verdict: TVerdict;
+  /** Namespaced response metadata; does not affect enforcement, composition or approval (§5.5). */
   extensions?: Extensions;
 }
 
