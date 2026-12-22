@@ -1,13 +1,12 @@
 // Copyright (c) Microsoft. All rights reserved.
 
-import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const EDITION_PATTERN = /^(draft|(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
 const PIN_TAG_PATTERN = /<AgentHooksSpecVersion(\b[^>]*)>([^<]*)<\/AgentHooksSpecVersion>/g;
-const GENERATED_DEF_COPYRIGHT = "// Copyright (c) Microsoft. All rights reserved.\n\n";
 
 function fail(message, exitCode = 1) {
   const error = new Error(message);
@@ -128,38 +127,8 @@ export function generateCSharpContracts({ repoRoot = resolve(import.meta.dirname
 
   const emitterDir = resolve(repoRoot, "emitters/csharp");
   const outputDir = resolve(repoRoot, "sdk/csharp/src/AgentHooks/Generated");
-  const tspdCli = resolveCliEntry(emitterDir, "@typespec/tspd", "tspd");
-  const tscCli = resolveCliEntry(emitterDir, "typescript", "tsc");
-  const babelCli = resolveCliEntry(emitterDir, "@babel/cli", "babel");
   const tspCli = resolveCliEntry(repoRoot, "@typespec/compiler", "tsp");
 
-  runNodeCli(tspdCli, ["--enable-experimental", "gen-extern-signature", "."], emitterDir, spawn);
-  const generatedDefTs = resolve(emitterDir, "generated-defs/AgentHooks.CSharp.ts");
-  if (existsSync(generatedDefTs)) {
-    const defSource = readFileSync(generatedDefTs, "utf8");
-    if (!defSource.startsWith("// Copyright")) {
-      writeFileSync(generatedDefTs, `${GENERATED_DEF_COPYRIGHT}${defSource}`, "utf8");
-    }
-  }
-  runNodeCli(tscCli, ["-p", "tsconfig.json"], emitterDir, spawn);
-  runNodeCli(
-    babelCli,
-    ["src", "--extensions", ".tsx", "--out-dir", "dist", "--config-file", "./babel.config.json"],
-    emitterDir,
-    spawn,
-  );
-  runNodeCli(
-    babelCli,
-    [
-      "generated-defs/AgentHooks.CSharp.ts",
-      "--out-file",
-      "generated-defs/AgentHooks.CSharp.js",
-      "--config-file",
-      "./babel.config.json",
-    ],
-    emitterDir,
-    spawn,
-  );
   runNodeCli(
     tspCli,
     [
