@@ -158,7 +158,8 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
     join(spacedNodeModules, "@agent-hooks/emitter-csharp"),
     "junction",
   );
-  for (const name of ["package.json", "tsconfig.json", "babel.config.json", "tspconfig.yaml", "lib", "src"]) {
+  // Reuse the emitter built by `test:scripts`; contract generation no longer rebuilds it.
+  for (const name of ["package.json", "tspconfig.yaml", "lib", "dist", "generated-defs"]) {
     cpSync(join(EMITTER_DIR, name), join(spacedRepo, "emitters/csharp", name), { recursive: true });
   }
   symlinkSync(join(EMITTER_DIR, "node_modules"), join(spacedRepo, "emitters/csharp/node_modules"), "junction");
@@ -220,14 +221,9 @@ test("generateCSharpContracts regenerates tracked output for pinned edition in s
   });
   assert.equal(edition, "0.8");
   assert.equal(outputDir, trackedDir);
-  assert.equal(observed.length, 5);
-  for (const call of observed) {
-    assert.equal(call.command, process.execPath);
-    assert.equal(call.options.shell, false);
-  }
-  const generatedDefTs = readFileSync(join(spacedRepo, "emitters/csharp/generated-defs/AgentHooks.CSharp.ts"), "utf8");
-  assert.ok(generatedDefTs.startsWith("// Copyright (c) Microsoft. All rights reserved.\n\n"));
-  assert.ok(existsSync(join(spacedRepo, "emitters/csharp/generated-defs/AgentHooks.CSharp.js")));
+  assert.equal(observed.length, 1);
+  assert.equal(observed[0].command, process.execPath);
+  assert.equal(observed[0].options.shell, false);
   const models = readFileSync(join(trackedDir, "Models.g.cs"), "utf8");
   assert.ok(models.includes("// Generated from spec/0.8/schema/src/. Do not edit by hand."));
   assert.ok(models.includes("#pragma warning disable CS1591"));

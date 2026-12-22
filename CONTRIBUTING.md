@@ -44,12 +44,11 @@
   way its suite filters: a `draft_only_` name prefix in Rust
   (`cargo test -- --skip draft_only`), the `draft` pytest marker
   (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
-  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
-  a `TestDraftSuite` name prefix in Go (`-skip DraftSuite`). The local
-  commands below run both sets. Binding tests to a draft revision is
-  #188.
-- **All five SDKs.** A contract change is not done until Rust core,
-  Python, TypeScript, .NET, and Go agree. Python, TypeScript, and Go
+  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`).
+    The local commands below run both sets. Binding tests to a draft
+    revision is #188.
+- **All four SDKs.** A contract change is not done until Rust core,
+  Python, TypeScript, and .NET agree. Python and TypeScript
   delegate primitives to Rust; C# implements them natively. Shared
   golden fixtures and conformance vectors pin cross-language behavior.
 
@@ -210,14 +209,13 @@ Activate mise in your shell, or prefix commands with `mise exec --`.
 `pnpm build` builds every package and SDK: each SDK folder has a private
 `package.json` whose `build` script runs its native toolchain, and pnpm
 orders them by their workspace dependencies (the draft generation before
-.NET, the Rust FFI library before Go). The Go build links the FFI
-library through `CGO_LDFLAGS` from `mise.toml`.
-The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
+.NET).
+The root `mise.toml` pins Node.js, Python and the .NET SDK to patch
 releases within the versions used by CI, plus `uv`; pnpm comes from the
 root `package.json`. Rust matches
 `sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
 pins together. These tools do not replace the per-SDK dependency
-installation steps below or a native C/C++ toolchain for FFI and cgo.
+installation steps below or a native C/C++ toolchain for FFI.
 The protected Windows FFI build still uses its separate pinned nightly.
 
 ## Local test matrix
@@ -232,24 +230,10 @@ pnpm install && pnpm --dir sdk/typescript test
 pnpm --dir sdk/typescript test:draft
 # .NET (managed-only; no Rust build required)
 cd sdk/csharp && dotnet test
-# Go (from the repository root; no pnpm required)
-bash sdk/go/dev.sh build:native
-export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$(pwd)/sdk/rust/target/release -lagent_hooks_ffi"
-export LD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release"   # Linux
-export DYLD_LIBRARY_PATH="$(pwd)/sdk/rust/target/release" # macOS
-# Windows (Git Bash): add sdk/rust/target/<triple>/release to PATH;
-# build:native --target <triple> and CGO_LDFLAGS must use the same triple.
-bash sdk/go/dev.sh lint
-bash sdk/go/dev.sh test
-bash sdk/go/dev.sh test:draft
 ```
 
 TypeScript's `test:unit` runs the required suite without rebuilding, after
-`build:debug` or `build`. Go's `test` builds and runs the required suite;
-`test:draft` selects the advisory draft suite. CI and release use these same
-SDK commands. See the [Go SDK README](sdk/go/README.md#local-development)
-for cross-platform native-library setup.
+`build:debug` or `build`. CI and release use these same SDK commands.
 
 ## Style
 

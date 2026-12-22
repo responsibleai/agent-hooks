@@ -27,11 +27,12 @@ remaining conformant.
   interceptors.
 - `on_disagreement: deny | approval` (`parallel/unanimous`): a
   non-unanimous outcome becomes a plain deny or a liftable deny for
-  human arbitration.
-- `on_transform_conflict: deny | approval` (parallel profiles): two
+  human arbitration. Approval can permit an action despite a plain
+  policy deny or a failed interceptor.
+- `on_transform_conflict: deny | approval` (`parallel/strictest`): two
   transforms produced against the same snapshot cannot compose, so a
-  conflict is denied or handed to the seam, where the resolver may
-  return its own transform.
+  conflict is denied or handed to the seam. In v0.8 the resolver can
+  approve the original snapshot or reject it, but cannot supply a transform.
 
 ## Deliberately rejected policies
 
