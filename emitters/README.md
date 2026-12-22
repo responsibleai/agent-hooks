@@ -33,41 +33,38 @@ cross-member rules are the one exception: they are checked by hand in
 `WireValidator`, so those rules must be kept in sync with their TypeSpec source.
 Other unsupported constraints and extensions fail generation.
 
-## Standalone Rust Alloy preview
+## Rust contracts (`spec_version` pin)
 
-[`rust`](./rust) compiles the [shared draft TypeSpec schema](../spec/draft/schema/src/main.tsp)
-with the JSON Schema library, without loading other SDK emitters. It uses
-`@alloy-js/rust` to generate the [typed Rust draft contract](../sdk/rust/core/src/contracts/draft/mod.rs).
-Alloy renders its structs, enums, and hook traits; the generator supplies the
-spec-specific Serde implementations. Fixed JSON wire helpers live in the
-[Rust SDK](../sdk/rust/core/src/contracts/draft/wire.rs). The preview does not
-change `pnpm generate`, the stable Rust API, or any other SDK.
+The private workspace package [`@agent-hooks/emitter-rust`](./rust) compiles the
+TypeSpec schema pinned by `[workspace.metadata.agent-hooks].spec_version` in
+[`sdk/rust/Cargo.toml`](../sdk/rust/Cargo.toml) (currently `0.8`) with the JSON
+Schema library. [`sdk/rust/scripts/generate.mjs`](../sdk/rust/scripts/generate.mjs)
+builds the emitter, verifies ownership headers in
+[`sdk/rust/core/src/v08/generated/`](../sdk/rust/core/src/v08/generated/), and
+uses `@alloy-js/rust` to render seven `rustfmt`-clean modules (`mod.rs`,
+`enums.rs`, `models.rs`, `responses.rs`, `hooks.rs`, `points.rs`, `validate.rs`)
+alongside handwritten [`sdk/rust/core/src/v08/wire.rs`](../sdk/rust/core/src/v08/wire.rs)
+and [`sdk/rust/core/src/v08/mod.rs`](../sdk/rust/core/src/v08/mod.rs), which are
+never modified by generation.
 
-From the Agent Hooks root, use Node.js 22.18 or later, `pnpm`, and Rust with
-`rustfmt` on `PATH`. Restore the pinned TypeSpec tools, then build
-[the pinned Alloy source](https://github.com/alloy-framework/alloy/tree/ced7b241a45595284fbade70f1e969adee9e1fff)
-in a scratch checkout. Keep using the approved registry configured for Agent
-Hooks; Alloy itself is built from Git.
+TypeSpec wire constraints (`@pattern`, `@minLength`, `@maxLength`, `@minValue`,
+`@maxValue`, `@minItems`, `@maxItems`, `@uniqueItems`, `propertyNames`, `not`,
+RFC 3339 `date-time`, and `InterceptionRecord`'s `allOf` rules) are compiled into
+zero-dependency linear-time Rust validators and schema-directed `sanitize_pointer`
+in `validate.rs`. Unsupported regex constructs, decorators, or JSON Schema
+extensions fail generation.
+
+From the repository root, regenerate the contracts and run the emitter and
+generator script tests:
 
 ```sh
-pnpm --filter agent-hooks install --frozen-lockfile --ignore-scripts
-alloy="$(mktemp -d)"
-registry="$(pnpm config get registry)"
-git clone https://github.com/alloy-framework/alloy.git "$alloy"
-git -C "$alloy" checkout --detach ced7b241a45595284fbade70f1e969adee9e1fff
-(
-  cd "$alloy" &&
-  pnpm "--config.registry=$registry" --filter '@alloy-js/rust...' install --frozen-lockfile --ignore-scripts &&
-  pnpm --filter '@alloy-js/rust...' run build
-)
-node emitters/rust/generate-local.ts "$alloy"
-node emitters/rust/generate-local.ts "$alloy" --check
-cargo test --locked --manifest-path sdk/rust/Cargo.toml -p agent-hooks-sdk \
-  --features unstable-draft-contracts --test draft_contracts
+pnpm install --frozen-lockfile
+pnpm generate
+pnpm --filter @agent-hooks/emitter-rust run test
+pnpm --dir sdk/rust run test:scripts
 ```
 
-Both modes run `alloy build` to compile and type-check the generator's TSX
-sources. Generation writes only the Rust draft `mod.rs`. `--check` also runs
-the renderer tests and compares a fresh generation with the checked-in module
-without rewriting it. Both modes use Alloy Core and Rust from the same local
-build, not the published Alloy Rust npm package.
+No Rust toolchain or separate Alloy checkout is needed for `pnpm generate`. CI
+regenerates the modules with `pnpm generate` and checks for drift, runs the fast
+script and emitter tests in `schema-lint`, and compiles + smoke-tests `spec/draft`
+contracts in `draft-tests`.

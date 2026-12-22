@@ -44,12 +44,11 @@
   way its suite filters: a `draft_only_` name prefix in Rust
   (`cargo test -- --skip draft_only`), the `draft` pytest marker
   (`-m "not draft"`), a file under `sdk/typescript/test/draft/`,
-  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`),
-  a `TestDraftOnly` name prefix in Go (`-skip DraftOnly`). The local
-  commands below run both sets. Binding tests to a draft revision is
-  #188.
-- **All five SDKs.** A contract change is not done until Rust core,
-  Python, TypeScript, .NET, and Go agree. Python, TypeScript, and Go
+  `[Trait("Category", "draft")]` in .NET (`--filter "Category!=draft"`).
+    The local commands below run both sets. Binding tests to a draft
+    revision is #188.
+- **All four SDKs.** A contract change is not done until Rust core,
+  Python, TypeScript, and .NET agree. Python and TypeScript
   delegate primitives to Rust; C# implements them natively. Shared
   golden fixtures and conformance vectors pin cross-language behavior.
 
@@ -210,14 +209,13 @@ Activate mise in your shell, or prefix commands with `mise exec --`.
 `pnpm build` builds every package and SDK: each SDK folder has a private
 `package.json` whose `build` script runs its native toolchain, and pnpm
 orders them by their workspace dependencies (the draft generation before
-.NET, the Rust FFI library before Go). The Go build links the FFI
-library through `CGO_LDFLAGS` from `mise.toml`.
-The root `mise.toml` pins Node.js, Python, Go and the .NET SDK to patch
+.NET).
+The root `mise.toml` pins Node.js, Python and the .NET SDK to patch
 releases within the versions used by CI, plus `uv`; pnpm comes from the
 root `package.json`. Rust matches
 `sdk/rust/rust-toolchain.toml`, including Clippy and rustfmt; update both
 pins together. These tools do not replace the per-SDK dependency
-installation steps below or a native C/C++ toolchain for FFI and cgo.
+installation steps below or a native C/C++ toolchain for FFI.
 The protected Windows FFI build still uses its separate pinned nightly.
 
 ## Local test matrix
@@ -231,8 +229,6 @@ cd sdk/python && maturin develop --release && python -m pytest tests/ && ruff ch
 pnpm install && pnpm --dir sdk/typescript test
 # .NET (managed-only; no Rust build required)
 cd sdk/csharp && dotnet test
-# Go
-cd sdk/go && CGO_ENABLED=1 go test ./...
 ```
 
 ## Style
