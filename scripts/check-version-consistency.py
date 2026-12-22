@@ -50,9 +50,6 @@ SUPPORTED_CONSTANTS = {
     "sdk/python/python/agent_hooks/_types.py": (
         r"SUPPORTED_SPEC_VERSIONS: Final\[tuple\[str, \.\.\.\]\] = \(([^)]*)\)"
     ),
-    "sdk/go/agenthooks/types.go": (
-        r"var SupportedSpecVersions = \[\]string\{([^}]*)\}"
-    ),
 }
 
 

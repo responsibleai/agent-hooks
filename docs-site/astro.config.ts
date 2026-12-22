@@ -52,7 +52,6 @@ export default defineConfig({
             { label: "TypeScript", slug: "quickstart/typescript" },
             { label: "Rust", slug: "quickstart/rust" },
             { label: ".NET", slug: "quickstart/dotnet" },
-            { label: "Go", slug: "quickstart/go" },
           ],
         },
         {

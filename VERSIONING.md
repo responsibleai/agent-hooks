@@ -1,7 +1,7 @@
 # Versioning
 
 Four release trains share this repository: the specification, the
-coordinated Python/TypeScript/Go SDKs, the Rust SDK, and the C# SDK.
+coordinated Python/TypeScript SDKs, the Rust SDK, and the C# SDK.
 Each has its own version, tag and procedure in
 [RELEASING.md](RELEASING.md).
 
@@ -70,8 +70,8 @@ specific to an older contract or the draft.
 
 ### Coordinated SDKs (legacy track)
 
-Python, TypeScript and Go share one root tag `vX.Y.Z[-pre.N]` on this
-repository, for example `v0.1.0-alpha.5`. Python, TypeScript and Go still
+Python and TypeScript share one root tag `vX.Y.Z[-pre.N]` on this
+repository, for example `v0.1.0-alpha.5`. Python and TypeScript still
 build against the local Rust core. The release workflow never publishes
 to crates.io or NuGet from this tag.
 
@@ -167,30 +167,6 @@ legacy SDK versions or their spec tags.
 Add a row with both values in backticks in the version-bump PR, before
 tagging. A mapping records the intended package, not proof of publication.
 See [Release the C# SDK](RELEASING.md#release-the-c-sdk) for the registry check.
-
-### Go
-
-The Go module path is `github.com/responsibleai/agent-hooks/sdk/go`.
-Go resolves versions for a module in a subdirectory from tags prefixed
-with that directory, so this module needs `sdk/go/vX.Y.Z[-pre.N]`
-tags. A root `v0.1.0-alpha.5` tag is invisible to it.
-
-No `sdk/go/` tag has been pushed for any release. The module proxy
-lists no versions, and `go get` without a version resolves to a
-pseudo-version of the latest `main` commit. Until a `sdk/go/` tag
-exists, pin a release by its tag commit:
-
-```bash
-go get github.com/responsibleai/agent-hooks/sdk/go@61952932e52d5dab091a64677f19272daae619f8  # v0.1.0-alpha.5
-```
-
-The `release-tags-restricted` ruleset covers `refs/tags/v*` only; a
-`sdk/go/v*` tag is outside it and triggers no workflow. That means any
-collaborator with write access can push `sdk/go/v0.1.0` today, Go
-consumers will resolve it as a release, and proxy.golang.org caches it
-for good; extend the ruleset to `refs/tags/sdk/go/v*` before the first
-such tag. Whether to add that tag as a release step is an open
-decision, recorded in [RELEASING.md](RELEASING.md).
 
 ## Three independent axes
 

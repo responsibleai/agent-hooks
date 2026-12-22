@@ -36,7 +36,6 @@
 #            action exchanges the workflow OIDC token for a short-lived
 #            key. Set the non-sensitive NUGET_USER secret to the
 #            nuget.org username that owns the policy.
-#   Go     — no registry: the module proxy serves the git tag directly.
 name: release
 
 on:
@@ -681,23 +680,3 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push "dist/$PACKAGE" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --no-symbols
-
-  # Go has no upload: the module proxy serves the tag. This job proves
-  # the tagged tree builds as a module consumer would see it.
-  go:
-    if: needs.spec-gate.outputs.track == 'legacy'
-    runs-on: ubuntu-latest
-    needs: spec-gate
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; toolchain pinned via sdk/rust/rust-toolchain.toml
-        with: { toolchain: stable }
-      - run: cargo build --locked -p agent-hooks-ffi --release
-        working-directory: sdk/rust
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: "1.22" }
-      - run: go build ./... && go test ./... -skip 'DraftOnly'
-        working-directory: sdk/go
-        env:
-          CGO_LDFLAGS: -L${{ github.workspace }}/sdk/rust/target/release -lagent_hooks_ffi
-          LD_LIBRARY_PATH: ${{ github.workspace }}/sdk/rust/target/release

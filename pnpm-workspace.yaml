@@ -4,7 +4,6 @@ packages:
   - spec/draft
   - spec/scripts
   - sdk/csharp
-  - sdk/go
   - sdk/python
   - sdk/rust
   - sdk/typescript
