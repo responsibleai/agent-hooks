@@ -80,6 +80,8 @@ the draft only), the declaration errors and the declaration contracts a
 loader accepts (1.0 under 0.1; 1.0 and 1.1 under the draft). An unknown
 version is refused as before.
 
+- The Go SDK (`sdk/go`) is being removed and will not be supported
+  beyond v0.1.
 - Breaking C# API change: TypeSpec date-time scalars now generate as
   `DateTimeOffset` in draft contracts, and `InterceptionRecord.Timestamp`
   is `DateTimeOffset?` rather than `string?`. UTC wire timestamps remain
