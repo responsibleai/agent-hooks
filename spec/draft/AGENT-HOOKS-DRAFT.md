@@ -225,6 +225,9 @@ and [hook request schemas](REFERENCE.md#reference-hook-requests) for the wire sh
 
 ### 4.1 Required core
 
+[`ContextMetadata`](REFERENCE.md#agenthooks-contextmetadata) defines the
+required and optional metadata fields shared by every `HooksRequest`.
+
 The host validates each request against the specification version it names.
 A host SHOULD populate the optional [trace metadata](REFERENCE.md#agenthooks-trace)
 when the underlying framework exposes it; its absence is conformant.
