@@ -39,7 +39,7 @@ describe("specification bundles", () => {
   };
   const published = () =>
     Object.fromEntries(
-      [...schemaFiles(root)].map(([path, file]) => [path, file.slice(root.length + 1)]),
+      [...schemaFiles(root)].map(([path, file]) => [path, file.slice(root.length + 1).replaceAll("\\", "/")]),
     );
 
   beforeEach(() => {
@@ -63,7 +63,7 @@ describe("specification bundles", () => {
     const latestText = ["AGENT-HOOKS", "0.10.md"].join("-");
     write(
       "spec/draft/AGENT-HOOKS-DRAFT.md",
-      `# Draft\n\nSee [0.10](../0.10/${latestText}) and [grammar](schema/path-grammar.abnf). [Reference](REFERENCE.md).\n`,
+      `# Draft\n\nSee [0.10](../0.10/${latestText}) and [grammar](schema/path-grammar.abnf). [Reference](REFERENCE.md), [verdict](REFERENCE.md#agenthooks-allowverdict), [example](schema/examples/Verdict/allow.json).\n`,
     );
     assert.deepEqual(specPages(root), [
       { id: "spec", title: "Spec 0.10", body: "\nBody 0.10.\n" },
@@ -73,7 +73,7 @@ describe("specification bundles", () => {
       {
         id: "spec/draft",
         title: "Draft",
-        body: "\nSee [0.10](../0.10/) and [grammar](../../schema/draft/path-grammar.abnf). [Reference](reference/).\n",
+        body: "\nSee [0.10](../0.10/) and [grammar](../../schema/draft/path-grammar.abnf). [Reference](reference/), [verdict](reference/#agenthooks-allowverdict), [example](../../schema/draft/examples/Verdict/allow.json).\n",
       },
       {
         id: "spec/draft/reference",
@@ -145,6 +145,7 @@ describe("specification bundles", () => {
       "draft/reserved-reasons.json": "spec/draft/reserved-reasons.json",
       "draft/verdict.schema.json": "spec/draft/schema/generated/verdict.schema.json",
       "draft/path-grammar.abnf": "spec/draft/schema/path-grammar.abnf",
+      "draft/examples/Verdict/allow.json": "spec/draft/schema/examples/Verdict/allow.json",
       "draft/conformance/vectors.schema.json": "conformance/draft/schema/generated/vectors.schema.json",
     });
   });

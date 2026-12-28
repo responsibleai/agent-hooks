@@ -9,7 +9,8 @@
             "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
         },
         "timestamp": {
-            "$ref": "#/$defs/payloadTimestamp"
+            "$ref": "#/$defs/payloadTimestamp",
+            "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
@@ -17,7 +18,8 @@
         },
         "interception_point": {
             "type": "string",
-            "const": "pre_model_call"
+            "const": "pre_model_call",
+            "description": "Selects the hook-specific request shape."
         },
         "extensions": {
             "$ref": "#/$defs/Extensions"
@@ -29,16 +31,19 @@
             "type": "array",
             "items": {
                 "$ref": "#/$defs/Message"
-            }
+            },
+            "description": "Full message chain sent to the model."
         },
         "tools": {
             "type": "array",
             "items": {
                 "$ref": "#/$defs/ToolDecl"
-            }
+            },
+            "description": "Tools available to the model."
         },
         "request_id": {
-            "type": "string"
+            "type": "string",
+            "description": "Pairs this request with its post_model_call when present."
         }
     },
     "required": [
@@ -60,13 +65,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "Extensions": {
             "type": "object",
@@ -81,13 +88,16 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model identifier."
                 },
                 "vendor": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model provider identifier."
                 },
                 "params": {
-                    "$ref": "#/$defs/JsonObject"
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Parameters supplied to the model."
                 }
             },
             "required": [

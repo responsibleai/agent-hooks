@@ -33,9 +33,11 @@ model VerdictProjection {
   approval?: ApprovalPresence;
 }
 
-/** W3C Trace Context identifiers (§4.5, §10.3). */
+/** Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3). */
 model Trace {
+  /** Hexadecimal identifier of the distributed trace. */
   trace_id?: string;
+  /** Hexadecimal identifier of the span. */
   span_id?: string;
 }
 
@@ -78,7 +80,7 @@ union ResolvedBy {
 // Example: [approved transform](../examples/InterceptionRecord/approved-transform.json)
 // Example: [continued timeout](../examples/InterceptionRecord/continued-after-timeout.json)
 /**
- * Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
+ * Host-side record of one emission (§10.3). Payload-free:
  * identities (when a provider is declared) bind the record to the exact
  * pre/post-composition context; decided_by provides attribution; composition
  * makes the record interpretable without out-of-band host configuration.
@@ -129,10 +131,10 @@ model InterceptionRecord {
   mode: Mode;
   verdict: VerdictProjection;
 
-  /** Identity provider output on the context before dispatch; null iff identity_provider is null. */
+  /** Provider output before dispatch. Null iff the provider is null or the emission was rejected before dispatch (§10.3). */
   input_identity: string | null;
 
-  /** Identity provider output after composition completes; null iff identity_provider is null. */
+  /** Provider output after composition (post-fold in sequential profiles). Equals input_identity if no transform was applied or mode is evaluate_only. */
   enforced_identity: string | null;
 
   /**
@@ -145,25 +147,27 @@ model InterceptionRecord {
 
   /**
    * OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
-   * when the context lacked the field.
+   * when the context lacked the field. This is the event time for audit sinks.
    */
   timestamp?: utcDateTime;
 
   /**
    * OPTIONAL. W3C Trace Context identifiers echoed from the context's optional
-   * trace block (§4.5, §10.3); absent when the context carried neither member.
+   * trace block (§4.1, §10.3); absent when the context carried neither member.
+   * Lets audit sinks join the record to the host's distributed trace.
    */
   trace?: Trace;
 
   /**
    * Registration index of the interceptor whose verdict won aggregation or whose
-   * liftable deny was consulted (§7.6); null for a pure-allow combination or a
-   * host-synthesized verdict.
+   * liftable deny was consulted (§7.6). A §6.3 failure deny carries the failing
+   * interceptor's index. Null for pure allow, transform-application failures,
+   * and profile-synthesized verdicts (§10.3).
    */
   @minValue(0)
   decided_by?: safeint | null;
 
-  /** The composition profile and knobs in effect for this emission (§7.1). */
+  /** Profile and resolved values of exactly the knobs it consults (§7.2, §10.3). */
   composition: {
     profile: CompositionProfile;
     on_approval?: OnApproval;
@@ -192,7 +196,7 @@ model InterceptionRecord {
    */
   resolved_by?: ResolvedBy;
 
-  /** Number of interceptors registered at emission time (§10.3). */
+  /** Number of interceptors registered for this point at emission time (§7.7.5, §10.3). */
   @minValue(0)
   interceptors_registered: safeint;
 }

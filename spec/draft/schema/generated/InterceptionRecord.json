@@ -21,7 +21,7 @@
                     "type": "null"
                 }
             ],
-            "description": "Identity provider output on the context before dispatch; null iff identity_provider is null."
+            "description": "Provider output before dispatch. Null iff the provider is null or the emission was rejected before dispatch (§10.3)."
         },
         "enforced_identity": {
             "anyOf": [
@@ -32,7 +32,7 @@
                     "type": "null"
                 }
             ],
-            "description": "Identity provider output after composition completes; null iff identity_provider is null."
+            "description": "Provider output after composition (post-fold in sequential profiles). Equals input_identity if no transform was applied or mode is evaluate_only."
         },
         "identity_provider": {
             "anyOf": [
@@ -49,11 +49,11 @@
         "timestamp": {
             "type": "string",
             "format": "date-time",
-            "description": "OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent\nwhen the context lacked the field."
+            "description": "OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent\nwhen the context lacked the field. This is the event time for audit sinks."
         },
         "trace": {
             "$ref": "#/$defs/Trace",
-            "description": "OPTIONAL. W3C Trace Context identifiers echoed from the context's optional\ntrace block (§4.5, §10.3); absent when the context carried neither member."
+            "description": "OPTIONAL. W3C Trace Context identifiers echoed from the context's optional\ntrace block (§4.1, §10.3); absent when the context carried neither member.\nLets audit sinks join the record to the host's distributed trace."
         },
         "decided_by": {
             "anyOf": [
@@ -65,7 +65,7 @@
                 }
             ],
             "minimum": 0,
-            "description": "Registration index of the interceptor whose verdict won aggregation or whose\nliftable deny was consulted (§7.6); null for a pure-allow combination or a\nhost-synthesized verdict."
+            "description": "Registration index of the interceptor whose verdict won aggregation or whose\nliftable deny was consulted (§7.6). A §6.3 failure deny carries the failing\ninterceptor's index. Null for pure allow, transform-application failures,\nand profile-synthesized verdicts (§10.3)."
         },
         "composition": {
             "type": "object",
@@ -86,7 +86,7 @@
             "required": [
                 "profile"
             ],
-            "description": "The composition profile and knobs in effect for this emission (§7.1)."
+            "description": "Profile and resolved values of exactly the knobs it consults (§7.2, §10.3)."
         },
         "verdicts": {
             "type": "array",
@@ -106,7 +106,7 @@
         "interceptors_registered": {
             "type": "integer",
             "minimum": 0,
-            "description": "Number of interceptors registered at emission time (§10.3)."
+            "description": "Number of interceptors registered for this point at emission time (§7.7.5, §10.3)."
         }
     },
     "required": [
@@ -119,7 +119,7 @@
         "composition",
         "interceptors_registered"
     ],
-    "description": "Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:\nidentities (when a provider is declared) bind the record to the exact\npre/post-composition context; decided_by provides attribution; composition\nmakes the record interpretable without out-of-band host configuration.\n\nTwo rules relate members and cannot be typed, so they are written as JSON\nSchema in the allOf extension below and copied through by the emitter: verdicts\nis REQUIRED under the multi-verdict profiles (§7.4), and the identities are\nnull when identity_provider is null (§10.3).",
+    "description": "Host-side record of one emission (§10.3). Payload-free:\nidentities (when a provider is declared) bind the record to the exact\npre/post-composition context; decided_by provides attribution; composition\nmakes the record interpretable without out-of-band host configuration.\n\nTwo rules relate members and cannot be typed, so they are written as JSON\nSchema in the allOf extension below and copied through by the emitter: verdicts\nis REQUIRED under the multi-verdict profiles (§7.4), and the identities are\nnull when identity_provider is null (§10.3).",
     "title": "Agent Hooks — interception record",
     "allOf": [
         {
@@ -235,13 +235,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "CompositionProfile": {
             "anyOf": [

@@ -391,7 +391,7 @@ union OpenInterceptionPoint {
 
 Agent Hooks — agent context
 
-Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).
+Payload a host constructs at each interception point (§4).
 Each variant requires its discriminator and own hook payload, with shared
 metadata and optional namespaced extensions.
 
@@ -431,6 +431,8 @@ model AgentInit {
 
 #### `tools_registered`
 
+Names of the tools registered for the agent.
+
 Type: `string`[].
 
 <a id="agenthooks-agentshutdowncontext"></a>
@@ -455,6 +457,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -464,6 +468,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.AgentShutdown`](#agenthooks-interceptionpoint).
 
@@ -498,6 +504,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -507,6 +515,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.AgentShutdown`](#agenthooks-interceptionpoint).
 
@@ -540,6 +550,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -549,6 +561,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.AgentStartup`](#agenthooks-interceptionpoint).
 
@@ -583,6 +597,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -592,6 +608,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.AgentStartup`](#agenthooks-interceptionpoint).
 
@@ -630,6 +648,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -641,6 +661,8 @@ Type: [`Trace`](#agenthooks-trace).
 <a id="agenthooks-hooksrequest"></a>
 
 ### `HooksRequest<TPoint>`
+
+Common envelope for every hook request (§4).
 
 ```typespec
 model HooksRequest<TPoint extends InterceptionPoint = InterceptionPoint> {
@@ -659,6 +681,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -668,6 +692,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: `TPoint`.
 
@@ -689,6 +715,8 @@ model Input {
 ```
 
 #### `content`
+
+Input content, in the host's representation.
 
 Type: `unknown`.
 
@@ -718,6 +746,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -727,6 +757,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.Input`](#agenthooks-interceptionpoint).
 
@@ -761,6 +793,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -770,6 +804,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.Input`](#agenthooks-interceptionpoint).
 
@@ -785,7 +821,7 @@ Type: [`Input`](#agenthooks-input).
 
 ### `InputRole`
 
-Who produced an input (§4.2).
+Who produced an input. Hosts emit user, system or external; receivers treat other values as unknown (§4.5).
 
 ```typespec
 union InputRole {
@@ -838,13 +874,19 @@ model Model {
 
 #### `id`
 
+Model identifier.
+
 Type: `string`.
 
 #### `vendor?`
 
+Model provider identifier.
+
 Type: `string`.
 
 #### `params?`
+
+Parameters supplied to the model.
 
 Type: [`JsonObject`](#agenthooks-jsonobject).
 
@@ -861,6 +903,8 @@ model Output {
 ```
 
 #### `content`
+
+Content returned to the caller.
 
 Type: `unknown`.
 
@@ -886,6 +930,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -895,6 +941,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.Output`](#agenthooks-interceptionpoint).
 
@@ -929,6 +977,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -938,6 +988,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.Output`](#agenthooks-interceptionpoint).
 
@@ -986,6 +1038,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -995,6 +1049,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PostModelCall`](#agenthooks-interceptionpoint).
 
@@ -1011,6 +1067,8 @@ Type: [`Model`](#agenthooks-model).
 Type: [`Response`](#agenthooks-response).
 
 #### `request_id?`
+
+Pairs this response with its pre_model_call when present.
 
 Type: `string`.
 
@@ -1041,6 +1099,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1050,6 +1110,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PostModelCall`](#agenthooks-interceptionpoint).
 
@@ -1066,6 +1128,8 @@ Type: [`Model`](#agenthooks-model).
 Type: [`Response`](#agenthooks-response).
 
 #### `request_id?`
+
+Pairs this response with its pre_model_call when present.
 
 Type: `string`.
 
@@ -1096,6 +1160,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1105,6 +1171,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PostToolCall`](#agenthooks-interceptionpoint).
 
@@ -1143,6 +1211,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1152,6 +1222,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PostToolCall`](#agenthooks-interceptionpoint).
 
@@ -1192,6 +1264,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1201,6 +1275,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PreModelCall`](#agenthooks-interceptionpoint).
 
@@ -1214,13 +1290,19 @@ Type: [`Model`](#agenthooks-model).
 
 #### `messages`
 
+Full message chain sent to the model.
+
 Type: [`Message`](#agenthooks-message)[].
 
 #### `tools?`
 
+Tools available to the model.
+
 Type: [`ToolDecl`](#agenthooks-tooldecl)[].
 
 #### `request_id?`
+
+Pairs this request with its post_model_call when present.
 
 Type: `string`.
 
@@ -1247,6 +1329,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1256,6 +1340,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PreModelCall`](#agenthooks-interceptionpoint).
 
@@ -1269,13 +1355,19 @@ Type: [`Model`](#agenthooks-model).
 
 #### `messages`
 
+Full message chain sent to the model.
+
 Type: [`Message`](#agenthooks-message)[].
 
 #### `tools?`
 
+Tools available to the model.
+
 Type: [`ToolDecl`](#agenthooks-tooldecl)[].
 
 #### `request_id?`
+
+Pairs this request with its post_model_call when present.
 
 Type: `string`.
 
@@ -1301,6 +1393,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1310,6 +1404,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PreToolCall`](#agenthooks-interceptionpoint).
 
@@ -1344,6 +1440,8 @@ Type: `"agent-hooks/draft"`.
 
 #### `timestamp`
 
+RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity.
+
 Type: [`payloadTimestamp`](#agenthooks-payloadtimestamp).
 
 #### `trace?`
@@ -1353,6 +1451,8 @@ Correlation identifiers; not authentication or authorization evidence.
 Type: [`Trace`](#agenthooks-trace).
 
 #### `interception_point`
+
+Selects the hook-specific request shape.
 
 Type: [`InterceptionPoint.PreToolCall`](#agenthooks-interceptionpoint).
 
@@ -1380,13 +1480,19 @@ model Response {
 
 #### `content`
 
+Content returned by the model.
+
 Type: `unknown`.
 
 #### `tool_calls`
 
+Tool calls requested by the model; an empty array when the model requested none.
+
 Type: [`ToolCallRequest`](#agenthooks-toolcallrequest)[].
 
 #### `finish_reason`
+
+Reason the model finished.
 
 Type: `string`.
 
@@ -1417,17 +1523,23 @@ Type: [`SummaryReason`](#agenthooks-summaryreason).
 
 #### `tool_calls?`
 
+Number of tool calls made during the session.
+
 Type: `safeint`.
 
 minimum: `0`
 
 #### `errors?`
 
+Number of errors encountered during the session.
+
 Type: `safeint`.
 
 minimum: `0`
 
 #### `duration_seconds?`
+
+Session duration in seconds.
 
 Type: `float64`.
 
@@ -1437,7 +1549,7 @@ minimum: `0`
 
 ### `SummaryReason`
 
-Why the agent stopped (§4.2).
+Why the agent stopped. Hosts emit completed, error or cancelled; receivers treat other values as unknown (§4.5).
 
 ```typespec
 union SummaryReason {
@@ -1476,11 +1588,15 @@ model ToolCall {
 
 #### `id`
 
+Identifier of the dispatched tool call.
+
 Type: `string`.
 
 minLength: `1`
 
 #### `name`
+
+Name of the tool invoked.
 
 Type: `string`.
 
@@ -1488,9 +1604,13 @@ minLength: `1`
 
 #### `args`
 
+Arguments for the invocation. At post_tool_call these are the arguments actually passed, after any transform.
+
 Type: [`JsonObject`](#agenthooks-jsonobject).
 
 #### `content_hash?`
+
+Host-opaque digest; its preimage is host-defined and it is comparable only within one host. Use context_identity for portable content binding (§10).
 
 Type: `string`.
 
@@ -1511,6 +1631,8 @@ model ToolCallRequest {
 ```
 
 #### `id?`
+
+Model-supplied call identifier, if available; tool hooks require a nonempty identifier before dispatch.
 
 Type: `string`.
 
@@ -1566,13 +1688,19 @@ model ToolResult {
 
 #### `value`
 
+Value returned by the tool.
+
 Type: `unknown`.
 
 #### `is_error`
 
+Whether the tool result represents an error.
+
 Type: `boolean`.
 
 #### `duration_ms?`
+
+Tool invocation duration in milliseconds.
 
 Type: `float64`.
 
@@ -1582,7 +1710,7 @@ minimum: `0`
 
 ### `Usage`
 
-Token usage of a model call (§4.3).
+Token usage of a model call (§4.2); either counter may be omitted.
 
 ```typespec
 model Usage {
@@ -1596,11 +1724,15 @@ model Usage {
 
 #### `prompt_tokens?`
 
+Tokens consumed by the model prompt.
+
 Type: `safeint`.
 
 minimum: `0`
 
 #### `completion_tokens?`
+
+Tokens produced by the model completion.
 
 Type: `safeint`.
 
@@ -1640,9 +1772,13 @@ model AgentShutdownHookResponse is HookResponse<NonTransformVerdict>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`NonTransformVerdict`](#agenthooks-nontransformverdict).
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1660,9 +1796,13 @@ model AgentStartupHookResponse is HookResponse<NonTransformVerdict>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`NonTransformVerdict`](#agenthooks-nontransformverdict).
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1681,9 +1821,13 @@ model HookResponse<TVerdict> {
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: `TVerdict`.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1701,9 +1845,13 @@ model InputHookResponse is HookResponse<Verdict<InputHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`InputHookTransform`](#agenthooks-inputhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1737,9 +1885,13 @@ model OutputHookResponse is HookResponse<Verdict<OutputHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`OutputHookTransform`](#agenthooks-outputhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1773,9 +1925,13 @@ model PostModelHookResponse is HookResponse<Verdict<PostModelHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PostModelHookTransform`](#agenthooks-postmodelhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1809,9 +1965,13 @@ model PostToolHookResponse is HookResponse<Verdict<PostToolHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PostToolHookTransform`](#agenthooks-posttoolhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1819,7 +1979,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 ### `PostToolHookTransform`
 
-Replaces only the value of the tool result.
+Replaces tool_result.value, leaving the rest of tool_result and tool_call unchanged.
 
 ```typespec
 model PostToolHookTransform {
@@ -1845,9 +2005,13 @@ model PreModelHookResponse is HookResponse<Verdict<PreModelHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PreModelHookTransform`](#agenthooks-premodelhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1881,9 +2045,13 @@ model PreToolHookResponse is HookResponse<Verdict<PreToolHookTransform>>;
 
 #### `verdict`
 
+Decision content for this interception point.
+
 Type: [`AllowVerdict`](#agenthooks-allowverdict) | [`DenyVerdict`](#agenthooks-denyverdict) | [`TransformVerdict`](#agenthooks-transformverdict)&lt;[`PreToolHookTransform`](#agenthooks-pretoolhooktransform)&gt;.
 
 #### `extensions?`
+
+Namespaced response metadata; does not affect enforcement, composition or approval (§5.5).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -1891,7 +2059,7 @@ Type: [`Extensions`](#agenthooks-extensions).
 
 ### `PreToolHookTransform`
 
-Replaces the complete tool args for the pre-tool hook.
+Replaces tool_call.args in full, leaving the rest of tool_call unchanged.
 
 ```typespec
 model PreToolHookTransform {
@@ -1921,7 +2089,7 @@ Type: [`JsonObject`](#agenthooks-jsonobject).
 
 ### `AllowVerdict`
 
-allow: proceed. Absorbs warn through warnings[] (§5.1).
+allow: proceed with the request unchanged. Warnings may be carried in warnings (§5.1).
 
 ```typespec
 model AllowVerdict {
@@ -1954,6 +2122,8 @@ host_warning: are reserved for the host (§11.1).
 Type: [`Warning`](#agenthooks-warning)[].
 
 #### `evidence?`
+
+Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3).
 
 Type: [`Evidence`](#agenthooks-evidence).
 
@@ -2027,6 +2197,8 @@ host_warning: are reserved for the host (§11.1).
 Type: [`Warning`](#agenthooks-warning)[].
 
 #### `evidence?`
+
+Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3).
 
 Type: [`Evidence`](#agenthooks-evidence).
 
@@ -2128,6 +2300,8 @@ Type: [`Warning`](#agenthooks-warning)[].
 
 #### `evidence?`
 
+Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3).
+
 Type: [`Evidence`](#agenthooks-evidence).
 
 #### `result_labels?`
@@ -2191,6 +2365,8 @@ Type: [`Warning`](#agenthooks-warning)[].
 
 #### `evidence?`
 
+Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3).
+
 Type: [`Evidence`](#agenthooks-evidence).
 
 #### `result_labels?`
@@ -2241,6 +2417,8 @@ pattern: `^(?!host_error:|host_warning:).*`
 
 #### `message?`
 
+Human-readable warning text.
+
 Type: `string`.
 
 <a id="reference-approval-seam"></a>
@@ -2275,6 +2453,8 @@ model ApprovalRequest {
 ```
 
 #### `context_identity`
+
+Identity of the context as presented for approval, including any redaction; null without a provider (§9, §10.1).
 
 Type: `string` | `null`.
 
@@ -2345,8 +2525,8 @@ Type: [`AllowVerdict`](#agenthooks-allowverdict).
 
 ### `LiftableDeny`
 
-The liftable deny being consulted: an interceptor's (passes §5,
-verdict.schema.json) or the host-synthesized §7.5 shape, whose reason is a
+The liftable deny being consulted: an interceptor's (passes §5) or the
+host-synthesized §7.5 shape, whose reason is a
 reserved host_error:* string that §5 forbids interceptors to emit — so this
 member is validated against the §5 schema only when its reason is not
 host_error:*.
@@ -2496,7 +2676,7 @@ An object with no declared properties.
 
 Agent Hooks — interception record
 
-Host-side record of one emission (AGENT-HOOKS-0.1 §10.3). Payload-free:
+Host-side record of one emission (§10.3). Payload-free:
 identities (when a provider is declared) bind the record to the exact
 pre/post-composition context; decided_by provides attribution; composition
 makes the record interpretable without out-of-band host configuration.
@@ -2594,13 +2774,13 @@ Type: [`VerdictProjection`](#agenthooks-verdictprojection).
 
 #### `input_identity`
 
-Identity provider output on the context before dispatch; null iff identity_provider is null.
+Provider output before dispatch. Null iff the provider is null or the emission was rejected before dispatch (§10.3).
 
 Type: `string` | `null`.
 
 #### `enforced_identity`
 
-Identity provider output after composition completes; null iff identity_provider is null.
+Provider output after composition (post-fold in sequential profiles). Equals input_identity if no transform was applied or mode is evaluate_only.
 
 Type: `string` | `null`.
 
@@ -2617,22 +2797,24 @@ pattern: `^(jcs-sha256|(?!jcs)[a-z][a-z0-9_-]*)$`
 #### `timestamp?`
 
 OPTIONAL. The context's RFC 3339 UTC timestamp as an instant (§10.3); absent
-when the context lacked the field.
+when the context lacked the field. This is the event time for audit sinks.
 
 Type: `utcDateTime`.
 
 #### `trace?`
 
 OPTIONAL. W3C Trace Context identifiers echoed from the context's optional
-trace block (§4.5, §10.3); absent when the context carried neither member.
+trace block (§4.1, §10.3); absent when the context carried neither member.
+Lets audit sinks join the record to the host's distributed trace.
 
 Type: [`Trace`](#agenthooks-trace).
 
 #### `decided_by?`
 
 Registration index of the interceptor whose verdict won aggregation or whose
-liftable deny was consulted (§7.6); null for a pure-allow combination or a
-host-synthesized verdict.
+liftable deny was consulted (§7.6). A §6.3 failure deny carries the failing
+interceptor's index. Null for pure allow, transform-application failures,
+and profile-synthesized verdicts (§10.3).
 
 Type: `safeint` | `null`.
 
@@ -2640,7 +2822,7 @@ minimum: `0`
 
 #### `composition`
 
-The composition profile and knobs in effect for this emission (§7.1).
+Profile and resolved values of exactly the knobs it consults (§7.2, §10.3).
 
 Type: { `profile`: [`CompositionProfile`](#agenthooks-compositionprofile); `on_approval?`: [`OnApproval`](#agenthooks-onapproval); `on_disagreement?`: [`ConflictResolution`](#agenthooks-conflictresolution); `on_transform_conflict?`: [`ConflictResolution`](#agenthooks-conflictresolution) }.
 
@@ -2686,7 +2868,7 @@ Type: [`ResolvedBy`](#agenthooks-resolvedby).
 
 #### `interceptors_registered`
 
-Number of interceptors registered at emission time (§10.3).
+Number of interceptors registered for this point at emission time (§7.7.5, §10.3).
 
 Type: `safeint`.
 
@@ -2734,7 +2916,7 @@ union SubstitutedFor {
 
 ### `Trace`
 
-W3C Trace Context identifiers (§4.5, §10.3).
+Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3).
 
 ```typespec
 model Trace {
@@ -2745,9 +2927,13 @@ model Trace {
 
 #### `trace_id?`
 
+Hexadecimal identifier of the distributed trace.
+
 Type: `string`.
 
 #### `span_id?`
+
+Hexadecimal identifier of the span.
 
 Type: `string`.
 
@@ -2921,8 +3107,8 @@ model ApprovalConfig {
 
 #### `resolver?`
 
-§9. A registered approval resolver by reference, or null: liftable denies
-stay denies.
+§9. A registered approval resolver by reference, or null (the default):
+liftable denies stay denies.
 
 Type: `string` | `null`.
 
@@ -2930,7 +3116,7 @@ pattern: `^[a-z][a-z0-9_-]{0,63}$`
 
 #### `redactor?`
 
-§9 redaction seam. A registered approval redactor by reference, or null.
+§9 redaction seam. A registered approval redactor by reference, or null (the default).
 
 Type: `string` | `null`.
 
@@ -2940,7 +3126,7 @@ pattern: `^[a-z][a-z0-9_-]{0,63}$`
 
 ### `Binding`
 
-One interceptor binding (§7.7.4).
+One interceptor binding (§7.7.5).
 
 ```typespec
 model Binding {
@@ -3130,19 +3316,19 @@ Type: [`CompositionProfile`](#agenthooks-compositionprofile).
 
 #### `on_approval?`
 
-Consulted by sequential/first_deny only; refused under any other profile (§7.7.3).
+Consulted by sequential/first_deny only. Defaults to stop; refused under other profiles (§7.7.3).
 
 Type: [`OnApproval`](#agenthooks-onapproval).
 
 #### `on_disagreement?`
 
-Consulted by parallel/unanimous only.
+Consulted by parallel/unanimous only. Defaults to deny.
 
 Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
 #### `on_transform_conflict?`
 
-Consulted by parallel/strictest only.
+Consulted by parallel/strictest only. Defaults to deny.
 
 Type: [`ConflictResolution`](#agenthooks-conflictresolution).
 
@@ -3398,7 +3584,7 @@ minLength: `1`; maxLength: `64`
 
 Agent Hooks — host declaration document (agent-hooks/draft)
 
-A host declaration document (AGENT-HOOKS-0.1 §7.7): one JSON object that
+A host declaration document (§7.7): one JSON object that
 fixes a host's configuration (§7.1, §8, §10.1, §13.1), its declared surface
 (§13.1) and its interceptor bindings. The document's spec member selects
 its format and behavior; this file describes agent-hooks/draft. Every object is
@@ -3433,6 +3619,8 @@ model HostDeclaration {
 ```
 
 #### `configuration?`
+
+Defaults to the specification's host configuration defaults (§7.7.3).
 
 Type: [`Configuration`](#agenthooks-configuration).
 
@@ -3484,8 +3672,9 @@ Type: [`Surface`](#agenthooks-surface).
 
 #### `extensions?`
 
-Host-specific extras, kept verbatim and never read by the loader. Keys
-follow the §4.6 namespace rule; the §4.6 reserved namespaces apply.
+Host-specific extras, kept verbatim and never read by the loader. Defaults
+to an empty object. The loader checks the §4.4 key grammar; the namespace
+reservations bind the writer, not the loader (§7.7.3).
 
 Type: [`Extensions`](#agenthooks-extensions).
 
@@ -3574,7 +3763,7 @@ model RecordsConfig {
 #### `max_buffered?`
 
 In-memory record buffer bound; null (the default) is unbounded. The maximum
-is 2^53 - 1 so the resolved document always canonicalises (§4.4).
+is 2^53 - 1 so the resolved document always canonicalises (§10.2).
 
 Type: `safeint` | `null`.
 
@@ -3644,6 +3833,8 @@ union Surface {
 <a id="agenthooks-surfacebase"></a>
 
 ### `SurfaceBase`
+
+Omitted members inherit the host's own surface (§7.7.4).
 
 ```typespec
 model SurfaceBase {

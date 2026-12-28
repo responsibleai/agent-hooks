@@ -11,7 +11,8 @@
                 {
                     "type": "null"
                 }
-            ]
+            ],
+            "description": "Identity of the context as presented for approval, including any redaction; null without a provider (§9, §10.1)."
         },
         "interception_point": {
             "$ref": "#/$defs/OpenInterceptionPoint"
@@ -55,7 +56,7 @@
                 "decision"
             ],
             "unevaluatedProperties": {},
-            "description": "The liftable deny being consulted: an interceptor's (passes §5,\nverdict.schema.json) or the host-synthesized §7.5 shape, whose reason is a\nreserved host_error:* string that §5 forbids interceptors to emit — so this\nmember is validated against the §5 schema only when its reason is not\nhost_error:*."
+            "description": "The liftable deny being consulted: an interceptor's (passes §5) or the\nhost-synthesized §7.5 shape, whose reason is a\nreserved host_error:* string that §5 forbids interceptors to emit — so this\nmember is validated against the §5 schema only when its reason is not\nhost_error:*."
         }
     }
 }

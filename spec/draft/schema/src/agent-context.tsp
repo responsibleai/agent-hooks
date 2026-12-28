@@ -5,10 +5,11 @@ namespace AgentHooks;
 
 /** Conditional payload of agent_startup (§4.2). */
 model AgentInit {
+  /** Names of the tools registered for the agent. */
   tools_registered: string[];
 }
 
-/** Who produced an input (§4.2). */
+/** Who produced an input. Hosts emit user, system or external; receivers treat other values as unknown (§4.5). */
 union InputRole {
   User: "user",
   System: "system",
@@ -18,14 +19,18 @@ union InputRole {
 
 /** Conditional payload of input (§4.2). */
 model Input {
+  /** Input content, in the host's representation. */
   content: unknown;
   role: InputRole;
 }
 
 /** Conditional payload of pre_model_call and post_model_call (§4.2). */
 model Model {
+  /** Model identifier. */
   id: string;
+  /** Model provider identifier. */
   vendor?: string;
+  /** Parameters supplied to the model. */
   params?: JsonObject;
 }
 
@@ -37,6 +42,7 @@ model Message {
 
 /** One tool call the model asked for (§4.2). */
 model ToolCallRequest {
+  /** Model-supplied call identifier, if available; tool hooks require a nonempty identifier before dispatch. */
   id?: string;
   name: string;
   args: JsonObject;
@@ -44,39 +50,51 @@ model ToolCallRequest {
 
 /** Conditional payload of post_model_call (§4.2). */
 model Response {
+  /** Content returned by the model. */
   content: unknown;
+  /** Tool calls requested by the model; an empty array when the model requested none. */
   tool_calls: ToolCallRequest[];
+  /** Reason the model finished. */
   finish_reason: string;
 }
 
-/** Token usage of a model call (§4.3). */
+/** Token usage of a model call (§4.2); either counter may be omitted. */
 model Usage {
+  /** Tokens consumed by the model prompt. */
   @minValue(0)
   prompt_tokens?: safeint;
 
+  /** Tokens produced by the model completion. */
   @minValue(0)
   completion_tokens?: safeint;
 }
 
 /** Conditional payload of pre_tool_call and post_tool_call (§4.2). */
 model ToolCall {
+  /** Identifier of the dispatched tool call. */
   @minLength(1)
   id: string;
 
+  /** Name of the tool invoked. */
   @minLength(1)
   name: string;
 
+  /** Arguments for the invocation. At post_tool_call these are the arguments actually passed, after any transform. */
   args: JsonObject;
 
+  /** Host-opaque digest; its preimage is host-defined and it is comparable only within one host. Use context_identity for portable content binding (§10). */
   @pattern("^sha256:[0-9a-f]{64}$")
   content_hash?: string;
 }
 
 /** Conditional payload of post_tool_call (§4.2). */
 model ToolResult {
+  /** Value returned by the tool. */
   value: unknown;
+  /** Whether the tool result represents an error. */
   is_error: boolean;
 
+  /** Tool invocation duration in milliseconds. */
   @minValue(0)
   duration_ms?: float64;
 }
@@ -90,10 +108,11 @@ model ToolDecl {
 
 /** Conditional payload of output (§4.2). */
 model Output {
+  /** Content returned to the caller. */
   content: unknown;
 }
 
-/** Why the agent stopped (§4.2). */
+/** Why the agent stopped. Hosts emit completed, error or cancelled; receivers treat other values as unknown (§4.5). */
 union SummaryReason {
   Completed: "completed",
   Error: "error",
@@ -105,12 +124,15 @@ union SummaryReason {
 model Summary {
   reason: SummaryReason;
 
+  /** Number of tool calls made during the session. */
   @minValue(0)
   tool_calls?: safeint;
 
+  /** Number of errors encountered during the session. */
   @minValue(0)
   errors?: safeint;
 
+  /** Session duration in seconds. */
   @minValue(0)
   duration_seconds?: float64;
 }
@@ -130,14 +152,17 @@ model ContextMetadata {
    */
   spec: "agent-hooks/draft";
 
+  /** RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity. */
   timestamp: payloadTimestamp;
 
   /** Correlation identifiers; not authentication or authorization evidence. */
   trace?: Trace;
 }
 
+/** Common envelope for every hook request (§4). */
 model HooksRequest<TPoint extends InterceptionPoint = InterceptionPoint> {
   ...ContextMetadata;
+  /** Selects the hook-specific request shape. */
   interception_point: TPoint;
   extensions?: Extensions;
 }
@@ -163,8 +188,11 @@ model InputContext {
 model PreModelCallContext {
   ...HooksRequest<InterceptionPoint.PreModelCall>;
   `model`: Model;
+  /** Full message chain sent to the model. */
   messages: Message[];
+  /** Tools available to the model. */
   tools?: ToolDecl[];
+  /** Pairs this request with its post_model_call when present. */
   request_id?: string;
 }
 
@@ -176,6 +204,7 @@ model PostModelCallContext {
   ...HooksRequest<InterceptionPoint.PostModelCall>;
   `model`: Model;
   response: Response;
+  /** Pairs this response with its pre_model_call when present. */
   request_id?: string;
   usage?: Usage;
 }
@@ -211,7 +240,7 @@ model AgentShutdownContext {
 }
 
 /**
- * Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).
+ * Payload a host constructs at each interception point (§4).
  * Each variant requires its discriminator and own hook payload, with shared
  * metadata and optional namespaced extensions.
  */

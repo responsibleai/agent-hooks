@@ -123,7 +123,8 @@
                     "description": "Recorded concerns that do not affect control flow (§5.1). Permitted on any\ndecision; unioned across an emission's verdicts (§7.3). Reasons starting with\nhost_warning: are reserved for the host (§11.1)."
                 },
                 "evidence": {
-                    "$ref": "#/$defs/Evidence"
+                    "$ref": "#/$defs/Evidence",
+                    "description": "Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3)."
                 },
                 "result_labels": {
                     "type": "array",
@@ -140,7 +141,7 @@
             "required": [
                 "decision"
             ],
-            "description": "allow: proceed. Absorbs warn through warnings[] (§5.1)."
+            "description": "allow: proceed with the request unchanged. Warnings may be carried in warnings (§5.1)."
         },
         "DenyVerdict": {
             "type": "object",
@@ -162,7 +163,8 @@
                     "description": "Recorded concerns that do not affect control flow (§5.1). Permitted on any\ndecision; unioned across an emission's verdicts (§7.3). Reasons starting with\nhost_warning: are reserved for the host (§11.1)."
                 },
                 "evidence": {
-                    "$ref": "#/$defs/Evidence"
+                    "$ref": "#/$defs/Evidence",
+                    "description": "Offline evidence; its canonical JSON serialization is limited to 10,240 UTF-8 bytes (§5.3)."
                 },
                 "result_labels": {
                     "type": "array",
@@ -194,7 +196,8 @@
                     "description": "Interceptor-supplied warning identifier. The host_error: prefix is reserved\nfor host-synthesized failures (§11) and host_warning: for host-synthesized\nwarnings (§11.1); an interceptor warning with either prefix fails §5\nvalidation."
                 },
                 "message": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Human-readable warning text."
                 }
             },
             "description": "A recorded concern that does not affect control flow (§5.1)."

@@ -27,7 +27,7 @@
             "$ref": "#/$defs/AgentShutdownContext"
         }
     ],
-    "description": "Payload a host constructs at each interception point (AGENT-HOOKS-0.1 §4).\nEach variant requires its discriminator and own hook payload, with shared\nmetadata and optional namespaced extensions.",
+    "description": "Payload a host constructs at each interception point (§4).\nEach variant requires its discriminator and own hook payload, with shared\nmetadata and optional namespaced extensions.",
     "title": "Agent Hooks — agent context",
     "$defs": {
         "AgentStartupContext": {
@@ -39,7 +39,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -47,7 +48,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "agent_startup"
+                    "const": "agent_startup",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -73,7 +75,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -81,7 +84,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "input"
+                    "const": "input",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -107,7 +111,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -115,7 +120,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "pre_model_call"
+                    "const": "pre_model_call",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -127,16 +133,19 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/$defs/Message"
-                    }
+                    },
+                    "description": "Full message chain sent to the model."
                 },
                 "tools": {
                     "type": "array",
                     "items": {
                         "$ref": "#/$defs/ToolDecl"
-                    }
+                    },
+                    "description": "Tools available to the model."
                 },
                 "request_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Pairs this request with its post_model_call when present."
                 }
             },
             "required": [
@@ -157,7 +166,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -165,7 +175,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "post_model_call"
+                    "const": "post_model_call",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -177,7 +188,8 @@
                     "$ref": "#/$defs/Response"
                 },
                 "request_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Pairs this response with its pre_model_call when present."
                 },
                 "usage": {
                     "$ref": "#/$defs/Usage"
@@ -201,7 +213,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -209,7 +222,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "pre_tool_call"
+                    "const": "pre_tool_call",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -235,7 +249,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -243,7 +258,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "post_tool_call"
+                    "const": "post_tool_call",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -273,7 +289,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -281,7 +298,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "output"
+                    "const": "output",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -307,7 +325,8 @@
                     "description": "This version's wire string (§4.1). A released version's contexts\ncarry that version's own string, agent-hooks/<major>.<minor>."
                 },
                 "timestamp": {
-                    "$ref": "#/$defs/payloadTimestamp"
+                    "$ref": "#/$defs/payloadTimestamp",
+                    "description": "RFC 3339 UTC instant at which the host constructed the request; its original spelling contributes to payload identity."
                 },
                 "trace": {
                     "$ref": "#/$defs/Trace",
@@ -315,7 +334,8 @@
                 },
                 "interception_point": {
                     "type": "string",
-                    "const": "agent_shutdown"
+                    "const": "agent_shutdown",
+                    "description": "Selects the hook-specific request shape."
                 },
                 "extensions": {
                     "$ref": "#/$defs/Extensions"
@@ -341,13 +361,15 @@
             "type": "object",
             "properties": {
                 "trace_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the distributed trace."
                 },
                 "span_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Hexadecimal identifier of the span."
                 }
             },
-            "description": "W3C Trace Context identifiers (§4.5, §10.3)."
+            "description": "Payload-free W3C Trace Context correlation identifiers (§4.1, §10.3)."
         },
         "Extensions": {
             "type": "object",
@@ -365,7 +387,8 @@
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "description": "Names of the tools registered for the agent."
                 }
             },
             "required": [
@@ -376,7 +399,9 @@
         "Input": {
             "type": "object",
             "properties": {
-                "content": {},
+                "content": {
+                    "description": "Input content, in the host's representation."
+                },
                 "role": {
                     "$ref": "#/$defs/InputRole"
                 }
@@ -391,13 +416,16 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model identifier."
                 },
                 "vendor": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model provider identifier."
                 },
                 "params": {
-                    "$ref": "#/$defs/JsonObject"
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Parameters supplied to the model."
                 }
             },
             "required": [
@@ -440,15 +468,19 @@
         "Response": {
             "type": "object",
             "properties": {
-                "content": {},
+                "content": {
+                    "description": "Content returned by the model."
+                },
                 "tool_calls": {
                     "type": "array",
                     "items": {
                         "$ref": "#/$defs/ToolCallRequest"
-                    }
+                    },
+                    "description": "Tool calls requested by the model; an empty array when the model requested none."
                 },
                 "finish_reason": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Reason the model finished."
                 }
             },
             "required": [
@@ -463,32 +495,38 @@
             "properties": {
                 "prompt_tokens": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Tokens consumed by the model prompt."
                 },
                 "completion_tokens": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Tokens produced by the model completion."
                 }
             },
-            "description": "Token usage of a model call (§4.3)."
+            "description": "Token usage of a model call (§4.2); either counter may be omitted."
         },
         "ToolCall": {
             "type": "object",
             "properties": {
                 "id": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Identifier of the dispatched tool call."
                 },
                 "name": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Name of the tool invoked."
                 },
                 "args": {
-                    "$ref": "#/$defs/JsonObject"
+                    "$ref": "#/$defs/JsonObject",
+                    "description": "Arguments for the invocation. At post_tool_call these are the arguments actually passed, after any transform."
                 },
                 "content_hash": {
                     "type": "string",
-                    "pattern": "^sha256:[0-9a-f]{64}$"
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "description": "Host-opaque digest; its preimage is host-defined and it is comparable only within one host. Use context_identity for portable content binding (§10)."
                 }
             },
             "required": [
@@ -501,13 +539,17 @@
         "ToolResult": {
             "type": "object",
             "properties": {
-                "value": {},
+                "value": {
+                    "description": "Value returned by the tool."
+                },
                 "is_error": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether the tool result represents an error."
                 },
                 "duration_ms": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Tool invocation duration in milliseconds."
                 }
             },
             "required": [
@@ -519,7 +561,9 @@
         "Output": {
             "type": "object",
             "properties": {
-                "content": {}
+                "content": {
+                    "description": "Content returned to the caller."
+                }
             },
             "required": [
                 "content"
@@ -534,15 +578,18 @@
                 },
                 "tool_calls": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Number of tool calls made during the session."
                 },
                 "errors": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Number of errors encountered during the session."
                 },
                 "duration_seconds": {
                     "type": "number",
-                    "minimum": 0
+                    "minimum": 0,
+                    "description": "Session duration in seconds."
                 }
             },
             "required": [
@@ -568,7 +615,7 @@
                     "type": "string"
                 }
             ],
-            "description": "Who produced an input (§4.2)."
+            "description": "Who produced an input. Hosts emit user, system or external; receivers treat other values as unknown (§4.5)."
         },
         "JsonObject": {
             "type": "object",
@@ -580,7 +627,8 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Model-supplied call identifier, if available; tool hooks require a nonempty identifier before dispatch."
                 },
                 "name": {
                     "type": "string"
@@ -613,7 +661,7 @@
                     "type": "string"
                 }
             ],
-            "description": "Why the agent stopped (§4.2)."
+            "description": "Why the agent stopped. Hosts emit completed, error or cancelled; receivers treat other values as unknown (§4.5)."
         }
     }
 }

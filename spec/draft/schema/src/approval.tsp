@@ -4,8 +4,8 @@ using TypeSpec.JsonSchema;
 namespace AgentHooks;
 
 /**
- * The liftable deny being consulted: an interceptor's (passes §5,
- * verdict.schema.json) or the host-synthesized §7.5 shape, whose reason is a
+ * The liftable deny being consulted: an interceptor's (passes §5) or the
+ * host-synthesized §7.5 shape, whose reason is a
  * reserved host_error:* string that §5 forbids interceptors to emit — so this
  * member is validated against the §5 schema only when its reason is not
  * host_error:*.
@@ -20,6 +20,7 @@ model LiftableDeny {
 @jsonSchema
 @summary("Agent Hooks approval request")
 model ApprovalRequest {
+  /** Identity of the context as presented for approval, including any redaction; null without a provider (§9, §10.1). */
   context_identity: string | null;
   interception_point: OpenInterceptionPoint;
   verdict: LiftableDeny;
