@@ -6,8 +6,8 @@ The `core/` crate (`agent-hooks-sdk` on crates.io, lib name
 `agent_hooks`) implements every contract primitive — canonical JSON,
 context identity, verdict validation, transform application,
 composition aggregation — and is also a full Rust host SDK. The
-`ffi/` crate exposes the C ABI (`libagent_hooks_ffi`) that the
-Python, TypeScript, and Go wrappers bind.
+`ffi/` crate exposes a C ABI (`libagent_hooks_ffi`) for C-compatible
+hosts; the Python and TypeScript wrappers bind the core directly.
 
 > **Trust model.** agent-hooks is a *cooperative contract*, not a security
 > boundary: the host framework is fully trusted, interceptors run in-process
@@ -20,10 +20,17 @@ Python, TypeScript, and Go wrappers bind.
 cargo add agent-hooks-sdk
 ```
 
-## Opt-in `agent-hooks/0.8` contracts (`v08` feature)
+## Opt-in `agent-hooks/0.8` contracts and runtime (`v08` feature)
 
-The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python,
-TypeScript, and Go bindings untouched) exposes the flat public namespace
+The `0.8.0-beta.1` candidate requires Rust 1.88 or later. Once it is
+published to crates.io, opt into Spec 0.8 with:
+
+```bash
+cargo add agent-hooks-sdk@0.8.0-beta.1 --features v08
+```
+
+The `v08` Cargo feature (off by default, leaving the `0.1` SDK, FFI, Python
+and TypeScript bindings untouched) exposes the flat public namespace
 [`agent_hooks::v08`](core/src/v08/mod.rs), generated from the edition pinned by
 `[workspace.metadata.agent-hooks].spec_version` in [`Cargo.toml`](Cargo.toml)
 (`0.8`).
@@ -42,7 +49,14 @@ It provides:
 - §3/§5/§10.2 `InterceptionPointMetadata` (`points.rs`);
 - zero-dependency raw-wire schema validation (`validate_wire_json`,
   `ValidateWire::{validate_wire, from_wire_json, to_wire_json}`,
-  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`.
+  `ValidationError`, `WireJsonError`) and schema-directed `sanitize_pointer`;
+- `HookEmitter` for typed and raw dispatch. In `parallel/strictest`, two winning
+  transforms conflict even if their replacements are identical. A raw liftable
+  deny at `agent_shutdown` is recorded without consulting the approval handler;
+- Spec 0.8 §7.7 host declaration loader (`HostSurface`, `HostRegistry`,
+  `ResolvedDeclaration`, `DeclarationError`, `BindingDefinition`, `RawInterceptor`,
+  `TypedHook`, and `HookEmitter::{validate,from}_declaration*`) with full §7.7.6
+  staged refusal ordering, three-path equivalence, sanitized pointers, and sealing.
 
 Plain `serde_json::{from_str, to_string}` calls run structural codecs (required
 members, fixed literals, numeric bounds, duplicate keys, depth <= 127, and
@@ -51,9 +65,33 @@ lengths, list constraints, RFC 3339 timestamps, and `InterceptionRecord` `allOf`
 rules) or grant runtime policy authority. Use `ValidateWire::from_wire_json` /
 `to_wire_json` / `validate_wire` for full schema-checked JSON interop.
 
+Imperative `v08` bindings deny on failure unless each explicitly sets
+`BindingOptions::on_error` to `Continue` and a notifier confirms delivery.
+Declaration bindings can inherit their document's failure posture. Emitter-owned
+numeric deadlines require `tokio-timeout` (with a time-enabled Tokio runtime) or
+`with_timeout_timer`; a fault in either timer never substitutes an allow.
+Managed raw bindings receive the resolved deadline and report timeout or
+cancellation only after cleanup. Ordinary typed bindings use the emitter's timer.
+
+Imperative emitters return each audit record and deliver it to any configured
+sink without retaining a copy by default. Call `with_max_buffered_records` to
+opt in; declarations use `configuration.records.max_buffered` and its spec
+default. Declaration kind validators and factories receive canonical JSON config
+so equivalent declarations run identically, while the resolved declaration
+keeps the original config JSON.
+
+In `sequential/first_deny`, a lone `allow` keeps its full evidence in the
+host verdict. The audit record keeps only `artefact` and
+`verification_pointers`, and `decided_by` is `null`.
+
 Regenerate the contracts from the pinned TypeSpec edition with `pnpm generate`
 (or `pnpm --filter @agent-hooks/sdk-rust run generate`). See the
 [Rust contract emitter documentation](../../emitters/README.md#rust-contracts-spec_version-pin).
+
+Run the numbered 0.8 conformance suite from `sdk/rust` with
+`cargo test --locked -p agent-hooks-conformance`. The unpublished test crate
+drives the public SDK as a buffered host: only the four `incremental_output`
+vectors are capability-skipped.
 
 ## Host usage
 
@@ -174,8 +212,8 @@ let emitter = InterceptionEmitter::from_declaration(decl, &registry)?;
 A refusal is a `DeclarationError` with `class`, `findings` (JSON pointer
 and detail) and, for an unsupported version, `accepted`; `code()` gives
 the namespaced class (`declaration_error:unknown_field`). The same
-checks run for Python, TypeScript and Go, since Python and TypeScript bind
-this crate in-process and Go calls it through the C ABI; the managed C# SDK
+checks run for Python and TypeScript, since they bind
+this crate in-process; the managed C# SDK
 implements them independently.
 
 An emitter built from a declaration is sealed: `register`,
@@ -194,10 +232,10 @@ is on, because the core cannot bound execution without it.
 ## Native artifact notes
 
 Rust hosts consume the `agent-hooks-sdk` crate directly — no dynamic
-library involved. The `ffi/` crate (cdylib `libagent_hooks_ffi`) exists
-for the other native-backed SDKs; build it with
-`cargo build --release -p agent-hooks-ffi` when developing against
-Python/TypeScript/Go locally (their READMEs cover per-OS
+library involved. The `ffi/` crate (cdylib `libagent_hooks_ffi`) exposes
+the core over a C ABI for C-compatible hosts; build it with
+`cargo build --release -p agent-hooks-ffi`. The Python and TypeScript
+SDKs build their own native bindings (their READMEs cover per-OS
 placement).
 
 Windows MSVC builds use the repository's `.cargo/config.toml` to enable
@@ -205,4 +243,4 @@ Control Flow Guard (CFG) instrumentation and linking with
 `-C control-flow-guard=checks`. Run Cargo from this checkout or one of
 its subdirectories so that Cargo discovers the configuration. Do not
 replace it with `nochecks`, which emits metadata without runtime checks.
-The setting does not change non-Windows targets or the GNU cgo build.
+The setting does not change non-Windows or GNU targets.

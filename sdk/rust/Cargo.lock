@@ -3,15 +3,27 @@
 version = 3
 
 [[package]]
+name = "agent-hooks-conformance"
+version = "0.8.0-beta.1"
+dependencies = [
+ "agent-hooks-sdk",
+ "async-trait",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "agent-hooks-ffi"
-version = "0.1.0-beta.4"
+version = "0.8.0-beta.1"
 dependencies = [
  "agent-hooks-sdk",
 ]
 
 [[package]]
 name = "agent-hooks-sdk"
-version = "0.1.0-beta.4"
+version = "0.8.0-beta.1"
 dependencies = [
  "async-trait",
  "criterion",

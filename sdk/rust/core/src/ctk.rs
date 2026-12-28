@@ -524,7 +524,7 @@ pub fn builder_from_value(doc: &Value) -> DeclarationBuilder {
             ("host", Value::Object(h))
                 if h.keys().all(|k| k == "name" || k == "version")
                     && h.get("name").is_some_and(Value::is_string)
-                    && h.get("version").map_or(true, Value::is_string) =>
+                    && h.get("version").is_none_or(Value::is_string) =>
             {
                 b.host(
                     h["name"].as_str().unwrap_or(""),

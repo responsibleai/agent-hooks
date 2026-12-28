@@ -337,20 +337,19 @@ pub fn validate_envelope(ctx: &AgentContext) -> Result<(), (HostError, String)> 
     if ctx.get("timestamp").and_then(Value::as_str).is_none() {
         return err("timestamp", "a string");
     }
-    if !ctx
+    if ctx
         .get("sequence")
         .and_then(Value::as_i64)
-        .is_some_and(|n| n >= 0)
+        .is_none_or(|n| n < 0)
     {
         return err("sequence", "an integer >= 0");
     }
     let agent = ctx.get("agent").and_then(Value::as_object);
     match agent {
         Some(a) => {
-            if !a
-                .get("id")
+            if a.get("id")
                 .and_then(Value::as_str)
-                .is_some_and(|v| !v.is_empty())
+                .is_none_or(str::is_empty)
             {
                 return err("agent.id", "a non-empty string");
             }

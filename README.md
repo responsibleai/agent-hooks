@@ -195,12 +195,12 @@ its own reason namespace, by convention `runtime_error:<code>`. It
 never uses `host_error:*`: §11 reserves that namespace for verdicts the
 host synthesizes, and §5 validation rejects it from an interceptor.
 
-Python, TypeScript, and Go bind the Rust core for contract primitives
+Python and TypeScript bind the Rust core for contract primitives
 and own dispatch into host code, timeouts, and runtime integration.
 C# implements the full runtime natively, with generated TypeSpec draft
 contracts and no Rust or native-library dependency. Golden files pin
 byte-identical canonical JSON, context identities and resolved
-declarations across the five.
+declarations across the four.
 
 ## Conformance
 
@@ -229,7 +229,6 @@ Binding tests to a draft revision is #188.
 | Python | `pip install --pre agent-hooks-sdk` |
 | TypeScript | `npm install @responsibleai/agent-hooks` |
 | .NET | `dotnet add package ResponsibleAI.AgentHooks --prerelease` |
-| Go | `go get github.com/responsibleai/agent-hooks/sdk/go/agenthooks` |
 
 A plain `npm install` gets the newest release, pre-releases included.
 The channel tags `alpha`, `beta` and `rc` exist for pinning to one
@@ -241,12 +240,10 @@ The spec is versioned `MAJOR.MINOR`, the declaration contract
 SDK supports two specification versions, 0.1 and the draft, and exports
 their wire strings and the supported set: `SPEC_VERSION_0_1`,
 `SPEC_VERSION_DRAFT` and `SUPPORTED_SPEC_VERSIONS` (`["0.1", "draft"]`)
-in Rust, Python and TypeScript; `SpecVersion01`, `SpecVersionDraft` and
-`SupportedSpecVersions` in Go; `Spec.V01`, `Spec.Draft` and
+in Rust, Python and TypeScript; `Spec.V01`, `Spec.Draft` and
 `Spec.SupportedVersions` in .NET; beside the current declaration version
 and the accepted set (`DECLARATION_VERSION` and
-`SUPPORTED_DECLARATION_VERSIONS`, `DeclarationVersion` and
-`SupportedDeclarationVersions`, `Declaration.Version` and
+`SUPPORTED_DECLARATION_VERSIONS`, `Declaration.Version` and
 `Declaration.SupportedVersions`). A host names the version when it
 builds its emitter and its context builder, or in its host
 declaration's `spec` member; there is no default, and an emitter

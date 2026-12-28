@@ -1,5 +1,5 @@
 # Root editor defaults; language formatters (cargo fmt, ruff format,
-# dotnet format, gofmt) are authoritative and enforced in CI.
+# dotnet format) are authoritative and enforced in CI.
 root = true
 
 [*]

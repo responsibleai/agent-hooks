@@ -78,8 +78,8 @@ class MyFrameworkHarness(Harness):
 ```
 
 Equivalent interfaces ship in `sdk/typescript/src/ctk/index.ts`,
-`sdk/csharp/src/AgentHooks.Conformance/IHarness.cs`,
-`sdk/go/conformance/harness.go`, and `sdk/rust/core/src/ctk.rs (`ctk` feature)`.
+`sdk/csharp/src/AgentHooks.Conformance/IHarness.cs`, and
+`sdk/rust/core/src/ctk.rs (`ctk` feature)`.
 
 SDK CTK runs currently use `conformance/0.1/` and report against the
 released `agent-hooks/0.1` contract. The separate
@@ -161,12 +161,11 @@ mandatory baseline is `{}` (lifecycle only: `agent_startup`, `input`,
 
 `int64_json` declares that your harness *language* can hold integers
 beyond 2^53 from vector JSON losslessly (§4.4). JavaScript harnesses
-omit it (`JSON.parse` rounds before any guard can run); Go harnesses
-need `json.Number` decoding to claim it (see `sdk/go/conformance/runner.go`).
+omit it (`JSON.parse` rounds before any guard can run).
 
 `bigint_json` is the stronger form: integer tokens beyond u64/i64
-survive your JSON layer byte-faithfully (Python `int`, Go
-`json.Number`, .NET `JsonNode`). Rust harnesses omit it — `serde_json`
+survive your JSON layer byte-faithfully (Python `int`, .NET
+`JsonNode`). Rust harnesses omit it — `serde_json`
 coerces such literals to a double at load — which is exactly the
 coercion class the core's raw-text scan (§10.2) exists to reject; see
 `AH-CTK-091`.
@@ -196,8 +195,8 @@ from a host declaration document through the loader. It gates the
 `failure_posture/deny` and `failure_posture/continue` parts
 (`AH-CTK-120` onwards). A harness that declares it implements
 the declaration seam below; one that does not skips those
-forty vectors with a stated reason. All five in-tree reference
-harnesses (Rust, Python, TypeScript, .NET and Go) declare it and build
+forty vectors with a stated reason. All four in-tree reference
+harnesses (Rust, Python, TypeScript and .NET) declare it and build
 every emitter through the loader.
 
 Non-finite floats (NaN/Infinity) and lone surrogates cannot be
@@ -222,8 +221,7 @@ and the runner resolves it against this declaration (forwarded in the
 run-record wire as `postures.tool_seam_host_error`).
 
 Declare it per SDK convention: a `tool_seam_host_error` attribute
-(Python), `toolSeamHostError` (TypeScript), the optional
-`ToolSeamHostErrorDeclarer` interface (Go), the `ToolSeamHostError`
+(Python), `toolSeamHostError` (TypeScript), the `ToolSeamHostError`
 property (default interface member, .NET), or the
 `tool_seam_host_error()` trait method (Rust). Omitting it declares
 `continue` — the posture every in-tree reference harness implements.
@@ -468,15 +466,13 @@ is pinned by per-SDK unit tests instead:
   and per-SDK unit tests (`sdk/rust/core/tests/declaration.rs`,
   `sdk/python/tests/test_declaration.py`,
   `sdk/typescript/test/declaration.test.mjs`,
-  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
-  `sdk/go/agenthooks/declaration_test.go`). The golden file
+  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`). The golden file
   `conformance/golden/declaration.json` pins the resolved canonical
-  form of five documents byte for byte in all five SDKs
+  form of five documents byte for byte in all four SDKs
   (`sdk/rust/core/tests/declaration.rs`,
   `sdk/python/tests/test_golden_declaration.py`,
   `sdk/typescript/test/golden_declaration.test.mjs`,
-  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`,
-  `sdk/go/agenthooks/declaration_test.go`).
+  `sdk/csharp/test/AgentHooks.Tests/DeclarationTests.cs`).
 - **Failure posture details a vector cannot express (§6.3.1, §7)**:
   the code registration API's
   per-registration `on_error` with its `deny` default (vectors set

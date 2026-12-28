@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -91,7 +92,6 @@ class ReleaseTagTest(unittest.TestCase):
                 check_version_consistency,
                 "read_versions",
                 return_value={
-                    "sdk/rust/Cargo.toml": version,
                     "sdk/python/pyproject.toml": python_version,
                     "sdk/typescript/package.json": version,
                 },
@@ -135,6 +135,28 @@ class ReleaseTagTest(unittest.TestCase):
         )
         self.assertEqual(result, 1)
         self.assertIn("SDK version surfaces disagree", output)
+
+    def test_legacy_versions_are_independent_of_the_rust_workspace(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for path, content in (
+                (
+                    "sdk/rust/Cargo.toml",
+                    '[workspace.package]\nversion = "0.8.0-beta.1"\n',
+                ),
+                ("sdk/python/pyproject.toml", '[project]\nversion = "0.1.0b4"\n'),
+                ("sdk/typescript/package.json", '{"version": "0.1.0-beta.4"}'),
+            ):
+                manifest = root / path
+                manifest.parent.mkdir(parents=True, exist_ok=True)
+                manifest.write_text(content, encoding="utf-8")
+            self.assertEqual(
+                check_version_consistency.read_versions(root),
+                {
+                    "sdk/python/pyproject.toml": "0.1.0b4",
+                    "sdk/typescript/package.json": "0.1.0-beta.4",
+                },
+            )
 
     def test_release_tag_and_spec_tags_are_checked_together(self):
         with patch.object(
@@ -295,12 +317,10 @@ class DeclarationTablesTest(unittest.TestCase):
 RUST_TYPES = "pub const SUPPORTED_SPEC_VERSIONS: &[&str] = &[{supported}];\n"
 TS_INDEX = "export const SUPPORTED_SPEC_VERSIONS: readonly string[] = Object.freeze([{supported}]);\n"
 PY_TYPES = "SUPPORTED_SPEC_VERSIONS: Final[tuple[str, ...]] = ({supported},)\n"
-GO_TYPES = "var SupportedSpecVersions = []string{{{supported}}}\n"
 CORES = {
     "sdk/rust/core/src/types.rs": RUST_TYPES,
     "sdk/typescript/src/index.ts": TS_INDEX,
     "sdk/python/python/agent_hooks/_types.py": PY_TYPES,
-    "sdk/go/agenthooks/types.go": GO_TYPES,
 }
 
 
@@ -355,12 +375,12 @@ class SpecVersionsTest(unittest.TestCase):
 
     def test_disagreeing_core_fails(self):
         overrides = {
-            "sdk/go/agenthooks/types.go": GO_TYPES.format(supported='"0.1", "draft"')
+            "sdk/typescript/src/index.ts": TS_INDEX.format(supported='"0.1", "draft"')
         }
         result, output = self.run_check(self.build(overrides=overrides))
         self.assertEqual(result, 1)
         self.assertIn("the SDKs disagree", output)
-        self.assertIn("sdk/go/agenthooks/types.go: 0.1, draft", output)
+        self.assertIn("sdk/typescript/src/index.ts: 0.1, draft", output)
 
     def test_entries_are_released_versions_or_the_draft_with_a_folder(self):
         result, output = self.run_check(
@@ -399,11 +419,11 @@ class SpecVersionsTest(unittest.TestCase):
         self.assertNotIn("\n::error::injected", output)
         # A disagreement lists each core's entries, encoded the same way.
         overrides = {
-            "sdk/go/agenthooks/types.go": GO_TYPES.format(supported=f'"{injected}"')
+            "sdk/typescript/src/index.ts": TS_INDEX.format(supported=f'"{injected}"')
         }
         result, output = self.run_check(self.build(overrides=overrides))
         self.assertEqual(result, 1)
-        self.assertIn("sdk/go/agenthooks/types.go: 0.1%0A::error::injected", output)
+        self.assertIn("sdk/typescript/src/index.ts: 0.1%0A::error::injected", output)
         self.assertNotIn("\n::error::injected", output)
 
     def test_versioning_row_must_match(self):
@@ -612,10 +632,171 @@ class CSharpTrackTest(unittest.TestCase):
         self.assertEqual(self.run_check()[0], 1)
 
 
+@unittest.skipIf(sys.version_info < (3, 11), "Rust release checks require Python 3.11+")
+class RustTrackTest(unittest.TestCase):
+    version = "0.8.0-beta.1"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.workspace = self.root / "sdk/rust/Cargo.toml"
+        self.core = self.root / "sdk/rust/core/Cargo.toml"
+        self.core.parent.mkdir(parents=True)
+        self.workspace.write_text(
+            f'[workspace.package]\nversion = "{self.version}"\n'
+            '[workspace.metadata.agent-hooks]\nspec_version = "0.8"\n',
+            encoding="utf-8",
+        )
+        self.core.write_text(
+            '[package]\nname = "agent-hooks-sdk"\nversion.workspace = true\n',
+            encoding="utf-8",
+        )
+        types = self.core.parent / "src/types.rs"
+        types.parent.mkdir()
+        types.write_text(
+            RUST_TYPES.format(supported='"0.1", "draft"'), encoding="utf-8"
+        )
+        for edition, assets in (
+            ("0.1", ("schema/generated/host-declaration-1.0.schema.json",)),
+            ("0.8", ("schema/src/main.tsp", "schema/generated/HostDeclaration.json")),
+        ):
+            folder = self.root / "spec" / edition
+            for asset in assets:
+                path = folder / asset
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("{}", encoding="utf-8")
+            (folder / f"AGENT-HOOKS-{edition}.md").write_text(
+                CSharpTrackTest.header.replace("`0.8`", f"`{edition}`"),
+                encoding="utf-8",
+            )
+            vectors = self.root / "conformance" / edition / "vectors"
+            vectors.mkdir(parents=True)
+            (vectors / "AH-CTK-1.json").write_text("{}", encoding="utf-8")
+        self.table = self.root / "VERSIONING.md"
+        self.table.write_text(
+            "### Rust SDK (crates.io track)\n\n"
+            "| Rust SDK tag | Opt-in spec edition |\n| --- | --- |\n"
+            f"| `v-rust-{self.version}` | `0.8` |\n",
+            encoding="utf-8",
+        )
+
+    def run_check(self, *args: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with (
+            patch.object(check_version_consistency, "ROOT", self.root),
+            contextlib.redirect_stdout(output),
+        ):
+            result = check_version_consistency.main(["--track", "rust", *args])
+        return result, output.getvalue()
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            ["git", *args],
+            cwd=self.root,
+            env=GIT_ENV,
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+
+    def init_history(self) -> None:
+        self.git("init", "-q", "-b", "main")
+        self.git("add", ".")
+        self.git("commit", "-qm", "released bundles")
+
+    def test_tagged_numbered_edition_allows_absent_historical_marker(self) -> None:
+        self.init_history()
+        args = (
+            "--require-spec-tags",
+            "--release-tag",
+            f"v-rust-{self.version}",
+            "--expected-version",
+            self.version,
+        )
+        result, msg = self.run_check(*args)
+        self.assertEqual(result, 1)
+        self.assertIn("tag spec/0.8 does not exist", msg)
+        self.git("tag", "-a", "spec/0.8", "-m", "released")
+        output = self.root / "outputs"
+        result, msg = self.run_check(*args, "--github-output", str(output))
+        self.assertEqual(result, 0, msg)
+        self.assertIn("tag spec/0.8 is on this history", msg)
+        self.assertIn("::notice::tag spec/0.1 is not yet present", msg)
+        self.assertEqual(
+            output.read_text(encoding="utf-8"), f"rust_version={self.version}\n"
+        )
+
+    def test_present_nonancestor_tag_never_qualifies_as_absent(self) -> None:
+        self.init_history()
+        self.git("checkout", "-q", "--orphan", "elsewhere")
+        self.git("commit", "-qm", "unrelated")
+        self.git("tag", "spec/0.8")
+        self.git("tag", "spec/0.1")
+        self.git("checkout", "-q", "main")
+        result, msg = self.run_check("--require-spec-tags")
+        self.assertEqual(result, 1)
+        self.assertIn("tag spec/0.8 is not an ancestor", msg)
+        self.git("tag", "-f", "spec/0.8", "main")
+        result, msg = self.run_check("--require-spec-tags")
+        self.assertEqual(result, 1)
+        self.assertIn("tag spec/0.1 is not an ancestor", msg)
+
+    def test_missing_compatibility_tag_does_not_excuse_an_invalid_bundle(self) -> None:
+        self.init_history()
+        self.git("tag", "spec/0.8")
+        for relative, content in (
+            ("spec/0.1/AGENT-HOOKS-0.1.md", "No Released header"),
+            ("spec/0.1/schema/generated/host-declaration-1.0.schema.json", "{"),
+            ("conformance/0.1/vectors/AH-CTK-1.json", "[]"),
+        ):
+            with self.subTest(path=relative):
+                path = self.root / relative
+                original = path.read_bytes()
+                path.write_text(content, encoding="utf-8")
+                result, msg = self.run_check("--require-spec-tags")
+                self.assertEqual(result, 1, msg)
+                self.assertNotIn("::notice::", msg)
+                path.write_bytes(original)
+
+    def test_caller_cannot_override_the_tag_version_or_edition(self) -> None:
+        output = self.root / "outputs"
+        for args in (
+            ("--release-tag", "v0.1.0-beta.4"),
+            ("--release-tag", "v-rust-0.8.0"),
+            ("--expected-version", "0.8.0"),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(
+                    self.run_check(*args, "--github-output", str(output))[0], 1
+                )
+                self.assertFalse(output.exists())
+        workspace = self.workspace.read_text(encoding="utf-8")
+        self.workspace.write_text(
+            workspace.replace('"0.8"', '"draft"'), encoding="utf-8"
+        )
+        self.assertEqual(self.run_check()[0], 1)
+        self.workspace.write_text(workspace, encoding="utf-8")
+        self.table.write_text(
+            self.table.read_text(encoding="utf-8").replace("`0.8`", "`draft`"),
+            encoding="utf-8",
+        )
+        self.assertEqual(self.run_check()[0], 1)
+        self.core.write_text(
+            '[package]\nname = "agent-hooks-sdk"\nversion = "0.8.0"\n', encoding="utf-8"
+        )
+        result, msg = self.run_check()
+        self.assertEqual(result, 1)
+        self.assertIn("inherits the workspace version", msg)
+
+
 class ReleaseRouteTest(unittest.TestCase):
     """Run the release workflow's actual route without any Actions credentials."""
 
     def test_event_matrix(self):
+        bash = shutil.which("bash")
+        if bash is None:
+            self.fail("bash is required to exercise the release workflow")
         workflow = (
             check_version_consistency.ROOT / ".github/workflows/release.yml"
         ).read_text()
@@ -624,6 +805,45 @@ class ReleaseRouteTest(unittest.TestCase):
         for event, ref_type, ref, track, dry, version, expected in (
             ("push", "tag", "v-csharp-1.0.0", "", "null", "", ("csharp", "true")),
             ("push", "tag", "v1.0.0", "", "null", "", ("legacy", "true")),
+            ("push", "tag", "v-rust-0.8.0-beta.1", "", "null", "", ("rust", "true")),
+            (
+                "workflow_dispatch",
+                "branch",
+                "main",
+                "rust",
+                "true",
+                "0.8.0-beta.1",
+                ("rust", "false"),
+            ),
+            ("workflow_dispatch", "branch", "main", "rust", "false", "", None),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-rust-0.8.0-beta.1",
+                "legacy",
+                "false",
+                "",
+                None,
+            ),
+            ("workflow_dispatch", "tag", "v-csharp-1.0.0", "rust", "false", "", None),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-rust-0.8.0-beta.1",
+                "rust",
+                "true",
+                "",
+                ("rust", "false"),
+            ),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-rust-0.8.0-beta.1",
+                "rust",
+                "false",
+                "",
+                ("rust", "true"),
+            ),
             (
                 "workflow_dispatch",
                 "tag",
@@ -652,6 +872,16 @@ class ReleaseRouteTest(unittest.TestCase):
                 ("legacy", "true"),
             ),
             ("workflow_dispatch", "tag", "v1.0.0", "csharp", "false", "", None),
+            ("workflow_dispatch", "tag", "v1.0.0", "rust", "false", "", None),
+            (
+                "workflow_dispatch",
+                "tag",
+                "v-rust-0.8.0-beta.1",
+                "csharp",
+                "false",
+                "",
+                None,
+            ),
             ("workflow_dispatch", "tag", "v-csharp-1.0.0", "legacy", "true", "", None),
             ("workflow_dispatch", "tag", "other", "legacy", "false", "", None),
             ("workflow_dispatch", "tag", "v1.0.0", "legacy", "false", "1.0.0", None),
@@ -687,8 +917,9 @@ class ReleaseRouteTest(unittest.TestCase):
             ):
                 output = Path(tmp) / "output"
                 result = subprocess.run(
-                    ["bash", "-ec", script],
+                    [bash, "-ec", script],
                     capture_output=True,
+                    timeout=30,
                     env={
                         **os.environ,
                         "GITHUB_EVENT_NAME": event,
@@ -711,13 +942,85 @@ class ReleaseRouteTest(unittest.TestCase):
                     )
 
 
+class CrateIndexTest(unittest.TestCase):
+    def test_publish_preflight_fails_closed(self) -> None:
+        bash = shutil.which("bash")
+        if bash is None:
+            self.fail("bash is required to exercise the registry preflight")
+        root = check_version_consistency.ROOT
+        workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        step = workflow.split("        id: registry\n", 1)[1].split("\n      - ", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        version = "0.8.0-beta.1"
+        digest = "a" * 64
+        current = {
+            "name": "agent-hooks-sdk",
+            "vers": version,
+            "cksum": digest,
+            "yanked": False,
+        }
+        old = {**current, "vers": "0.1.0-beta.3"}
+        cases = (
+            ("absent", [old], 0, "false"),
+            ("match", [old, current], 0, "true"),
+            ("conflict", [{**current, "cksum": "b" * 64}], 0, None),
+            ("yanked", [{**current, "yanked": True}], 0, None),
+            ("duplicate", [old, old], 0, None),
+            (
+                "malformed non-target",
+                [old, {"name": "agent-hooks-sdk", "vers": "0.1.0"}],
+                0,
+                None,
+            ),
+            ("bad JSON", ["{not json"], 0, None),
+            ("empty", [], 0, None),
+            ("transport fails after data", [old], 28, None),
+        )
+        for label, records, curl_status, expected in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / "output"
+                lines = [
+                    record if isinstance(record, str) else json.dumps(record)
+                    for record in records
+                ]
+                result = subprocess.run(
+                    [
+                        bash,
+                        "-c",
+                        'curl() { printf "%s" "$INDEX"; return "$CURL_STATUS"; }\n'
+                        'python3() { "$PYTHON_EXE" "$@"; }\n' + script,
+                    ],
+                    cwd=root,
+                    capture_output=True,
+                    timeout=30,
+                    env={
+                        **os.environ,
+                        "INDEX": "".join(f"{line}\n" for line in lines),
+                        "CURL_STATUS": str(curl_status),
+                        "PYTHON_EXE": Path(sys.executable).as_posix(),
+                        "VERSION": version,
+                        "DIGEST": digest,
+                        "GITHUB_OUTPUT": output.as_posix(),
+                    },
+                )
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(output.exists())
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        output.read_text(encoding="utf-8"), f"published={expected}\n"
+                    )
+
+
 class SpecTagsTest(unittest.TestCase):
     """Every released specification version the SDKs support carries
     the tag spec/<X.Y> on an ancestor of HEAD; the draft needs none."""
 
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.root)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
         types = self.root / "sdk/rust/core/src/types.rs"
         types.parent.mkdir(parents=True)
         types.write_text(

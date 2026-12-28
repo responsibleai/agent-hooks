@@ -408,12 +408,6 @@ importers:
         specifier: workspace:*
         version: link:../../emitters/csharp
 
-  sdk/go:
-    devDependencies:
-      '@agent-hooks/sdk-rust':
-        specifier: workspace:*
-        version: link:../rust
-
   sdk/python: {}
 
   sdk/rust:

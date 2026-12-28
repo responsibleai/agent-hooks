@@ -2,9 +2,10 @@
   "name": "@agent-hooks/sdk-csharp",
   "private": true,
   "scripts": {
-    "build": "node scripts/generate.mjs && dotnet build",
-    "generate": "node scripts/generate.mjs",
-    "test:scripts": "node --test scripts/*.test.mjs"
+    "build": "pnpm run generate:contracts && dotnet build",
+    "generate": "pnpm --filter @agent-hooks/emitter-csharp run build && pnpm run generate:contracts",
+    "generate:contracts": "node scripts/generate.mjs",
+    "test:scripts": "pnpm --filter @agent-hooks/emitter-csharp run build && node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "@agent-hooks/emitter-csharp": "workspace:*"

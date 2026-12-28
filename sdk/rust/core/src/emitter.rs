@@ -25,7 +25,7 @@
 //! becomes that component's §6.3/§9 failure deny, never a host crash.
 //! The §7 RECOMMENDED 5000 ms timeout is emitter-owned **with the
 //! `tokio-timeout` feature** ([`InterceptionEmitter::set_timeout`]) —
-//! parity with the Python/TypeScript/.NET/Go emitters. Without the
+//! parity with the Python/TypeScript/.NET emitters. Without the
 //! feature the crate stays runtime-agnostic and hosts on other
 //! runtimes own the timeout at the interceptor boundary. Note that a
 //! host-side wrapper interceptor must NOT return `host_error:*`

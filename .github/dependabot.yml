@@ -35,8 +35,3 @@ updates:
     schedule: { interval: weekly }
     groups:
       dotnet: { patterns: ["*"] }
-  - package-ecosystem: gomod
-    directory: /sdk/go
-    schedule: { interval: weekly }
-    groups:
-      go: { patterns: ["*"] }

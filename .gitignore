@@ -452,9 +452,6 @@ sdk/python/python/agent_hooks/*.so
 sdk/python/python/agent_hooks/*.pyd
 *.abi3.so
 
-# Go
-sdk/go/**/*.test
-
 # Editors / OS
 .vscode/
 .idea/

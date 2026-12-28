@@ -125,8 +125,8 @@ when available and label unmeasured assumptions.}
 
 ## SDK surface and implementation impact
 
-{Describe the Rust core and FFI impact, and the Python, TypeScript, .NET,
-and Go surfaces that must agree. Name affected APIs, adapters, bindings,
+{Describe the Rust core and FFI impact, and the Python, TypeScript and .NET
+surfaces that must agree. Name affected APIs, adapters, bindings,
 and documentation; explain unaffected surfaces. Identify feasibility
 risks or implementation sequencing without treating a draft as decided.
 Link existing experiments if useful; no prototype is required by this
