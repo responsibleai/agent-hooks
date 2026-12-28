@@ -133,7 +133,7 @@ internal static class Verdicts
                 case "message":
                     projected[key] = Truncated(value);
                     break;
-                case "approval" when value is not null:
+                case "approval" when IsLiftable(verdict):
                     projected[key] = new JsonObject();
                     break;
                 case "warnings" when value is JsonArray warnings:

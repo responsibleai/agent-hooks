@@ -11,6 +11,64 @@ public sealed class HookEmitterTests
 {
     private static readonly BindingOptions Continue = new() { Name = "guard", OnError = OnError.Continue };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FirstDenyPreservesWinningEvidenceAndProjectsOnlyDefinedMembers(bool deny)
+    {
+        var records = new List<InterceptionRecord>();
+        var builder = HookEmitter.CreateBuilder().WithRecordSink(records.Add);
+        if (deny)
+            builder.Use((_, _) => Task.FromResult<HookOutcome>(Response("allow")));
+        var decision = deny ? "deny" : "allow";
+        var emitter = builder.Use((_, _) => Task.FromResult<HookOutcome>(Response(decision))).Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        var record = Assert.Single(records);
+        Assert.Equal(!deny, result.Proceeds);
+        Assert.Equal(deny ? VerdictDecision.Deny : VerdictDecision.Allow, record.Verdict.Decision);
+        Assert.Equal(deny ? 1 : (int?)null, record.DecidedBy.Value);
+        Assert.Equal($"urn:fixture:{decision}", record.Verdict.Evidence?.Artefact);
+        Assert.Equal("urn:fixture:proof", record.Verdict.Evidence!.VerificationPointers!["proof"]);
+        Assert.Empty(record.Verdict.Evidence.AdditionalProperties);
+        Assert.Equal(record.Verdict.Evidence.Artefact, result.Verdict.Evidence?.Artefact);
+        Assert.Equal("raw-only", result.Verdict.Raw.GetProperty("evidence").GetProperty("future").GetString());
+
+        static JsonObject Response(string decision) => new()
+        {
+            ["verdict"] = new JsonObject
+            {
+                ["decision"] = decision,
+                ["reason"] = "fixture",
+                ["evidence"] = new JsonObject
+                {
+                    ["artefact"] = $"urn:fixture:{decision}",
+                    ["verification_pointers"] = new JsonObject { ["proof"] = "urn:fixture:proof" },
+                    ["future"] = "raw-only",
+                },
+            },
+        };
+    }
+
+    [Fact]
+    public async Task SoleAllowProjectsEvidenceWithoutApproval()
+    {
+        var records = new List<InterceptionRecord>();
+        var emitter = HookEmitter.CreateBuilder()
+            .Use((_, _) => Task.FromResult<HookOutcome>(JsonNode.Parse(
+                """{"verdict":{"decision":"allow","approval":{},"evidence":{"artefact":"urn:proof"}}}""")!.AsObject()))
+            .WithRecordSink(records.Add)
+            .Build();
+
+        var result = await emitter.EmitAsync(PreToolCall());
+
+        Assert.True(result.Proceeds);
+        var verdict = HookSerializer.Serialize(Assert.Single(records))["verdict"]!.AsObject();
+        Assert.Equal("urn:proof", verdict["evidence"]?["artefact"]?.GetValue<string>());
+        Assert.False(verdict.ContainsKey("approval"));
+    }
+
     [Fact]
     public async Task TypedTransformIsEnforcedOnTheReturnedRequestAndProjectedOutOfTheRecord()
     {
