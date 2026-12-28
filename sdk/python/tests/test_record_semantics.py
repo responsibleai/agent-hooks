@@ -9,12 +9,16 @@ from typing import Any
 
 import pytest
 from agent_hooks import (
+    SPEC_VERSION_0_1,
     SPEC_VERSION_DRAFT,
+    AgentContextBuilder,
     Decision,
     EnforcementMode,
     IdentityProvider,
+    InterceptionBlocked,
     InterceptionEmitter,
     Verdict,
+    context_identity,
 )
 from agent_hooks.composition import CompositionConfig
 
@@ -43,6 +47,38 @@ def _emit(em: InterceptionEmitter, ctx: dict[str, Any]):
     return (
         asyncio.get_event_loop_policy().new_event_loop().run_until_complete(em.emit_unchecked(ctx))
     )
+
+
+def test_invalid_output_preserves_only_a_dispatched_input_identity() -> None:
+    class Replace:
+        calls = 0
+
+        def intercept(self, context: dict[str, Any]) -> Verdict:
+            self.calls += 1
+            return Verdict.from_wire(
+                {"decision": "transform", "transform": {"path": "$target", "value": "navy"}}
+            )
+
+    ctx = AgentContextBuilder(
+        spec=SPEC_VERSION_0_1, agent_id="a", framework="test", session_id="s"
+    ).output(content="blue")
+    identity = context_identity(ctx)
+    missing_sequence = {k: v for k, v in ctx.items() if k != "sequence"}
+    replace = Replace()
+    em = InterceptionEmitter(spec=SPEC_VERSION_0_1).register(replace)
+    delivered = []
+    em.set_record_sink(delivered.append)
+    r = _emit(em, ctx)
+    assert not r.proceeds and r.verdict.reason == "host_error:context_invalid"
+    assert r.verdicts[0].decision is Decision.TRANSFORM
+    assert r.enforced_identity is None
+    assert r.input_identity == delivered[0].input_identity == identity
+
+    rejected = _emit(em, missing_sequence)
+    assert replace.calls == 1
+    assert not rejected.proceeds and not rejected.verdicts
+    assert rejected.verdict.reason == "host_error:context_invalid"
+    assert rejected.input_identity is None and rejected.enforced_identity is None
 
 
 def test_envelope_missing_conditional_fails_closed() -> None:
@@ -78,6 +114,48 @@ def test_provider_name_rules_enforced() -> None:
     InterceptionEmitter(
         spec=SPEC_VERSION_DRAFT, identity_provider=IdentityProvider("myco-hash", lambda c: "x")
     )
+
+
+@pytest.mark.parametrize("bad_identity", [None, {"private": "not-for-records"}])
+def test_invalid_provider_result_blocks_before_dispatch(bad_identity: Any) -> None:
+    calls = []
+
+    def invalid(ctx: dict[str, Any]) -> Any:
+        calls.append("provider")
+        return bad_identity
+
+    class CountingAllow:
+        def intercept(self, context: dict[str, Any]) -> Verdict:
+            calls.append("interceptor")
+            return Verdict(decision=Decision.ALLOW)
+
+    em = InterceptionEmitter(
+        spec=SPEC_VERSION_0_1, identity_provider=IdentityProvider("host-hash", invalid)
+    ).register(CountingAllow())
+    sink = []
+    em.set_record_sink(sink.append)
+    with pytest.raises(InterceptionBlocked) as exc:
+        asyncio.run(em.emit(_ctx(spec=SPEC_VERSION_0_1)))
+    r = exc.value.result
+    assert calls == ["provider"]
+    assert sink == [r]
+    assert r.verdict.reason == "host_error:context_invalid"
+    assert "not-for-records" not in str(r.to_wire())
+    assert r.identity_provider == "host-hash"
+    assert r.input_identity is None and r.enforced_identity is None
+
+
+def test_version_mismatch_does_not_bind_the_rejected_envelope() -> None:
+    em = InterceptionEmitter(spec=SPEC_VERSION_0_1).register(Allow())
+    sink = []
+    em.set_record_sink(sink.append)
+    with pytest.raises(InterceptionBlocked) as exc:
+        asyncio.run(em.emit(_ctx(spec=SPEC_VERSION_DRAFT)))
+    r = exc.value.result
+    assert sink == [r]
+    assert not r.verdicts and r.verdict.reason == "host_error:context_invalid"
+    assert r.identity_provider == "jcs-sha256"
+    assert r.input_identity is None and r.enforced_identity is None
 
 
 def test_custom_provider_failure_fails_closed() -> None:

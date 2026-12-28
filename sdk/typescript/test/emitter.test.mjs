@@ -14,12 +14,17 @@ import {
   Decision,
   EnforcementMode,
   HostError,
+  InterceptionBlocked,
   InterceptionEmitter,
   AgentContextBuilder,
+  JCS_SHA256,
   SPEC_VERSION_0_1,
   SPEC_VERSION_DRAFT,
   Verdict,
+  contextIdentity,
+  finalize,
   isLiftable,
+  proceeds,
   validateVerdict,
 } from "../dist/index.js";
 
@@ -1238,4 +1243,162 @@ test("on_error: continue needs an emitter under the draft", () => {
     assert.equal(r.verdict.decision, Decision.Allow);
     assert.equal(r.interceptors_registered, 1);
   });
+});
+
+test("0.1 invalid post-fold output preserves only a dispatched input_identity", async () => {
+  const b = new AgentContextBuilder({
+    spec: SPEC_VERSION_0_1,
+    agentId: "a",
+    framework: "test",
+    sessionId: "s",
+  });
+  const c = b.output("blue");
+  const identity = contextIdentity(c);
+  const missingSequence = structuredClone(c);
+  delete missingSequence.sequence;
+
+  const replace = scripted(transform("$target", "navy"));
+  const delivered = [];
+  const em = new InterceptionEmitter(SPEC_VERSION_0_1, EnforcementMode.Enforce);
+  em.setRecordSink((rec) => delivered.push(structuredClone(rec)));
+  em.register(replace, "replace");
+
+  let thrown;
+  await assert.rejects(
+    () => em.emit(c),
+    (err) => {
+      assert.ok(err instanceof InterceptionBlocked);
+      thrown = err.result;
+      return true;
+    },
+  );
+  assert.equal(replace.calls, 1);
+  assert.equal(proceeds(thrown), false);
+  assert.equal(thrown.verdict.reason, HostError.ContextInvalid);
+  assert.equal(thrown.verdicts[0].decision, Decision.Transform);
+  assert.equal(thrown.enforced_identity, null);
+  assert.equal(thrown.input_identity, identity);
+  assert.equal(delivered[0].input_identity, identity);
+  assert.deepEqual(delivered[0], thrown);
+
+  // Public finalize must not trust a replayed input_identity on an invalid envelope.
+  const forged = finalize(c, transform("$target", "navy"), EnforcementMode.Enforce, {
+    input_identity: identity,
+    identity_provider: JCS_SHA256,
+    enforced_identity: null,
+    decided_by: 0,
+    composition: Composition.default(),
+    verdicts: thrown.verdicts,
+    fold_truncated: thrown.fold_truncated,
+    interceptors_registered: thrown.interceptors_registered,
+  });
+  assert.equal(proceeds(forged), false);
+  assert.equal(forged.verdict.reason, HostError.ContextInvalid);
+  assert.equal(forged.input_identity, null);
+  assert.equal(forged.enforced_identity, null);
+
+  // Pre-dispatch rejection retains null identities (§10.3).
+  const rejected = await em.emitUnchecked(missingSequence);
+  assert.equal(replace.calls, 1);
+  assert.equal(proceeds(rejected), false);
+  assert.equal(rejected.verdict.reason, HostError.ContextInvalid);
+  assert.equal(rejected.verdicts, undefined);
+  assert.equal(rejected.input_identity, null);
+  assert.equal(rejected.enforced_identity, null);
+});
+
+test("0.1 non-string custom identity provider result blocks before dispatch", async () => {
+  for (const badIdentity of [null, undefined, { private: "not-for-records" }, 42]) {
+    const calls = [];
+    const sink = [];
+    const em = new InterceptionEmitter(SPEC_VERSION_0_1, EnforcementMode.Enforce);
+    em.setIdentityProvider({
+      name: "host-hash",
+      fn: () => {
+        calls.push("provider");
+        return badIdentity;
+      },
+    });
+    em.setRecordSink((rec) => sink.push(structuredClone(rec)));
+    em.register({
+      intercept: () => {
+        calls.push("interceptor");
+        return Verdict.allow();
+      },
+    }, "allow");
+
+    let thrown;
+    await assert.rejects(
+      () => em.emit(ctxUnder(SPEC_VERSION_0_1)),
+      (err) => {
+        assert.ok(err instanceof InterceptionBlocked);
+        thrown = err.result;
+        return true;
+      },
+    );
+    assert.deepEqual(calls, ["provider"]);
+    assert.equal(sink.length, 1);
+    assert.deepEqual(sink[0], thrown);
+    assert.equal(proceeds(thrown), false);
+    assert.equal(thrown.verdict.reason, HostError.ContextInvalid);
+    assert.match(thrown.verdict.message ?? "", /TypeError/);
+    assert.ok(!JSON.stringify(thrown).includes("not-for-records"));
+    assert.equal(thrown.identity_provider, "host-hash");
+    assert.equal(thrown.input_identity, null);
+    assert.equal(thrown.enforced_identity, null);
+  }
+});
+
+test("0.1 non-string post-transform identity still reaches finalize validation", async () => {
+  const b = new AgentContextBuilder({
+    spec: SPEC_VERSION_0_1,
+    agentId: "a",
+    framework: "test",
+    sessionId: "s",
+  });
+  const em = new InterceptionEmitter(SPEC_VERSION_0_1, EnforcementMode.Enforce);
+  em.setIdentityProvider({
+    name: "host-hash",
+    fn: (c) => c.target.content === "blue" ? "host:blue" : {},
+  });
+  em.register(scripted(transform("$target", { content: "navy" })), "replace");
+  await assert.rejects(
+    () => em.emit(b.output("blue")),
+    (e) => e instanceof AgentHooksCoreError && e.code === HostError.ContextInvalid,
+  );
+});
+
+test("0.1 valid string custom provider and unbound null provider controls", async () => {
+  const b = new AgentContextBuilder({
+    spec: SPEC_VERSION_0_1,
+    agentId: "a",
+    framework: "test",
+    sessionId: "s",
+  });
+
+  // Valid string custom provider: whole-object transform populates both identities.
+  const emCustom = new InterceptionEmitter(SPEC_VERSION_0_1, EnforcementMode.Enforce);
+  emCustom.setIdentityProvider({
+    name: "host-hash",
+    fn: (c) => `host:${JSON.stringify(c.target)}`,
+  });
+  emCustom.register(
+    scripted(transform("$target", { content: "navy" })),
+    "replace",
+  );
+  const ok = await emCustom.emit(b.output("blue"));
+  assert.equal(proceeds(ok.record), true);
+  assert.equal(ok.record.identity_provider, "host-hash");
+  assert.equal(ok.record.input_identity, 'host:{"content":"blue"}');
+  assert.equal(ok.record.enforced_identity, 'host:{"content":"navy"}');
+
+  // Optional null (unbound) provider absence semantics remain intact.
+  const emNull = new InterceptionEmitter(SPEC_VERSION_0_1, EnforcementMode.Enforce);
+  emNull.setIdentityProvider(null);
+  emNull.register(scripted(Verdict.allow()), "allow");
+  const unbound = await emNull.emit(b.output("blue"));
+  assert.equal(proceeds(unbound.record), true);
+  assert.equal(unbound.record.identity_provider, null);
+  assert.equal(unbound.record.input_identity, null);
+  assert.equal(unbound.record.enforced_identity, null);
 });

@@ -49,6 +49,13 @@ def test_packaged_vectors_match_released_suite() -> None:
     assert load_vectors() == load_vectors(_VECTORS)
 
 
+def test_legacy_sdk_regressions() -> None:
+    fixtures = pathlib.Path(__file__).resolve().parents[2] / "testdata" / "legacy-0.1"
+    for vector in load_vectors(fixtures):
+        result = asyncio.run(run_vector(ReferenceHarness(SPEC_VERSION_0_1), vector))
+        assert result.status == "pass", f"{result.id}: {result.failures}"
+
+
 @pytest.mark.parametrize(
     "vector",
     load_vectors(_VECTORS),

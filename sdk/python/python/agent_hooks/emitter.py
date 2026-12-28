@@ -83,6 +83,7 @@ from agent_hooks import declaration as _declaration
 from agent_hooks._marshal import dumps
 from agent_hooks._types import (
     JCS_SHA256,
+    SPEC_VERSION_0_1,
     SPEC_VERSION_DRAFT,
     ControlFailureNotice,
     Decision,
@@ -880,7 +881,14 @@ class InterceptionEmitter:
                     )
                 )
             else:
-                input_identity = self._compute_identity(ctx)
+                identity = self._compute_identity(ctx)
+                if (
+                    self._spec == SPEC_VERSION_0_1
+                    and isinstance(self._identity, IdentityProvider)
+                    and not isinstance(identity, str)
+                ):
+                    raise TypeError("identity provider must return a string")
+                input_identity = identity
         except _core.AgentHooksCoreError as e:
             # §10.2: the default provider rejected the value domain.
             outcome = _Outcome(
@@ -892,6 +900,15 @@ class InterceptionEmitter:
             )
         except Exception as e:  # noqa: BLE001 — custom provider raised; fail closed
             outcome = _Outcome(Verdict.host_error(HostError.CONTEXT_INVALID, type(e).__name__))
+
+        def finish(result: _Outcome) -> InterceptionRecord:
+            record = self._finalize(ctx, result, input_identity)
+            # The core sees only the post-fold envelope. Retain the 0.1 input
+            # identity computed here before dispatch (§10.3).
+            if self._spec == SPEC_VERSION_0_1 and record.input_identity != input_identity:
+                record = dataclasses.replace(record, input_identity=input_identity)
+            return self._append(record)
+
         if outcome is None:
             try:
                 outcome = await self._dispatch(ctx)
@@ -903,11 +920,10 @@ class InterceptionEmitter:
                 cancelled = _Outcome(
                     Verdict.host_error(HostError.INTERCEPTOR_FAILED, "CancelledError")
                 )
-                self._append(self._finalize(ctx, cancelled, input_identity))
+                finish(cancelled)
                 raise
 
-        record = self._finalize(ctx, outcome, input_identity)
-        return self._append(record)
+        return finish(outcome)
 
     def record_host_failure(
         self,
@@ -1043,6 +1059,10 @@ class InterceptionEmitter:
             "interceptors_registered": len(self._active(ctx)),
         }
         self._stamp_declaration(options)
+        # The core accepts both versions. Do not let it hash an envelope
+        # this emitter rejected before dispatch (§10.3); restore the name below.
+        if self._spec == SPEC_VERSION_0_1 and ctx.get("spec") != self._spec:
+            options["identity_provider"] = None
         if isinstance(self._identity, IdentityProvider) and input_identity is not None:
             try:
                 options["enforced_identity"] = self._identity.fn(ctx)
