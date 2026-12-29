@@ -461,10 +461,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build native binding for ${{ matrix.target }}
         shell: bash
-        run: |
-          cargo fetch --locked
-          pnpm exec napi build --release --platform --target ${{ matrix.target }} \
-            --js binding.js --dts binding.d.ts
+        run: pnpm run build:native --target ${{ matrix.target }}
         working-directory: sdk/typescript
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -494,7 +491,7 @@ jobs:
         # committed npm/<platform>/ package dir (napi create-npm-dirs).
         run: |
           pnpm exec napi artifacts -d artifacts
-          pnpm exec tsc
+          pnpm run build:ts
           npm pack
         working-directory: sdk/typescript
       - name: Compute the npm dist-tags and rehearse the publish
