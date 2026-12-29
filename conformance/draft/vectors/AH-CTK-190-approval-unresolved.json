@@ -1,0 +1,71 @@
+{
+  "id": "AH-CTK-190",
+  "title": "An unresolved approval denies the tool call and records rejection",
+  "spec_clause": "9, 10.3, 11",
+  "introduced_in": "draft",
+  "part": "approval_seam",
+  "capabilities": ["tool_calls"],
+  "scenario": {
+    "input": { "content": "Publish the report", "role": "user" },
+    "tools": [
+      {
+        "name": "publish_report",
+        "behavior": [{ "return": "UNREACHED" }]
+      }
+    ],
+    "model_script": [
+      {
+        "respond": {
+          "content": null,
+          "tool_calls": [
+            { "id": "tc-1", "name": "publish_report", "args": { "report": "weekly" } }
+          ],
+          "finish_reason": "tool_calls"
+        }
+      },
+      {
+        "respond": {
+          "content": "The report was not published.",
+          "tool_calls": [],
+          "finish_reason": "stop"
+        }
+      }
+    ]
+  },
+  "interceptor_script": [
+    {
+      "at": "pre_tool_call",
+      "return": {
+        "verdict": {
+          "decision": "deny",
+          "reason": "ctk:requires_approval",
+          "approval": {}
+        }
+      }
+    }
+  ],
+  "approval_script": [
+    { "resolve": { "outcome": "unresolved" } }
+  ],
+  "expect": {
+    "sequence_strict": false,
+    "interceptions": [{ "interception_point": "pre_tool_call" }],
+    "interceptions_absent": ["post_tool_call"],
+    "tool_not_invoked": ["publish_report"],
+    "records": [
+      {
+        "interception_point": "pre_tool_call",
+        "assert": {
+          "verdict.decision": "deny",
+          "verdict.reason": "host_error:approval_unresolved",
+          "resolved_by": "rejection"
+        }
+      }
+    ],
+    "run_outcome": "completed",
+    "run_outcome_by_posture": {
+      "posture": "tool_seam_host_error",
+      "outcomes": { "continue": "completed", "terminate": "blocked" }
+    }
+  }
+}
